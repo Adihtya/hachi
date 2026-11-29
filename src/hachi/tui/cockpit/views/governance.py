@@ -17,6 +17,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
+from hachi.core.permissions import permissions_hint
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.theme import (
     AMBER,
@@ -89,7 +90,7 @@ def _permissions_text(cfg: object, risky_ungated: list) -> Text:  # type: ignore
         t.append("✓\n", style=GREEN)
 
     t.append("\n")
-    t.append("  edits write ~/.hachi/device-permissions.og\n", style=MUTED)
+    t.append(f"  edits write {permissions_hint()}\n", style=MUTED)
     t.append("  changes apply next launch  [H] hot-reload now", style=AMBER)
     return t
 

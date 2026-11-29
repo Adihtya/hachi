@@ -32,7 +32,12 @@ they construct ``MemoryVault`` directly with ``tmp_path`` and never go through
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
+import tempfile
+
+import pytest
 
 # Test hermeticity: hachi.cli.main merges <cwd>/.env and the config-dir .env into
 # os.environ at IMPORT time. During a full pytest run that pulls the developer's
@@ -42,6 +47,34 @@ import os
 # before any test module imports hachi.cli.main. Export
 # HACHI_DISABLE_DOTENV_AUTOLOAD=0 to opt back in for a local debugging run.
 os.environ.setdefault("HACHI_DISABLE_DOTENV_AUTOLOAD", "1")
+
+# Test hermeticity: no test may write to the developer's REAL Hachi config dir.
+# Several tests reach get_hachi_paths() / ensure_workspace() without passing
+# explicit paths, so a plain `uv run pytest` used to create and mutate
+# ~/Library/Application Support/hachi (settings.toml, sessions.db,
+# device-permissions.og) — meaning running the suite silently overwrote the
+# config of a Hachi the developer had actually installed and set up. Redirect
+# HOME (and the XDG dirs platformdirs consults on Linux) to a throwaway tree
+# before any hachi module is imported, because module-level constants such as
+# permissions._HOME are captured at import time.
+# Set HACHI_PYTEST_REAL_HOME=1 to opt out (e.g. to debug against real state).
+_REAL_HOME = os.environ.get("HOME", "")
+if os.environ.get("HACHI_PYTEST_REAL_HOME") != "1":
+    _HERMETIC_HOME = tempfile.mkdtemp(prefix="hachi-pytest-home-")
+    for _var, _sub in (
+        ("HOME", None),
+        ("XDG_CONFIG_HOME", ".config"),
+        ("XDG_DATA_HOME", ".local/share"),
+        ("XDG_CACHE_HOME", ".cache"),
+        ("XDG_STATE_HOME", ".local/state"),
+    ):
+        _target = _HERMETIC_HOME if _sub is None else os.path.join(_HERMETIC_HOME, _sub)
+        os.makedirs(_target, exist_ok=True)
+        os.environ[_var] = _target
+    # Keep the real home reachable for the regression guard below. atexit runs
+    # after pytest's own shutdown, so open vault handles are already closed.
+    os.environ["HACHI_PYTEST_REAL_HOME"] = _REAL_HOME
+    atexit.register(shutil.rmtree, _HERMETIC_HOME, True)
 
 # Cockpit/live-gateway tests boot a real in-process uvicorn + orchestrator and POST
 # /sessions, which does heavy synchronous skill-engine + ChromaDB vault init. On a
@@ -68,8 +101,6 @@ try:
     import chromadb.config  # noqa: F401
 except Exception:  # pragma: no cover - chromadb is optional in some CI envs
     pass
-
-import pytest
 
 
 @pytest.fixture()

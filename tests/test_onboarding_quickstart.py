@@ -145,6 +145,76 @@ def test_quick_setup_persists_openrouter(tmp_path: Path) -> None:
     assert load_effective_config(paths=paths).provider.kind == "openrouter"
 
 
+# ---- keyless self-hosted / custom endpoints ----
+
+
+def test_probe_reaches_a_keyless_custom_endpoint() -> None:
+    """A local inference server usually has no auth; probing must still work."""
+    import httpx
+
+    from hachi.core.onboarding import probe_provider_connection
+
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, json={"data": [{"id": "local-model"}]})
+
+    result = probe_provider_connection(
+        kind="openai-compatible",
+        base_url="http://127.0.0.1:1234/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert result.ok, result.message
+    assert result.models == ["local-model"]
+    assert seen["url"] == "http://127.0.0.1:1234/v1/models"
+    assert seen["auth"] is None, "no Authorization header when the server needs no key"
+
+
+def test_probe_rejects_non_http_schemes(monkeypatch) -> None:
+    """`file://` and friends must never be fetched as a provider endpoint."""
+    from hachi.core.onboarding import probe_provider_connection
+
+    monkeypatch.setattr(
+        "hachi.core.secret_store.create_default_secret_store",
+        lambda *_a, **_kw: type("S", (), {"get": lambda _self, _n: None})(),
+    )
+    result = probe_provider_connection(kind="openai-compatible", base_url="file:///etc/passwd")
+    assert not result.ok
+    # Must be rejected for the SCHEME, not merely for a missing key.
+    assert "file" in result.message.lower(), result.message
+
+
+def test_needs_setup_accepts_a_keyless_custom_endpoint(tmp_path: Path, monkeypatch) -> None:
+    """A local endpoint with no key must not be sent back to setup on every boot."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "hachi.core.secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(get=lambda _n: None),
+    )
+    for env_name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(env_name, raising=False)
+
+    paths = _paths(tmp_path)
+    service = OnboardingService(paths=paths)
+    service.quick_setup(kind="ollama", permission_tier="guided")  # marks setup complete
+
+    from hachi.core.config_loader import load_effective_config, write_global_config
+
+    config = load_effective_config(paths=paths)
+    config.provider.kind = "openai-compatible"
+    config.provider.model = "local-model"
+    config.provider.base_url = "http://127.0.0.1:1234/v1"
+    config.provider.api_key_env = None
+    config.provider.api_key_ref = None
+    write_global_config(config, paths=paths)
+
+    assert service.needs_setup() is False
+
+
 # ---- install scripts ----
 
 

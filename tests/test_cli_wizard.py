@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import io
+import os
+import pty
+import sys
+import threading
+import time
+import tty
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +17,7 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
+from hachi.cli import wizard
 from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
 from hachi.core.config_loader import load_effective_config
@@ -31,6 +39,189 @@ def _paths(tmp_path: Path) -> HachiPaths:
 def _console() -> tuple[Console, StringIO]:
     buf = StringIO()
     return Console(file=buf, force_terminal=False, width=100), buf
+
+
+# ── keystroke handling in the arrow menu ────────────────────────────────────
+#
+# These lock two defects that unit tests could not see because they monkeypatch
+# Prompt.ask and so never exercise the terminal path at all:
+#
+#   * raw mode was entered per keypress, and tty.setraw defaults to TCSAFLUSH,
+#     so every keypress discarded whatever had been typed while the menu was
+#     redrawing (and echoed it as literal "^[[B" into the scrollback);
+#   * reading two bytes after ESC blocked forever, so a bare Escape hung the menu.
+
+
+def _read_key_from(payload: bytes) -> str:
+    """Feed `payload` into a pipe and decode one keypress from it."""
+    read_fd, write_fd = os.pipe()
+    try:
+        os.write(write_fd, payload)
+        return wizard._read_key(read_fd)
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+
+
+def test_read_key_returns_esc_for_a_lone_escape() -> None:
+    """ESC must not block waiting for two bytes that never arrive."""
+    started = time.monotonic()
+    key = _read_key_from(b"\x1b")
+    elapsed = time.monotonic() - started
+    assert key == "esc"
+    assert elapsed < 1.0, f"a bare Escape took {elapsed:.2f}s — it blocked instead of timing out"
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (b"\x1b[A", "up"),
+        (b"\x1b[B", "down"),
+        (b"\r", "enter"),
+        (b"\n", "enter"),
+        (b"\x03", "ctrl_c"),
+        (b"k", "k"),
+    ],
+)
+def test_read_key_decodes_single_keypresses(payload: bytes, expected: str) -> None:
+    assert _read_key_from(payload) == expected
+
+
+def test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The menu must enter cbreak/raw once, not once per keypress.
+
+    Per-keypress `tty.setraw` uses TCSAFLUSH, which flushes queued input. Keys
+    typed during a redraw were therefore dropped, and a held arrow key lost
+    presses. Every key here is queued *before* the menu reads anything.
+    """
+    master, slave = pty.openpty()
+    mode_changes = {"count": 0}
+
+    for name in ("setraw", "setcbreak"):
+        real = getattr(tty, name)
+
+        def counting(fd, when=None, _real=real, **_kw):  # noqa: ANN001
+            mode_changes["count"] += 1
+            return _real(fd) if when is None else _real(fd, when)
+
+        monkeypatch.setattr(tty, name, counting)
+
+    monkeypatch.setattr(wizard, "_stdin_fd", lambda: slave)
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    options = [
+        SelectOption("a", "Alpha"),
+        SelectOption("b", "Beta"),
+        SelectOption("c", "Gamma"),
+    ]
+
+    result: dict[str, str] = {}
+
+    def _drive() -> None:
+        result["picked"] = select_option(
+            Console(file=io.StringIO()),
+            "Pick one",
+            options,
+            interactive_arrows=True,
+        )
+
+    # Two "down" presses and Enter are already waiting in the terminal queue.
+    os.write(master, b"\x1b[B\x1b[B\r")
+    worker = threading.Thread(target=_drive, daemon=True)
+    try:
+        worker.start()
+        worker.join(timeout=5.0)
+        if worker.is_alive():
+            pytest.fail(
+                "the arrow menu blocked: keystrokes queued before the read were "
+                "discarded (TCSAFLUSH), which is exactly the dropped-input defect"
+            )
+    finally:
+        os.close(master)
+        os.close(slave)
+
+    assert result["picked"] == "c", "both queued 'down' presses must advance the selection"
+    assert mode_changes["count"] == 1, (
+        f"terminal mode changed {mode_changes['count']} times for 3 keys; "
+        "it must be entered once per menu, not once per keypress"
+    )
+
+
+# ── custom / self-hosted provider ───────────────────────────────────────────
+
+
+def test_normalize_base_url_accepts_http_and_bare_hosts() -> None:
+    assert wizard._normalize_base_url("http://127.0.0.1:1234/v1") == "http://127.0.0.1:1234/v1"
+    assert wizard._normalize_base_url("https://llm.internal/v1/") == "https://llm.internal/v1"
+    # A bare host:port is what people paste; default it to http for local use.
+    assert wizard._normalize_base_url("127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
+
+
+@pytest.mark.parametrize("bad", ["file:///etc/passwd", "ftp://example.com/v1", "gopher://x", ""])
+def test_normalize_base_url_rejects_non_http_schemes(bad: str) -> None:
+    with pytest.raises(ValueError):
+        wizard._normalize_base_url(bad)
+
+
+def test_custom_provider_entry_is_in_step_one() -> None:
+    kinds = [spec.kind for spec in PROVIDER_CATALOG]
+    assert "custom" in kinds, "step 1 must offer a custom / self-hosted endpoint"
+    spec = next(s for s in PROVIDER_CATALOG if s.kind == "custom")
+    assert "http" in spec.tagline.lower() or "local" in spec.tagline.lower()
+
+
+def test_run_guided_setup_custom_endpoint_over_http_without_a_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A local proxied inference server needs http and usually no API key."""
+    paths = _paths(tmp_path)
+    console, buf = _console()
+    custom_index = str([p.kind for p in PROVIDER_CATALOG].index("custom") + 1)
+
+    # 1 provider menu, 2 base URL, 3 model id, 4 API key (blank),
+    # 5 safety tier (guided), 6 folders (defaults), 7 spend cap (none)
+    answers = iter([custom_index, "http://127.0.0.1:1234/v1", "local-model", "", "2", "", ""])
+    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    probed: list[dict[str, object]] = []
+
+    def _fake_probe(**kwargs: object) -> ProviderProbeResult:
+        probed.append(dict(kwargs))
+        return ProviderProbeResult(
+            ok=True,
+            message="Connected to openai-compatible (4ms).",
+            status_code=200,
+            latency_ms=4,
+            models=["local-model"],
+        )
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        probe_fn=_fake_probe,
+        interactive_arrows=False,
+    )
+
+    assert result.provider_kind == "openai-compatible"
+    assert result.base_url == "http://127.0.0.1:1234/v1"
+    assert probed, "the custom endpoint must be probed before saving"
+    assert probed[0]["base_url"] == "http://127.0.0.1:1234/v1"
+    assert not probed[0]["api_key"], "no key must be sent to an unauthenticated local server"
+
+    cfg = load_effective_config(paths=paths)
+    assert cfg.provider.kind == "openai-compatible"
+    assert cfg.provider.base_url == "http://127.0.0.1:1234/v1"
+    assert cfg.provider.model == "local-model"
+    assert cfg.provider.api_key_env is None, (
+        "a keyless local endpoint must not claim OPENAI_API_KEY, which belongs to api.openai.com"
+    )
+
+    # The real regression: a keyless custom endpoint must not send the user back
+    # into setup on every boot.
+    assert OnboardingService(paths=paths).needs_setup() is False
+
+    assert "Hachi is ready!" in buf.getvalue()
 
 
 def test_select_option_numbered_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -191,6 +382,69 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
     assert cfg.provider.kind == "ollama"
     assert cfg.provider.model == "qwen2.5:7b"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+def test_cli_quickstart_custom_provider_scripted(tmp_path: Path, monkeypatch) -> None:
+    """The scripted path: --provider custom --base-url ... --model ... --yes."""
+    paths = _paths(tmp_path)
+    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+
+    res = runner.invoke(
+        app,
+        [
+            "quickstart",
+            "--provider",
+            "custom",
+            "--base-url",
+            "http://127.0.0.1:1234/v1",
+            "--model",
+            "local-model",
+            "--tier",
+            "guided",
+            "--yes",
+            "--skip-verify",
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    cfg = load_effective_config(paths=paths)
+    assert cfg.provider.kind == "openai-compatible"
+    assert cfg.provider.base_url == "http://127.0.0.1:1234/v1"
+    assert cfg.provider.model == "local-model"
+    assert cfg.provider.api_key_env is None
+
+
+def test_cli_quickstart_custom_provider_requires_an_endpoint(tmp_path: Path, monkeypatch) -> None:
+    paths = _paths(tmp_path)
+    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+
+    res = runner.invoke(app, ["quickstart", "--provider", "custom", "--yes"])
+    assert res.exit_code != 0
+    assert "--base-url" in res.output, "the error must say how to pass the endpoint"
+
+
+def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypatch) -> None:
+    paths = _paths(tmp_path)
+    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+
+    res = runner.invoke(
+        app,
+        [
+            "quickstart",
+            "--provider",
+            "custom",
+            "--base-url",
+            "file:///etc/passwd",
+            "--model",
+            "x",
+            "--yes",
+            "--skip-verify",
+        ],
+    )
+    assert res.exit_code != 0
+    assert "scheme" in res.output.lower()
 
 
 def test_cli_init_and_quickstart_non_interactive(

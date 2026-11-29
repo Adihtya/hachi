@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
@@ -71,6 +72,25 @@ _PERMISSION_TIERS = {"sandbox", "guided", "unrestricted"}
 
 # Providers that require an API key (ollama runs locally and does not).
 _KEYLESS_PROVIDERS = {"ollama"}
+
+
+def provider_requires_api_key(
+    kind: str, *, base_url: str | None = None, api_key_env: str | None = None
+) -> bool:
+    """Whether this provider configuration must resolve an API key to be usable.
+
+    A self-hosted OpenAI-compatible endpoint is normally unauthenticated: the user
+    points Hachi at a server on their own machine and configures no key reference.
+    Demanding a key for that shape would bounce them back into setup on every boot
+    even though the endpoint answers fine.
+    """
+    kind_n = (kind or "").strip().lower()
+    if kind_n in _KEYLESS_PROVIDERS:
+        return False
+    if (base_url or "").strip() and not (api_key_env or "").strip():
+        return False
+    return True
+
 
 # Sensible default model + the env var users are most likely to have set, per provider.
 # Used by the conversational quickstart so non-technical users don't have to know
@@ -286,6 +306,20 @@ def probe_provider_connection(
             message=f"Unknown provider '{kind}'.",
         )
 
+    # The endpoint is called with the user's credentials attached, so only
+    # http(s) may be reached — never file:// or another local scheme.
+    explicit_endpoint = bool((base_url or "").strip())
+    if explicit_endpoint:
+        scheme = urlparse(str(base_url)).scheme.lower()
+        if scheme not in ("http", "https"):
+            return ProviderProbeResult(
+                ok=False,
+                message=(
+                    f"Unsupported base URL scheme '{scheme}' for {kind_n}. Use http:// "
+                    "for a local service or https:// for a remote one."
+                ),
+            )
+
     client_kwargs: dict[str, Any] = {"timeout": timeout_s, "follow_redirects": True}
     if transport is not None:
         client_kwargs["transport"] = transport
@@ -369,7 +403,7 @@ def probe_provider_connection(
         except Exception:
             pass
 
-    if not resolved_key:
+    if not resolved_key and not explicit_endpoint:
         portal = PROVIDER_KEY_URLS.get(kind_n, "")
         hint = f" Get one at {portal}" if portal else ""
         return ProviderProbeResult(
@@ -380,16 +414,17 @@ def probe_provider_connection(
     if kind_n == "anthropic":
         root = (base_url or _PROVIDER_PROBE_BASE_URLS["anthropic"]).rstrip("/")
         url = f"{root}/v1/models"
-        headers = {
-            "x-api-key": resolved_key,
-            "anthropic-version": "2023-06-01",
-        }
+        headers: dict[str, str] = {"anthropic-version": "2023-06-01"}
+        if resolved_key:
+            headers["x-api-key"] = resolved_key
     else:
         resolved_base = (
             base_url or _PROVIDER_PROBE_BASE_URLS.get(kind_n, "https://api.openai.com/v1")
         ).rstrip("/")
         url = f"{resolved_base}/models"
-        headers = {"Authorization": f"Bearer {resolved_key}"}
+        # A user-supplied endpoint may be an unauthenticated local server: send no
+        # Authorization header rather than an empty bearer token.
+        headers = {"Authorization": f"Bearer {resolved_key}"} if resolved_key else {}
 
     start = time.monotonic()
     try:
@@ -687,7 +722,11 @@ class OnboardingService:
         # resolvable so we route the user back to Setup instead of booting into
         # a crash.  Keyless providers (Ollama) skip this check.
         kind = str(config.provider.kind).strip().lower()
-        if kind not in _KEYLESS_PROVIDERS:
+        if provider_requires_api_key(
+            kind,
+            base_url=config.provider.base_url,
+            api_key_env=config.provider.api_key_env,
+        ):
             env_name = (config.provider.api_key_env or default_api_key_env_for(kind) or "").strip()
             api_key_ref = (config.provider.api_key_ref or "").strip()
 

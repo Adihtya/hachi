@@ -20,12 +20,16 @@ Provides a modern, stepped terminal setup experience (similar to ``gh auth login
 
 from __future__ import annotations
 
+import contextlib
 import os
+import select
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from rich.console import Console
 from rich.panel import Panel
@@ -118,7 +122,76 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         env_flag="ollama_cli",
         free_hint=True,
     ),
+    ProviderSpec(
+        kind="custom",
+        label="Custom / self-hosted endpoint",
+        tagline="Any OpenAI-compatible server over http — LM Studio, vLLM, llama.cpp",
+        env_flag="",
+    ),
 )
+
+# The "custom" entry above is a UI affordance, not a provider kind. It configures
+# an `openai-compatible` provider at a user-supplied base URL — the wire protocol
+# every local inference server speaks (LM Studio, vLLM, llama.cpp's server,
+# LocalAI, LiteLLM). Reusing the existing kind means no new provider plumbing in
+# the client factory, router or registry.
+CUSTOM_ENDPOINT_KIND = "custom"
+
+CUSTOM_ENDPOINT_HINT = (
+    "Any OpenAI-compatible server. Plain http:// is fine for a service running on "
+    "this machine — http://127.0.0.1:1234/v1 (LM Studio), "
+    "http://127.0.0.1:8000/v1 (vLLM), http://127.0.0.1:8080/v1 (llama.cpp), "
+    "http://127.0.0.1:4000/v1 (LiteLLM proxy). Use https:// for a remote host."
+)
+
+
+def _normalize_base_url(raw: str) -> str:
+    """Validate a user-supplied endpoint URL, defaulting a bare host to http.
+
+    Only http(s) are accepted. The endpoint is called with the user's credentials
+    attached, so ``file://`` and friends must never reach the HTTP client.
+    """
+    value = (raw or "").strip()
+    if not value:
+        raise ValueError("A base URL is required for a custom endpoint.")
+    if "://" not in value:
+        # People paste "127.0.0.1:11434/v1"; default it to http for local use.
+        value = f"http://{value}"
+    parsed = urlparse(value)
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(
+            f"Unsupported scheme '{parsed.scheme}'. Use http:// for a local service "
+            "or https:// for a remote one."
+        )
+    if not parsed.netloc:
+        raise ValueError("The base URL needs a host, e.g. http://127.0.0.1:1234/v1")
+    return value.rstrip("/")
+
+
+def _prompt_custom_endpoint(console: Console) -> tuple[str, str]:
+    """Collect the base URL and optional model id for a custom endpoint."""
+    console.print(f"  [dim]{CUSTOM_ENDPOINT_HINT}[/dim]")
+    while True:
+        raw = Prompt.ask(
+            "  Base URL [dim](http:// is fine for a local service)[/dim]",
+            default="",
+            console=console,
+        ).strip()
+        try:
+            base_url = _normalize_base_url(raw)
+        except ValueError as exc:
+            console.print(f"  [yellow]{exc}[/yellow]")
+            continue
+        break
+
+    model = Prompt.ask(
+        "  Model id [dim](Enter to auto-detect from the server)[/dim]",
+        default="",
+        console=console,
+    ).strip()
+    return base_url, model
+
 
 SAFETY_OPTIONS: tuple[SelectOption, ...] = (
     SelectOption(
@@ -152,8 +225,101 @@ def _supports_arrow_nav() -> bool:
         return False
 
 
-def _read_key() -> str:
-    """Read a single logical keypress: 'up', 'down', 'enter', 'esc', 'ctrl_c', or char."""
+def _stdin_fd() -> int:
+    """File descriptor the menu reads raw keystrokes from."""
+    return sys.stdin.fileno()
+
+
+@contextlib.contextmanager
+def _menu_mode(fd: int) -> Iterator[bool]:
+    """Put the terminal in cbreak mode ONCE for a whole menu, then restore it.
+
+    Entering raw mode around each individual keypress breaks input twice over.
+    ``tty.setraw`` defaults to ``TCSAFLUSH``, so every call *discarded* whatever
+    had already been typed — a key pressed while the menu was redrawing was
+    silently dropped, and holding an arrow key lost presses. Meanwhile, in the
+    cooked window between keys, the tty echoed those bytes as literal ``^[[B``
+    noise into the scrollback.
+
+    ``setcbreak`` keeps output post-processing (a plain ``\\n`` still returns the
+    cursor) while turning off line buffering and echo, so queued keystrokes
+    survive and nothing is echoed back.
+
+    ``TCSANOW`` is deliberate. ``TCSAFLUSH`` is what discarded the keystrokes in
+    the first place, and ``TCSADRAIN`` — the conventional choice — *blocks* until
+    the terminal's output queue drains, which never happens if the reading side
+    is not consuming (a test pty, or a terminal paused with Ctrl+S). ``TCSANOW``
+    preserves pending input and cannot block.
+
+    Yields ``True`` when the mode was applied, ``False`` when the fd is not a tty
+    — the caller then falls back to clean numbered prompts.
+    """
+    if sys.platform == "win32":
+        yield False
+        return
+
+    import termios
+    import tty
+
+    try:
+        saved = tty.setcbreak(fd, termios.TCSANOW)
+    except (OSError, termios.error):
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        try:
+            termios.tcsetattr(fd, termios.TCSANOW, saved)
+        except (OSError, termios.error):
+            pass
+
+
+def _read_escape_tail(fd: int, timeout: float = 0.05) -> str:
+    """Read the body of an escape sequence, or '' for a bare Escape press.
+
+    Unconditionally reading two more bytes after ESC blocked forever when the
+    user pressed Escape alone, which made the menu look frozen. Reading exactly
+    two bytes is also wrong for longer sequences (``ESC [ 1 ; 5 A`` for
+    Ctrl+arrow): the leftovers would be decoded as ordinary keypresses. So consume
+    a whole CSI (``ESC [`` … final) or SS3 (``ESC O`` final) sequence, bounded by
+    a short deadline so a lone Escape returns promptly.
+    """
+    buf = b""
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            ready, _, _ = select.select([fd], [], [], remaining)
+        except (OSError, ValueError):
+            break
+        if not ready:
+            break
+        try:
+            chunk = os.read(fd, 1)
+        except OSError:
+            break
+        if not chunk:
+            break
+        buf += chunk
+        if len(buf) == 1:
+            if buf not in (b"[", b"O"):
+                break  # ESC followed by a plain character (Alt+key)
+            continue
+        if 0x40 <= buf[-1] <= 0x7E:
+            break  # CSI/SS3 final byte terminates the sequence
+    return buf.decode("utf-8", "replace")
+
+
+def _read_key(fd: int) -> str:
+    """Read one logical keypress: 'up', 'down', 'enter', 'esc', 'ctrl_c', or char.
+
+    Expects ``fd`` to already be in cbreak mode (see :func:`_menu_mode`) and reads
+    the descriptor directly rather than through ``sys.stdin``, so a half-arrived
+    escape sequence can be timed out instead of blocking.
+    """
     if sys.platform == "win32":
         import msvcrt
 
@@ -173,28 +339,21 @@ def _read_key() -> str:
             return ""
         return ch
 
-    import termios
-    import tty
-
-    fd = sys.stdin.fileno()
-    old_settings = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        ch = sys.stdin.read(1)
-        if ch in ("\r", "\n"):
-            return "enter"
-        if ch == "\x03":
-            return "ctrl_c"
-        if ch == "\x1b":
-            seq = sys.stdin.read(2)
-            if seq == "[A":
-                return "up"
-            if seq == "[B":
-                return "down"
-            return "esc"
-        return ch
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+    ch = os.read(fd, 1).decode("utf-8", "replace")
+    if not ch:
+        raise EOFError("terminal closed while waiting for a keystroke")
+    if ch in ("\r", "\n"):
+        return "enter"
+    if ch == "\x03":
+        return "ctrl_c"
+    if ch == "\x1b":
+        seq = _read_escape_tail(fd)
+        if seq in ("[A", "OA"):
+            return "up"
+        if seq in ("[B", "OB"):
+            return "down"
+        return "esc"
+    return ch
 
 
 def _arrow_select(
@@ -216,43 +375,45 @@ def _arrow_select(
             lines.append(f"  {pointer} {label}{badge}{desc}")
         return lines
 
-    console.print(f"[bold]{title}[/bold]  [dim](↑/↓ to move, Enter to select)[/dim]")
-    rendered = _render_lines(idx)
-    sys.stdout.write("\n".join(rendered) + "\n")
-    sys.stdout.flush()
-    line_count = len(rendered)
-
-    try:
-        while True:
-            key = _read_key()
-            if key == "ctrl_c":
-                raise KeyboardInterrupt
-            if key == "up" or key == "k":
-                idx = (idx - 1) % len(options)
-            elif key == "down" or key == "j":
-                idx = (idx + 1) % len(options)
-            elif key == "enter":
-                # Collapse hint and leave clean selected summary in scrollback.
-                sys.stdout.write(f"\033[{line_count}A\033[J")
-                sys.stdout.flush()
-                chosen = options[idx]
-                console.print(f"  [green]✓[/green] [bold]{chosen.label}[/bold]")
-                return chosen.value
-            elif key.isdigit():
-                num = int(key)
-                if 1 <= num <= len(options):
-                    idx = num - 1
-            else:
-                continue
-
-            sys.stdout.write(f"\033[{line_count}A\033[J")
-            rendered = _render_lines(idx)
-            sys.stdout.write("\n".join(rendered) + "\n")
-            sys.stdout.flush()
-    except KeyboardInterrupt:
-        sys.stdout.write("\n")
+    fd = _stdin_fd()
+    with _menu_mode(fd):
+        console.print(f"[bold]{title}[/bold]  [dim](↑/↓ to move, Enter to select)[/dim]")
+        rendered = _render_lines(idx)
+        sys.stdout.write("\n".join(rendered) + "\n")
         sys.stdout.flush()
-        raise
+        line_count = len(rendered)
+
+        try:
+            while True:
+                key = _read_key(fd)
+                if key == "ctrl_c":
+                    raise KeyboardInterrupt
+                if key == "up" or key == "k":
+                    idx = (idx - 1) % len(options)
+                elif key == "down" or key == "j":
+                    idx = (idx + 1) % len(options)
+                elif key == "enter":
+                    # Collapse hint and leave clean selected summary in scrollback.
+                    sys.stdout.write(f"\033[{line_count}A\033[J")
+                    sys.stdout.flush()
+                    chosen = options[idx]
+                    console.print(f"  [green]✓[/green] [bold]{chosen.label}[/bold]")
+                    return chosen.value
+                elif key.isdigit():
+                    num = int(key)
+                    if 1 <= num <= len(options):
+                        idx = num - 1
+                else:
+                    continue
+
+                sys.stdout.write(f"\033[{line_count}A\033[J")
+                rendered = _render_lines(idx)
+                sys.stdout.write("\n".join(rendered) + "\n")
+                sys.stdout.flush()
+        except KeyboardInterrupt:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+            raise
 
 
 def select_option(
@@ -299,6 +460,7 @@ class WizardResult:
     verified: bool
     key_storage: str
     next_action: str = "exit"
+    base_url: str | None = None
 
 
 def _step_header(console: Console, step: int, total: int, title: str, subtitle: str = "") -> None:
@@ -354,6 +516,7 @@ def run_guided_setup(
     paths: HachiPaths | None = None,
     provider: str | None = None,
     model: str | None = None,
+    base_url: str | None = None,
     tier: str | None = None,
     yes: bool = False,
     skip_verify: bool = False,
@@ -418,6 +581,23 @@ def run_guided_setup(
                 interactive_arrows=interactive_arrows,
             )
 
+    # "Custom / self-hosted" is collected here, then folded into the ordinary
+    # openai-compatible flow so the rest of setup is identical.
+    custom_base_url: str | None = None
+    custom_model: str | None = None
+    if chosen_kind == CUSTOM_ENDPOINT_KIND:
+        if base_url:
+            custom_base_url = _normalize_base_url(base_url)
+            custom_model = (model or "").strip() or None
+        elif yes:
+            raise ValueError(
+                "The custom provider needs an endpoint. Pass --base-url, e.g. "
+                "--provider custom --base-url http://127.0.0.1:1234/v1 --model <model-id>."
+            )
+        else:
+            custom_base_url, custom_model = _prompt_custom_endpoint(out)
+        chosen_kind = "openai-compatible"
+
     # ── Step 2: Credentials & Live Connectivity Verification ────────────────
     _step_header(
         out,
@@ -427,19 +607,53 @@ def run_guided_setup(
         "We verify your key/connection now so your very first message works.",
     )
 
-    chosen_model = (model or "").strip() or default_model_for(chosen_kind)
-    chosen_base_url: str | None = None
+    chosen_base_url: str | None = custom_base_url
+    is_custom_endpoint = custom_base_url is not None
+    if is_custom_endpoint:
+        # Deliberately no provider default here: "gpt-4o-mini" is api.openai.com's
+        # model, not whatever a local server serves. Leaving it blank lets the probe
+        # fill it in from /v1/models.
+        chosen_model = (model or "").strip() or custom_model or ""
+    else:
+        chosen_model = (model or "").strip() or default_model_for(chosen_kind)
     key_storage = "none"
     verified = False
+    raw_key: str | None = None
 
     while True:
         env_name = default_api_key_env_for(chosen_kind)
-        raw_key: str | None = None
+        raw_key = None
 
         if chosen_kind == "ollama":
             chosen_base_url = chosen_base_url or "http://127.0.0.1:11434/v1"
             if not yes:
                 out.print(f"  Ollama endpoint: [cyan]{chosen_base_url}[/cyan]")
+        elif is_custom_endpoint:
+            # A self-hosted endpoint normally has no auth at all, so the key is
+            # optional here. Never fall through to validate_provider(): it would
+            # pick up OPENAI_API_KEY, which belongs to api.openai.com and must not
+            # be sent to somebody's local server.
+            out.print(f"  Endpoint: [cyan]{chosen_base_url}[/cyan]")
+            if not yes:
+                entered = Prompt.ask(
+                    "  API key [dim](optional — Enter for a local server with no auth)[/dim]",
+                    password=True,
+                    default="",
+                    console=out,
+                ).strip()
+                if entered:
+                    raw_key = entered
+                    persist_res = persist_provider_api_key_with_fallback(
+                        chosen_kind,
+                        raw_key,
+                        api_key_env=env_name,
+                        paths=resolved_paths,
+                    )
+                    key_storage = persist_res.storage
+                    out.print(
+                        f"  [green]✓[/green] Saved [bold]{env_name}[/bold] to "
+                        f"[cyan]{persist_res.location}[/cyan]"
+                    )
         else:
             key_ok, key_msg = svc.validate_provider(kind=chosen_kind, api_key_env=env_name)
             if key_ok:
@@ -485,8 +699,15 @@ def run_guided_setup(
                         f"[bold]hachi secrets --set {env_name}=<key>[/bold]"
                     )
 
-        # Live verification (unless --yes / --skip-verify or user skipped entering a key)
-        has_cred = chosen_kind == "ollama" or bool(raw_key) or key_storage == "existing"
+        # Live verification (unless --yes / --skip-verify or user skipped entering a key).
+        # A custom endpoint is probed even without a key: "no auth" is the normal
+        # case for a local server, and verifying reachability is the whole point.
+        has_cred = (
+            is_custom_endpoint
+            or chosen_kind == "ollama"
+            or bool(raw_key)
+            or key_storage == "existing"
+        )
         if skip_verify or yes or not has_cred:
             if not has_cred and not yes:
                 if not Confirm.ask(
@@ -506,6 +727,24 @@ def run_guided_setup(
         if probe.ok:
             verified = True
             out.print(f"  [green]✓[/green] {probe.message}")
+            # A custom endpoint can advertise its models; use them when the user
+            # did not name one.
+            if is_custom_endpoint and not chosen_model and probe.models:
+                if len(probe.models) == 1:
+                    chosen_model = probe.models[0]
+                    out.print(f"  [green]✓[/green] Using model [bold]{chosen_model}[/bold]")
+                else:
+                    model_opts = [
+                        SelectOption(value=m, label=m, description="offered by the server")
+                        for m in probe.models[:10]
+                    ]
+                    chosen_model = select_option(
+                        out,
+                        "Select a model",
+                        model_opts,
+                        default_index=0,
+                        interactive_arrows=interactive_arrows,
+                    )
             # For Ollama, let the user pick from models actually pulled on their machine.
             if chosen_kind == "ollama" and probe.models:
                 if chosen_model not in probe.models:
@@ -554,11 +793,33 @@ def run_guided_setup(
                 default_index=default_idx,
                 interactive_arrows=interactive_arrows,
             )
-            chosen_model = default_model_for(chosen_kind)
-            chosen_base_url = None
+            if chosen_kind == CUSTOM_ENDPOINT_KIND:
+                chosen_base_url, custom_model = _prompt_custom_endpoint(out)
+                chosen_kind = "openai-compatible"
+                is_custom_endpoint = True
+                chosen_model = (model or "").strip() or custom_model
+            else:
+                chosen_model = default_model_for(chosen_kind)
+                chosen_base_url = None
+                is_custom_endpoint = False
             key_storage = "none"
             continue
         break
+
+    # A custom endpoint whose server advertised no models still needs a model id.
+    if is_custom_endpoint and not chosen_model:
+        if yes:
+            raise ValueError("The custom provider needs a model id. Pass --model <model-id>.")
+        chosen_model = Prompt.ask(
+            "  Model id [dim](the server did not advertise one)[/dim]",
+            default="",
+            console=out,
+        ).strip()
+        if not chosen_model:
+            raise ValueError(
+                "A model id is required for a custom endpoint. Run `hachi quickstart` "
+                "again once you know the model name your server serves."
+            )
 
     # ── Step 3: Safety Tier & Device Permissions ────────────────────────────
     _step_header(
@@ -627,10 +888,17 @@ def run_guided_setup(
                     "  [yellow]Please enter a positive number (e.g. 1.50) or press Enter.[/yellow]"
                 )
 
+    conventional_env = default_api_key_env_for(chosen_kind) or None
+    if is_custom_endpoint:
+        # Only claim the conventional OPENAI_API_KEY when the user actually gave a
+        # key. Otherwise a keyless local server would inherit a real OpenAI key that
+        # happens to be exported in their environment.
+        conventional_env = conventional_env if raw_key else None
+
     provider_payload: dict[str, Any] = {
         "kind": chosen_kind,
         "model": chosen_model,
-        "api_key_env": default_api_key_env_for(chosen_kind) or None,
+        "api_key_env": conventional_env,
     }
     if chosen_base_url:
         provider_payload["base_url"] = chosen_base_url
@@ -656,6 +924,8 @@ def run_guided_setup(
         f"[cyan]{chosen_kind}[/cyan] ({chosen_model})"
         + (" [green]verified[/green]" if verified else " [dim](unverified)[/dim]"),
     )
+    if chosen_base_url:
+        summary.add_row("[green]✓[/green] Endpoint", f"[dim]{chosen_base_url}[/dim]")
     summary.add_row(
         "[green]✓[/green] Safety tier",
         f"[cyan]{chosen_tier}[/cyan] → [dim]{resolved_paths.permissions_file}[/dim]",
@@ -706,4 +976,5 @@ def run_guided_setup(
         verified=verified,
         key_storage=key_storage,
         next_action=next_action,
+        base_url=chosen_base_url,
     )

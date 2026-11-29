@@ -51,6 +51,7 @@ import anyio
 from hachi.core.permissions import (
     PermissionDecision,
     PermissionRequest,
+    permissions_hint,
 )
 
 # ==========================================
@@ -288,7 +289,7 @@ class PolicyApprover:
         return (
             False,
             "This action needs human approval. Connect the TUI or web companion to approve, "
-            "or set tier=unrestricted in ~/.hachi/device-permissions.og.",
+            f"or set tier=unrestricted in {permissions_hint()}.",
         )
 
 

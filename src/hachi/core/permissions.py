@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from hachi.core.paths import get_hachi_paths
+
 # ==========================================
 # Data Models (Immutable)
 # ==========================================
@@ -107,7 +109,23 @@ class MCPRules:
 
 _HOME = Path.home()
 _PERMISSIONS_FILE_NAME = "device-permissions.og"
-_PERMISSIONS_HINT = f"~/.hachi/{_PERMISSIONS_FILE_NAME}"
+
+
+def permissions_hint() -> str:
+    """Path to the permissions file, shortened with ``~`` when it is under $HOME.
+
+    This used to be a hard-coded ``~/.hachi/device-permissions.og``, which does not
+    exist: the gate reads the platformdirs config dir instead
+    (``~/Library/Application Support/hachi`` on macOS, ``~/.config/hachi`` on
+    Linux). Users were told to go and edit a file that was never there.
+    """
+    path = get_hachi_paths().permissions_file
+    try:
+        relative = path.relative_to(Path.home())
+    except ValueError:
+        return str(path)
+    return f"~/{relative}"
+
 
 # Commands that are safe for everyday use
 _SAFE_COMMANDS = (
@@ -548,20 +566,20 @@ class PermissionGate:
             return PermissionResult(
                 False,
                 f"'{resolved}' is not in your allowed directories. "
-                f"Add it to allowed_paths in {_PERMISSIONS_HINT}.",
+                f"Add it to allowed_paths in {permissions_hint()}.",
             )
 
         # 3. Operation-specific checks
         if operation == "write" and not self._fs.allow_write:
             return PermissionResult(
                 False,
-                f"Write operations are disabled. Set allow_write=true in {_PERMISSIONS_HINT}.",
+                f"Write operations are disabled. Set allow_write=true in {permissions_hint()}.",
             )
 
         if operation == "delete" and not self._fs.allow_delete:
             return PermissionResult(
                 False,
-                f"Delete operations are disabled. Set allow_delete=true in {_PERMISSIONS_HINT}.",
+                f"Delete operations are disabled. Set allow_delete=true in {permissions_hint()}.",
             )
 
         if operation in {"read", "write"}:
@@ -584,7 +602,7 @@ class PermissionGate:
                 return PermissionResult(
                     False,
                     f"'{resolved}' exceeds max_file_size_mb={self._fs.max_file_size_mb}. "
-                    f"Reduce file size or increase max_file_size_mb in {_PERMISSIONS_HINT}.",
+                    f"Reduce file size or increase max_file_size_mb in {permissions_hint()}.",
                 )
 
         return PermissionResult(True, f"Path '{resolved}' is accessible for '{operation}'.")
@@ -610,7 +628,7 @@ class PermissionGate:
             return PermissionResult(
                 False,
                 f"Terminal access is disabled in '{self._tier}' tier. "
-                f"Set terminal enabled=true in {_PERMISSIONS_HINT}.",
+                f"Set terminal enabled=true in {permissions_hint()}.",
             )
 
         cmd_lower = command.strip().lower()
@@ -745,7 +763,7 @@ class PermissionGate:
         return PermissionResult(
             False,
             f"'{command.split()[0]}' is not in your allowed commands. "
-            f"Add it to allowed_commands in {_PERMISSIONS_HINT}.",
+            f"Add it to allowed_commands in {permissions_hint()}.",
         )
 
     def require_action(self, action: str, summary: str, detail: str = "") -> PermissionResult:
@@ -770,7 +788,7 @@ class PermissionGate:
         return PermissionResult(
             False,
             "This action needs human approval. Connect the TUI or web companion to approve, "
-            "or set tier=unrestricted in ~/.hachi/device-permissions.og.",
+            f"or set tier=unrestricted in {permissions_hint()}.",
         )
 
     def is_mcp_filesystem_enabled(self) -> bool:
@@ -835,7 +853,7 @@ class PermissionGate:
 
         lines.append(
             "If a tool returns '⛔ Permission Denied', do NOT retry. "
-            "Inform the user and suggest they update " + _PERMISSIONS_HINT
+            "Inform the user and suggest they update " + permissions_hint()
         )
         return "\n".join(lines)
 

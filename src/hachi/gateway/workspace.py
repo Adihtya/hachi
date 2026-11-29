@@ -11,7 +11,7 @@ from pathlib import Path
 
 from hachi.core.config_loader import load_effective_config, write_global_config
 from hachi.core.paths import ensure_directories, get_hachi_paths
-from hachi.core.permissions import generate_permissions_og
+from hachi.core.permissions import generate_permissions_og, permissions_hint
 from hachi.core.skill_packs import install_core_skill_packs, install_skill_pack
 
 logger = logging.getLogger(__name__)
@@ -286,7 +286,7 @@ def run_permissions_wizard(console) -> str:
             "[bold]Device Permissions Setup[/bold]\n\n"
             "Control what Hachi can access on your device.\n"
             "You can change this anytime by editing:\n"
-            "[cyan]~/.hachi/device-permissions.og[/cyan]",
+            f"[cyan]{permissions_hint()}[/cyan]",
             title="[bold magenta]Hachi[/bold magenta]",
             border_style="magenta",
             padding=(1, 2),
@@ -365,7 +365,7 @@ def run_permissions_wizard(console) -> str:
             f"[bold green]Permissions saved![/bold green]\n\n"
             f"Tier: {info['emoji']}\n"
             f"Access: {info['description']}\n"
-            f"File: [cyan]~/.hachi/device-permissions.og[/cyan]",
+            f"File: [cyan]{permissions_hint()}[/cyan]",
             border_style="green",
             padding=(0, 2),
         )
@@ -457,7 +457,7 @@ def show_current_permissions(console):
         Panel(
             table,
             title="[bold magenta]Device Permissions[/bold magenta]",
-            subtitle="[dim]~/.hachi/device-permissions.og[/dim]",
+            subtitle=f"[dim]{permissions_hint()}[/dim]",
             border_style="magenta",
             padding=(1, 1),
         )
