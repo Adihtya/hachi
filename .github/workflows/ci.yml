@@ -168,7 +168,7 @@ jobs:
       # errors; the owning team should run `uv run ruff check --fix src tests`
       # and commit the result.
       - name: Lint (ruff)
-        run: uv run ruff check src tests
+        run: uv run ruff check src tests qa
 
       # T1.3: mypy on the full src tree is still non-blocking on main because there
       # are 483 pre-existing errors across 64 files (chromadb typing issues in

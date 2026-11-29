@@ -104,3 +104,46 @@ def test_oversized_response_is_truncated_with_guidance(monkeypatch) -> None:
 
 def test_truncate_helper_passthrough_when_within_limit() -> None:
     assert _truncate_rest_response("short text") == "short text"
+
+
+def test_dotted_field_projection_extracts_nested_paths(monkeypatch) -> None:
+    payload = {
+        "info": {
+            "name": "pydantic",
+            "version": "2.10.0",
+            "summary": "Data validation using Python type hints",
+            "description": "x" * (_MAX_REST_RESPONSE_CHARS + 5_000),
+            "requires_python": ">=3.8",
+        },
+        "releases": {"2.10.0": []},
+        "urls": [],
+    }
+    registry = _register(
+        monkeypatch,
+        payload,
+        {"fields": "info.name, info.version, info.summary, info.requires_python"},
+    )
+    result = json.loads(_unwrap(registry._tools["api"]()))
+    assert result == {
+        "info": {
+            "name": "pydantic",
+            "version": "2.10.0",
+            "summary": "Data validation using Python type hints",
+            "requires_python": ">=3.8",
+        }
+    }
+
+
+def test_dotted_field_projection_skips_missing_or_non_dict_intermediates(monkeypatch) -> None:
+    payload = {
+        "info": None,
+        "meta": "not-a-dict",
+        "top": "kept",
+    }
+    registry = _register(
+        monkeypatch,
+        payload,
+        {"fields": "info.version, meta.author, missing.nested, top"},
+    )
+    result = json.loads(_unwrap(registry._tools["api"]()))
+    assert result == {"top": "kept"}

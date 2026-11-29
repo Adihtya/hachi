@@ -2330,6 +2330,19 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Root cause:** the comment documented the fake fixtures by pasting AWS's documentation example access-key ID verbatim. Allowlist entries are per-occurrence (`path:kind:fingerprint`, BB-101), so the fingerprint allowlisted for `tests/test_g4_security_depth.py` did not cover the same literal in the workflow file.
 - **Avoid:** never paste a credential-shaped literal into prose, comments or docs — describe the fixture instead ("AWS's documentation example key"). A comment is still a tracked file the scanner must pass. This entry itself tripped the scan on first write; the fix is the same rule.
 - **Locked by:** `tests/test_secret_scanner_tree.py::test_repo_tree_scans_clean_with_committed_allowlist`.
+### BB-103 — Memory search returned deleted entries after an empty refresh (#176)
+
+- **Symptom:** Deleting the last `.og` file or its directory left previously indexed nodes searchable even after reopening the database.
+- **Root cause:** Both empty-scan paths returned before clearing `mem_nodes` and `mem_fts`.
+- **Avoid:** Commit an empty index when a scan finds no source files. Check both tables since the search join can hide orphaned FTS rows.
+- **Locked by:** `tests/test_p2_04_memory_index.py::test_refresh_clears_stale_memory`.
+
+### BB-104 — `assertion_eval` coerced booleans, non-finite numbers, and overflowing literals in comparisons
+
+- **Symptom:** `evaluate_assertion` treated `bool` values as numeric (`True == 1`, `True > 0`), allowed `NaN`/`inf` (including string `"nan"`/`"inf"` and `Decimal("NaN")`) to pass `!=` or ordering checks, misreported overflowing float literals like `1.0e400` as missing parameters, and raised an uncaught `OverflowError` on huge integers (`10**400`).
+- **Root cause:** `bool` subclasses `int` in Python, non-finite checks only ran on `float` during ordering comparisons (skipping `==`/`!=`, `Decimal`, and numeric strings), `_resolve()` treated `1.0e400` and `1e400` differently, and `_apply()` did not catch `OverflowError` on `float(...)`.
+- **Avoid:** in `core/assertion_eval.py`, reject non-finite numbers (`float`, `Decimal`, and numeric strings) and mismatched `bool` operands before evaluating any operator, resolve scientific/dotted numeric literals uniformly in `_resolve()`, and catch `OverflowError` alongside `(TypeError, ValueError)`.
+- **Locked by:** `tests/test_assertion_eval.py` (`test_boolean_comparison_with_numbers_is_unknown`, `test_nonfinite_values_and_literals_are_unknown`, `test_huge_integer_overflow_and_normal_float_literal`).
 
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
