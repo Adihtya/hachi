@@ -3350,93 +3350,101 @@ def onboard():
         console.print(f"[bold red]Error initializing workspace:[/] {e}")
 
 
+def _run_quickstart_wizard(
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    tier: str | None = None,
+    yes: bool = False,
+    skip_verify: bool = False,
+) -> None:
+    """Shared handler for ``hachi quickstart`` and ``hachi init``."""
+    from hachi.cli.wizard import run_guided_setup
+
+    ensure_workspace()
+    try:
+        result = run_guided_setup(
+            console=console,
+            provider=provider,
+            model=model,
+            tier=tier,
+            yes=yes,
+            skip_verify=skip_verify,
+        )
+    except KeyboardInterrupt:
+        console.print(
+            "\n[yellow]Setup paused.[/yellow] Run [bold]hachi quickstart[/bold] to resume."
+        )
+        raise typer.Exit(130) from None
+    except ValueError as e:
+        console.print(f"[red]Setup failed:[/red] {e}")
+        raise typer.Exit(1) from e
+
+    if result.next_action == "run":
+        _launch_assistant(repl=False, resume=False, continue_latest=False)
+    elif result.next_action == "serve":
+        serve()
+
+
 @app.command()
 def quickstart(
     provider: str | None = typer.Option(
-        None, "--provider", help="anthropic | openai-compatible | ollama (skips the prompt)."
+        None,
+        "--provider",
+        help=(
+            "anthropic | openai-compatible | gemini | openrouter | groq | "
+            "deepseek | together | ollama (skips the prompt)."
+        ),
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="Override the default model id for the selected provider."
     ),
     tier: str | None = typer.Option(
         None, "--tier", help="Safety tier: sandbox | guided | unrestricted (skips the prompt)."
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Accept defaults without prompting."),
+    skip_verify: bool = typer.Option(
+        False, "--skip-verify", help="Skip live provider connectivity verification."
+    ),
 ):
-    """Fastest path from zero to chatting — a few plain questions, keys checked up front.
-
-    Designed for non-technical users: pick a provider, we validate your API key
-    immediately (instead of failing on the first message), choose a safety level,
-    and you're ready to run ``hachi run``.
-    """
-    console.print(
-        Panel(
-            "[bold]Welcome to Hachi[/bold] 🐕\nLet's get you set up in under a minute.",
-            title="Quickstart",
-        )
+    """Interactive inline setup guide — pick a provider, verify credentials live, set guardrails."""
+    _run_quickstart_wizard(
+        provider=provider,
+        model=model,
+        tier=tier,
+        yes=yes,
+        skip_verify=skip_verify,
     )
-    ensure_workspace()
-    service = OnboardingService()
 
-    # 1. Provider
-    provider_choices = {"1": "anthropic", "2": "openai-compatible", "3": "ollama"}
-    chosen = (provider or "").strip().lower()
-    if chosen not in {"anthropic", "openai-compatible", "ollama"}:
-        if yes:
-            chosen = "anthropic"
-        else:
-            console.print(
-                "\nWhich AI provider do you want to use?\n"
-                "  [cyan]1[/cyan] Anthropic (Claude) — recommended\n"
-                "  [cyan]2[/cyan] OpenAI-compatible (OpenAI, etc.)\n"
-                "  [cyan]3[/cyan] Ollama (free, runs locally)"
-            )
-            pick = Prompt.ask("Provider", choices=["1", "2", "3"], default="1")
-            chosen = provider_choices[pick]
 
-    # 2. Validate the API key BEFORE anything else (the usual non-geek failure point).
-    env_name = default_api_key_env_for(chosen)
-    ok, message = service.validate_provider(kind=chosen, api_key_env=env_name)
-    if ok:
-        console.print(f"[green]✓[/green] {message}")
-    else:
-        console.print(f"[yellow]⚠ {message}[/yellow]")
-        if not yes and not typer.confirm("Continue setup anyway?", default=True):
-            raise typer.Exit(1)
-
-    # 3. Safety tier
-    chosen_tier = (tier or "").strip().lower()
-    if chosen_tier not in {"sandbox", "guided", "unrestricted"}:
-        if yes:
-            chosen_tier = "guided"
-        else:
-            console.print(
-                "\nHow much freedom should the agent have?\n"
-                "  [cyan]sandbox[/cyan]   — read-only, safest\n"
-                "  [cyan]guided[/cyan]    — asks before risky actions (recommended)\n"
-                "  [cyan]unrestricted[/cyan] — full access, no prompts"
-            )
-            chosen_tier = Prompt.ask(
-                "Safety tier",
-                choices=["sandbox", "guided", "unrestricted"],
-                default="guided",
-            )
-
-    # 4. Apply and confirm
-    try:
-        plan = service.quick_setup(kind=chosen, permission_tier=chosen_tier)
-    except ValueError as e:
-        console.print(f"[red]Setup failed:[/red] {e}")
-        raise typer.Exit(1) from e
-
-    provider_answer = plan.answers.get("provider", {})
-    console.print(
-        Panel(
-            "[bold green]You're ready![/bold green]\n\n"
-            f"Provider: [cyan]{provider_answer.get('kind')}[/cyan] "
-            f"(model: {provider_answer.get('model')})\n"
-            f"Safety tier: [cyan]{chosen_tier}[/cyan]\n\n"
-            "Start chatting with:  [bold]hachi run[/bold]\n"
-            "Schedule proactive tasks with:  [bold]hachi schedule add[/bold]",
-            title="Setup Complete",
-        )
+@app.command("init")
+def init_command(
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        help=(
+            "anthropic | openai-compatible | gemini | openrouter | groq | "
+            "deepseek | together | ollama (skips the prompt)."
+        ),
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="Override the default model id for the selected provider."
+    ),
+    tier: str | None = typer.Option(
+        None, "--tier", help="Safety tier: sandbox | guided | unrestricted (skips the prompt)."
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Accept defaults without prompting."),
+    skip_verify: bool = typer.Option(
+        False, "--skip-verify", help="Skip live provider connectivity verification."
+    ),
+):
+    """Guided first-time setup (alias for ``hachi quickstart``)."""
+    _run_quickstart_wizard(
+        provider=provider,
+        model=model,
+        tier=tier,
+        yes=yes,
+        skip_verify=skip_verify,
     )
 
 
@@ -4588,6 +4596,12 @@ def doctor(
     json_output: bool = typer.Option(
         False, "--json", help="Output machine-readable JSON (for CI/automation)."
     ),
+    fix: bool = typer.Option(
+        False, "--fix", help="Launch guided setup automatically if configuration issues are found."
+    ),
+    live: bool = typer.Option(
+        False, "--live", help="Also run a live network probe against the configured provider."
+    ),
 ):
     """Run environment diagnostics for onboarding and runtime health."""
     import sys
@@ -4675,11 +4689,67 @@ def doctor(
         "secret_backend": store.healthcheck(),
         "environment_detection": service.detect_environment(),
     }
+    live_probe_msg: str | None = None
+    live_probe_ok: bool | None = None
+    if live:
+        from hachi.core.onboarding import probe_provider_connection
+
+        probe = probe_provider_connection(
+            kind=cfg.provider.kind,
+            api_key_env=getattr(cfg.provider, "api_key_env", None),
+            base_url=getattr(cfg.provider, "base_url", None),
+        )
+        live_probe_ok = probe.ok
+        live_probe_msg = probe.message
+        checks["provider_live_probe"] = {
+            "ok": probe.ok,
+            "message": probe.message,
+            "status_code": probe.status_code,
+            "latency_ms": probe.latency_ms,
+        }
+
     if json_output:
         # Plain print: Rich's console soft-wraps long JSON to terminal width.
         print(json.dumps(checks, indent=2))
         return
+
+    # Concise status checklist above the structured detail so humans spot failures
+    # immediately while existing diagnostic keys remain visible.
+    needs_attention = (
+        (not provider_ok)
+        or bool(checks["onboarding_needs_setup"])
+        or (live_probe_ok is False)
+    )
+    summary_lines = [
+        f"{'[green]✓[/green]' if provider_ok else '[red]✗[/red]'} Provider: "
+        f"[bold]{cfg.provider.kind}[/bold] ({cfg.provider.model}) — "
+        f"{'key ready' if provider_ok else provider_msg}",
+        f"{'[green]✓[/green]' if paths.global_config_toml.exists() else '[yellow]![/yellow]'} "
+        f"Config: {paths.global_config_toml}",
+        f"{'[green]✓[/green]' if not checks['onboarding_needs_setup'] else '[yellow]![/yellow]'} "
+        f"Permissions tier: [bold]{cfg.permissions.tier}[/bold]",
+        f"[cyan]•[/cyan] Skills: {skills_health}",
+    ]
+    if live_probe_msg is not None:
+        mark = "[green]✓[/green]" if live_probe_ok else "[red]✗[/red]"
+        summary_lines.append(f"{mark} Live probe: {live_probe_msg}")
+    if needs_attention:
+        summary_lines.append(
+            "\n[yellow]Action needed:[/yellow] run [bold]hachi quickstart[/bold] "
+            "(or [bold]hachi doctor --fix[/bold]) to fix setup."
+        )
+
+    console.print(
+        Panel(
+            "\n".join(summary_lines),
+            title="Hachi Doctor Summary",
+            border_style="yellow" if needs_attention else "green",
+        )
+    )
     console.print(Panel(json.dumps(checks, indent=2), title="Hachi Doctor", border_style="green"))
+
+    if fix and needs_attention:
+        _run_quickstart_wizard()
 
 
 @app.command("security-audit")
