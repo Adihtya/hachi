@@ -411,8 +411,13 @@ def _arrow_select(
                 sys.stdout.write("\n".join(rendered) + "\n")
                 sys.stdout.flush()
         except KeyboardInterrupt:
-            sys.stdout.write("\n")
+            # Collapse the menu the same way Enter does. Without this the whole
+            # option list stays in the scrollback after Ctrl+C, so quitting the
+            # wizard leaves a stale provider menu sitting above the terminal
+            # prompt forever.
+            sys.stdout.write(f"\033[{line_count}A\033[J")
             sys.stdout.flush()
+            console.print("  [yellow]✗[/yellow] [dim]Setup cancelled[/dim]")
             raise
 
 
@@ -540,8 +545,8 @@ def run_guided_setup(
             "[bold]Welcome to Hachi[/bold] — Autonomous Agent Engine (.og)\n"
             "[dim]This guided setup connects an AI model, verifies it live, and configures "
             "safety guardrails.\n"
-            "Press Ctrl+C anytime to exit and resume later with "
-            "[bold]hachi quickstart[/bold].[/dim]",
+            "Nothing is saved until the last step, so pressing Ctrl+C exits without "
+            "changing your config — run [bold]hachi quickstart[/bold] to start over.[/dim]",
             title="[bold cyan]Hachi Guided Setup[/bold cyan]",
             border_style="cyan",
             padding=(1, 2),
