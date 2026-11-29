@@ -41,6 +41,16 @@ class HachiPaths:
         return self.state_dir / "sessions.db"
 
     @property
+    def qa_runs_db(self) -> Path:
+        """SQLite database for QA test-run history."""
+        return self.state_dir / "qa_runs.db"
+
+    @property
+    def qa_reports_dir(self) -> Path:
+        """Default directory for standalone QA HTML reports."""
+        return Path(__file__).resolve().parents[3] / "reports"
+
+    @property
     def chroma_dir(self) -> Path:
         return self.data_dir / "chroma_vault"
 
