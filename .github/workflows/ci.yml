@@ -59,8 +59,10 @@ jobs:
     # (`docs/reference/og-security.md` used to claim otherwise; corrected.)
     # Tracking: PRODUCT-AUDIT P-30 — wire `hachi/core/secret_scanner.py` over the
     # tracked files, with an allowlist for the deliberate fixtures under tests/
-    # (AKIAIOSFODNN7EXAMPLE, sk-ant-api03-AAAA..., etc.) so the scan can be a hard
-    # gate rather than another suppressed red.
+    # (AWS's documentation example key, the sk-ant-api03 fixture, etc.) so the
+    # scan can be a hard gate rather than another suppressed red. Fixture values
+    # are named rather than quoted here on purpose: pasting a credential-shaped
+    # literal into this comment tripped the tree scan on the workflow itself.
     env:
       GOOGLE_CLIENT_ID: ci-posture-placeholder.apps.googleusercontent.com
       HACHI_REST_ALLOWLIST: api.example.com
