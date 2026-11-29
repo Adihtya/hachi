@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 jobs:
@@ -56,8 +58,8 @@ jobs:
     # step in this workflow, so a pull request that commits an API key passes.
     # (`docs/reference/og-security.md` used to claim otherwise; corrected.)
     # Tracking: PRODUCT-AUDIT P-30 — wire `hachi/core/secret_scanner.py` over the
-    # tracked files, with a fingerprint-based allowlist for deliberate
-    # credential-shaped test fixtures under tests/ so the scan can be a hard
+    # tracked files, with an allowlist for the deliberate fixtures under tests/
+    # (AKIAIOSFODNN7EXAMPLE, sk-ant-api03-AAAA..., etc.) so the scan can be a hard
     # gate rather than another suppressed red.
     env:
       GOOGLE_CLIENT_ID: ci-posture-placeholder.apps.googleusercontent.com
