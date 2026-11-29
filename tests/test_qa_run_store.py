@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from hachi.core.qa_run_store import QARunStore
+from qa.metrics.run_store import QARunStore
 
 
 def _run(
@@ -17,7 +17,7 @@ def _run(
     return {
         "run_id": run_id,
         "source": "pytest",
-        "branch": "lonewolf1024_QA",
+        "branch": "test-branch",
         "commit_sha": "abc123",
         "started_at": started_at,
         "completed_at": completed_at,

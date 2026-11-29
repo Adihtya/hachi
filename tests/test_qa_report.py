@@ -2,8 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from hachi.core.qa_report import generate_qa_report
-from hachi.core.qa_run_store import QARunStore
+from qa.metrics.report import generate_qa_report
+from qa.metrics.run_store import QARunStore
 
 
 @pytest.fixture

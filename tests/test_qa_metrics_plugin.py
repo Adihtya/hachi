@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.core.pytest_qa_metrics import (
+from qa.metrics.pytest_plugin import (
     QAMetricsCollector,
     _category_for_item,
     _final_test_status,
@@ -111,7 +111,7 @@ def test_collector_aggregates_phase_reports_and_retry_attempts(tmp_path, monkeyp
         def close(self):
             self.closed = True
 
-    import hachi.core.pytest_qa_metrics as plugin_module
+    import qa.metrics.pytest_plugin as plugin_module
 
     monkeypatch.setattr(plugin_module, "QARunStore", FakeStore)
 
@@ -128,7 +128,7 @@ def test_collector_aggregates_phase_reports_and_retry_attempts(tmp_path, monkeyp
     )
     config = SimpleNamespace(
         rootpath=tmp_path,
-        option=SimpleNamespace(collectonly=False, numprocesses=None),
+        option=SimpleNamespace(collectonly=False, numprocesses=None, qa_metrics=True),
         invocation_params=SimpleNamespace(args=("-q",)),
         inipath=None,
         pluginmanager=SimpleNamespace(
@@ -186,7 +186,7 @@ def test_collector_aggregates_phase_reports_and_retry_attempts(tmp_path, monkeyp
     report_run_id, report_kwargs = generated_reports[0]
     assert report_run_id == collector.run_id
     assert report_kwargs["report_type"] == "Full_QA"
-    assert report_kwargs["output_dir"] == tmp_path / "reports"
+    assert report_kwargs["output_dir"] == tmp_path / ".qa" / "reports"
     assert report_kwargs["store"] is FakeStore.instance
 
 
@@ -209,3 +209,21 @@ def test_collector_records_warning_event_with_source_and_phase(tmp_path):
         "test_id": None,
         "metadata": {"when": "config"},
     }
+
+
+
+def test_pytest_configure_is_noop_without_explicit_opt_in(monkeypatch):
+    import qa.metrics.pytest_plugin as plugin_module
+
+    config = SimpleNamespace(
+        option=SimpleNamespace(qa_metrics=False),
+        pluginmanager=SimpleNamespace(
+            get_plugin=lambda _name: None,
+            register=lambda *_args: (_ for _ in ()).throw(
+                AssertionError("collector must not be registered")
+            ),
+        ),
+    )
+    monkeypatch.delenv("HACHI_QA_METRICS", raising=False)
+    plugin_module.pytest_configure(config)
+    assert plugin_module._COLLECTOR is None

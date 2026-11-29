@@ -9,8 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from hachi.core.paths import get_hachi_paths
-from hachi.core.qa_run_store import QARunStore
+from qa.metrics.run_store import QARunStore
 
 _REPORT_TYPE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
@@ -717,7 +716,11 @@ def generate_qa_report(
         raise ValueError("generated_at must be timezone-aware")
     filename_time = timestamp.astimezone().strftime("%d%m%Y_%H%M%S")
     filename = f"Hachi_{report_type}_Test_Report_{filename_time}.html"
-    directory = Path(output_dir) if output_dir is not None else get_hachi_paths().qa_reports_dir
+    directory = (
+        Path(output_dir)
+        if output_dir is not None
+        else Path.cwd() / ".qa" / "reports"
+    )
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / filename
     document = _render(

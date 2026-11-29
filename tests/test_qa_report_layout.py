@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from hachi.core.qa_report import _render
+from qa.metrics.report import _render
 
 
 def _run():

@@ -1,1 +1,1 @@
-pytest_plugins = ("hachi.core.pytest_qa_metrics",)
+pytest_plugins = ("qa.metrics.pytest_plugin",)

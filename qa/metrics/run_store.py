@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sqlite3
 import threading
 import time
@@ -18,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 from hachi.core.migrations import apply_migrations
-from hachi.core.paths import get_hachi_paths
 
 _STATUS_ALIASES = {
     "success": "passed",
@@ -148,7 +148,11 @@ CREATE TABLE IF NOT EXISTS qa_schema_meta (
 
 
 def _default_db_path() -> Path:
-    return get_hachi_paths().qa_runs_db
+    """Use repository-local storage; never write into Hachi user state."""
+    configured = os.environ.get("HACHI_QA_METRICS_DB")
+    if configured:
+        return Path(configured).expanduser()
+    return Path.cwd() / ".qa" / "qa_runs.db"
 
 
 def _required_text(record: Mapping[str, Any], field_name: str) -> str:

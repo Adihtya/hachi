@@ -25,9 +25,8 @@ from typing import Any
 
 import pytest
 
-from hachi.core.qa_run_store import QARunStore
-from hachi.core.qa_report import generate_qa_report
-
+from qa.metrics.report import generate_qa_report
+from qa.metrics.run_store import QARunStore
 
 _SECRET_ARG = re.compile(r"(token|password|secret|api[-_]?key)(=|$)", re.IGNORECASE)
 _SECRET_FLAGS = {
@@ -205,8 +204,12 @@ class QAMetricsCollector:
         self.disabled_reason: str | None = None
 
     def pytest_sessionstart(self, session: Any) -> None:
-        if os.environ.get("HACHI_QA_METRICS_DISABLED") == "1":
-            self.disabled_reason = "disabled by HACHI_QA_METRICS_DISABLED"
+        del session
+        enabled = bool(getattr(self.config.option, "qa_metrics", False)) or (
+            os.environ.get("HACHI_QA_METRICS") == "1"
+        )
+        if not enabled:
+            self.disabled_reason = "opt-in not enabled"
             return
         if getattr(self.config.option, "collectonly", False):
             self.disabled_reason = "collection-only invocation"
@@ -215,9 +218,8 @@ class QAMetricsCollector:
         workers = getattr(self.config.option, "numprocesses", None)
         if workers not in (None, 0, "0"):
             raise pytest.UsageError(
-                "Hachi QA metrics currently require sequential execution. "
-                "Remove pytest-xdist -n options until worker aggregation is "
-                "implemented."
+                "Hachi QA metrics aggregation does not support pytest-xdist yet. "
+                "Run without -n or disable --qa-metrics."
             )
 
         self.started_at = _utc_now()
@@ -530,10 +532,10 @@ class QAMetricsCollector:
             )
 
             try:
-                report_path = generate_qa_report(
+                generate_qa_report(
                     self.run_id,
                     report_type="Full_QA",
-                    output_dir=self.root / "reports",
+                    output_dir=self.root / ".qa" / "reports",
                     store=self.store,
                 )
             except Exception as report_exc:
@@ -596,9 +598,25 @@ class QAMetricsCollector:
             warnings.warn(message, RuntimeWarning, stacklevel=2)
 
 
+def pytest_addoption(parser: Any) -> None:
+    """Expose explicit opt-in for repository-local QA metrics."""
+    group = parser.getgroup("hachi")
+    group.addoption(
+        "--qa-metrics",
+        action="store_true",
+        default=False,
+        help="persist this pytest run and generate a standalone QA report",
+    )
+
+
 def pytest_configure(config: Any) -> None:
-    """Register the collector once per pytest configuration."""
+    """Register the collector only when explicitly enabled."""
     global _COLLECTOR
+    enabled = bool(getattr(config.option, "qa_metrics", False)) or (
+        os.environ.get("HACHI_QA_METRICS") == "1"
+    )
+    if not enabled:
+        return
     if config.pluginmanager.get_plugin("hachi-qa-metrics-collector") is not None:
         return
     collector = QAMetricsCollector(config)
