@@ -2303,6 +2303,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** keep `ProviderKind` in `core/settings.py` in sync with `OnboardingService` providers, and always write `device-permissions.og` during `apply_setup()` whenever it is missing or the tier/paths changed.
 - **Locked by:** `tests/test_setup_engine.py::test_quick_setup_persists_and_reloads_gemini`, `tests/test_setup_engine.py::test_quick_setup_writes_device_permissions_og`.
 
+### BB-103 — Memory search returned deleted entries after an empty refresh (#176)
+
+- **Symptom:** Deleting the last `.og` file or its directory left previously indexed nodes searchable even after reopening the database.
+- **Root cause:** Both empty-scan paths returned before clearing `mem_nodes` and `mem_fts`.
+- **Avoid:** Commit an empty index when a scan finds no source files. Check both tables since the search join can hide orphaned FTS rows.
+- **Locked by:** `tests/test_p2_04_memory_index.py::test_refresh_clears_stale_memory`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
