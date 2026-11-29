@@ -16,7 +16,9 @@ regress:
 
 from __future__ import annotations
 
+import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -98,6 +100,71 @@ def test_shell_installer_has_valid_bash_syntax() -> None:
         pytest.skip("bash not available on this platform")
     res = subprocess.run([bash, "-n", str(INSTALL_SH)], capture_output=True, text=True, check=False)
     assert res.returncode == 0, f"install.sh syntax error: {res.stderr}"
+
+
+# ── install.sh behaviour: PATH wiring ───────────────────────────────────────
+
+_UV_STUB = """#!/usr/bin/env bash
+# Minimal stand-in for `uv`: enough for install.sh's PyPI path to succeed and
+# drop a `hachi` executable on disk, without touching the network.
+if [ "${1:-}" = "tool" ] && [ "${2:-}" = "install" ]; then
+  mkdir -p "$HOME/.local/bin"
+  printf '#!/usr/bin/env bash\\nexit 0\\n' > "$HOME/.local/bin/hachi"
+  chmod +x "$HOME/.local/bin/hachi"
+  echo "Installed 1 executable: hachi"
+  exit 0
+fi
+if [ "${1:-}" = "--version" ]; then echo "uv 0.0.0-stub"; exit 0; fi
+if [ "${1:-}" = "sync" ]; then exit 0; fi
+exit 0
+"""
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
+    tmp_path: Path,
+) -> None:
+    """A PyPI install must still tell the user (or wire up) PATH.
+
+    ``install_from_pypi`` prepends ``$BIN_DIR`` to ``PATH`` for the rest of the
+    script. Step 4 then tested that same ``$PATH``, concluded "already on PATH",
+    and skipped the shell-profile write — so on a fresh machine `hachi` was
+    reported as configured while every *new* terminal still lacked it.
+    """
+    stub_dir = tmp_path / "stub"
+    stub_dir.mkdir()
+    uv = stub_dir / "uv"
+    uv.write_text(_UV_STUB, encoding="utf-8")
+    uv.chmod(0o755)
+
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {
+        "HOME": str(home),
+        "PATH": f"{stub_dir}:/usr/bin:/bin:/usr/sbin:/sbin",
+        "SHELL": "/bin/zsh",
+        "TERM": "dumb",
+    }
+    result = subprocess.run(
+        ["bash", str(INSTALL_SH)],
+        env=env,
+        stdin=subprocess.DEVNULL,  # no TTY: step 4 must report, not prompt
+        capture_output=True,
+        text=True,
+        timeout=180,
+        start_new_session=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Installed 1 executable: hachi" in result.stdout, "the stub PyPI install should succeed"
+    assert "is already on PATH" not in result.stdout, (
+        "step 4 read the PATH the installer itself extended; new shells would still "
+        f"not find hachi.\n--- output ---\n{result.stdout}"
+    )
+    assert "is not on PATH yet" in result.stdout, (
+        "the user was never told ~/.local/bin still needs adding to their profile"
+    )
 
 
 # ── install.ps1 ──────────────────────────────────────────────────────────────

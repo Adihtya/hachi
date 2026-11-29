@@ -28,6 +28,13 @@ HACHI_NO_SETUP="${HACHI_NO_SETUP:-0}"
 INSTALL_DIR="${HACHI_HOME:-$HOME/.hachi-src}"
 BIN_DIR="$HOME/.local/bin"
 
+# PATH exactly as this shell inherited it, captured before any step below
+# exports into it. Step 4 must decide on THIS, not on the PATH our own install
+# may have extended: a PyPI `uv tool install` prepends $BIN_DIR to PATH for the
+# rest of the script, which made step 4 conclude "already on PATH" and skip the
+# shell-profile write on machines where new shells still had no `hachi`.
+PATH_AT_START="$PATH"
+
 # Never let git block on a credential prompt. Under `curl … | bash` this
 # script's stdin IS the pipe, so an interactive git prompt consumes the rest of
 # the script and the install hangs forever with no output. Fail fast instead.
@@ -178,7 +185,7 @@ ok "Hachi installed (${INSTALLED_VIA}) at ${HACHI_BIN}"
 step 4 "Configuring shell PATH"
 PATH_UPDATED=0
 PROFILE_FILE=""
-if [[ ":$PATH:" == *":$BIN_DIR:"* ]]; then
+if [[ ":$PATH_AT_START:" == *":$BIN_DIR:"* ]]; then
   ok "$BIN_DIR is already on PATH"
 else
   case "$(basename "${SHELL:-}")" in
@@ -237,7 +244,7 @@ printf "Hachi is installed!\n"
 if [ "$PATH_UPDATED" -eq 1 ] && [ -n "$PROFILE_FILE" ]; then
   printf "\nReload your shell so 'hachi' is available everywhere:\n"
   printf "  source %s\n" "$PROFILE_FILE"
-elif [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
+elif [[ ":$PATH_AT_START:" != *":$BIN_DIR:"* ]]; then
   printf "\nIf 'hachi' isn't found, add this to your shell profile:\n"
   printf '  export PATH="$HOME/.local/bin:$PATH"\n'
 fi
