@@ -91,18 +91,13 @@ class MemoryIndex:
 
     def refresh(self) -> int:
         """Re-scan the memory dir and rebuild the FTS5 index. Returns node count."""
-        if not self._memory_dir.exists():
-            return 0
-
         og_files = list(self._memory_dir.rglob("*.og"))
-        if not og_files:
-            return 0
-
-        try:
-            from hachi.og_engine.parser import parse_og_file
-        except ImportError:
-            logger.warning("MemoryIndex: og_engine parser not available — index is empty")
-            return 0
+        if og_files:
+            try:
+                from hachi.og_engine.parser import parse_og_file
+            except ImportError:
+                logger.warning("MemoryIndex: og_engine parser not available — index is empty")
+                return 0
 
         nodes: list[dict[str, str]] = []
         for og_file in og_files:

@@ -11,8 +11,12 @@ Verifies:
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from hachi.core.memory_index import MemoryIndex, _sanitize_fts5, rrf_merge
 
@@ -77,6 +81,37 @@ def test_refresh_empty_dir_returns_zero(tmp_path: Path) -> None:
     idx = _index(tmp_path)
     count = idx.refresh()
     assert count == 0
+
+
+@pytest.mark.parametrize(
+    "state", ["deleted-file", "missing-directory", "empty-file", "invalid-utf8"]
+)
+def test_refresh_clears_stale_memory(tmp_path: Path, state: str) -> None:
+    profile = tmp_path / "memory" / "profile.og"
+    _write_og(profile, _PROFILE_OG)
+    idx = _index(tmp_path)
+    assert idx.refresh() == 2
+    assert idx.search("Alice")
+
+    if state == "empty-file":
+        profile.write_bytes(b"")
+    elif state == "invalid-utf8":
+        profile.write_bytes(b"\xff")
+    else:
+        profile.unlink()
+        if state == "missing-directory":
+            profile.parent.rmdir()
+
+    assert idx.refresh() == 0
+    assert idx.node_count == 0
+    assert idx.search("Alice") == []
+    reopened = _index(tmp_path)
+    assert reopened.node_count == 0
+    assert reopened.search("Alice") == []
+
+    # Search joins both tables and would hide orphaned full-text rows.
+    with closing(sqlite3.connect(tmp_path / "memory_index.db")) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM mem_fts").fetchone()[0] == 0
 
 
 def test_refresh_indexes_og_nodes(tmp_path: Path) -> None:

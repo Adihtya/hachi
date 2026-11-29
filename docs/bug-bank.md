@@ -2296,6 +2296,20 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** a security scan must fail closed — every unchecked input becomes a scan error the gate can see — and an allowlist entry must name one exact occurrence (path + kind + value fingerprint), never a class of findings.
 - **Locked by:** `tests/test_secret_scanner_tree_hardening.py` (per-occurrence suppression, invalid-UTF-8 flagging, incomplete-scan CLI failure, broken-git raising, symlink policy, oversize cap) and the updated `tests/test_secret_scanner_tree.py` (malformed-entry rejection, stale-entry liveness check on the committed allowlist).
 
+### BB-102 — `gemini` quickstart crashed `load_effective_config` and setup left `device-permissions.og` absent
+
+- **Symptom:** Choosing `gemini` during setup wrote `kind = "gemini"` to `settings.toml`, which then crashed `load_effective_config()` with a Pydantic validation error because `ProviderKind` omitted `"gemini"`. Separately, finishing `hachi quickstart` persisted `permissions.tier` in `settings.toml` but never wrote `device-permissions.og`, so the user's first `hachi run` popped up a second redundant permissions wizard.
+- **Root cause:** `_PROVIDER_KINDS` in `core/onboarding.py` drifted from `ProviderKind` in `core/settings.py`, and `apply_setup()` updated `settings.toml` without syncing `device-permissions.og`.
+- **Avoid:** keep `ProviderKind` in `core/settings.py` in sync with `OnboardingService` providers, and always write `device-permissions.og` during `apply_setup()` whenever it is missing or the tier/paths changed.
+- **Locked by:** `tests/test_setup_engine.py::test_quick_setup_persists_and_reloads_gemini`, `tests/test_setup_engine.py::test_quick_setup_writes_device_permissions_og`.
+
+### BB-103 — Memory search returned deleted entries after an empty refresh (#176)
+
+- **Symptom:** Deleting the last `.og` file or its directory left previously indexed nodes searchable even after reopening the database.
+- **Root cause:** Both empty-scan paths returned before clearing `mem_nodes` and `mem_fts`.
+- **Avoid:** Commit an empty index when a scan finds no source files. Check both tables since the search join can hide orphaned FTS rows.
+- **Locked by:** `tests/test_p2_04_memory_index.py::test_refresh_clears_stale_memory`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

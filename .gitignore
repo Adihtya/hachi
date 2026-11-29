@@ -91,3 +91,5 @@ settings.toml
 
 node_modules/
 frontend/.vite/
+# Local QA metrics artifacts
+.qa/

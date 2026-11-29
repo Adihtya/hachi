@@ -73,7 +73,7 @@ class Step:
 
 # The gate. Ordered fast-to-slow so cheap failures surface first.
 STEPS: list[Step] = [
-    Step("ruff check", [["uv", "run", "ruff", "check", "src", "tests"]]),
+    Step("ruff check", [["uv", "run", "ruff", "check", "src", "tests", "qa"]]),
     Step(
         "mypy strict-gate",
         [["uv", "run", "python", "-m", "mypy", "--config-file", "mypy-strict-gate.ini"]],
