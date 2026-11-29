@@ -61,6 +61,34 @@ def _truncate_rest_response(text: str, limit: int = _MAX_REST_RESPONSE_CHARS) ->
     )
 
 
+def _project_fields(data: dict[str, Any], wanted: list[str]) -> dict[str, Any]:
+    """Project top-level and dotted-path keys (e.g. ``info.version``) from *data*."""
+    projected: dict[str, Any] = {}
+    for field_path in wanted:
+        parts = [part.strip() for part in field_path.split(".") if part.strip()]
+        if not parts:
+            continue
+        cur: Any = data
+        found = True
+        for part in parts:
+            if isinstance(cur, dict) and part in cur:
+                cur = cur[part]
+            else:
+                found = False
+                break
+        if not found:
+            continue
+        target = projected
+        for part in parts[:-1]:
+            existing = target.get(part)
+            if not isinstance(existing, dict):
+                existing = {}
+                target[part] = existing
+            target = existing
+        target[parts[-1]] = cur
+    return projected
+
+
 class UniversalRestAdapter:
     """
     Dynamically generates native Python tools from .og ::api blocks and registers
@@ -328,13 +356,13 @@ class UniversalRestAdapter:
                         return guarded
 
                     # Optional .og field projection: an ::api block may declare
-                    # `fields=a, b` to return only those top-level keys, keeping
+                    # `fields=a, b.c` to return only those keys/nested paths, keeping
                     # tool output (and token cost) tight. Falls back to the full
                     # response, then a generic size cap as a last resort.
                     fields = api_def.get("fields")
                     if fields and isinstance(data, dict):
                         wanted = [f.strip() for f in fields.split(",") if f.strip()]
-                        projected = {k: data[k] for k in wanted if k in data}
+                        projected = _project_fields(data, wanted)
                         if projected:
                             data = projected
 
