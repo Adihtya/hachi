@@ -1,0 +1,281 @@
+"""Tests for Commit 1: core setup engine reliability & live provider probes.
+
+Regression coverage for:
+- ``gemini`` is a valid ProviderKind in settings.toml (previously crashed Pydantic
+  on ``load_effective_config`` after ``quick_setup(kind="gemini")``).
+- ``apply_setup`` writes ``device-permissions.og`` alongside ``settings.toml`` so
+  first-time users are not interrogated about safety tiers twice.
+- ``persist_provider_api_key_with_fallback`` verifies keyring read-back and falls
+  back to ``config_dir/.env`` with mode 0600 on headless machines.
+- ``probe_provider_connection`` performs real HTTP verification against provider
+  APIs (Anthropic, OpenAI-compat, Gemini, OpenRouter, Groq, DeepSeek, Together,
+  Ollama) with clear actionable diagnostics on 401/402/429/ConnectError/timeout.
+"""
+
+from __future__ import annotations
+
+import os
+import stat
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from hachi.core.config_loader import load_effective_config
+from hachi.core.onboarding import (
+    OnboardingService,
+    persist_provider_api_key_with_fallback,
+    probe_provider_connection,
+)
+from hachi.core.paths import HachiPaths
+
+
+def _paths(tmp_path: Path) -> HachiPaths:
+    return HachiPaths(
+        config_dir=tmp_path / "config",
+        data_dir=tmp_path / "data",
+        cache_dir=tmp_path / "cache",
+        state_dir=tmp_path / "state",
+    )
+
+
+# ── Regression 1: gemini is a valid ProviderKind in settings.toml ────────────
+
+
+def test_quick_setup_persists_and_reloads_gemini(tmp_path: Path) -> None:
+    """Previously ProviderKind Literal omitted 'gemini', so reloading crashed."""
+    paths = _paths(tmp_path)
+    service = OnboardingService(paths=paths)
+
+    plan = service.quick_setup(kind="gemini", permission_tier="guided")
+    assert plan.answers["provider"]["kind"] == "gemini"
+    assert plan.answers["provider"]["model"] == "gemini-2.0-flash"
+
+    loaded = load_effective_config(paths=paths)
+    assert loaded.provider.kind == "gemini"
+    assert loaded.provider.model == "gemini-2.0-flash"
+
+
+# ── Regression 2: apply_setup writes device-permissions.og ───────────────────
+
+
+def test_quick_setup_writes_device_permissions_og(tmp_path: Path) -> None:
+    """Setup must write device-permissions.og so first `hachi run` doesn't re-ask."""
+    paths = _paths(tmp_path)
+    service = OnboardingService(paths=paths)
+    assert not paths.permissions_file.exists()
+
+    service.quick_setup(kind="ollama", permission_tier="sandbox")
+
+    assert paths.permissions_file.exists()
+    content = paths.permissions_file.read_text(encoding="utf-8")
+    assert "tier=sandbox" in content
+
+
+def test_apply_setup_writes_custom_allowed_paths_and_cost_cap(tmp_path: Path) -> None:
+    paths = _paths(tmp_path)
+    service = OnboardingService(paths=paths)
+    custom = tmp_path / "work"
+    custom.mkdir()
+
+    plan = service.build_tier_plan(
+        "recommended",
+        {
+            "provider": {"kind": "ollama", "model": "llama3.1"},
+            "permission_tier": "guided",
+            "allowed_paths": [str(custom)],
+            "limits": {"max_session_cost_usd": 1.5},
+        },
+    )
+    service.apply_setup(plan)
+
+    assert paths.permissions_file.exists()
+    perm_text = paths.permissions_file.read_text(encoding="utf-8")
+    assert "tier=guided" in perm_text
+    assert str(custom) in perm_text
+
+    cfg = load_effective_config(paths=paths)
+    assert cfg.limits.max_session_cost_usd == pytest.approx(1.5)
+
+
+def test_apply_setup_preserves_existing_permissions_when_tier_unchanged_and_no_override(
+    tmp_path: Path,
+) -> None:
+    """Re-running setup with custom paths already in device-permissions.og must not
+    clobber them unless the user explicitly changed tier or passed allowed_paths."""
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    paths.permissions_file.write_text("# custom hand-edited permissions\ntier=guided\n", "utf-8")
+
+    service = OnboardingService(paths=paths)
+    plan = service.build_tier_plan(
+        "lightning",
+        {"provider": {"kind": "ollama", "model": "llama3.1"}},
+    )
+    service.apply_setup(plan)
+
+    assert "# custom hand-edited permissions" in paths.permissions_file.read_text("utf-8")
+
+
+# ── Key persistence with verified keyring + .env fallback ────────────────────
+
+
+def test_persist_key_uses_keyring_when_roundtrip_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    stored: dict[str, str] = {}
+    fake_store = SimpleNamespace(
+        set=lambda k, v: stored.__setitem__(k, v),
+        get=lambda k: stored.get(k),
+    )
+
+    result = persist_provider_api_key_with_fallback(
+        "anthropic",
+        "sk-ant-test-key-1234",
+        paths=paths,
+        secret_store=fake_store,
+    )
+    assert result.env_name == "ANTHROPIC_API_KEY"
+    assert result.storage == "keyring"
+    assert stored["ANTHROPIC_API_KEY"] == "sk-ant-test-key-1234"
+    assert os.environ.get("ANTHROPIC_API_KEY") == "sk-ant-test-key-1234"
+    assert not (paths.config_dir / ".env").exists()
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+def test_persist_key_falls_back_to_dotenv_when_keyring_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    def _boom(_k: str, _v: str) -> None:
+        raise RuntimeError("No keyring backend available")
+
+    fake_store = SimpleNamespace(set=_boom, get=lambda _k: None)
+
+    result = persist_provider_api_key_with_fallback(
+        "groq",
+        "gsk_live_fallback_test",
+        paths=paths,
+        secret_store=fake_store,
+    )
+    assert result.env_name == "GROQ_API_KEY"
+    assert result.storage == "dotenv"
+    env_file = paths.config_dir / ".env"
+    assert env_file.exists()
+    assert "GROQ_API_KEY=gsk_live_fallback_test" in env_file.read_text(encoding="utf-8")
+    if sys.platform != "win32":
+        mode = stat.S_IMODE(env_file.stat().st_mode)
+        assert mode == 0o600
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+
+# ── Live provider connectivity probes ────────────────────────────────────────
+
+
+def test_probe_anthropic_200_succeeds() -> None:
+    def _handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("x-api-key") == "sk-ant-valid"
+        assert request.url.path.endswith("/v1/models")
+        return httpx.Response(200, json={"data": [{"id": "claude-haiku-4-5"}]})
+
+    transport = httpx.MockTransport(_handler)
+    res = probe_provider_connection(
+        kind="anthropic",
+        api_key="sk-ant-valid",
+        transport=transport,
+    )
+    assert res.ok is True
+    assert res.status_code == 200
+    assert "claude-haiku-4-5" in res.models
+
+
+def test_probe_anthropic_401_reports_invalid_key() -> None:
+    transport = httpx.MockTransport(lambda _r: httpx.Response(401, json={"error": "invalid"}))
+    res = probe_provider_connection(
+        kind="anthropic",
+        api_key="sk-ant-bad",
+        transport=transport,
+    )
+    assert res.ok is False
+    assert res.status_code == 401
+    assert "invalid" in res.message.lower() or "rejected" in res.message.lower()
+
+
+def test_probe_openai_compat_429_reports_quota_or_rate_limit() -> None:
+    transport = httpx.MockTransport(lambda _r: httpx.Response(429, json={"error": "quota"}))
+    res = probe_provider_connection(
+        kind="openrouter",
+        api_key="sk-or-test",
+        transport=transport,
+    )
+    assert res.ok is False
+    assert res.status_code == 429
+    assert "rate" in res.message.lower() or "credit" in res.message.lower()
+
+
+def test_probe_gemini_uses_bearer_and_parses_models() -> None:
+    def _handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("authorization") == "Bearer gm-key-1"
+        assert "generativelanguage.googleapis.com" in str(request.url)
+        return httpx.Response(200, json={"data": [{"id": "models/gemini-2.0-flash"}]})
+
+    transport = httpx.MockTransport(_handler)
+    res = probe_provider_connection(
+        kind="gemini",
+        api_key="gm-key-1",
+        transport=transport,
+    )
+    assert res.ok is True
+    assert res.models == ["gemini-2.0-flash"]
+
+
+def test_probe_ollama_discovers_installed_models() -> None:
+    def _handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url).endswith("/api/tags")
+        return httpx.Response(
+            200,
+            json={"models": [{"name": "llama3.1:8b"}, {"name": "qwen2.5:7b"}]},
+        )
+
+    transport = httpx.MockTransport(_handler)
+    res = probe_provider_connection(
+        kind="ollama",
+        base_url="http://127.0.0.1:11434/v1",
+        transport=transport,
+    )
+    assert res.ok is True
+    assert res.models == ["llama3.1:8b", "qwen2.5:7b"]
+
+
+def test_probe_ollama_zero_models_gives_pull_hint() -> None:
+    transport = httpx.MockTransport(lambda _r: httpx.Response(200, json={"models": []}))
+    res = probe_provider_connection(
+        kind="ollama",
+        base_url="http://127.0.0.1:11434/v1",
+        transport=transport,
+    )
+    assert res.ok is False
+    assert "ollama pull" in res.message.lower()
+
+
+def test_probe_ollama_connection_refused_gives_serve_hint() -> None:
+    def _refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    transport = httpx.MockTransport(_refused)
+    res = probe_provider_connection(
+        kind="ollama",
+        base_url="http://127.0.0.1:11434/v1",
+        transport=transport,
+    )
+    assert res.ok is False
+    assert "ollama serve" in res.message.lower()
