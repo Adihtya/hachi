@@ -2303,6 +2303,34 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** keep `ProviderKind` in `core/settings.py` in sync with `OnboardingService` providers, and always write `device-permissions.og` during `apply_setup()` whenever it is missing or the tier/paths changed.
 - **Locked by:** `tests/test_setup_engine.py::test_quick_setup_persists_and_reloads_gemini`, `tests/test_setup_engine.py::test_quick_setup_writes_device_permissions_og`.
 
+### BB-103 — The installer mistook its own PATH export for the user's configuration
+
+- **Symptom:** on a fresh machine the install printed `✓ ~/.local/bin is already on PATH` and never wrote the shell profile, so `hachi` worked in the installer's own process but was "command not found" in every new terminal. Reproduced by running `install.sh` with a stub `uv` in a throwaway `$HOME`.
+- **Root cause:** `install_from_pypi()` does `export PATH="$HOME/.local/bin:$PATH"` so it can find the binary it just installed. Step 4 then tested that *same* `$PATH` to decide whether the user's shell already knew the directory — so the script's own bookkeeping made the check pass by construction. The source-install path never exports PATH, which is why this only bit after a PyPI install.
+- **Avoid:** decide PATH wiring on the environment the script **inherited** (`PATH_AT_START`), never on a `$PATH` the installer has already extended. Any "is X already configured?" check must read user state, not state the installer just mutated.
+- **Locked by:** `tests/test_install_scripts.py::test_shell_installer_does_not_mistake_its_own_path_export_for_user_config` (runs the real script with a stub `uv` and asserts it does not claim "already on PATH").
+
+### BB-104 — The setup TUI dropped keystrokes because raw mode was toggled per keypress
+
+- **Symptom:** arrow keys in `hachi quickstart` intermittently did nothing, and holding an arrow key (or mashing it) filled the scrollback with literal `^[[B`. Measured in a pty: N prompt `↓` presses produced N−1 moves plus one `^[[` leak; a single burst of three keys was swallowed whole. Deliberate one-at-a-time presses appeared to work, which is why it survived review.
+- **Root cause:** `_read_key()` called `tty.setraw(fd)` around *each individual keypress*, and `tty.setraw` defaults to `TCSAFLUSH` — every call **discards queued input**, so anything typed while the menu was redrawing was thrown away. In the cooked window between keys the tty also echoed those bytes back, producing the `^[[B` noise. Separately, reading exactly two bytes after ESC blocked forever on a bare Escape press.
+- **Avoid:** enter the terminal mode **once for the whole menu**, not per keypress, and use `TCSANOW`. `TCSAFLUSH` silently eats input; `TCSADRAIN` (the conventional choice) **blocks** until the output queue drains, which never happens against a pty or a terminal paused with Ctrl+S. Read the fd with `os.read` (not buffered `sys.stdin`) so a half-arrived escape sequence can be timed out instead of blocking — and consume whole CSI/SS3 sequences, not a fixed two bytes.
+- **Locked by:** `tests/test_cli_wizard.py::test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu` (queues three keys before the read and asserts exactly one mode change), `tests/test_cli_wizard.py::test_read_key_returns_esc_for_a_lone_escape`, `tests/test_cli_wizard.py::test_read_key_decodes_single_keypresses`.
+
+### BB-105 — Permission guidance pointed at a file that does not exist
+
+- **Symptom:** every permission error told the user to edit `~/.hachi/device-permissions.og`, and the `hachi permissions` panel was titled with the same path. The gate actually reads `~/Library/Application Support/hachi/…` on macOS and `~/.config/hachi/…` on Linux, so the instruction sent people to a nonexistent file.
+- **Root cause:** `_PERMISSIONS_HINT` was a module constant built from a hard-coded `"~/.hachi"` string instead of the resolved `HachiPaths.permissions_file`, and the same literal was copy-pasted into `approvals.py`, `gateway/workspace.py` (×3) and the cockpit governance view.
+- **Avoid:** derive user-facing file paths from `get_hachi_paths()` — never hard-code a config directory in a message. Shorten with `~` for display, but resolve first.
+- **Locked by:** `tests/test_permissions_path.py::test_permissions_hint_names_the_file_the_gate_actually_reads` (asserts the hint expands to exactly the path the gate reads).
+
+### BB-106 — The tree secret scan flagged the CI workflow's own comment
+
+- **Symptom:** `test_repo_tree_scans_clean_with_committed_allowlist` failed on a clean checkout: `.github/workflows/ci.yml` line 62 tripped `aws_access_key`. The fingerprint was *already* allowlisted, so the entry looked correct.
+- **Root cause:** the comment documented the fake fixtures by pasting AWS's documentation example access-key ID verbatim. Allowlist entries are per-occurrence (`path:kind:fingerprint`, BB-101), so the fingerprint allowlisted for `tests/test_g4_security_depth.py` did not cover the same literal in the workflow file.
+- **Avoid:** never paste a credential-shaped literal into prose, comments or docs — describe the fixture instead ("AWS's documentation example key"). A comment is still a tracked file the scanner must pass. This entry itself tripped the scan on first write; the fix is the same rule.
+- **Locked by:** `tests/test_secret_scanner_tree.py::test_repo_tree_scans_clean_with_committed_allowlist`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
