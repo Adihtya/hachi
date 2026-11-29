@@ -18,12 +18,15 @@ command-execution surface. Lines that aren't in the recognized form are reported
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 # assert <lhs> <op> <rhs> "<message>"
 _ASSERT_RE = re.compile(r'^assert\s+(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+?)\s+"(.*)"\s*$')
+_NUMERIC_LITERAL_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
 @dataclass
@@ -41,6 +44,31 @@ class AssertionResult:
     detail: str = ""
 
 
+def _is_nonfinite_number(val: Any) -> bool:
+    """Return True if *val* is a non-finite float, Decimal, or numeric string."""
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, float):
+        return not math.isfinite(val)
+    if isinstance(val, Decimal):
+        return not val.is_finite()
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in {
+            "nan",
+            "+nan",
+            "-nan",
+            "inf",
+            "+inf",
+            "-inf",
+            "infinity",
+            "+infinity",
+            "-infinity",
+        }:
+            return True
+    return False
+
+
 def _resolve(token: str, params: dict[str, Any]) -> tuple[Any, bool]:
     """Resolve an operand to a value. Returns ``(value, resolved)``.
 
@@ -52,10 +80,20 @@ def _resolve(token: str, params: dict[str, Any]) -> tuple[Any, bool]:
         return "", True
     if len(token) >= 2 and token[0] == token[-1] and token[0] in ("'", '"'):
         return token[1:-1], True
-    try:
-        return (float(token) if "." in token else int(token)), True
-    except ValueError:
-        pass
+    if _NUMERIC_LITERAL_RE.match(token) or token.lower() in {
+        "nan",
+        "+nan",
+        "-nan",
+        "inf",
+        "+inf",
+        "-inf",
+        "infinity",
+        "+infinity",
+        "-infinity",
+    }:
+        if any(c in token for c in (".", "e", "E", "n", "N", "i", "I")):
+            return float(token), True
+        return int(token), True
     if token in params:
         return params[token], True
     return None, False
@@ -63,16 +101,25 @@ def _resolve(token: str, params: dict[str, Any]) -> tuple[Any, bool]:
 
 def _apply(op: str, left: Any, right: Any) -> bool | None:
     """Apply a comparison operator. Returns None when operands aren't comparable."""
+    if _is_nonfinite_number(left) or _is_nonfinite_number(right):
+        return None
+    if isinstance(left, bool) != isinstance(right, bool):
+        return None
     if op == "==":
         return bool(left == right)
     if op == "!=":
         return bool(left != right)
+    if isinstance(left, bool) or isinstance(right, bool):
+        return None
     # Ordering: prefer numeric comparison; fall back to native comparison.
     try:
         lf, rf = float(left), float(right)
+        if not (math.isfinite(lf) and math.isfinite(rf)):
+            return None
         left, right = lf, rf
-    except (TypeError, ValueError):
-        pass
+    except (TypeError, ValueError, OverflowError):
+        if isinstance(left, (int, float, Decimal)) or isinstance(right, (int, float, Decimal)):
+            return None
     try:
         if op == ">":
             return bool(left > right)

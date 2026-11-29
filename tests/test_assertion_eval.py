@@ -131,3 +131,65 @@ def test_register_includes_check_skill_assertions() -> None:
     register_og_tools(reg, SkillEngine())
     names = {s["name"] for s in reg.get_schemas()}
     assert "check_skill_assertions" in names
+
+
+# --------------------------------------------------------------------------- #
+# Regression tests (BB-104): booleans, non-finite numbers, and overflows
+# --------------------------------------------------------------------------- #
+def test_boolean_comparison_with_numbers_is_unknown() -> None:
+    assert (
+        evaluate_assertion('assert count > 0 "Count must be positive."', {"count": True}).status
+        == "unknown"
+    )
+    assert (
+        evaluate_assertion('assert count > 0 "Count must be positive."', {"count": False}).status
+        == "unknown"
+    )
+    assert (
+        evaluate_assertion('assert count == 1 "Count must be one."', {"count": True}).status
+        == "unknown"
+    )
+    assert (
+        evaluate_assertion('assert count != 0 "Count must be non-zero."', {"count": False}).status
+        == "unknown"
+    )
+
+
+def test_nonfinite_values_and_literals_are_unknown() -> None:
+    from decimal import Decimal
+
+    for bad_val in (
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        "nan",
+        "-inf",
+        "Infinity",
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        Decimal("-Infinity"),
+    ):
+        assert (
+            evaluate_assertion('assert amount != 0 "Non-zero."', {"amount": bad_val}).status
+            == "unknown"
+        )
+        assert (
+            evaluate_assertion('assert amount == 0 "Zero."', {"amount": bad_val}).status
+            == "unknown"
+        )
+        assert (
+            evaluate_assertion('assert amount > 0 "Positive."', {"amount": bad_val}).status
+            == "unknown"
+        )
+
+    # Overflowing numeric literals (dotted and scientific) resolve as non-finite, not missing params
+    for literal in ("1.0e400", "1e400", "nan", "inf"):
+        res = evaluate_assertion(f'assert x > {literal} "Must exceed literal."', {"x": 5})
+        assert res.status == "unknown"
+        assert "Cannot compare" in res.detail
+
+
+def test_huge_integer_overflow_and_normal_float_literal() -> None:
+    assert evaluate_assertion('assert big > 1.5 "Big."', {"big": 10**400}).status == "unknown"
+    assert evaluate_assertion('assert ratio > 0.5 "High ratio."', {"ratio": 0.75}).status == "pass"
+    assert evaluate_assertion('assert ratio > 0.5 "High ratio."', {"ratio": 0.25}).status == "fail"
