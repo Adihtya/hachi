@@ -3354,6 +3354,7 @@ def _run_quickstart_wizard(
     *,
     provider: str | None = None,
     model: str | None = None,
+    base_url: str | None = None,
     tier: str | None = None,
     yes: bool = False,
     skip_verify: bool = False,
@@ -3367,6 +3368,7 @@ def _run_quickstart_wizard(
             console=console,
             provider=provider,
             model=model,
+            base_url=base_url,
             tier=tier,
             yes=yes,
             skip_verify=skip_verify,
@@ -3393,11 +3395,19 @@ def quickstart(
         "--provider",
         help=(
             "anthropic | openai-compatible | gemini | openrouter | groq | "
-            "deepseek | together | ollama (skips the prompt)."
+            "deepseek | together | ollama | custom (skips the prompt)."
         ),
     ),
     model: str | None = typer.Option(
         None, "--model", help="Override the default model id for the selected provider."
+    ),
+    base_url: str | None = typer.Option(
+        None,
+        "--base-url",
+        help=(
+            "Endpoint for --provider custom, e.g. http://127.0.0.1:1234/v1 "
+            "(LM Studio, vLLM, llama.cpp). http:// is accepted for local services."
+        ),
     ),
     tier: str | None = typer.Option(
         None, "--tier", help="Safety tier: sandbox | guided | unrestricted (skips the prompt)."
@@ -3411,6 +3421,7 @@ def quickstart(
     _run_quickstart_wizard(
         provider=provider,
         model=model,
+        base_url=base_url,
         tier=tier,
         yes=yes,
         skip_verify=skip_verify,
@@ -3424,11 +3435,19 @@ def init_command(
         "--provider",
         help=(
             "anthropic | openai-compatible | gemini | openrouter | groq | "
-            "deepseek | together | ollama (skips the prompt)."
+            "deepseek | together | ollama | custom (skips the prompt)."
         ),
     ),
     model: str | None = typer.Option(
         None, "--model", help="Override the default model id for the selected provider."
+    ),
+    base_url: str | None = typer.Option(
+        None,
+        "--base-url",
+        help=(
+            "Endpoint for --provider custom, e.g. http://127.0.0.1:1234/v1 "
+            "(LM Studio, vLLM, llama.cpp). http:// is accepted for local services."
+        ),
     ),
     tier: str | None = typer.Option(
         None, "--tier", help="Safety tier: sandbox | guided | unrestricted (skips the prompt)."
@@ -3442,6 +3461,7 @@ def init_command(
     _run_quickstart_wizard(
         provider=provider,
         model=model,
+        base_url=base_url,
         tier=tier,
         yes=yes,
         skip_verify=skip_verify,
