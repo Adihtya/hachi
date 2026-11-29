@@ -11,6 +11,7 @@ These dynamic functions are registered directly into the agent's ToolRegistry.
 import json
 import os
 import re
+from typing import Any
 
 import httpx
 
