@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import io
+import os
+import pty
+import sys
+import threading
+import time
+import tty
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +17,7 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
+from hachi.cli import wizard
 from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
 from hachi.core.config_loader import load_effective_config
@@ -31,6 +39,113 @@ def _paths(tmp_path: Path) -> HachiPaths:
 def _console() -> tuple[Console, StringIO]:
     buf = StringIO()
     return Console(file=buf, force_terminal=False, width=100), buf
+
+
+# ── keystroke handling in the arrow menu ────────────────────────────────────
+#
+# These lock two defects that unit tests could not see because they monkeypatch
+# Prompt.ask and so never exercise the terminal path at all:
+#
+#   * raw mode was entered per keypress, and tty.setraw defaults to TCSAFLUSH,
+#     so every keypress discarded whatever had been typed while the menu was
+#     redrawing (and echoed it as literal "^[[B" into the scrollback);
+#   * reading two bytes after ESC blocked forever, so a bare Escape hung the menu.
+
+
+def _read_key_from(payload: bytes) -> str:
+    """Feed `payload` into a pipe and decode one keypress from it."""
+    read_fd, write_fd = os.pipe()
+    try:
+        os.write(write_fd, payload)
+        return wizard._read_key(read_fd)
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+
+
+def test_read_key_returns_esc_for_a_lone_escape() -> None:
+    """ESC must not block waiting for two bytes that never arrive."""
+    started = time.monotonic()
+    key = _read_key_from(b"\x1b")
+    elapsed = time.monotonic() - started
+    assert key == "esc"
+    assert elapsed < 1.0, f"a bare Escape took {elapsed:.2f}s — it blocked instead of timing out"
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (b"\x1b[A", "up"),
+        (b"\x1b[B", "down"),
+        (b"\r", "enter"),
+        (b"\n", "enter"),
+        (b"\x03", "ctrl_c"),
+        (b"k", "k"),
+    ],
+)
+def test_read_key_decodes_single_keypresses(payload: bytes, expected: str) -> None:
+    assert _read_key_from(payload) == expected
+
+
+def test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The menu must enter cbreak/raw once, not once per keypress.
+
+    Per-keypress `tty.setraw` uses TCSAFLUSH, which flushes queued input. Keys
+    typed during a redraw were therefore dropped, and a held arrow key lost
+    presses. Every key here is queued *before* the menu reads anything.
+    """
+    master, slave = pty.openpty()
+    mode_changes = {"count": 0}
+
+    for name in ("setraw", "setcbreak"):
+        real = getattr(tty, name)
+
+        def counting(fd, when=None, _real=real, **_kw):  # noqa: ANN001
+            mode_changes["count"] += 1
+            return _real(fd) if when is None else _real(fd, when)
+
+        monkeypatch.setattr(tty, name, counting)
+
+    monkeypatch.setattr(wizard, "_stdin_fd", lambda: slave)
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    options = [
+        SelectOption("a", "Alpha"),
+        SelectOption("b", "Beta"),
+        SelectOption("c", "Gamma"),
+    ]
+
+    result: dict[str, str] = {}
+
+    def _drive() -> None:
+        result["picked"] = select_option(
+            Console(file=io.StringIO()),
+            "Pick one",
+            options,
+            interactive_arrows=True,
+        )
+
+    # Two "down" presses and Enter are already waiting in the terminal queue.
+    os.write(master, b"\x1b[B\x1b[B\r")
+    worker = threading.Thread(target=_drive, daemon=True)
+    try:
+        worker.start()
+        worker.join(timeout=5.0)
+        if worker.is_alive():
+            pytest.fail(
+                "the arrow menu blocked: keystrokes queued before the read were "
+                "discarded (TCSAFLUSH), which is exactly the dropped-input defect"
+            )
+    finally:
+        os.close(master)
+        os.close(slave)
+
+    assert result["picked"] == "c", "both queued 'down' presses must advance the selection"
+    assert mode_changes["count"] == 1, (
+        f"terminal mode changed {mode_changes['count']} times for 3 keys; "
+        "it must be entered once per menu, not once per keypress"
+    )
 
 
 def test_select_option_numbered_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
