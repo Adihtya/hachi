@@ -6,7 +6,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 ConfigVersion = Literal[1]
 ProviderKind = Literal[
-    "anthropic", "openai-compatible", "openrouter", "groq", "together", "deepseek", "ollama"
+    "anthropic",
+    "openai-compatible",
+    "openrouter",
+    "groq",
+    "together",
+    "deepseek",
+    "gemini",
+    "ollama",
 ]
 PermissionTier = Literal["sandbox", "guided", "unrestricted"]
 

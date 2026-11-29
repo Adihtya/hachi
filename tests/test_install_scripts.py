@@ -80,6 +80,26 @@ def test_shell_installer_supports_a_pinned_ref() -> None:
     assert "--branch" in text
 
 
+def test_shell_installer_supports_pypi_and_source_fallback_and_no_setup() -> None:
+    text = INSTALL_SH.read_text(encoding="utf-8")
+    assert "uv tool install" in text
+    assert "hachi-og" in text
+    assert "HACHI_FROM_SOURCE" in text
+    assert "HACHI_NO_SETUP" in text
+    assert "HACHI_VERSION" in text
+
+
+def test_shell_installer_has_valid_bash_syntax() -> None:
+    import shutil
+    import subprocess
+
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash not available on this platform")
+    res = subprocess.run([bash, "-n", str(INSTALL_SH)], capture_output=True, text=True, check=False)
+    assert res.returncode == 0, f"install.sh syntax error: {res.stderr}"
+
+
 # ── install.ps1 ──────────────────────────────────────────────────────────────
 
 
@@ -162,6 +182,15 @@ def test_powershell_installer_preserves_the_live_path() -> None:
     text = INSTALL_PS1.read_text(encoding="utf-8")
     assert '$env:Path = "$env:Path;' in text, "must prepend, not replace, the live PATH"
     assert "ExpandEnvironmentVariables" in text
+
+
+def test_powershell_installer_installs_global_shim_and_supports_pypi() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "uv tool install" in text
+    assert "hachi-og" in text
+    assert "hachi.cmd" in text
+    assert 'SetEnvironmentVariable("Path"' in text
+    assert "HACHI_NO_SETUP" in text
 
 
 @pytest.mark.skipif(

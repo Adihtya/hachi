@@ -56,24 +56,50 @@ agent's behaviour without supervision**. Hachi is built to make both structurall
 
 ## Quickstart
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop or to
-run the test suite.
+### One-line install (recommended)
 
-For development setup, testing, and contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Installs `uv` + Python 3.11+ automatically, puts `hachi` on your `PATH`, and launches the
+interactive inline setup guide (`hachi quickstart`):
+
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.ps1 | iex
+```
+
+**Or install directly with `uv` / `pipx` (once published to PyPI):**
+
+```bash
+uv tool install hachi-og     # or: pipx install hachi-og
+hachi init                   # interactive inline guide: provider, live key check, safety tier
+hachi                        # start chatting
+```
+
+### From source (contributors)
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop or to
+run the test suite. See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup.
 
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
 uv sync
-uv run hachi quickstart      # pick a provider, validate the key, choose a safety tier
+uv run hachi quickstart      # interactive guide: provider, live key check, permissions & budget
 uv run hachi                 # start chatting
 ```
 
-`quickstart` validates your provider key **before** the first message instead of failing
-mid-conversation. Prefer a one-shot? `uv run hachi run --once "summarise today's changes"`.
+The guided setup validates your provider connection **live before** your first message (including
+free-tier Gemini and local Ollama model discovery) and writes both `settings.toml` and
+`device-permissions.og`. Prefer a one-shot? `uv run hachi run --once "summarise today's changes"`.
 
 ```bash
 uv run hachi serve           # gateway + web UI on http://127.0.0.1:8787
-uv run hachi doctor          # diagnostics: paths, provider, permissions, skills health
+uv run hachi doctor          # diagnostics (add --live for API check, --fix to repair)
 uv run hachi skill benchmark # reproduce the .og token-savings number
 ```
 
