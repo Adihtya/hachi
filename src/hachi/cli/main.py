@@ -5726,6 +5726,7 @@ def _restore_vault(source: Path, destination: Path) -> None:
                     destination.replace(old_vault)
                 staged_vault.replace(destination)
                 published = True
+            # Catch interrupts too so the previous vault is restored before control exits.
             except BaseException:
                 if old_vault.exists() and not destination.exists():
                     try:
