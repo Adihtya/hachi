@@ -5701,7 +5701,7 @@ def _restore_file(source: Path, destination: Path) -> None:
     ``shutil.copy2`` writes straight onto the destination, so a copy that fails part
     way through truncates whatever was there. For ``sessions.db`` that leaves a
     corrupt SQLite database — the restore destroys the very history it was meant to
-    protect (BB-110 / #190).
+    protect (BB-112 / #190).
 
     Write beside the destination and rename instead: ``os.replace`` is atomic on both
     POSIX and Windows, so a reader only ever sees the old bytes or the new ones, never
