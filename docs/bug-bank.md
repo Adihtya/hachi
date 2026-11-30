@@ -2394,6 +2394,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never report a submitted future as "not executed" without `future.cancel()` returning True; after a suspend, cancel the later futures and collect the real result of any that ran.
 - **Locked by:** `tests/test_loop_suspend_results.py::test_call_that_really_ran_is_reported_with_its_real_result_after_suspend`, `tests/test_loop_suspend_results.py::test_call_that_never_started_is_reported_not_executed`, `tests/test_loop_suspend_results.py::test_second_suspend_keeps_first_and_ran_call_keeps_real_result`, `tests/test_loop_suspend_results.py::test_queued_calls_behind_busy_workers_are_never_run`.
 
+### BB-116 — The always-on token safety ceiling permanently disabled normal sessions via cache reads
+
+- **Symptom:** the 2,000,000-token `_TOKEN_SAFETY_CEILING` ("never fires in normal use") disabled a session after ~49 LLM calls at a 40K-token context (~3 agentic turns, ~$0.33 spend); every later turn returned `[BUDGET LIMIT REACHED] token safety ceiling reached`.
+- **Root cause:** `ExecutionLoop._safety_ceiling_exceeded` compared `snap.total_tokens`, which includes `cache_read_tokens`, against the ceiling. Cache reads re-read the same prefix on every call, so they grow linearly with context size, and the per-session tracker is never reset.
+- **Avoid:** a runaway-consumption ceiling must count fresh tokens only (`total_tokens - cache_read_tokens`); never feed cache-read tokens into a cumulative per-session cap.
+- **Locked by:** `tests/test_loop_ceiling_cache_reads.py::test_cache_reads_do_not_trip_the_safety_ceiling`, `tests/test_loop_ceiling_cache_reads.py::test_run_proceeds_after_many_cached_calls`, `tests/test_loop_ceiling_cache_reads.py::test_real_runaway_without_cache_still_trips_the_ceiling`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

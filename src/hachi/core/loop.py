@@ -743,6 +743,10 @@ class ExecutionLoop:
         whether the user configured any opt-in budget.  It prevents true runaway
         token consumption when no other cap is active.
 
+        BB-116: cache-read tokens are excluded from the count — they are repeated
+        reads of the same cached prefix, not new consumption, and including them
+        permanently disabled normal long sessions.
+
         S1: checked PRE-FLIGHT, not just post-hoc. A pure ``snapshot >= ceiling``
         check only ever catches an overrun *after* a call has already happened —
         a single generation can cross the ceiling by its own full token cost before
@@ -759,10 +763,14 @@ class ExecutionLoop:
         # possible, falls back to the pure post-hoc check for that call).
         worst_case_next_call = getattr(self, "_turn_client", None)
         next_call_ceiling_tokens = getattr(worst_case_next_call, "max_tokens", 0) or 0
-        projected = snap.total_tokens + next_call_ceiling_tokens
+        # BB-116: cache reads re-read the same prefix every call; counting them
+        # tripped the ceiling after ~49 calls at a 40K context. Count only fresh
+        # input/output/cache-creation tokens.
+        consumed = snap.total_tokens - snap.cache_read_tokens
+        projected = consumed + next_call_ceiling_tokens
         if projected >= self._TOKEN_SAFETY_CEILING:
             return (
-                f"token safety ceiling reached ({snap.total_tokens:,} "
+                f"token safety ceiling reached ({consumed:,} "
                 f"+ up to {next_call_ceiling_tokens:,} for the next call "
                 f">= {self._TOKEN_SAFETY_CEILING:,})"
             )
