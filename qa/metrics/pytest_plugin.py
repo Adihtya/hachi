@@ -535,7 +535,7 @@ class QAMetricsCollector:
                 generate_qa_report(
                     self.run_id,
                     report_type="Full_QA",
-                    output_dir=self.root / ".qa" / "reports",
+                    output_dir=self.root / "reports",
                     store=self.store,
                 )
             except Exception as report_exc:

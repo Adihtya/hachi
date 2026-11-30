@@ -186,7 +186,7 @@ def test_collector_aggregates_phase_reports_and_retry_attempts(tmp_path, monkeyp
     report_run_id, report_kwargs = generated_reports[0]
     assert report_run_id == collector.run_id
     assert report_kwargs["report_type"] == "Full_QA"
-    assert report_kwargs["output_dir"] == tmp_path / ".qa" / "reports"
+    assert report_kwargs["output_dir"] == tmp_path / "reports"
     assert report_kwargs["store"] is FakeStore.instance
 
 
@@ -215,6 +215,7 @@ def test_collector_records_warning_event_with_source_and_phase(tmp_path):
 def test_pytest_configure_is_noop_without_explicit_opt_in(monkeypatch):
     import qa.metrics.pytest_plugin as plugin_module
 
+    monkeypatch.setattr(plugin_module, "_COLLECTOR", None)
     config = SimpleNamespace(
         option=SimpleNamespace(qa_metrics=False),
         pluginmanager=SimpleNamespace(
