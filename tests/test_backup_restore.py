@@ -409,3 +409,63 @@ class TestRestoreCommand:
 
         assert result.exit_code != 0
         assert "not found" in result.output.lower()
+
+    def test_failed_sessions_db_restore_preserves_live_database(self, tmp_path: Path) -> None:
+        """A mid-copy failure must leave the live sessions DB readable (#190).
+
+        ``shutil.copy2`` wrote straight onto the destination, so a copy interrupted
+        part way through truncated the live database — the restore destroyed the very
+        session history it was meant to protect.
+        """
+        fake_paths = _make_fake_paths(tmp_path)
+        _seed_sessions_db(fake_paths.sessions_db)
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        (snapshot / "sessions.db").write_bytes(b"incoming backup bytes")
+
+        def fail_part_way(_src: object, dst: object, *_a: object, **_kw: object) -> None:
+            # Model a copy that starts writing and then dies: the destination now
+            # holds a partial file. Only a staging-then-rename implementation
+            # keeps that damage away from the live database.
+            Path(str(dst)).write_bytes(b"partial")
+            raise OSError("simulated disk failure mid-copy")
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("shutil.copyfile", fail_part_way),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "simulated disk failure mid-copy" in result.output
+
+        conn = sqlite3.connect(str(fake_paths.sessions_db))
+        try:
+            rows = conn.execute("SELECT id FROM sessions").fetchall()
+        finally:
+            conn.close()
+        assert ("test-session-1",) in rows, "live sessions DB was corrupted by a failed restore"
+        assert list(fake_paths.data_dir.glob(".sessions.db.restore-*")) == []
+
+    def test_failed_config_restore_preserves_live_config(self, tmp_path: Path) -> None:
+        """A mid-copy failure must leave the live settings.toml untouched (#190)."""
+        fake_paths = _make_fake_paths(tmp_path)
+        live_config = fake_paths.global_config_toml
+        live_config.write_text("[provider]\nkind = 'anthropic'\n", encoding="utf-8")
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        (snapshot / "settings.toml").write_text("[provider]\nkind = 'ollama'\n", encoding="utf-8")
+
+        def fail_part_way(_src: object, dst: object, *_a: object, **_kw: object) -> None:
+            Path(str(dst)).write_bytes(b"partial")
+            raise OSError("simulated disk failure mid-copy")
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("shutil.copyfile", fail_part_way),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert live_config.read_text(encoding="utf-8") == "[provider]\nkind = 'anthropic'\n"
+        assert list(live_config.parent.glob(".settings.toml.restore-*")) == []

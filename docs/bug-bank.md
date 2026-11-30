@@ -2366,6 +2366,12 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Root cause:** Restore deleted the destination before staging the replacement.
 - **Avoid:** Stage the copy beside the live vault, restore the old name if publication fails, and retain the previous directory if rollback fails.
 - **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand` covers copy failure, publication failure and failed rollback.
+### BB-112 — `hachi restore` wrote sessions.db and config files non-atomically over live data
+
+- **Symptom:** a restore that failed part way through copying one file left the live `sessions.db` truncated and unreadable (and `settings.toml` half-written), destroying the data the backup existed to protect. The memory vault was already protected by the staged-rename change in #189; these two files were not.
+- **Root cause:** `shutil.copy2(src, dest)` opens the destination for writing in place, so the previous content is destroyed before the replacement content exists. There is no staging file, no rename, and no rollback — an interrupted copy is indistinguishable from a completed one.
+- **Avoid:** never write directly onto a live file you are replacing — stage in the destination's own directory, `fsync`, then `os.replace`, which is atomic on POSIX and Windows and keeps the live file intact on any earlier failure. Keep the temp-file cleanup on `except BaseException`, not `except Exception`, so Ctrl-C still removes the staged file.
+- **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand::test_failed_sessions_db_restore_preserves_live_database`, `tests/test_backup_restore.py::TestRestoreCommand::test_failed_config_restore_preserves_live_config`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
