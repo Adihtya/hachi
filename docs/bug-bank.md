@@ -2353,6 +2353,20 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never call a Typer command function directly with no arguments — pass every parameter explicitly, or factor the body into a plain function the command delegates to. Keep the defaults in shared constants used by both the `typer.Option(...)` declarations and any in-process caller so the two cannot drift. When an in-process call site can raise a non-`OSError`, don't assume the command's own `except OSError` covers it.
 - **Locked by:** `tests/test_cli_wizard.py::test_quickstart_serve_action_passes_real_values_not_typer_sentinels` (binds the real `serve` signature and asserts the hand-off carries `host="127.0.0.1"`, `port=8787`, `no_frontend=False`, which fails if the bare call returns).
 
+### BB-109 — Partial backups exited successfully and looked restorable
+
+- **Symptom:** If a component copy failed, `hachi backup` returned exit status zero and left a directory that `hachi restore` accepted.
+- **Root cause:** Printing a component error had no effect on the success exit status or the backup directory's state.
+- **Avoid:** Mark an in-progress backup incomplete, finalize it only after every component succeeds, and reject incomplete snapshots at restore.
+- **Locked by:** `tests/test_backup_restore.py::TestBackupCommand::test_backup_reports_failure_and_blocks_incomplete_restore`.
+
+### BB-110 — A failed restore removed the previous Chroma vault
+
+- **Symptom:** Failure while copying the incoming vault removed the user's previous copy.
+- **Root cause:** Restore deleted the destination before staging the replacement.
+- **Avoid:** Stage the copy beside the live vault, restore the old name if publication fails, and retain the previous directory if rollback fails.
+- **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand` covers copy failure, publication failure and failed rollback.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
