@@ -109,11 +109,15 @@ class ModelRouter:
         policy: RoutingPolicy,
         providers: Any,  # ProviderRegistry — avoid circular import
         resilience: RetryPolicy,
+        *,
+        max_tokens: int | None = None,
     ) -> None:
         self._registry = registry
         self._policy = policy
         self._providers = providers
         self._resilience = resilience
+        # BB-117: configured agent.max_tokens; None keeps provider defaults (4096).
+        self._max_tokens = max_tokens
         # Per-turn sticky cache: (Capability, constraints_key) → ResolvedModel
         self._sticky: dict[tuple[Capability, str], ResolvedModel] = {}
         # Health recorders keyed by provider name.
@@ -281,11 +285,18 @@ class ModelRouter:
 
     def _build_client(self, desc: ModelDescriptor) -> BaseLLMClient:
         """Build a raw (non-resilient) client for *desc* via its provider adapter."""
+        # BB-117: providers default max_tokens to 4096 when no option is passed, so
+        # forward the configured cap (clamped to the model's own output limit).
+        opts: dict[str, Any] = {}
+        if self._max_tokens is not None:
+            opts["max_tokens"] = (
+                min(self._max_tokens, desc.max_output) if desc.max_output else self._max_tokens
+            )
         if self._providers is not None:
             provider = self._providers.get_by_name(desc.provider)
             if provider is not None:
                 try:
-                    return provider.build_llm_client(desc.id)
+                    return provider.build_llm_client(desc.id, **opts)
                 except Exception:
                     logger.debug(
                         "ModelRouter._build_client: provider %r failed for %r; "
@@ -298,7 +309,7 @@ class ModelRouter:
         # Fallback: use create_llm_client directly.
         from hachi.core.llm import create_llm_client
 
-        return create_llm_client({"kind": desc.provider, "model": desc.id})
+        return create_llm_client({"kind": desc.provider, "model": desc.id}, **opts)
 
     def _get_recorder(self, provider_name: str) -> HealthRecorder:
         """Return (or create) the HealthRecorder for *provider_name*.

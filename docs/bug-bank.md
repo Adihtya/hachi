@@ -2401,6 +2401,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** a runaway-consumption ceiling must count fresh tokens only (`total_tokens - cache_read_tokens`); never feed cache-read tokens into a cumulative per-session cap.
 - **Locked by:** `tests/test_loop_ceiling_cache_reads.py::test_cache_reads_do_not_trip_the_safety_ceiling`, `tests/test_loop_ceiling_cache_reads.py::test_run_proceeds_after_many_cached_calls`, `tests/test_loop_ceiling_cache_reads.py::test_real_runaway_without_cache_still_trips_the_ceiling`.
 
+### BB-117 — Routed sessions ignored `agent.max_tokens` (hard 4,096-token output cap)
+
+- **Symptom:** every routed session generated with a 4,096-token output cap regardless of `agent.max_tokens` (default 8192 / `HACHI_MAX_TOKENS`), so large `write_file` calls were cut off mid-arguments.
+- **Root cause:** `ModelRouter._build_client` called `provider.build_llm_client(desc.id)` (and the `create_llm_client` fallback) with no options, and the providers default `max_tokens` to 4096. The orchestrator read the configured value but only used it for the boot client; the loop then swapped in `_model_router.default_client()` and every turn went through `router.select`, both of which built clients without it.
+- **Avoid:** when a config value must govern a client, thread it through every construction path (provider build and `create_llm_client` fallback), not just the boot client; never rely on a provider's built-in default for a user-configurable limit.
+- **Locked by:** `tests/test_routing_router.py::TestMaxTokensPropagation::test_configured_max_tokens_reaches_provider_build`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_max_tokens_clamped_to_model_max_output`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_omitted_max_tokens_keeps_legacy_behaviour`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_fallback_create_llm_client_receives_max_tokens`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
