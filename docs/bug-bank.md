@@ -2331,6 +2331,14 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** derive user-facing file paths from `get_hachi_paths()` — never hard-code a config directory in a message. Shorten with `~` for display, but resolve first.
 - **Locked by:** `tests/test_permissions_path.py::test_permissions_hint_names_the_file_the_gate_actually_reads` (asserts the hint expands to exactly the path the gate reads).
 
+### BB-109 — Re-running quickstart forgot the provider already in settings.toml and asked for its endpoint again
+
+- **Symptom:** after a working custom provider was written to `settings.toml` (`kind = "openai-compatible"`, `base_url = "https://opencode.ai/zen/v1"`, `api_key_env = "OPENCODE_API_KEY"`, model `deepseek-v4.1-flash`), running `hachi quickstart` still started at the provider menu. Choosing **OpenAI / Compatible** then validated `OPENAI_API_KEY` (the kind's conventional env var), not the configured `OPENCODE_API_KEY`, so the key check failed and the wizard asked for a **Custom base URL** that was already saved. Completing that flow also rewrote the provider payload without the existing `api_key_ref`, silently losing the secret-store wiring.
+- **Root cause:** `run_guided_setup()` never loaded the effective config; `_build_provider_options()` only looked at environment variables, and `provider_payload` always used `default_api_key_env_for(chosen_kind)`. A configured custom endpoint was invisible to the reconfigure flow.
+- **Fix:** when `settings.toml` exists and its provider is complete (key resolvable via env/keyring/`api_key_ref`), the wizard now offers **Keep current: …** as the first, preselected option. Keeping it skips the credential/endpoint step and saves the existing `base_url`, `api_key_env`, and `api_key_ref` unchanged. Explicit `--provider` / `--model` / `--base-url` flags and `--yes` still bypass the keep option.
+- **Avoid:** a reconfigure wizard must read the config it is about to rewrite. Never derive credential wiring from the provider *kind* alone when the config supports a custom `api_key_env` / `api_key_ref`.
+- **Locked by:** `tests/test_cli_wizard.py::test_quickstart_offers_to_keep_an_already_configured_provider` (asserts the keep option is shown, no base-URL prompt occurs, no re-probe happens, and `api_key_ref` survives the save).
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

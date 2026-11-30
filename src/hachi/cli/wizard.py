@@ -37,6 +37,7 @@ from rich.prompt import Confirm, Prompt
 from rich.rule import Rule
 from rich.table import Table
 
+from hachi.core.config_loader import load_effective_config
 from hachi.core.onboarding import (
     PROVIDER_KEY_URLS,
     OnboardingService,
@@ -45,6 +46,7 @@ from hachi.core.onboarding import (
     default_model_for,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
+    provider_requires_api_key,
 )
 from hachi.core.paths import HachiPaths, get_hachi_paths
 
@@ -143,6 +145,52 @@ CUSTOM_ENDPOINT_HINT = (
     "http://127.0.0.1:8000/v1 (vLLM), http://127.0.0.1:8080/v1 (llama.cpp), "
     "http://127.0.0.1:4000/v1 (LiteLLM proxy). Use https:// for a remote host."
 )
+
+# Sentinel value for the "keep the provider already in settings.toml" row.
+KEEP_CURRENT_PROVIDER = "__keep_current__"
+
+
+def _configured_provider_for_quickstart(svc: OnboardingService, paths: HachiPaths) -> Any | None:
+    """Return the provider in settings.toml when it is complete and usable.
+
+    ``quickstart`` is a reconfigure flow, but it used to ignore the existing
+    settings entirely: re-running it always started at the provider menu, and
+    choosing the same catalog kind then re-used that kind's *conventional* env
+    var (e.g. ``OPENAI_API_KEY``) instead of the configured ``api_key_env``.
+    That failed the key check and prompted for a base URL that was already
+    saved. Offering the current provider first keeps a working custom endpoint
+    intact; a genuinely broken config still walks the user through setup.
+    """
+    if not paths.global_config_toml.exists():
+        return None
+    try:
+        provider = load_effective_config(paths=paths).provider
+    except Exception:
+        return None
+
+    kind = str(provider.kind or "").strip()
+    model = str(provider.model or "").strip()
+    if not kind or not model:
+        return None
+
+    env_name = (provider.api_key_env or default_api_key_env_for(kind) or "").strip()
+    if not provider_requires_api_key(kind, base_url=provider.base_url, api_key_env=env_name):
+        return provider
+
+    # validate_provider checks the env var and the OS keyring by env-var name.
+    key_ok, _ = svc.validate_provider(kind=kind, api_key_env=env_name or None)
+    if key_ok:
+        return provider
+    # Some configs keep only api_key_ref; honour that too.
+    if provider.api_key_ref:
+        try:
+            from hachi.core.secret_store import create_default_secret_store
+
+            if create_default_secret_store(paths=paths).get(provider.api_key_ref):
+                return provider
+        except Exception:
+            pass
+    return None
 
 
 def _normalize_base_url(raw: str) -> str:
@@ -477,19 +525,38 @@ def _step_header(console: Console, step: int, total: int, title: str, subtitle: 
         console.print(f"[dim]{subtitle}[/dim]")
 
 
-def _build_provider_options(detected: dict[str, Any]) -> tuple[list[SelectOption], int]:
-    """Build selectable provider options and find the best default index."""
+def _build_provider_options(
+    detected: dict[str, Any], current_provider: Any | None = None
+) -> tuple[list[SelectOption], int]:
+    """Build selectable provider options and find the best default index.
+
+    When *current_provider* is supplied (a working settings.toml entry), it is
+    offered first and preselected, so re-running quickstart does not force the
+    user to re-enter an endpoint/key they already configured.
+    """
     options: list[SelectOption] = []
     default_idx = 0
     found_detected = False
 
-    for i, spec in enumerate(PROVIDER_CATALOG):
+    if current_provider is not None:
+        endpoint = str(getattr(current_provider, "base_url", "") or "already configured")
+        options.append(
+            SelectOption(
+                value=KEEP_CURRENT_PROVIDER,
+                label=f"Keep current: {current_provider.kind} ({current_provider.model})",
+                description=endpoint,
+                badge="current ✓",
+            )
+        )
+        found_detected = True
+
+    for spec in PROVIDER_CATALOG:
         is_present = bool(detected.get(spec.env_flag))
         badge = ""
         if is_present:
             badge = "detected ✓"
             if not found_detected:
-                default_idx = i
+                default_idx = len(options)
                 found_detected = True
         elif spec.free_hint:
             badge = "free tier"
@@ -571,13 +638,21 @@ def run_guided_setup(
             f"Unknown provider '{provider}'. Choose one of: {', '.join(sorted(valid_kinds))}."
         )
 
+    # Only offer "keep current" for the plain interactive flow. An explicit
+    # --provider/--model/--base-url means the caller wants to change those.
+    current_provider = (
+        _configured_provider_for_quickstart(svc, resolved_paths)
+        if not chosen_kind and not model and not base_url and not yes
+        else None
+    )
+
     if not chosen_kind:
         if yes:
             best = svc.best_provider_from_env()
             chosen_kind = str(best["kind"]) if best else "anthropic"
             out.print(f"  [green]✓[/green] Auto-selected [bold]{chosen_kind}[/bold]")
         else:
-            provider_options, default_idx = _build_provider_options(detected)
+            provider_options, default_idx = _build_provider_options(detected, current_provider)
             chosen_kind = select_option(
                 out,
                 "Select provider",
@@ -585,6 +660,16 @@ def run_guided_setup(
                 default_index=default_idx,
                 interactive_arrows=interactive_arrows,
             )
+
+    kept_provider: Any = None
+    keep_current = chosen_kind == KEEP_CURRENT_PROVIDER and current_provider is not None
+    if keep_current:
+        kept_provider = current_provider
+        chosen_kind = str(kept_provider.kind)
+        out.print(
+            f"  [green]✓[/green] Keeping [bold]{chosen_kind}[/bold] "
+            f"([cyan]{kept_provider.model}[/cyan])"
+        )
 
     # "Custom / self-hosted" is collected here, then folded into the ordinary
     # openai-compatible flow so the rest of setup is identical.
@@ -614,7 +699,10 @@ def run_guided_setup(
 
     chosen_base_url: str | None = custom_base_url
     is_custom_endpoint = custom_base_url is not None
-    if is_custom_endpoint:
+    if keep_current:
+        chosen_base_url = getattr(kept_provider, "base_url", None)
+        chosen_model = str(kept_provider.model)
+    elif is_custom_endpoint:
         # Deliberately no provider default here: "gpt-4o-mini" is api.openai.com's
         # model, not whatever a local server serves. Leaving it blank lets the probe
         # fill it in from /v1/models.
@@ -629,6 +717,11 @@ def run_guided_setup(
         env_name = default_api_key_env_for(chosen_kind)
         raw_key = None
 
+        if keep_current:
+            key_storage = "existing"
+            verified = True
+            out.print("  [green]✓[/green] Using the saved provider credentials.")
+            break
         if chosen_kind == "ollama":
             chosen_base_url = chosen_base_url or "http://127.0.0.1:11434/v1"
             if not yes:
@@ -893,20 +986,32 @@ def run_guided_setup(
                     "  [yellow]Please enter a positive number (e.g. 1.50) or press Enter.[/yellow]"
                 )
 
-    conventional_env = default_api_key_env_for(chosen_kind) or None
-    if is_custom_endpoint:
-        # Only claim the conventional OPENAI_API_KEY when the user actually gave a
-        # key. Otherwise a keyless local server would inherit a real OpenAI key that
-        # happens to be exported in their environment.
-        conventional_env = conventional_env if raw_key else None
+    if keep_current:
+        # Preserve the exact credential wiring (custom env var + secret-store ref)
+        # instead of replacing it with the kind's conventional OPENAI_API_KEY.
+        provider_payload = {
+            "kind": chosen_kind,
+            "model": chosen_model,
+            "api_key_env": getattr(kept_provider, "api_key_env", None),
+            "api_key_ref": getattr(kept_provider, "api_key_ref", None),
+        }
+        if chosen_base_url:
+            provider_payload["base_url"] = chosen_base_url
+    else:
+        conventional_env = default_api_key_env_for(chosen_kind) or None
+        if is_custom_endpoint:
+            # Only claim the conventional OPENAI_API_KEY when the user actually gave a
+            # key. Otherwise a keyless local server would inherit a real OpenAI key that
+            # happens to be exported in their environment.
+            conventional_env = conventional_env if raw_key else None
 
-    provider_payload: dict[str, Any] = {
-        "kind": chosen_kind,
-        "model": chosen_model,
-        "api_key_env": conventional_env,
-    }
-    if chosen_base_url:
-        provider_payload["base_url"] = chosen_base_url
+        provider_payload = {
+            "kind": chosen_kind,
+            "model": chosen_model,
+            "api_key_env": conventional_env,
+        }
+        if chosen_base_url:
+            provider_payload["base_url"] = chosen_base_url
 
     answers: dict[str, Any] = {
         "provider": provider_payload,
