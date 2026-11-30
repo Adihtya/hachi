@@ -2331,6 +2331,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** derive user-facing file paths from `get_hachi_paths()` — never hard-code a config directory in a message. Shorten with `~` for display, but resolve first.
 - **Locked by:** `tests/test_permissions_path.py::test_permissions_hint_names_the_file_the_gate_actually_reads` (asserts the hint expands to exactly the path the gate reads).
 
+### BB-108 — Quickstart's "Start Web UI server" crashed on `OptionInfo.strip()` (#184)
+
+- **Symptom:** finishing `hachi quickstart` and choosing **Start Web UI server** died with a Python traceback ending in `AttributeError: 'OptionInfo' object has no attribute 'strip'` instead of opening the web UI. Reported on Windows 11 / Python 3.13 via Ollama + the unrestricted tier.
+- **Root cause:** `_run_quickstart_wizard` called the Typer command `serve()` as a plain function with no arguments (`cli/main.py`, `elif result.next_action == "serve": serve()`). For a Typer command the Python-level parameter defaults *are* `OptionInfo` sentinels — `typer.Option(...)` only supplies defaults to the CLI parser. So `host` was an `OptionInfo`, and `_is_loopback_host(host)` blew up on `host.strip()`. The exception is an `AttributeError`, not the `OSError` that `serve()` catches, so it escaped as a traceback. It was masked for keyed providers because `_pre_flight_check` exits first; keyless Ollama walked straight into it.
+- **Avoid:** never call a Typer command function directly with no arguments — pass every parameter explicitly, or factor the body into a plain function the command delegates to. Keep the defaults in shared constants used by both the `typer.Option(...)` declarations and any in-process caller so the two cannot drift. When an in-process call site can raise a non-`OSError`, don't assume the command's own `except OSError` covers it.
+- **Locked by:** `tests/test_cli_wizard.py::test_quickstart_serve_action_passes_real_values_not_typer_sentinels` (binds the real `serve` signature and asserts the hand-off carries `host="127.0.0.1"`, `port=8787`, `no_frontend=False`, which fails if the bare call returns).
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

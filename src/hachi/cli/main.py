@@ -3386,7 +3386,14 @@ def _run_quickstart_wizard(
     if result.next_action == "run":
         _launch_assistant(repl=False, resume=False, continue_latest=False)
     elif result.next_action == "serve":
-        serve()
+        # Pass the defaults explicitly: ``serve`` is a Typer command, so calling it
+        # bare hands its ``OptionInfo`` sentinels to the gateway as real values
+        # (BB-108 / #184).
+        serve(
+            host=_SERVE_DEFAULT_HOST,
+            port=_SERVE_DEFAULT_PORT,
+            no_frontend=_SERVE_DEFAULT_NO_FRONTEND,
+        )
 
 
 @app.command()
@@ -3945,12 +3952,27 @@ def gateway(
     _run_gateway_http_server(host=host, port=port, attach_runtime=runtime)
 
 
+#: Defaults for ``hachi serve``.
+#:
+#: ``serve`` is a Typer command, so the values inside ``typer.Option(...)`` are only
+#: defaults for the *CLI parser* — the Python-level defaults are ``OptionInfo``
+#: sentinels. Any in-process caller (e.g. the quickstart hand-off) must pass real
+#: values explicitly or the sentinel travels onward and dies on ``host.strip()``
+#: (BB-108 / #184). These constants are shared by the options and the in-process
+#: caller so the two can never drift apart.
+_SERVE_DEFAULT_HOST = "127.0.0.1"
+_SERVE_DEFAULT_PORT = 8787
+_SERVE_DEFAULT_NO_FRONTEND = False
+
+
 @app.command("serve")
 def serve(
-    host: str = typer.Option("127.0.0.1", "--host", help="Gateway bind address."),
-    port: int = typer.Option(8787, "--port", min=0, max=65535, help="Gateway bind port."),
+    host: str = typer.Option(_SERVE_DEFAULT_HOST, "--host", help="Gateway bind address."),
+    port: int = typer.Option(
+        _SERVE_DEFAULT_PORT, "--port", min=0, max=65535, help="Gateway bind port."
+    ),
     no_frontend: bool = typer.Option(
-        False,
+        _SERVE_DEFAULT_NO_FRONTEND,
         "--no-frontend",
         help="Skip mounting the pre-built frontend (frontend/dist).",
     ),

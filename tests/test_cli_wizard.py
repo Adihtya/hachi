@@ -494,6 +494,53 @@ def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypat
     assert "scheme" in res.output.lower()
 
 
+def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Choosing "Start Web UI server" must hand ``serve()`` concrete values (#184).
+
+    ``serve`` is a Typer command, so its declared defaults are ``OptionInfo``
+    sentinels rather than real values. The quickstart hand-off called it bare,
+    which forwarded a sentinel as ``host``; ``_is_loopback_host`` then died on
+    ``host.strip()`` with ``AttributeError: 'OptionInfo' object has no attribute
+    'strip'`` before the server ever bound a port.
+    """
+    import inspect
+
+    from hachi.cli import main as main_mod
+    from hachi.cli.wizard import WizardResult
+
+    paths = _paths(tmp_path)
+    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr(
+        "hachi.cli.wizard.run_guided_setup",
+        lambda **_kw: WizardResult(
+            provider_kind="ollama",
+            model="llama3",
+            permission_tier="unrestricted",
+            verified=True,
+            key_storage="keyring",
+            next_action="serve",
+        ),
+    )
+
+    original_serve = main_mod.serve
+    captured: dict[str, object] = {}
+
+    def spy(*args: object, **kwargs: object) -> None:
+        bound = inspect.signature(original_serve).bind(*args, **kwargs)
+        captured.update(bound.arguments)
+
+    monkeypatch.setattr(main_mod, "serve", spy)
+    main_mod._run_quickstart_wizard()
+
+    assert captured == {"host": "127.0.0.1", "port": 8787, "no_frontend": False}, (
+        f"quickstart handed serve() {captured!r}; the gateway host then reached "
+        "host.strip() as a Typer OptionInfo sentinel"
+    )
+
+
 def test_cli_init_and_quickstart_non_interactive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
