@@ -2353,6 +2353,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never call a Typer command function directly with no arguments — pass every parameter explicitly, or factor the body into a plain function the command delegates to. Keep the defaults in shared constants used by both the `typer.Option(...)` declarations and any in-process caller so the two cannot drift. When an in-process call site can raise a non-`OSError`, don't assume the command's own `except OSError` covers it.
 - **Locked by:** `tests/test_cli_wizard.py::test_quickstart_serve_action_passes_real_values_not_typer_sentinels` (binds the real `serve` signature and asserts the hand-off carries `host="127.0.0.1"`, `port=8787`, `no_frontend=False`, which fails if the bare call returns).
 
+### BB-112 — `hachi restore` wrote sessions.db and config files non-atomically over live data
+
+- **Symptom:** a restore that failed part way through copying one file left the live `sessions.db` truncated and unreadable (and `settings.toml` half-written), destroying the data the backup existed to protect. The memory vault was already protected by the staged-rename change in #189; these two files were not.
+- **Root cause:** `shutil.copy2(src, dest)` opens the destination for writing in place, so the previous content is destroyed before the replacement content exists. There is no staging file, no rename, and no rollback — an interrupted copy is indistinguishable from a completed one.
+- **Avoid:** never write directly onto a live file you are replacing — stage in the destination's own directory, `fsync`, then `os.replace`, which is atomic on POSIX and Windows and keeps the live file intact on any earlier failure. Keep the temp-file cleanup on `except BaseException`, not `except Exception`, so Ctrl-C still removes the staged file.
+- **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand::test_failed_sessions_db_restore_preserves_live_database`, `tests/test_backup_restore.py::TestRestoreCommand::test_failed_config_restore_preserves_live_config`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

@@ -5695,6 +5695,47 @@ def backup(
     )
 
 
+def _restore_file(source: Path, destination: Path) -> None:
+    """Install *source* at *destination* atomically, leaving the live file intact on failure.
+
+    ``shutil.copy2`` writes straight onto the destination, so a copy that fails part
+    way through truncates whatever was there. For ``sessions.db`` that leaves a
+    corrupt SQLite database — the restore destroys the very history it was meant to
+    protect (BB-112 / #190).
+
+    Write beside the destination and rename instead: ``os.replace`` is atomic on both
+    POSIX and Windows, so a reader only ever sees the old bytes or the new ones, never
+    a half-written mixture. The temp file lives in the destination's own directory so
+    the rename stays within one filesystem.
+    """
+    import shutil
+    from tempfile import mkstemp
+
+    from hachi.core.file_lock import file_lock
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with file_lock(destination):
+        # mkstemp only reserves a unique name in the same directory; the descriptor is
+        # closed immediately because copyfile re-opens the path.
+        fd, tmp_name = mkstemp(prefix=f".{destination.name}.restore-", dir=destination.parent)
+        os.close(fd)
+        tmp = Path(tmp_name)
+        try:
+            shutil.copyfile(source, tmp)
+            shutil.copystat(source, tmp)
+            # Flush to disk before publishing so a crash cannot leave a rename that
+            # points at unwritten data. Opened for append (not truncation) so fsync
+            # works on Windows too.
+            with tmp.open("ab") as fh:
+                os.fsync(fh.fileno())
+            tmp.replace(destination)
+        except BaseException:
+            # BaseException is deliberate: KeyboardInterrupt/SystemExit must still
+            # drop the staged temp file rather than leave junk beside live data.
+            tmp.unlink(missing_ok=True)
+            raise
+
+
 @app.command("restore")
 def restore(
     src: Path = typer.Argument(  # noqa: B008
@@ -5747,10 +5788,7 @@ def restore(
     sessions_dest = paths.sessions_db
     if sessions_src.exists():
         try:
-            sessions_dest.parent.mkdir(parents=True, exist_ok=True)
-            import shutil as _shutil
-
-            _shutil.copy2(str(sessions_src), str(sessions_dest))
+            _restore_file(sessions_src, sessions_dest)
             restored.append(f"  sessions.db  → {sessions_dest}")
         except Exception as exc:
             errors.append(f"sessions.db: {exc}")
@@ -5777,8 +5815,7 @@ def restore(
         config_dest = paths.config_dir / config_name
         if config_src.exists():
             try:
-                config_dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(str(config_src), str(config_dest))
+                _restore_file(config_src, config_dest)
                 restored.append(f"  {config_name}  → {config_dest}")
             except Exception as exc:
                 errors.append(f"{config_name}: {exc}")
