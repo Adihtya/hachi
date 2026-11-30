@@ -201,11 +201,15 @@ def cron_next(expr: str, after: datetime, tz_name: str = "utc") -> datetime:
     (default ``"utc"`` for backwards-compatibility).  The returned datetime is
     always **timezone-aware UTC**.
 
-    When ``tz_name`` is ``"local"`` or a named IANA zone the search iterates in
-    local time so that DST transitions are handled correctly — e.g. a ``0 2 * * *``
-    schedule in ``"America/New_York"`` will fire at wall-clock 02:00 local time
-    (the ambiguous / missing 2 AM during DST transitions will be handled by
-    :meth:`datetime.fold` semantics).
+    When ``tz_name`` is ``"local"`` or a named IANA zone the *fields* are matched
+    against local wall-clock time, but the search itself steps through **UTC
+    instants** and converts each one.  Stepping in local time instead would apply
+    wall-clock arithmetic to a zone-aware datetime, which walks over the repeated
+    hour when DST ends (01:59 EDT + 1 min = 02:00 EST, so a daily ``0 1 * * *``
+    never fires the second 01:00) and into the nonexistent hour when DST starts.
+    Stepping in UTC visits every real instant exactly once: an ambiguous local
+    time is therefore returned once per offset (``fold`` 0 and 1), and a local
+    time that does not exist is skipped rather than firing at a mismatched hour.
 
     Args:
         expr:    5-field cron expression.
@@ -222,18 +226,18 @@ def cron_next(expr: str, after: datetime, tz_name: str = "utc") -> datetime:
 
     tz = _resolve_tz(tz_name)
 
-    # Convert ``after`` to the target timezone for field matching.
+    # Normalise ``after`` to UTC and step in UTC, converting each candidate for the
+    # field match. See the docstring: local-time stepping silently skips the
+    # repeated hour when DST ends (#183) and lands on a nonexistent hour when it
+    # starts.
     if after.tzinfo is None:
         after = after.replace(tzinfo=UTC)
-    after_local = after.astimezone(tz)
-
-    candidate_local = after_local.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    candidate_utc = after.astimezone(UTC).replace(second=0, microsecond=0) + timedelta(minutes=1)
     # Cap the search at ~4 years to bound pathological/invalid expressions.
     for _ in range(4 * 366 * 24 * 60):
-        if cron_matches(expr, candidate_local):
-            # Convert back to UTC before returning.
-            return candidate_local.astimezone(UTC)
-        candidate_local += timedelta(minutes=1)
+        if cron_matches(expr, candidate_utc.astimezone(tz)):
+            return candidate_utc
+        candidate_utc += timedelta(minutes=1)
     raise ValueError(f"no cron match found within 4 years for {expr!r}")
 
 
