@@ -3375,7 +3375,8 @@ def _run_quickstart_wizard(
         )
     except KeyboardInterrupt:
         console.print(
-            "\n[yellow]Setup paused.[/yellow] Run [bold]hachi quickstart[/bold] to resume."
+            "\n[yellow]Setup cancelled — nothing was saved.[/yellow] Run "
+            "[bold]hachi quickstart[/bold] to start over."
         )
         raise typer.Exit(130) from None
     except ValueError as e:

@@ -224,6 +224,53 @@ def test_run_guided_setup_custom_endpoint_over_http_without_a_key(
     assert "Hachi is ready!" in buf.getvalue()
 
 
+def test_arrow_menu_collapses_itself_when_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ctrl+C must not leave the whole option list in the scrollback.
+
+    The handler used to write a bare newline, so quitting the wizard stranded a
+    full provider menu above the shell prompt — it looked like setup was still
+    running.
+    """
+    # A pipe, not a pty: in canonical mode the line discipline swallows ^C as
+    # VINTR for a terminal with no foreground process group, so the byte never
+    # reaches the reader and the test hangs. The collapse logic under test does
+    # not depend on terminal mode.
+    read_fd, write_fd = os.pipe()
+    monkeypatch.setattr(wizard, "_stdin_fd", lambda: read_fd)
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    console_out = io.StringIO()  # console.print has its own stream
+
+    options = [SelectOption("a", "Alpha"), SelectOption("b", "Beta"), SelectOption("c", "Gamma")]
+    os.write(write_fd, b"\x03")  # Ctrl+C
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            select_option(
+                Console(file=console_out),
+                "Pick one",
+                options,
+                interactive_arrows=True,
+            )
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+
+    written = out.getvalue()
+    assert "\033[3A\033[J" in written, (
+        "the three rendered option lines must be erased on cancel, "
+        f"otherwise the menu stays on screen; wrote {written!r}"
+    )
+    assert "Setup cancelled" in console_out.getvalue(), (
+        "the user needs a one-line confirmation that setup was cancelled"
+    )
+    for label in ("Alpha", "Beta", "Gamma"):
+        assert label not in written.split("\033[3A")[-1], (
+            f"{label!r} was re-printed after the collapse"
+        )
+
+
 def test_select_option_numbered_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     console, buf = _console()
     monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: "2")
