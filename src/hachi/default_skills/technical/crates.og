@@ -1,0 +1,33 @@
+::meta
+  title: Core Crates.io Package Info
+  version: 1.0.0
+  domain: development|rust|packages
+
+::index
+  # node-id    | type  | scope | conf | keywords
+  core_crates   | skill | all   | 1.0  | crates, crates.io, rust crate, cargo package, rust library, crate version
+
+::node[core_crates]
+->[:role=skill]
+->[:keywords=crates, crates.io, rust crate, cargo package, rust library, crate version]
+
+::api[get_crates_package]
+method=GET
+endpoint=https://crates.io/api/v1/crates/{crate}
+headers={"User-Agent": "Hachi-Agent"}
+schema={"crate": "string"}
+fields=crate.name, crate.max_stable_version, crate.max_version, crate.description, crate.homepage, crate.repository, crate.documentation, crate.downloads, crate.recent_downloads
+description=Fetches the latest published metadata of a Rust crate from the public crates.io registry: latest stable and pre-release versions, description, homepage, repository, documentation URL, and download counts. No API key needed.
+
+::dense
+crates.io Rust crate metadata: latest version, description, docs, repository, downloads. No key needed.
+
+::steps
+1. Get the exact crate name from the user (e.g., serde, tokio, clap).
+2. Call `get_crates_package`.
+3. Report `crate.max_stable_version` (and `crate.max_version` if it differs), `crate.description`, `crate.repository`, `crate.documentation`, and download counts if helpful.
+4. If the call returns an HTTP 404 error, tell the user the crate was not found on crates.io and suggest checking the spelling.
+5. Remind the user that this is the latest published version on crates.io, not necessarily the version locked in their project (`cargo tree -p <crate>` shows that).
+
+::assertions
+assert crate != "" "A Rust crate name is required."
