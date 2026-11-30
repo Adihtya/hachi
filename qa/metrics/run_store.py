@@ -276,7 +276,7 @@ class QARunStore:
         self,
         db_path: Path | str | None = None,
         *,
-        retention_limit: int = 100,
+        retention_limit: int = 10,
     ) -> None:
         if isinstance(retention_limit, bool) or not isinstance(retention_limit, int):
             raise ValueError("retention_limit must be a positive integer")
@@ -753,6 +753,42 @@ class QARunStore:
                 "DELETE FROM qa_runs WHERE run_id = ?",
                 [(row["run_id"],) for row in stale],
             )
+
+    def delete_runs(self, run_ids: Iterable[str]) -> set[str]:
+        """Delete selected non-baseline runs and their dependent records atomically."""
+        requested = set()
+        for run_id in run_ids:
+            if not isinstance(run_id, str) or not run_id.strip():
+                raise ValueError("run_ids must contain non-empty strings")
+            requested.add(run_id.strip())
+
+        if not requested:
+            return set()
+
+        with self._lock:
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                placeholders = ",".join("?" for _ in requested)
+                rows = self._conn.execute(
+                    f"SELECT run_id, is_baseline FROM qa_runs "
+                    f"WHERE run_id IN ({placeholders})",
+                    tuple(sorted(requested)),
+                ).fetchall()
+
+                deletable = [
+                    row["run_id"] for row in rows
+                    if not row["is_baseline"]
+                ]
+                if deletable:
+                    self._conn.executemany(
+                        "DELETE FROM qa_runs WHERE run_id = ?",
+                        [(run_id,) for run_id in deletable],
+                    )
+                self._conn.commit()
+                return set(deletable)
+            except Exception:
+                self._conn.rollback()
+                raise
 
     def list_runs(
         self,

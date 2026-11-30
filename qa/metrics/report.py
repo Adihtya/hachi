@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -737,3 +739,94 @@ def generate_qa_report(
         destination.unlink(missing_ok=True)
         raise
     return destination
+
+
+_REPORT_RUN_ID = re.compile(
+    r'<div class="meta-card">\s*<span>Run ID</span>\s*'
+    r"<strong>(.*?)</strong>\s*</div>",
+    re.DOTALL,
+)
+
+
+def _report_run_id(path: Path) -> str | None:
+    """Read the persisted run ID from a generated QA report."""
+    content = path.read_text(encoding="utf-8")
+    match = _REPORT_RUN_ID.search(content)
+    if match is None:
+        return None
+    value = html.unescape(match.group(1)).strip()
+    return value or None
+
+
+def retain_qa_reports(
+    output_dir: str | Path,
+    store: QARunStore,
+    *,
+    limit: int = 10,
+) -> list[Path]:
+    """Keep the newest reports and remove unreferenced non-baseline runs.
+
+    Files are first moved into a temporary quarantine directory. If database
+    cleanup fails, the files are restored and the exception is propagated.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit must be a positive integer")
+
+    directory = Path(output_dir)
+    if not directory.exists():
+        return []
+
+    reports = [
+        path for path in directory.glob("Hachi_*_Test_Report_*.html")
+        if path.is_file()
+    ]
+    reports.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
+
+    stale = reports[limit:]
+    if not stale:
+        return []
+
+    retained_ids = set()
+    for report in reports[:limit]:
+        run_id = _report_run_id(report)
+        if run_id:
+            retained_ids.add(run_id)
+
+    stale_ids = set()
+    for report in stale:
+        run_id = _report_run_id(report)
+        if run_id:
+            stale_ids.add(run_id)
+
+    # Unknown or malformed report identities are never used to delete DB rows.
+    run_ids_to_delete = stale_ids - retained_ids
+
+    quarantine = Path(tempfile.mkdtemp(
+        prefix=".qa-report-retention-",
+        dir=directory,
+    ))
+    moved: list[tuple[Path, Path]] = []
+
+    try:
+        for report in stale:
+            destination = quarantine / report.name
+            os.replace(report, destination)
+            moved.append((destination, report))
+
+        # The store protects pinned baselines and cascades dependent rows.
+        store.delete_runs(run_ids_to_delete)
+
+    except Exception:
+        for quarantined, original in reversed(moved):
+            if quarantined.exists():
+                os.replace(quarantined, original)
+        quarantine.rmdir()
+        raise
+
+    # Database cleanup committed. Remove quarantined report files permanently.
+    removed = [original for _, original in moved]
+    for quarantined, _ in moved:
+        quarantined.unlink()
+    quarantine.rmdir()
+
+    return removed

@@ -300,7 +300,7 @@ def test_concurrent_connections_can_record_distinct_runs(tmp_path):
     db_path = tmp_path / "concurrent.db"
 
     def write_one(index: int) -> None:
-        with QARunStore(db_path) as store:
+        with QARunStore(db_path, retention_limit=20) as store:
             store.record_run(
                 _run(
                     f"parallel-{index}",

@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from qa.metrics.report import generate_qa_report
+from qa.metrics.report import generate_qa_report, retain_qa_reports
 from qa.metrics.run_store import QARunStore
 
 _SECRET_ARG = re.compile(r"(token|password|secret|api[-_]?key)(=|$)", re.IGNORECASE)
@@ -537,6 +537,11 @@ class QAMetricsCollector:
                     report_type="Full_QA",
                     output_dir=self.root / "reports",
                     store=self.store,
+                )
+                retain_qa_reports(
+                    self.root / "reports",
+                    self.store,
+                    limit=10,
                 )
             except Exception as report_exc:
                 self._write_diagnostic(
