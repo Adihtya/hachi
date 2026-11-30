@@ -2373,6 +2373,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never write directly onto a live file you are replacing — stage in the destination's own directory, `fsync`, then `os.replace`, which is atomic on POSIX and Windows and keeps the live file intact on any earlier failure. Keep the temp-file cleanup on `except BaseException`, not `except Exception`, so Ctrl-C still removes the staged file.
 - **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand::test_failed_sessions_db_restore_preserves_live_database`, `tests/test_backup_restore.py::TestRestoreCommand::test_failed_config_restore_preserves_live_config`.
 
+### BB-113 — Anthropic tool calls truncated by `max_tokens` still executed with partial arguments
+
+- **Symptom:** when a response hit `max_tokens` mid tool call, the tool still ran with partial arguments: `{"commands": ["git add -A", "git commit -m wip", "git push --force-with-lease orig` became `{'commands': ['git add -A', 'git commit -m wip']}` and executed, silently dropping the push.
+- **Root cause:** the Anthropic SDK accumulates streamed tool input with `jiter.from_json(buf, partial_mode=True)` and never re-parses strictly, so a cut-off call looks like a valid dict. `AnthropicClient._parse_message` never set `ToolCall.parse_error` (BB-54 only fixed the OpenAI-compatible path) and the loop never reads `stop_reason`.
+- **Avoid:** never trust a tool call's `input` from a response whose `stop_reason` is `max_tokens`; mark the trailing `tool_use` block with `parse_error` (earlier blocks are complete) so it becomes an `is_error` result instead of running.
+- **Locked by:** `tests/test_anthropic_truncated_tool_call.py::test_max_tokens_marks_only_last_tool_use_as_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_tool_use_stop_reason_has_no_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_max_tokens_with_trailing_text_has_no_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_truncated_tool_call_is_never_executed_in_loop`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

@@ -414,6 +414,17 @@ class AnthropicClient(BaseLLMClient):
                 text_content += block.text
             elif block.type == "tool_use":
                 tool_calls.append(ToolCall(id=block.id, name=block.name, input=block.input))
+        # BB-113: the SDK parses streamed tool input with jiter partial_mode, so a
+        # tool_use cut off by max_tokens looks like a valid (but incomplete) dict.
+        # Only the LAST block can be the truncated one; earlier ones are complete.
+        if getattr(msg, "stop_reason", None) == "max_tokens" and tool_calls:
+            last_block = msg.content[-1]
+            if last_block.type == "tool_use":
+                tool_calls[-1].parse_error = (  # BB-113
+                    "truncated: the response hit the max_tokens output limit before this "
+                    "tool call's arguments were complete, so it was NOT executed. Retry "
+                    "with smaller arguments (e.g. split a large write into several calls)."
+                )
         raw_usage = getattr(msg, "usage", None)
         usage = TokenUsage(
             input_tokens=getattr(raw_usage, "input_tokens", 0) or 0,
