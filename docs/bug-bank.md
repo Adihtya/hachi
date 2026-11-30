@@ -2415,6 +2415,14 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never fail over or retry a stream after any chunk has been yielded to the caller; fall back only when the failure happened before the first chunk (this is what `ExecutionLoop._stream_generate` already does).
 - **Locked by:** `tests/test_resilience.py::TestResilientClient::test_stream_never_fails_over_after_primary_emitted_text`, `tests/test_resilience.py::TestResilientClient::test_abandoning_the_stream_closes_the_primary_stream` (the pre-output fallback case stays covered by `tests/test_resilience.py::TestResilientClient::test_stream_failover_does_not_reinvoke_primary`).
 
+### BB-119 — `AgentSession.shutdown()` raised on every session but the first and skipped all cleanup
+
+- **Symptom:** `AgentSession.shutdown()` raised `RuntimeError: cannot join thread before it is started` on its first line for every session except the first one booted in the process. Everything after it (resident worker, session store, per-session tool pool from BB-66, LLM clients, browser, MCP subprocesses) was skipped and leaked; callers masked it with `except Exception: pass`.
+- **Root cause:** `boot_agent` gives every session a `ScheduleRunner` but only starts the first (`_shared.scheduler_runner_started`). `ScheduleRunner.stop()` called `self._thread.join()` unconditionally, and joining a never-started `threading.Thread` raises.
+- **Fix:** `ScheduleRunner.stop()` sets the stop event and joins only if the thread was started (`_thread.ident is not None`). Runner ownership/hand-off (first session's shutdown stops the only live runner) is a separate, unaddressed design issue.
+- **Avoid:** Never `join()` a thread you did not prove was started; make `stop()` methods safe on never-started objects.
+- **Locked by:** `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_runner_stop_on_unstarted_runner_does_not_raise`, `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_shutdown_with_unstarted_runner_still_reaches_later_cleanup`, `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_runner_stop_still_stops_a_started_runner`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
