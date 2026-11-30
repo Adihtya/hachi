@@ -224,6 +224,73 @@ def test_run_guided_setup_custom_endpoint_over_http_without_a_key(
     assert "Hachi is ready!" in buf.getvalue()
 
 
+def test_quickstart_offers_to_keep_an_already_configured_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Re-running quickstart with a working config must not demand the endpoint again.
+
+    Regression: the wizard ignored settings.toml entirely, so re-running setup
+    always started from the provider menu. Choosing the matching catalog entry
+    then re-used that kind's *conventional* env var (OPENAI_API_KEY) instead of
+    the configured one, failed the key check, and asked for a custom base URL —
+    even though a working endpoint was already saved.
+    """
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True)
+    paths.global_config_toml.write_text(
+        "\n".join(
+            [
+                "[provider]",
+                'kind = "openai-compatible"',
+                'model = "deepseek-v4.1-flash"',
+                'base_url = "https://opencode.ai/zen/v1"',
+                'api_key_env = "OPENCODE_API_KEY"',
+                'api_key_ref = "OPENCODE_API_KEY"',
+                "",
+                "[permissions]",
+                'tier = "guided"',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OPENCODE_API_KEY", "test-key")
+
+    console, buf = _console()
+    # 1 provider menu (keep current), 2 safety tier (guided), 3 folders
+    # (defaults), 4 spend cap (unlimited).
+    answers = iter(["1", "2", "", ""])
+    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    def _unexpected_probe(**_kwargs: object) -> ProviderProbeResult:
+        raise AssertionError("keeping the current provider must not re-probe the endpoint")
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        probe_fn=_unexpected_probe,
+        interactive_arrows=False,
+    )
+
+    output = buf.getvalue()
+    assert "Keep current" in output, "the configured provider must be offered first"
+    assert "Base URL" not in output, "an existing endpoint must not be requested again"
+    assert "deepseek-v4.1-flash" in output
+    assert result.provider_kind == "openai-compatible"
+    assert result.model == "deepseek-v4.1-flash"
+    assert result.base_url == "https://opencode.ai/zen/v1"
+    assert result.verified is True
+
+    cfg = load_effective_config(paths=paths)
+    assert cfg.provider.kind == "openai-compatible"
+    assert cfg.provider.model == "deepseek-v4.1-flash"
+    assert cfg.provider.base_url == "https://opencode.ai/zen/v1"
+    assert cfg.provider.api_key_env == "OPENCODE_API_KEY"
+    assert cfg.provider.api_key_ref == "OPENCODE_API_KEY", (
+        "saving the kept config must preserve the secret-store reference"
+    )
+
+
 def test_arrow_menu_collapses_itself_when_cancelled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -492,6 +559,53 @@ def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypat
     )
     assert res.exit_code != 0
     assert "scheme" in res.output.lower()
+
+
+def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Choosing "Start Web UI server" must hand ``serve()`` concrete values (#184).
+
+    ``serve`` is a Typer command, so its declared defaults are ``OptionInfo``
+    sentinels rather than real values. The quickstart hand-off called it bare,
+    which forwarded a sentinel as ``host``; ``_is_loopback_host`` then died on
+    ``host.strip()`` with ``AttributeError: 'OptionInfo' object has no attribute
+    'strip'`` before the server ever bound a port.
+    """
+    import inspect
+
+    from hachi.cli import main as main_mod
+    from hachi.cli.wizard import WizardResult
+
+    paths = _paths(tmp_path)
+    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr(
+        "hachi.cli.wizard.run_guided_setup",
+        lambda **_kw: WizardResult(
+            provider_kind="ollama",
+            model="llama3",
+            permission_tier="unrestricted",
+            verified=True,
+            key_storage="keyring",
+            next_action="serve",
+        ),
+    )
+
+    original_serve = main_mod.serve
+    captured: dict[str, object] = {}
+
+    def spy(*args: object, **kwargs: object) -> None:
+        bound = inspect.signature(original_serve).bind(*args, **kwargs)
+        captured.update(bound.arguments)
+
+    monkeypatch.setattr(main_mod, "serve", spy)
+    main_mod._run_quickstart_wizard()
+
+    assert captured == {"host": "127.0.0.1", "port": 8787, "no_frontend": False}, (
+        f"quickstart handed serve() {captured!r}; the gateway host then reached "
+        "host.strip() as a Typer OptionInfo sentinel"
+    )
 
 
 def test_cli_init_and_quickstart_non_interactive(
