@@ -2380,6 +2380,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never trust a tool call's `input` from a response whose `stop_reason` is `max_tokens`; mark the trailing `tool_use` block with `parse_error` (earlier blocks are complete) so it becomes an `is_error` result instead of running.
 - **Locked by:** `tests/test_anthropic_truncated_tool_call.py::test_max_tokens_marks_only_last_tool_use_as_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_tool_use_stop_reason_has_no_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_max_tokens_with_trailing_text_has_no_parse_error`, `tests/test_anthropic_truncated_tool_call.py::test_truncated_tool_call_is_never_executed_in_loop`.
 
+### BB-114 — Final answers cut off by the output-token limit were returned as if complete
+
+- **Symptom:** a final answer truncated by the output limit was returned verbatim (`'Here are the 5 steps: 1) back up 2) stop the serv'`) with no indication it was incomplete.
+- **Root cause:** the "no tool calls -> final answer" path in `ExecutionLoop.run` returned `response.content` without looking at `response.stop_reason`.
+- **Avoid:** never return model text as a finished answer without checking `stop_reason`; when it is `max_tokens`/`length`, flag the truncation in the returned reply and keep the loop's in-memory history as the model wrote it (callers persist the flagged reply, so the transcript and a resumed session see the marker).
+- **Locked by:** `tests/test_loop_truncated_final_answer.py::test_truncated_final_answer_is_flagged`, `tests/test_loop_truncated_final_answer.py::test_complete_final_answer_is_unchanged`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

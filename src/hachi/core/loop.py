@@ -55,6 +55,12 @@ from hachi.core.turn_context import TurnContext
 
 logger = logging.getLogger(__name__)
 
+# BB-114: appended to a returned final answer cut off by the output-token limit.
+_TRUNCATED_ANSWER_MARKER = (
+    "\n\n[Response truncated: the model reached its output-token limit. "
+    "Reply 'continue' for the rest.]"
+)
+
 # Transient HTTP statuses worth retrying on (rate limit, overloaded, gateway errors).
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 _RETRYABLE_HINTS = ("overloaded", "rate limit", "timeout", "timed out", "temporarily", "connection")
@@ -1141,6 +1147,14 @@ class ExecutionLoop:
                 if not response.tool_calls:
                     # Sync facts and log the completed task via the memory seam.
                     self.memory.complete_task(user_input_for_turn, response.content or "")
+                    # BB-114: flag an answer cut off by the output-token limit in the
+                    # returned reply; the loop's own history keeps the model's raw text.
+                    if response.stop_reason in {"max_tokens", "length"}:
+                        logger.warning(
+                            "Final answer truncated by output-token limit (stop_reason=%s)",
+                            response.stop_reason,
+                        )
+                        return (response.content or "") + _TRUNCATED_ANSWER_MARKER
                     return response.content
 
                 # 3. Execute requested tools and detect skill switches
