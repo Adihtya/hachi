@@ -52,14 +52,27 @@ logger = logging.getLogger(__name__)
 
 
 class _MCPTimeoutError(TimeoutError):
-    """Raised by ``_call_tool_once`` when the server returns no response (timeout or dead
-    transport).
+    """Raised by ``_call_tool_once`` when there is no response and the transport is dead,
+    so the request may never have been delivered.  A live transport that does not answer
+    raises :class:`_MCPUnansweredCallError` instead, which is never retried (BB-120).
 
     Inherits from ``TimeoutError`` so that ``resilience._is_transient`` recognises it as
     a retryable condition (the name contains "Timeout").  This keeps the retry heuristic
     in resilience.py stable and avoids coupling MCPError (which can also be non-retryable)
     into the transient-detection path.
     """
+
+
+class _MCPUnansweredCallError(_MCPTimeoutError):
+    """A ``tools/call`` reached a live transport but the server did not answer in time.
+
+    The request WAS delivered and the server may still be executing it, so retrying
+    could run a side-effecting tool (create_issue, send_message, ...) twice.  The
+    explicit ``transient = False`` overrides the "Timeout" name heuristic in
+    ``resilience._is_transient`` (BB-120).
+    """
+
+    transient = False
 
 
 class _MissingSecretError(ValueError):
@@ -1362,16 +1375,26 @@ class MCPServerConnection:
             The tool's response as a string.
 
         Raises:
-            _MCPTimeoutError: When the server returns no response (transient; will be retried).
+            _MCPTimeoutError: No response and the transport is dead (transient; retried).
+            _MCPUnansweredCallError: No response on a live transport (NOT retried).
             MCPError: On a JSON-RPC error response (non-transient; will NOT be retried).
         """
         response = self._send_request("tools/call", {"name": tool_name, "arguments": arguments})
 
         if not response:
+            # BB-120: on a live transport, None means the request was delivered but not
+            # answered in time; re-sending could execute the tool twice.  Only a dead
+            # transport (request possibly never delivered) takes the retry/reconnect path.
+            if self._transport.is_alive:
+                raise _MCPUnansweredCallError(
+                    f"MCP server '{self.name}' did not answer tool '{tool_name}' within "
+                    f"{self._request_timeout_seconds}s; the call was delivered and may still "
+                    f"complete on the server. It was NOT retried to avoid running it twice.",
+                )
             # Raise a TimeoutError subclass so resilience._is_transient recognises it as
             # retryable (name contains "Timeout").  MCPError alone is NOT transient.
             raise _MCPTimeoutError(
-                f"No response from MCP server '{self.name}' (timeout or dead transport)",
+                f"No response from MCP server '{self.name}' (transport is not alive)",
             )
 
         if "error" in response:

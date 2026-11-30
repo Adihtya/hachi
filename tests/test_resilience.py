@@ -100,6 +100,19 @@ class TestIsTransient:
     def test_generic_exception_not_transient(self) -> None:
         assert not _is_transient(ValueError("invalid"))
 
+    def test_explicit_transient_false_overrides_name_heuristic(self) -> None:
+        # BB-120: an exception can opt out of retry even if its name says "Timeout".
+        class UnansweredTimeoutError(TimeoutError):
+            transient = False
+
+        assert not _is_transient(UnansweredTimeoutError("no answer"))
+
+    def test_explicit_transient_true_is_honoured(self) -> None:
+        class Odd(Exception):  # noqa: N818
+            transient = True
+
+        assert _is_transient(Odd("retry me"))
+
 
 # ---------------------------------------------------------------------------
 # resilient_call
@@ -112,6 +125,37 @@ class TestResilientCall:
         recorder = _make_recorder()
         result = resilient_call(lambda: "ok", policy, recorder)
         assert result == "ok"
+
+    def test_does_not_retry_timeout_marked_non_transient(self) -> None:
+        # BB-120: a "...Timeout..." error with transient=False must run exactly once.
+        attempts = [0]
+
+        class UnansweredTimeoutError(TimeoutError):
+            transient = False
+
+        def _fn():
+            attempts[0] += 1
+            raise UnansweredTimeoutError("no answer")
+
+        policy = RetryPolicy(max_attempts=3, backoff_base_s=0.0)
+        with pytest.raises(UnansweredTimeoutError):
+            resilient_call(_fn, policy, _make_recorder())
+        assert attempts[0] == 1
+
+    def test_still_retries_timeout_without_transient_attribute(self) -> None:
+        attempts = [0]
+
+        class PlainTimeoutError(TimeoutError):
+            pass
+
+        def _fn():
+            attempts[0] += 1
+            raise PlainTimeoutError("slow")
+
+        policy = RetryPolicy(max_attempts=3, backoff_base_s=0.0)
+        with pytest.raises(PlainTimeoutError):
+            resilient_call(_fn, policy, _make_recorder())
+        assert attempts[0] == 3
 
     def test_retries_transient_error(self) -> None:
         attempts = [0]

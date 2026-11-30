@@ -52,6 +52,11 @@ _TRANSIENT_EXCEPTION_NAMES: tuple[str, ...] = (
 
 def _is_transient(exc: BaseException) -> bool:
     """Return ``True`` when *exc* is likely a transient error worth retrying."""
+    # BB-120: an exception may explicitly opt in/out of retry (e.g. a request that
+    # reached the server but was unanswered must not be re-sent).
+    flag = getattr(exc, "transient", None)
+    if isinstance(flag, bool):
+        return flag
     cls_name = type(exc).__name__
     for name in _TRANSIENT_EXCEPTION_NAMES:
         if name in cls_name:

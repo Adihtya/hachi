@@ -2423,6 +2423,14 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** Never `join()` a thread you did not prove was started; make `stop()` methods safe on never-started objects.
 - **Locked by:** `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_runner_stop_on_unstarted_runner_does_not_raise`, `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_shutdown_with_unstarted_runner_still_reaches_later_cleanup`, `tests/test_agent_session_shutdown.py::TestUnstartedScheduleRunner::test_runner_stop_still_stops_a_started_runner`.
 
+### BB-120 — MCP `tools/call` re-sent up to 3 times when the server was merely slow
+
+- **Symptom:** When an MCP server did not answer within the request timeout, the same `tools/call` was re-sent up to 3 times with new request ids while the server might still be executing the first, producing duplicate side effects (`create_issue`, `send_message`) and blocking a pool worker ~91 s (3x30 s + backoff). No `notifications/cancelled` was sent.
+- **Root cause:** `MCPServerConnection.call_tool` wrapped `_call_tool_once` in `resilient_call`; a `None` response raised `_MCPTimeoutError` (a `TimeoutError`), which `resilience._is_transient` retried by class-name substring. For stdio/SSE a `None` from a live transport means the request was delivered and just not answered.
+- **Fix:** `_is_transient` honours an explicit boolean `transient` attribute first. `_call_tool_once` raises the new `_MCPUnansweredCallError` (`transient = False`) when no response arrives on a live transport; a dead transport still raises plain `_MCPTimeoutError` and takes the reconnect+retry path. HTTP transport reports timeouts/errors as an `{"error": ...}` dict, so `None` there only means no client or an empty body.
+- **Avoid:** Never auto-retry a non-idempotent request that may already have been delivered; mark such errors `transient = False` rather than relying on exception-name heuristics.
+- **Locked by:** `tests/test_mcp_resilience.py::TestUnansweredCallNotResent::test_alive_transport_no_answer_is_sent_once`, `tests/test_mcp_resilience.py::TestUnansweredCallNotResent::test_alive_transport_no_answer_patched_send_request_called_once`, `tests/test_mcp_resilience.py::TestUnansweredCallNotResent::test_dead_transport_no_answer_still_plain_timeout_error`, `tests/test_resilience.py::TestResilientCall::test_does_not_retry_timeout_marked_non_transient`, `tests/test_resilience.py::TestIsTransient::test_explicit_transient_false_overrides_name_heuristic`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
