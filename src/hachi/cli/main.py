@@ -5592,6 +5592,9 @@ def og_rollback_cmd(
     )
 
 
+_INCOMPLETE_BACKUP = ".incomplete"
+
+
 @app.command("backup")
 def backup(
     dest: Path = typer.Option(  # noqa: B008
@@ -5630,6 +5633,8 @@ def backup(
 
     try:
         backup_dir.mkdir(parents=True, exist_ok=False)
+        incomplete_marker = backup_dir / _INCOMPLETE_BACKUP
+        incomplete_marker.touch()
     except FileExistsError:
         console.print(f"[red]Backup directory already exists: {backup_dir}[/red]")
         raise typer.Exit(1) from None
@@ -5681,9 +5686,16 @@ def backup(
     manifest.append("  .env files   (excluded — contain secrets; manage separately)")
 
     if errors:
-        console.print("[yellow]Backup completed with errors:[/yellow]")
+        console.print(f"[yellow]Incomplete backup:[/yellow] {backup_dir}")
         for err in errors:
             console.print(f"  [red]ERROR:[/red] {err}")
+        raise typer.Exit(1)
+
+    try:
+        incomplete_marker.unlink()
+    except OSError as exc:
+        console.print(f"[red]Cannot finalize backup {backup_dir}: {exc}[/red]")
+        raise typer.Exit(1) from exc
 
     console.print(
         Panel(
@@ -5736,6 +5748,40 @@ def _restore_file(source: Path, destination: Path) -> None:
             raise
 
 
+def _restore_vault(source: Path, destination: Path) -> None:
+    """Copy before moving the live vault, and put it back if publishing fails."""
+    import shutil
+    from tempfile import mkdtemp
+
+    from hachi.core.file_lock import file_lock
+
+    with file_lock(destination):
+        staging_dir = Path(mkdtemp(prefix=f".{destination.name}-restore-", dir=destination.parent))
+        staged_vault = staging_dir / "new"
+        old_vault = staging_dir / "previous"
+        published = False
+        try:
+            shutil.copytree(source, staged_vault)
+            try:
+                if destination.exists():
+                    destination.replace(old_vault)
+                staged_vault.replace(destination)
+                published = True
+            # Catch interrupts too so the previous vault is restored before control exits.
+            except BaseException:
+                if old_vault.exists() and not destination.exists():
+                    try:
+                        old_vault.replace(destination)
+                    except OSError as exc:
+                        raise OSError(
+                            f"Could not put back the previous vault at {old_vault}"
+                        ) from exc
+                raise
+        finally:
+            if published or not old_vault.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+
+
 @app.command("restore")
 def restore(
     src: Path = typer.Argument(  # noqa: B008
@@ -5761,13 +5807,14 @@ def restore(
     not support concurrent writers); the sessions database can be restored safely
     (the hot-backup copy is consistent).
     """
-    import shutil
-
     paths = get_hachi_paths()
     src = Path(src)
 
     if not src.exists() or not src.is_dir():
         console.print(f"[red]Source backup directory not found: {src}[/red]")
+        raise typer.Exit(1)
+    if (src / _INCOMPLETE_BACKUP).exists():
+        console.print(f"[red]Backup is incomplete: {src}[/red]")
         raise typer.Exit(1)
 
     # Guard: require explicit confirmation before overwriting live data.
@@ -5800,9 +5847,7 @@ def restore(
     chroma_dest = paths.chroma_dir
     if chroma_src.exists():
         try:
-            if chroma_dest.exists():
-                shutil.rmtree(str(chroma_dest))
-            shutil.copytree(str(chroma_src), str(chroma_dest))
+            _restore_vault(chroma_src, chroma_dest)
             restored.append(f"  chroma_vault/ → {chroma_dest}")
         except Exception as exc:
             errors.append(f"chroma_vault: {exc}")
