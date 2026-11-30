@@ -2408,6 +2408,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** when a config value must govern a client, thread it through every construction path (provider build and `create_llm_client` fallback), not just the boot client; never rely on a provider's built-in default for a user-configurable limit.
 - **Locked by:** `tests/test_routing_router.py::TestMaxTokensPropagation::test_configured_max_tokens_reaches_provider_build`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_max_tokens_clamped_to_model_max_output`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_omitted_max_tokens_keeps_legacy_behaviour`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_fallback_create_llm_client_receives_max_tokens`.
 
+### BB-118 — Stream failover after partial output duplicated and mis-recorded the answer
+
+- **Symptom:** when the primary stream yielded some chunks and then failed, `ResilientClient.generate_stream` fell back to `generate()` on the chain and yielded the fallback's full answer on top, so the UI showed `"The answer is fortyThe answer is forty-two."`, history stored only the fallback answer, and the primary's partial (billed) output was never recorded. BB-46 only stopped re-calling the primary; the duplication remained.
+- **Root cause:** `generate_stream` delegated with `yield from` and, in its `except`, unconditionally fell back to the chain whenever fallbacks existed, with no knowledge of whether text had already reached the caller.
+- **Avoid:** never fail over or retry a stream after any chunk has been yielded to the caller; fall back only when the failure happened before the first chunk (this is what `ExecutionLoop._stream_generate` already does).
+- **Locked by:** `tests/test_resilience.py::TestResilientClient::test_stream_never_fails_over_after_primary_emitted_text`, `tests/test_resilience.py::TestResilientClient::test_abandoning_the_stream_closes_the_primary_stream` (the pre-output fallback case stays covered by `tests/test_resilience.py::TestResilientClient::test_stream_failover_does_not_reinvoke_primary`).
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

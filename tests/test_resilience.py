@@ -345,6 +345,78 @@ class TestResilientClient:
         assert fallback._call_count == 1  # the fallback, exactly once
         assert chunks == ["ok"]
 
+    def test_stream_never_fails_over_after_primary_emitted_text(self) -> None:
+        """BB-118: once the primary stream has yielded text, a later failure must
+        propagate — falling back would append the fallback's full answer to the
+        primary's partial output ("The answer is fortyThe answer is forty-two.").
+        """
+
+        class _PartialThenFail(_FakeClient):
+            def generate_stream(  # type: ignore[override]
+                self, messages: list[Message], **kwargs: Any
+            ) -> Generator[str, None, LLMResponse]:
+                yield "The answer is "
+                yield "forty"
+                raise _TransientError("stream broke mid-way")
+
+        primary = _PartialThenFail([], model="primary")
+        fallback = _FakeClient(
+            [LLMResponse(content="The answer is forty-two.", usage=TokenUsage())],
+            model="fallback",
+        )
+        client = ResilientClient(
+            inner=primary,
+            policy=RetryPolicy(max_attempts=1, backoff_base_s=0.0),
+            recorder=_make_recorder("primary", 1),
+            fallbacks=[(fallback, _make_recorder("fallback", 1))],
+        )
+
+        seen: list[str] = []
+        with pytest.raises(_TransientError):
+            for chunk in client.generate_stream([Message(role="user", content="hi")]):
+                seen.append(chunk)
+
+        assert seen == ["The answer is ", "forty"]
+        assert fallback._call_count == 0
+
+    def test_abandoning_the_stream_closes_the_primary_stream(self) -> None:
+        """BB-118: the hand-written delegation must still close the provider stream
+        when the consumer abandons it (e.g. a user Stop), as ``yield from`` did.
+        """
+        closed: list[bool] = []
+        made: list[Generator[str, None, LLMResponse]] = []
+
+        def _provider_stream() -> Generator[str, None, LLMResponse]:
+            try:
+                yield "partial"
+                yield "more"
+                return LLMResponse()
+            finally:
+                closed.append(True)
+
+        class _Tracked(_FakeClient):
+            def generate_stream(  # type: ignore[override]
+                self, messages: list[Message], **kwargs: Any
+            ) -> Generator[str, None, LLMResponse]:
+                gen = _provider_stream()
+                # Hold a reference so only an explicit close() can close it (refcount
+                # cleanup would otherwise hide a missing close).
+                made.append(gen)
+                return gen
+
+        primary = _Tracked([], model="primary")
+        client = ResilientClient(
+            inner=primary,
+            policy=RetryPolicy(max_attempts=1, backoff_base_s=0.0),
+            recorder=_make_recorder("primary", 1),
+        )
+
+        stream = client.generate_stream([Message(role="user", content="hi")])
+        assert next(stream) == "partial"
+        stream.close()
+
+        assert closed == [True]
+
     def test_all_fallbacks_exhausted_raises(self) -> None:
         primary = _FakeClient([_TransientError("fail")] * 5, model="p")
         fallback = _FakeClient([_TransientError("fail")] * 5, model="f")
