@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta
 import os
+from datetime import datetime, timedelta
 
 import pytest
 
-from qa.metrics.report import generate_qa_report, retain_qa_reports, _report_run_id
+from qa.metrics.report import _report_run_id, generate_qa_report, retain_qa_reports
 from qa.metrics.run_store import QARunStore
 
 

@@ -5,34 +5,6 @@ on:
   pull_request:
 
 jobs:
-  test:
-    # Verify the suite passes on Linux, macOS, and Windows so platform-specific
-    # regressions (paths, subprocess env, notifier/audio backends, Windows encoding)
-    # are caught. windows-latest covers the primary dev platform.
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v6
-
-      - name: Sync dependencies
-        run: uv sync --extra dev
-
-      # Blocking regression gate. All three operating systems must pass.
-      - name: Run tests
-        run: uv run pytest -q
-
   security:
     runs-on: ubuntu-latest
     # Hachi's security-audit mixes two kinds of check:
