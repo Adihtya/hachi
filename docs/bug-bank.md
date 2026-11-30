@@ -2331,6 +2331,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** derive user-facing file paths from `get_hachi_paths()` — never hard-code a config directory in a message. Shorten with `~` for display, but resolve first.
 - **Locked by:** `tests/test_permissions_path.py::test_permissions_hint_names_the_file_the_gate_actually_reads` (asserts the hint expands to exactly the path the gate reads).
 
+### BB-107 — `cron_next` skipped the repeated 1 AM when daylight saving ended (#183)
+
+- **Symptom:** a daily `0 1 * * *` schedule in `America/New_York` fired once on the fall-back day instead of twice. Asked for the next run after 2026-11-01 05:30 UTC (01:30 EDT), `cron_next` returned the following day (2026-11-02 06:00 UTC) rather than 2026-11-01 06:00 UTC (the second 01:00, now EST).
+- **Root cause:** `cron_next` converted the start instant to local time and then stepped with `timedelta(minutes=1)`. Adding a timedelta to a zone-aware datetime is *wall-clock* arithmetic, so 01:59 EDT + 1 min became 02:00 EST — the entire repeated 01:00–01:59 EST hour was never visited. The same arithmetic walked *into* the nonexistent hour at spring-forward, returning 07:00 UTC for `0 2 * * *` on 2026-03-08 while that instant is 03:00 local, not 02:00.
+- **Avoid:** step the search in **UTC** and convert only for the field match; never do arithmetic on local wall-clock datetimes to enumerate occurrences. Enumerating real instants visits an ambiguous local time once per offset (`fold` 0 and 1) and skips a local time that does not exist. Local-time arithmetic is only safe for *display*, not for a schedule search.
+- **Locked by:** `tests/test_scheduler_hardening.py::TestCronTimezone::test_dst_fall_back_fires_both_repeated_hours`, `tests/test_scheduler_hardening.py::TestCronTimezone::test_dst_spring_forward_skips_the_nonexistent_hour`.
+
 ### BB-108 — Re-running quickstart forgot the provider already in settings.toml and asked for its endpoint again
 
 - **Symptom:** after a working custom provider was written to `settings.toml` (`kind = "openai-compatible"`, `base_url = "https://opencode.ai/zen/v1"`, `api_key_env = "OPENCODE_API_KEY"`, model `deepseek-v4.1-flash`), running `hachi quickstart` still started at the provider menu. Choosing **OpenAI / Compatible** then validated `OPENAI_API_KEY` (the kind's conventional env var), not the configured `OPENCODE_API_KEY`, so the key check failed and the wizard asked for a **Custom base URL** that was already saved. Completing that flow also rewrote the provider payload without the existing `api_key_ref`, silently losing the secret-store wiring.

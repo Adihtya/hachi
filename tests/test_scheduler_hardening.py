@@ -188,6 +188,39 @@ class TestCronTimezone:
         nxt = datetime.fromisoformat(s.next_run)  # type: ignore[arg-type]
         assert nxt.hour == 13, f"Expected next_run at 13:00 UTC, got {nxt.isoformat()}"
 
+    def test_dst_fall_back_fires_both_repeated_hours(self) -> None:
+        """A daily 01:00 schedule fires in BOTH 1 AM hours when daylight saving ends (#183).
+
+        America/New_York falls back at 02:00 EDT on 2026-11-01, so 01:00 local happens
+        twice: 05:00 UTC (EDT) and 06:00 UTC (EST). A local wall-clock search walks
+        01:59 EDT straight into 02:00 EST and never visits the second 01:00.
+        """
+        pytest.importorskip("zoneinfo")
+        expr = "0 1 * * *"
+        # Before the first occurrence: 00:30 EDT = 04:30 UTC.
+        first = cron_next(expr, datetime(2026, 11, 1, 4, 30, tzinfo=UTC), "America/New_York")
+        assert first == datetime(2026, 11, 1, 5, 0, tzinfo=UTC), (
+            f"expected the 01:00 EDT occurrence at 05:00 UTC, got {first.isoformat()}"
+        )
+        # Between the two occurrences: 01:30 EDT = 05:30 UTC -> must land on 01:00 EST.
+        second = cron_next(expr, datetime(2026, 11, 1, 5, 30, tzinfo=UTC), "America/New_York")
+        assert second == datetime(2026, 11, 1, 6, 0, tzinfo=UTC), (
+            f"expected the 01:00 EST occurrence at 06:00 UTC, got {second.isoformat()}"
+        )
+
+    def test_dst_spring_forward_skips_the_nonexistent_hour(self) -> None:
+        """02:00 local does not exist on spring-forward day, so it is skipped (#183).
+
+        NY jumps 01:59 EST -> 03:00 EDT on 2026-03-08. The old wall-clock walk returned
+        07:00 UTC while claiming it matched ``0 2 * * *``, but that instant is 03:00
+        local. Only real instants whose local fields match are returned.
+        """
+        pytest.importorskip("zoneinfo")
+        nxt = cron_next("0 2 * * *", datetime(2026, 3, 8, 6, 0, tzinfo=UTC), "America/New_York")
+        assert nxt == datetime(2026, 3, 9, 6, 0, tzinfo=UTC), (
+            f"expected 02:00 EDT on 2026-03-09 (06:00 UTC), got {nxt.isoformat()}"
+        )
+
 
 # ---------------------------------------------------------------------------
 # Fix UC-RSCH-003 — missed-run logging (collapse-to-one)
