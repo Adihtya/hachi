@@ -2387,6 +2387,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never return model text as a finished answer without checking `stop_reason`; when it is `max_tokens`/`length`, flag the truncation in the returned reply and keep the loop's in-memory history as the model wrote it (callers persist the flagged reply, so the transcript and a resumed session see the marker).
 - **Locked by:** `tests/test_loop_truncated_final_answer.py::test_truncated_final_answer_is_flagged`, `tests/test_loop_truncated_final_answer.py::test_complete_final_answer_is_unchanged`.
 
+### BB-115 — A workflow suspend relabelled tool calls that really ran as "[not executed]"
+
+- **Symptom:** in a parallel tool batch, when one tool raised `SuspendWorkflow` every later call was reported to the model as `[not executed: workflow suspended]` even though it had already been submitted to the thread pool and kept running. `send_email` really sent while the model was told it had not, so on resume the model re-sent it.
+- **Root cause:** `ExecutionLoop.run` submits all calls to `_tool_pool` up front, then broke out of result collection at the first suspend and synthesised a placeholder for every unanswered call, without checking whether the future had started.
+- **Avoid:** never report a submitted future as "not executed" without `future.cancel()` returning True; after a suspend, cancel the later futures and collect the real result of any that ran.
+- **Locked by:** `tests/test_loop_suspend_results.py::test_call_that_really_ran_is_reported_with_its_real_result_after_suspend`, `tests/test_loop_suspend_results.py::test_call_that_never_started_is_reported_not_executed`, `tests/test_loop_suspend_results.py::test_second_suspend_keeps_first_and_ran_call_keeps_real_result`, `tests/test_loop_suspend_results.py::test_queued_calls_behind_busy_workers_are_never_run`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

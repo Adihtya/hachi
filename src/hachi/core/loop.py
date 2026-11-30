@@ -1213,13 +1213,41 @@ class ExecutionLoop:
                         self._execute_single_tool, tool_call, _otel_ctx, _trace_ctx
                     )
 
+                # BB-115: all calls are already submitted, so a suspend must not
+                # relabel calls that really ran as "[not executed]" (the model would
+                # redo side effects on resume). On the first suspend, cancel() every
+                # later call: True means it never started; anything else ran (or is
+                # running) and is collected below with its REAL result.
+                _never_ran: set[str] = set()
                 for tool_call in response.tool_calls:
-                    if suspend_exc is not None:
-                        break
+                    if tool_call.id in _never_ran:
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tool_call.id,
+                                "content": "[not executed: workflow suspended]",
+                            }
+                        )
+                        continue
                     raw_result, tool_error, _suspend = _futures[tool_call.id].result()
                     if _suspend is not None:
-                        suspend_exc = _suspend
-                        break
+                        if suspend_exc is None:
+                            suspend_exc = _suspend  # the first suspend is the one returned
+                            _seen = False
+                            for _later in response.tool_calls:
+                                if _later.id == tool_call.id:
+                                    _seen = True
+                                elif _seen and _futures[_later.id].cancel():
+                                    _never_ran.add(_later.id)
+                        # The suspending call ran; it IS the suspend.
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tool_call.id,
+                                "content": f"[workflow suspended: {_suspend.reason}]",
+                            }
+                        )
+                        continue
 
                     # Most tools return text (stringified here). A tool that needs
                     # the model to *see* richer content (e.g. an image) returns a
@@ -1252,8 +1280,7 @@ class ExecutionLoop:
 
                 # Every tool_use block in the assistant message MUST have a matching
                 # tool_result, or the next turn's history is rejected by the Anthropic
-                # API (400). On suspend we break early, so synthesize results for the
-                # suspending tool and any that never ran.
+                # API (400). Safety net: synthesize a result for any call not answered above.
                 answered_ids = {tr["tool_use_id"] for tr in tool_results}
                 for tool_call in response.tool_calls:
                     if tool_call.id not in answered_ids:
