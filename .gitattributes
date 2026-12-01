@@ -3,3 +3,5 @@
 # right semantic for a chronological log.
 docs/bug-bank.md merge=union
 docs/DECISIONS.md merge=union
+# Enforce Unix LF line endings across all OSes to prevent noisy CRLF diffs on Windows
+* text=auto eol=lf
