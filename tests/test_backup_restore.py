@@ -104,6 +104,25 @@ class TestBackupCommand:
             conn.close()
         assert ("test-session-1",) in rows
 
+    def test_backup_reports_failure_and_blocks_incomplete_restore(self, tmp_path: Path) -> None:
+        paths = _make_fake_paths(tmp_path)
+        _seed_sessions_db(paths.sessions_db)
+        _seed_fake_vault(paths.chroma_dir)
+        destination = tmp_path / "backups"
+        cli = CliRunner()
+
+        with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+            with patch("shutil.copytree", side_effect=OSError("simulated disk failure")):
+                backup = cli.invoke(app, ["backup", "--dest", str(destination)])
+            assert backup.exit_code == 1
+            assert "simulated disk failure" in backup.output
+            (snapshot,) = destination.iterdir()
+            assert (snapshot / "sessions.db").exists()
+
+            restored = cli.invoke(app, ["restore", str(snapshot), "--yes"])
+            assert restored.exit_code == 1
+            assert "incomplete" in restored.output.lower()
+
     def test_backup_copies_chroma_vault(self, tmp_path: Path) -> None:
         """Backup copies the ChromaDB vault directory."""
         fake_paths = _make_fake_paths(tmp_path)
@@ -252,6 +271,91 @@ class TestRestoreCommand:
         assert sentinel.exists()
         assert sentinel.read_text(encoding="utf-8") == "fake-chroma-data"
 
+    def test_failed_vault_copy_preserves_live_vault(self, tmp_path: Path) -> None:
+        paths = _make_fake_paths(tmp_path)
+        _seed_fake_vault(paths.chroma_dir)
+        snapshot = tmp_path / "snapshot"
+        (snapshot / "chroma_vault").mkdir(parents=True)
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch("shutil.copytree", side_effect=OSError("simulated disk failure")),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "simulated disk failure" in result.output
+        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
+
+    def test_failed_vault_publish_rolls_back(self, tmp_path: Path) -> None:
+        paths = _make_fake_paths(tmp_path)
+        _seed_fake_vault(paths.chroma_dir)
+        snapshot = tmp_path / "snapshot"
+        (snapshot / "chroma_vault").mkdir(parents=True)
+        replace = Path.replace
+
+        def fail_staged_publish(path: Path, target: Path) -> Path:
+            if path.name == "new":
+                raise OSError("simulated publish failure")
+            return replace(path, target)
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch.object(Path, "replace", fail_staged_publish),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "simulated publish failure" in result.output
+        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
+        assert list(paths.data_dir.glob(".chroma_vault-restore-*")) == []
+
+    def test_failed_vault_rollback_keeps_previous_vault(self, tmp_path: Path) -> None:
+        paths = _make_fake_paths(tmp_path)
+        _seed_fake_vault(paths.chroma_dir)
+        snapshot = tmp_path / "snapshot"
+        (snapshot / "chroma_vault").mkdir(parents=True)
+        replace = Path.replace
+
+        def fail_replacing_live_vault(path: Path, target: Path) -> Path:
+            if target == paths.chroma_dir:
+                raise OSError("simulated replacement failure")
+            return replace(path, target)
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch.object(Path, "replace", fail_replacing_live_vault),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "Could not put back the previous vault" in result.output
+        (staging_dir,) = paths.data_dir.glob(".chroma_vault-restore-*")
+        assert (staging_dir / "previous" / "chroma.sqlite3").read_text() == "fake-chroma-data"
+
+    def test_error_after_moving_live_vault_preserves_previous_vault(self, tmp_path: Path) -> None:
+        paths = _make_fake_paths(tmp_path)
+        _seed_fake_vault(paths.chroma_dir)
+        snapshot = tmp_path / "snapshot"
+        (snapshot / "chroma_vault").mkdir(parents=True)
+        replace = Path.replace
+
+        def fail_after_moving_live(path: Path, target: Path) -> Path:
+            result = replace(path, target)
+            if path == paths.chroma_dir:
+                raise OSError("simulated interruption after rename")
+            return result
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch.object(Path, "replace", fail_after_moving_live),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "simulated interruption after rename" in result.output
+        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
+
     def test_restore_requires_yes_flag(self, tmp_path: Path) -> None:
         """Restore without --yes must refuse and exit cleanly (non-interactive simulation)."""
         fake_paths = _make_fake_paths(tmp_path)
@@ -305,3 +409,63 @@ class TestRestoreCommand:
 
         assert result.exit_code != 0
         assert "not found" in result.output.lower()
+
+    def test_failed_sessions_db_restore_preserves_live_database(self, tmp_path: Path) -> None:
+        """A mid-copy failure must leave the live sessions DB readable (#190).
+
+        ``shutil.copy2`` wrote straight onto the destination, so a copy interrupted
+        part way through truncated the live database — the restore destroyed the very
+        session history it was meant to protect.
+        """
+        fake_paths = _make_fake_paths(tmp_path)
+        _seed_sessions_db(fake_paths.sessions_db)
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        (snapshot / "sessions.db").write_bytes(b"incoming backup bytes")
+
+        def fail_part_way(_src: object, dst: object, *_a: object, **_kw: object) -> None:
+            # Model a copy that starts writing and then dies: the destination now
+            # holds a partial file. Only a staging-then-rename implementation
+            # keeps that damage away from the live database.
+            Path(str(dst)).write_bytes(b"partial")
+            raise OSError("simulated disk failure mid-copy")
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("shutil.copyfile", fail_part_way),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert "simulated disk failure mid-copy" in result.output
+
+        conn = sqlite3.connect(str(fake_paths.sessions_db))
+        try:
+            rows = conn.execute("SELECT id FROM sessions").fetchall()
+        finally:
+            conn.close()
+        assert ("test-session-1",) in rows, "live sessions DB was corrupted by a failed restore"
+        assert list(fake_paths.data_dir.glob(".sessions.db.restore-*")) == []
+
+    def test_failed_config_restore_preserves_live_config(self, tmp_path: Path) -> None:
+        """A mid-copy failure must leave the live settings.toml untouched (#190)."""
+        fake_paths = _make_fake_paths(tmp_path)
+        live_config = fake_paths.global_config_toml
+        live_config.write_text("[provider]\nkind = 'anthropic'\n", encoding="utf-8")
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        (snapshot / "settings.toml").write_text("[provider]\nkind = 'ollama'\n", encoding="utf-8")
+
+        def fail_part_way(_src: object, dst: object, *_a: object, **_kw: object) -> None:
+            Path(str(dst)).write_bytes(b"partial")
+            raise OSError("simulated disk failure mid-copy")
+
+        with (
+            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("shutil.copyfile", fail_part_way),
+        ):
+            result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
+
+        assert result.exit_code == 1
+        assert live_config.read_text(encoding="utf-8") == "[provider]\nkind = 'anthropic'\n"
+        assert list(live_config.parent.glob(".settings.toml.restore-*")) == []
