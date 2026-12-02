@@ -31,6 +31,15 @@ _PRIVATE_KEY = "-----BEGIN RSA PRIVATE KEY-----\nMIIabc123\nDEF456\n-----END RSA
         (_GOOGLE, "google_api_key"),
         (_PRIVATE_KEY, "private_key"),
     ],
+    ids=[
+        "anthropic_key",
+        "openai_key",
+        "aws_access_key",
+        "github_token",
+        "slack_token",
+        "google_api_key",
+        "private_key",
+    ],
 )
 def test_detects_each_secret_kind(secret: str, kind: str) -> None:
     assert contains_secret(secret)
