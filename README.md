@@ -25,12 +25,12 @@ The architecture exists because two failure modes recur in 2026-era personal age
 **marketplace poisoning** of third-party extensions, and **learning loops that rewrite the
 agent's behaviour without supervision**. Hachi is built to make both structurally impossible.
 
-| Problem | How Hachi solves it |
-|:--------|:--------------------|
-| **Runaway token spend** | Per-session _and_ per-turn cost/token caps enforced **between** LLM calls — the loop projects the next call's worst-case cost and refuses it before it starts. Lazy tool groups and prompt-cache-aware breakpoints keep the baseline low. The $47-echo-loop story is structurally impossible under a turn cap. |
-| **Ungoverned self-learning** | `save_skill` bumps semver and appends a changelog instead of overwriting. Lint plus dense-budget rejection bounds what the agent may write. `::assertions` make learned procedures machine-checkable **before** execution. Your manual edits are never silently overwritten. |
-| **Exposed attack surface** | The gateway binds loopback with bearer-token auth by default, and refuses to start unauthenticated on a public interface. `security-audit` runs as a CI gate. Permission tiers gate filesystem, shell and MCP at **call time** — not as runtime prompts the model can argue with. |
-| **Skill library context bloat** | `.og` files are queryable at sub-file granularity: the agent reads a ~30-token routing index, then pulls only the node a task needs. [Measured: **97.6% fewer tokens** vs dump-all](docs/reference/benchmark.md) — given correct routing, with retrieval quality benchmarked separately. |
+| Problem                         | How Hachi solves it                                                                                                                                                                                                                                                                                            |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Runaway token spend**         | Per-session _and_ per-turn cost/token caps enforced **between** LLM calls — the loop projects the next call's worst-case cost and refuses it before it starts. Lazy tool groups and prompt-cache-aware breakpoints keep the baseline low. The $47-echo-loop story is structurally impossible under a turn cap. |
+| **Ungoverned self-learning**    | `save_skill` bumps semver and appends a changelog instead of overwriting. Lint plus dense-budget rejection bounds what the agent may write. `::assertions` make learned procedures machine-checkable **before** execution. Your manual edits are never silently overwritten.                                   |
+| **Exposed attack surface**      | The gateway binds loopback with bearer-token auth by default, and refuses to start unauthenticated on a public interface. `security-audit` runs as a CI gate. Permission tiers gate filesystem, shell and MCP at **call time** — not as runtime prompts the model can argue with.                              |
+| **Skill library context bloat** | `.og` files are queryable at sub-file granularity: the agent reads a ~30-token routing index, then pulls only the node a task needs. [Measured: **97.6% fewer tokens** vs dump-all](docs/reference/benchmark.md) — given correct routing, with retrieval quality benchmarked separately.                       |
 
 > **Honest scope caveat.** Below ~30 k tokens of total library content, a cached dump-all is
 > competitive on token cost. ObjectGraph is built for libraries that grow past that threshold —
@@ -41,66 +41,61 @@ agent's behaviour without supervision**. Hachi is built to make both structurall
 
 ## At a glance
 
-| | |
-|:--|:--|
-| **Format** | ObjectGraph `.og` — typed node graph · [spec](spec/og-spec-v1.0.md) · [conformance suite](spec/conformance/) · [paper](https://arxiv.org/abs/2604.27820) |
-| **Loop** | ReAct with pre-flight budget enforcement, tool-group unlocking, and history compaction |
-| **Skills** | 31 bundled · BM25 + optional embedding retrieval · semver + changelog on every write |
-| **Tools** | 62 built-in — files, shell, browser, vision, voice, Google Workspace, Notion, Slack, MCP, scheduling, delegation |
-| **Surfaces** | Textual TUI · FastAPI gateway (REST + SSE) · React web UI · Telegram / Slack / Discord / WhatsApp · OpenAI-compatible `/v1/chat/completions` |
-| **Models** | Anthropic · OpenAI-compatible · OpenRouter · Groq · DeepSeek · Gemini · local Ollama |
-| **Memory** | ChromaDB vault (facts + bounded user profile) · episodic recall · knowledge graph · nightly append-only gardener |
-| **Engineering** | 4,300+ tests · `import-linter` layer contracts · CI on Linux / macOS / Windows · opt-in OpenTelemetry |
+|                 |                                                                                                                                                          |
+| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Format**      | ObjectGraph `.og` — typed node graph · [spec](spec/og-spec-v1.0.md) · [conformance suite](spec/conformance/) · [paper](https://arxiv.org/abs/2604.27820) |
+| **Loop**        | ReAct with pre-flight budget enforcement, tool-group unlocking, and history compaction                                                                   |
+| **Skills**      | 31 bundled · BM25 + optional embedding retrieval · semver + changelog on every write                                                                     |
+| **Tools**       | 62 built-in — files, shell, browser, vision, voice, Google Workspace, Notion, Slack, MCP, scheduling, delegation                                         |
+| **Surfaces**    | Textual TUI · FastAPI gateway (REST + SSE) · React web UI · Telegram / Slack / Discord / WhatsApp · OpenAI-compatible `/v1/chat/completions`             |
+| **Models**      | Anthropic · OpenAI-compatible · OpenRouter · Groq · DeepSeek · Gemini · local Ollama                                                                     |
+| **Memory**      | ChromaDB vault (facts + bounded user profile) · episodic recall · knowledge graph · nightly append-only gardener                                         |
+| **Engineering** | 4,300+ tests · `import-linter` layer contracts · CI on Linux / macOS / Windows · opt-in OpenTelemetry                                                    |
 
 ---
 
 ## Quickstart
 
-### One-line install (recommended)
+> **Pre-release.** The PyPI package and one-line installers are not available
+> until `v0.1.0`. Install from source.
 
-Installs `uv` + Python 3.11+ automatically, puts `hachi` on your `PATH`, and launches the
-interactive inline setup guide (`hachi quickstart`):
+### From source (works today)
 
-**macOS / Linux:**
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.sh | bash
-```
-
-**Windows (PowerShell):**
-
-```powershell
-irm https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.ps1 | iex
-```
-
-**Or install directly with `uv` / `pipx` (once published to PyPI):**
-
-```bash
-uv tool install hachi-og     # or: pipx install hachi-og
-hachi init                   # interactive inline guide: provider, live key check, safety tier
-hachi                        # start chatting
-```
-
-### From source (contributors)
-
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop or to
-run the test suite. See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup.
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key needed to develop.
 
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
 uv sync
-uv run hachi quickstart      # interactive guide: provider, live key check, permissions & budget
-uv run hachi                 # start chatting
+uv run hachi quickstart
+uv run hachi
 ```
 
-The guided setup validates your provider connection **live before** your first message (including
-free-tier Gemini and local Ollama model discovery) and writes both `settings.toml` and
-`device-permissions.og`. Prefer a one-shot? `uv run hachi run --once "summarise today's changes"`.
+### Web UI (optional)
+
+Requires Node.js <version from package.json>.
+
+**Dev mode** (hot reload; proxies `/api` to the gateway):
 
 ```bash
-uv run hachi serve           # gateway + web UI on http://127.0.0.1:8787
-uv run hachi doctor          # diagnostics (add --live for API check, --fix to repair)
-uv run hachi skill benchmark # reproduce the .og token-savings number
+uv run hachi gateway                          # terminal 1
+cd frontend && npm ci && npm run dev          # terminal 2
+```
+
+**Production build** (served by `hachi serve`):
+
+```bash
+cd frontend && npm ci && npm run build
+cd .. && uv run hachi serve                   # http://127.0.0.1:8787
+```
+
+Use `npm ci`, not `npm install`, so `package-lock.json` isn't modified.
+
+### After v0.1.0 (not working yet)
+
+```bash
+curl -fsSL .../install.sh | bash             # macOS / Linux
+irm .../install.ps1 | iex                     # Windows
+uv tool install hachi-og                      # or: pipx install hachi-og
 ```
 
 ---
@@ -191,6 +186,7 @@ if it tries. See [ARCHITECTURE.md](ARCHITECTURE.md).
 <tr><td valign="top" width="50%">
 
 **Governance**
+
 - Permission tiers: `sandbox` / `guided` / `unrestricted`
 - Call-time path and shell gating, SSRF guard
 - Per-session **and** per-turn cost caps
@@ -198,6 +194,7 @@ if it tries. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - Untrusted content spotlighting
 
 **Skills & learning**
+
 - 31 bundled `.og` skills
 - `save_skill` → semver bump + changelog
 - Lint + `::assertion` checks before execution
@@ -206,12 +203,14 @@ if it tries. See [ARCHITECTURE.md](ARCHITECTURE.md).
 </td><td valign="top" width="50%">
 
 **Surfaces**
+
 - Textual TUI with streaming and interrupt
 - FastAPI gateway + React web UI
 - Telegram, Slack, Discord, WhatsApp
 - OpenAI-compatible `/v1/chat/completions`
 
 **Integrations**
+
 - Google Workspace (Gmail, Drive, Calendar)
 - Notion, Slack, MCP servers
 - Universal REST adapter driven by `.og`
@@ -226,13 +225,13 @@ Full reference: [docs/guides/](docs/guides/) — configuration, memory, cookbook
 
 ## Security model
 
-| Control | Behaviour |
-|:--|:--|
-| **Gateway auth** | Bearer token, `compare_digest`. `HACHI_GATEWAY_NO_AUTH=1` refuses to start on a non-loopback bind. Only `/`, `/health`, `/readiness` and the OAuth callback are unauthenticated. |
-| **Fail-safe defaults** | A missing `device-permissions.og` drops to the `sandbox` tier. It never fails open. |
-| **Credentials** | OS keyring; resolved lazily at call time, never at boot. |
-| **Memory writes** | Untrusted content is quarantined and needs approval before entering long-term storage. |
-| **CI** | `security-audit` + `pip-audit` gate pull requests; `bandit` runs advisory. |
+| Control                | Behaviour                                                                                                                                                                        |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway auth**       | Bearer token, `compare_digest`. `HACHI_GATEWAY_NO_AUTH=1` refuses to start on a non-loopback bind. Only `/`, `/health`, `/readiness` and the OAuth callback are unauthenticated. |
+| **Fail-safe defaults** | A missing `device-permissions.og` drops to the `sandbox` tier. It never fails open.                                                                                              |
+| **Credentials**        | OS keyring; resolved lazily at call time, never at boot.                                                                                                                         |
+| **Memory writes**      | Untrusted content is quarantined and needs approval before entering long-term storage.                                                                                           |
+| **CI**                 | `security-audit` + `pip-audit` gate pull requests; `bandit` runs advisory.                                                                                                       |
 
 > **Tree secret scan:** the audit's checks inspect the environment and resolved config,
 > and CI additionally runs `security-audit --scan-tree`, which scans every git-tracked
@@ -262,14 +261,14 @@ change between minor versions. Treat `0.x` minor bumps as potentially breaking.
 
 ## Documentation
 
-| | |
-|:--|:--|
+|                                                   |                                                    |
+| :------------------------------------------------ | :------------------------------------------------- |
 | **[Configuration](docs/guides/configuration.md)** | Every environment variable and `settings.toml` key |
-| **[Memory](docs/guides/memory.md)** | How Hachi remembers across turns and sessions |
-| **[Cookbook](docs/guides/cookbook.md)** | Copy-paste recipes for common tasks |
-| **[Benchmark](docs/reference/benchmark.md)** | Methodology behind the token-savings number |
-| **[Decisions](docs/DECISIONS.md)** | Settled architectural choices and why |
-| **[Bug bank](docs/bug-bank.md)** | 90+ regressions and the rule each one left behind |
+| **[Memory](docs/guides/memory.md)**               | How Hachi remembers across turns and sessions      |
+| **[Cookbook](docs/guides/cookbook.md)**           | Copy-paste recipes for common tasks                |
+| **[Benchmark](docs/reference/benchmark.md)**      | Methodology behind the token-savings number        |
+| **[Decisions](docs/DECISIONS.md)**                | Settled architectural choices and why              |
+| **[Bug bank](docs/bug-bank.md)**                  | 90+ regressions and the rule each one left behind  |
 
 `docs/DECISIONS.md` and `docs/bug-bank.md` are the two files that best explain how this project
 thinks. They are kept current as a matter of policy.
