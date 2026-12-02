@@ -507,13 +507,13 @@ class QAMetricsCollector:
         # known panel height rather than using the terminal's shared save/restore
         # cursor slot (which pytest/xdist output can overwrite).
         if not self._progress_started:
-            write("\\n")
+            write("\n")
             self._progress_started = True
         else:
-            write(f"\\x1b[{len(lines)}A")
+            write(f"\x1b[{len(lines)}A")
 
         for line in lines:
-            write("\\r\\x1b[2K" + line + "\\n")
+            write("\r\x1b[2K" + line + "\n")
 
         flush()
 
