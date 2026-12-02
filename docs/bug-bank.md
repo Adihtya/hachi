@@ -2401,6 +2401,20 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** a runaway-consumption ceiling must count fresh tokens only (`total_tokens - cache_read_tokens`); never feed cache-read tokens into a cumulative per-session cap.
 - **Locked by:** `tests/test_loop_ceiling_cache_reads.py::test_cache_reads_do_not_trip_the_safety_ceiling`, `tests/test_loop_ceiling_cache_reads.py::test_run_proceeds_after_many_cached_calls`, `tests/test_loop_ceiling_cache_reads.py::test_real_runaway_without_cache_still_trips_the_ceiling`.
 
+### BB-117 — Routed sessions ignored `agent.max_tokens` (hard 4,096-token output cap)
+
+- **Symptom:** every routed session generated with a 4,096-token output cap regardless of `agent.max_tokens` (default 8192 / `HACHI_MAX_TOKENS`), so large `write_file` calls were cut off mid-arguments.
+- **Root cause:** `ModelRouter._build_client` called `provider.build_llm_client(desc.id)` (and the `create_llm_client` fallback) with no options, and the providers default `max_tokens` to 4096. The orchestrator read the configured value but only used it for the boot client; the loop then swapped in `_model_router.default_client()` and every turn went through `router.select`, both of which built clients without it.
+- **Avoid:** when a config value must govern a client, thread it through every construction path (provider build and `create_llm_client` fallback), not just the boot client; never rely on a provider's built-in default for a user-configurable limit.
+- **Locked by:** `tests/test_routing_router.py::TestMaxTokensPropagation::test_configured_max_tokens_reaches_provider_build`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_max_tokens_clamped_to_model_max_output`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_omitted_max_tokens_keeps_legacy_behaviour`, `tests/test_routing_router.py::TestMaxTokensPropagation::test_fallback_create_llm_client_receives_max_tokens`.
+
+### BB-118 — Stream failover after partial output duplicated and mis-recorded the answer
+
+- **Symptom:** when the primary stream yielded some chunks and then failed, `ResilientClient.generate_stream` fell back to `generate()` on the chain and yielded the fallback's full answer on top, so the UI showed `"The answer is fortyThe answer is forty-two."`, history stored only the fallback answer, and the primary's partial (billed) output was never recorded. BB-46 only stopped re-calling the primary; the duplication remained.
+- **Root cause:** `generate_stream` delegated with `yield from` and, in its `except`, unconditionally fell back to the chain whenever fallbacks existed, with no knowledge of whether text had already reached the caller.
+- **Avoid:** never fail over or retry a stream after any chunk has been yielded to the caller; fall back only when the failure happened before the first chunk (this is what `ExecutionLoop._stream_generate` already does).
+- **Locked by:** `tests/test_resilience.py::TestResilientClient::test_stream_never_fails_over_after_primary_emitted_text`, `tests/test_resilience.py::TestResilientClient::test_abandoning_the_stream_closes_the_primary_stream` (the pre-output fallback case stays covered by `tests/test_resilience.py::TestResilientClient::test_stream_failover_does_not_reinvoke_primary`).
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent
