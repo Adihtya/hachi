@@ -422,3 +422,77 @@ class TestSyntheticDescriptorProviderInference:
 
         desc = _synthetic_descriptor(model_id)
         assert desc.provider == expected_provider
+
+
+# ---------------------------------------------------------------------------
+# BB-117: agent.max_tokens must reach routed clients
+# ---------------------------------------------------------------------------
+
+
+class _OptsCapturingProvider(_FakeProvider):
+    def __init__(self, name: str, models: list[ModelDescriptor]) -> None:
+        super().__init__(name, models)
+        self.build_opts: list[dict] = []
+
+    def build_llm_client(self, model_id: str, **opts) -> _FakeClient:  # type: ignore[override]
+        self.build_opts.append(dict(opts))
+        return _FakeClient(model=model_id)
+
+
+def _router_with_capture(
+    max_output: int, **router_kw: int | None
+) -> tuple[ModelRouter, _OptsCapturingProvider]:
+    desc = _make_descriptor("model-a", "p1", {Capability.REASONING}).model_copy(
+        update={"max_output": max_output}
+    )
+    registry = ModelRegistry()
+    registry.register(desc)
+    provider = _OptsCapturingProvider("p1", [desc])
+    router = ModelRouter(
+        registry=registry,
+        policy=RoutingPolicy(default_model="model-a"),
+        providers=_FakeProviderRegistry([provider]),
+        resilience=RetryPolicy(max_attempts=1),
+        **router_kw,  # type: ignore[arg-type]
+    )
+    return router, provider
+
+
+class TestMaxTokensPropagation:
+    def test_configured_max_tokens_reaches_provider_build(self) -> None:
+        router, provider = _router_with_capture(32_000, max_tokens=8192)
+        router.default_client()
+        router.select(Capability.REASONING)
+        assert provider.build_opts
+        assert all(o.get("max_tokens") == 8192 for o in provider.build_opts)
+
+    def test_max_tokens_clamped_to_model_max_output(self) -> None:
+        router, provider = _router_with_capture(2048, max_tokens=8192)
+        router.default_client()
+        assert provider.build_opts == [{"max_tokens": 2048}]
+
+    def test_omitted_max_tokens_keeps_legacy_behaviour(self) -> None:
+        router, provider = _router_with_capture(32_000)
+        router.default_client()
+        assert provider.build_opts == [{}]
+
+    def test_fallback_create_llm_client_receives_max_tokens(self, monkeypatch) -> None:
+        captured: dict = {}
+
+        def _fake_create(cfg, secret_store=None, max_tokens=4096):
+            captured["max_tokens"] = max_tokens
+            return _FakeClient()
+
+        monkeypatch.setattr("hachi.core.llm.create_llm_client", _fake_create)
+        desc = _make_descriptor("model-a", "p1", {Capability.REASONING})
+        registry = ModelRegistry()
+        registry.register(desc)
+        router = ModelRouter(
+            registry=registry,
+            policy=RoutingPolicy(default_model="model-a"),
+            providers=_FakeProviderRegistry([]),  # no provider -> fallback path
+            resilience=RetryPolicy(max_attempts=1),
+            max_tokens=8192,
+        )
+        router.default_client()
+        assert captured["max_tokens"] == 8192
