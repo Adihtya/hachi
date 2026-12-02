@@ -3388,7 +3388,7 @@ def _run_quickstart_wizard(
     elif result.next_action == "serve":
         # Pass the defaults explicitly: ``serve`` is a Typer command, so calling it
         # bare hands its ``OptionInfo`` sentinels to the gateway as real values
-        # (BB-108 / #184).
+        # (BB-109 / #184).
         serve(
             host=_SERVE_DEFAULT_HOST,
             port=_SERVE_DEFAULT_PORT,
@@ -3958,7 +3958,7 @@ def gateway(
 #: defaults for the *CLI parser* — the Python-level defaults are ``OptionInfo``
 #: sentinels. Any in-process caller (e.g. the quickstart hand-off) must pass real
 #: values explicitly or the sentinel travels onward and dies on ``host.strip()``
-#: (BB-108 / #184). These constants are shared by the options and the in-process
+#: (BB-109 / #184). These constants are shared by the options and the in-process
 #: caller so the two can never drift apart.
 _SERVE_DEFAULT_HOST = "127.0.0.1"
 _SERVE_DEFAULT_PORT = 8787
