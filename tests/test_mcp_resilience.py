@@ -404,6 +404,39 @@ class TestPerServerIsolation:
 # ---------------------------------------------------------------------------
 
 
+class TestUnansweredCallNotResent:
+    """BB-120: a tools/call delivered to a live transport must never be re-sent."""
+
+    def test_alive_transport_no_answer_is_sent_once(self) -> None:
+        fake = FakeTransport(alive=True)  # receive() -> None (timeout)
+        conn = _make_conn(fake, max_attempts=3)
+
+        with pytest.raises(MCPError, match="not retried|NOT retried"):
+            conn.call_tool("create_issue", {})
+
+        assert fake.send_calls == 1
+        assert fake.receive_calls == 1
+
+    def test_alive_transport_no_answer_patched_send_request_called_once(self) -> None:
+        conn = _make_conn(FakeTransport(alive=True), max_attempts=3)
+
+        with patch.object(conn, "_send_request", return_value=None) as send:
+            with pytest.raises(MCPError):
+                conn.call_tool("create_issue", {})
+
+        assert send.call_count == 1
+
+    def test_dead_transport_no_answer_still_plain_timeout_error(self) -> None:
+        conn = MCPServerConnection(name="unit-server", command="echo")
+        conn._transport = FakeTransport(alive=False)
+
+        with patch.object(conn, "_send_request", return_value=None):
+            with pytest.raises(_MCPTimeoutError) as ei:
+                conn._call_tool_once("tool", {})
+
+        assert getattr(ei.value, "transient", None) is not False
+
+
 class TestCallToolOnceUnit:
     """Unit-level tests for the raw single-shot invocation helper."""
 
@@ -416,7 +449,8 @@ class TestCallToolOnceUnit:
         fake = FakeTransport(alive=True)
         conn = self._conn_with_transport(fake)
 
-        # _send_request returns None → _call_tool_once raises _MCPTimeoutError (transient).
+        # _send_request returns None on a live transport → _call_tool_once raises
+        # _MCPUnansweredCallError (a _MCPTimeoutError subclass that is NOT retried, BB-120).
         with patch.object(conn, "_send_request", return_value=None):
             with pytest.raises(_MCPTimeoutError):
                 conn._call_tool_once("tool", {})
