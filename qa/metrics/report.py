@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,19 @@ def _e(value: Any) -> str:
     return "N/A" if value is None or value == "" else html.escape(str(value), quote=True)
 
 
+def _format_duration_ms(value: Any) -> str:
+    """Format milliseconds as HH:MM:SS for report presentation."""
+    if value is None:
+        return "N/A"
+    try:
+        seconds = max(0, int(float(value) / 1000))
+    except (TypeError, ValueError):
+        return _e(value)
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+
 def _fmt(value: Any, suffix: str = "") -> str:
     if value is None:
         return "N/A"
@@ -47,15 +62,112 @@ def _time(value: Any) -> str:
         return _e(value)
 
 
-def _table(headers: list[str], rows: list[list[str]], empty: str) -> str:
+def _table(
+    headers: list[str],
+    rows: list[list[str]],
+    empty: str,
+    row_attributes: list[str] | None = None,
+) -> str:
     th = "".join(f"<th>{_e(h)}</th>" for h in headers)
     if rows:
-        body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+        body = "".join(
+            f"<tr{row_attributes[index] if row_attributes and index < len(row_attributes) else ''}>"
+            + "".join(f"<td>{cell}</td>" for cell in row)
+            + "</tr>"
+            for index, row in enumerate(rows)
+        )
     else:
         body = f'<tr><td colspan="{len(headers)}" class="muted">{_e(empty)}</td></tr>'
     return (
         "<div class='table-scroll'><table><thead><tr>"
         f"{th}</tr></thead><tbody>{body}</tbody></table></div>"
+    )
+
+
+def _category_summary(results: list[dict[str, Any]]) -> list[list[str]]:
+    """Aggregate persisted test outcomes by QA category."""
+    statuses = (
+        "passed",
+        "failed",
+        "error",
+        "skipped",
+        "xfailed",
+        "xpassed",
+        "flaky",
+    )
+    counts: dict[str, dict[str, int]] = {}
+
+    for result in results:
+        category = str(result.get("category") or "uncategorized")
+        status = str(result.get("status") or "other").lower()
+
+        if category not in counts:
+            counts[category] = {
+                "total": 0,
+                **{name: 0 for name in statuses},
+                "other": 0,
+            }
+
+        counts[category]["total"] += 1
+        if status in statuses:
+            counts[category][status] += 1
+        else:
+            counts[category]["other"] += 1
+
+    rows: list[list[str]] = []
+    for category, values in sorted(counts.items()):
+        total = values["total"]
+        pass_rate = values["passed"] / total * 100 if total else 0.0
+
+        rows.append(
+            [
+                _e(category),
+                str(total),
+                str(values["passed"]),
+                str(values["failed"]),
+                str(values["error"]),
+                str(values["skipped"]),
+                str(values["xfailed"]),
+                str(values["xpassed"]),
+                str(values["flaky"]),
+                str(values["other"]),
+                f"{pass_rate:.1f}%",
+            ]
+        )
+
+    return rows
+
+
+def _category_distribution_html(results: list[dict[str, Any]]) -> str:
+    """Render a compact horizontal distribution chart from persisted categories."""
+    counts: dict[str, int] = {}
+    for result in results:
+        category = str(result.get("category") or "uncategorized")
+        counts[category] = counts.get(category, 0) + 1
+
+    if not counts:
+        return '<p class="subnote">No categorized test results were persisted.</p>'
+
+    maximum = max(counts.values())
+    rows = []
+    for category, count in sorted(counts.items(), key=lambda item: (-item[1], item[0].lower())):
+        width = count / maximum * 100 if maximum else 0
+        rows.append(
+            '<div class="category-bar-row">'
+            f'<span class="category-bar-label" title="{_e(category)}">{_e(category)}</span>'
+            f'<div class="bar"><i style="width:{width:.2f}%"></i></div>'
+            f"<b>{count:,}</b></div>"
+        )
+    return "".join(rows)
+
+
+def _category_filter_options(results: list[dict[str, Any]]) -> str:
+    categories = sorted(
+        {str(result.get("category") or "uncategorized") for result in results},
+        key=str.lower,
+    )
+    return "".join(
+        f'<option value="{_e(category)}">{_e(category)}</option>' for category in categories
     )
 
 
@@ -78,16 +190,24 @@ def _grouped_results_html(results: list[dict[str, Any]]) -> tuple[str, int, int]
         rendered_files: list[str] = []
         for file_path, rows in sorted(files.items(), key=lambda item: item[0].lower()):
             test_rows: list[list[str]] = []
+            test_row_attributes: list[str] = []
             file_counts: dict[str, int] = {}
             for row in rows:
                 status = str(row.get("status") or "unknown").lower()
                 file_counts[status] = file_counts.get(status, 0) + 1
                 failure = row.get("failure_message")
-                category = row.get("category")
+                category = str(row.get("category") or "uncategorized")
+                test_name = str(row.get("test_name") or "")
+                test_row_attributes.append(
+                    " data-test-row"
+                    f' data-status="{_e(status)}"'
+                    f' data-category="{_e(category)}"'
+                    f' data-search="{_e((test_name + " " + file_path).lower())}"'
+                )
                 test_rows.append(
                     [
                         f'<span class="status status-{_e(status)}">{_e(status.upper())}</span>',
-                        _e(row.get("test_name")),
+                        _e(test_name),
                         _e(category),
                         _fmt(row.get("duration_ms"), " ms"),
                         f'<pre class="failure-text">{_e(failure)}</pre>' if failure else "—",
@@ -100,6 +220,7 @@ def _grouped_results_html(results: list[dict[str, Any]]) -> tuple[str, int, int]
                 ["Status", "Test", "Category", "Duration", "Failure detail"],
                 test_rows,
                 "No test results persisted for this file.",
+                row_attributes=test_row_attributes,
             )
             search_text = " ".join(str(row.get("test_name") or "") for row in rows)
             rendered_files.append(
@@ -170,6 +291,10 @@ def _render(
             f'<strong class="{tone}">{_e(value)}</strong></div>'
         )
 
+    non_skipped = max(total - skipped, 0)
+    all_results_rate = passed / total * 100 if total else None
+    non_skipped_rate = passed / non_skipped * 100 if non_skipped else None
+
     cards = "".join(
         [
             metric_card("Total tests", f"{total:,}"),
@@ -178,7 +303,14 @@ def _render(
             metric_card("Errors", f"{errors:,}", "red" if errors else ""),
             metric_card("Skipped", f"{skipped:,}", "orange" if skipped else ""),
             metric_card("Warnings", f"{int(run.get('warning_count') or 0):,}"),
-            metric_card("Pass rate", f"{(passed / total * 100):.1f}%" if total else "N/A"),
+            metric_card(
+                "Pass rate · all results",
+                f"{all_results_rate:.1f}%" if all_results_rate is not None else "N/A",
+            ),
+            metric_card(
+                "Pass rate · excluding skipped",
+                f"{non_skipped_rate:.1f}%" if non_skipped_rate is not None else "N/A",
+            ),
         ]
     )
 
@@ -232,13 +364,32 @@ def _render(
 
     insight_cards = "".join(
         [
-            metric_card("Total run duration", _fmt(run.get("duration_ms"), " ms")),
+            metric_card("Total run duration", _format_duration_ms(run.get("duration_ms"))),
             metric_card("Average test duration", _fmt(run.get("avg_test_duration_ms"), " ms")),
             metric_card("P95 test duration", _fmt(run.get("p95_test_duration_ms"), " ms")),
             metric_card("Peak memory", _fmt(run.get("peak_memory_bytes"), " bytes")),
         ]
     )
 
+    category_summary_html = _table(
+        [
+            "QA Category",
+            "Total",
+            "Passed",
+            "Failed",
+            "Errors",
+            "Skipped",
+            "XFailed",
+            "XPassed",
+            "Flaky",
+            "Other",
+            "Pass Rate",
+        ],
+        _category_summary(results),
+        "No categorized test results were persisted.",
+    )
+    category_distribution_html = _category_distribution_html(results)
+    category_filter_options = _category_filter_options(results)
     folder_html, folder_count, file_count = _grouped_results_html(results)
     failure_rows = [
         [
@@ -307,7 +458,10 @@ def _render(
         ["Plugins", _e(metadata.get("plugins"))],
     ]
     timing_rows = [
-        [label, _fmt(run.get(key), unit)]
+        [
+            label,
+            _format_duration_ms(run.get(key)) if key == "duration_ms" else _fmt(run.get(key), unit),
+        ]
         for label, key, unit in [
             ("Wall duration", "duration_ms", " ms"),
             ("Collection duration", "collection_duration_ms", " ms"),
@@ -383,7 +537,7 @@ text-transform:uppercase;
 font-weight:800;
 letter-spacing:.4px}}
 .meta-card strong{{display:block;margin-top:6px;font-size:13px;overflow-wrap:anywhere}}
-.cards{{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:18px}}
+.cards{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}}
 .card strong{{display:block;font-size:25px;margin-top:5px;overflow-wrap:anywhere}}
 .green{{color:var(--green)}}.red{{color:var(--red)}}.orange{{color:var(--orange)}}
 .pill{{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:10px;font-weight:850}}
@@ -397,6 +551,17 @@ gap:10px;
 align-items:center;
 padding:7px 0;
 font-size:12px}}
+.category-bar-row{{display:grid;
+grid-template-columns:minmax(120px,190px) 1fr 48px;
+gap:10px;
+align-items:center;
+padding:5px 0;
+font-size:11px}}
+.category-bar-label{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.category-bar-row .bar{{height:10px}}
+.category-bar-row .bar i{{background:var(--purple)}}
+.category-bar-row b{{text-align:right;font-variant-numeric:tabular-nums}}
+tr[hidden]{{display:none}}
 .bar{{height:8px;background:#e9eef3;border-radius:99px;overflow:hidden}}
 .bar i{{display:block;height:100%;background:var(--blue)}}
 .bar i.passed{{background:var(--green)}}
@@ -541,6 +706,18 @@ Collected: {_e(run.get("collected"))} · Executed: {_e(run.get("executed"))}
 </section>
 
 <section class="section">
+<h2>QA CATEGORY SUMMARY</h2>
+<p class="subnote">
+Test outcomes grouped by the resolved QA category. M4 module classifications
+are used when no explicit pytest category marker is present.
+</p>
+<div class="grid2">
+<div><h3>Category distribution</h3>{category_distribution_html}</div>
+<div><h3>Category totals</h3>{category_summary_html}</div>
+</div>
+</section>
+
+<section class="section">
 <h2>EXECUTION INSIGHTS</h2>
 <div class="cards" style="grid-template-columns:repeat(4,minmax(0,1fr))">{insight_cards}</div>
 <h3 class="details-section-title">SLOWEST TESTS</h3>
@@ -559,13 +736,18 @@ Collected: {_e(run.get("collected"))} · Executed: {_e(run.get("executed"))}
 <option value="skipped">Skipped</option>
 <option value="xfailed">XFailed</option>
 <option value="xpassed">XPassed</option>
+<option value="flaky">Flaky</option>
+</select>
+<select id="qa-category">
+<option value="">All QA categories</option>
+{category_filter_options}
 </select>
 <button class="button" id="expand-all" type="button">Expand all</button>
 <button class="button" id="collapse-all" type="button">Collapse all</button>
 </div>
 <p class="subnote" id="filter-note">
 {folder_count} folders · {file_count} files · {len(results):,} test results.
-Search and status filters operate on persisted test records.
+Search, status and category filters operate on individual persisted test records.
 </p>
 {folder_html or '<p class="subnote">No individual test results were persisted.</p>'}
 </section>
@@ -647,27 +829,53 @@ Generated from Hachi QARunStore · Run ID {run_id}
 (() => {{
  const search = document.getElementById("qa-search");
  const status = document.getElementById("qa-status");
+ const category = document.getElementById("qa-category");
  const folders = [...document.querySelectorAll(".folder-group")];
  const files = [...document.querySelectorAll(".file-group")];
  const apply = () => {{
    const query = (search?.value || "").trim().toLowerCase();
-   const selected = status?.value || "";
+   const selectedStatus = status?.value || "";
+   const selectedCategory = category?.value || "";
+   let visibleTests = 0;
+   let visibleFiles = 0;
+   let visibleFolders = 0;
+
    for (const folder of folders) {{
-     const folderMatches = !query || (folder.dataset.search || "").includes(query);
-     const folderFiles = [...folder.querySelectorAll(".file-group")];
-     for (const file of folderFiles) {{
-       const matchesText = !query || folderMatches ||
-         file.textContent.toLowerCase().includes(query);
-       const matchesStatus = !selected ||
-         Boolean(file.querySelector(".status-" + selected));
-       file.hidden = !(matchesText && matchesStatus);
+     let folderHasVisibleFile = false;
+     for (const file of folder.querySelectorAll(".file-group")) {{
+       let fileVisibleRows = 0;
+       for (const row of file.querySelectorAll("tr[data-test-row]")) {{
+         const matchesText = !query || (row.dataset.search || "").includes(query) ||
+           (folder.dataset.search || "").includes(query);
+         const matchesStatus = !selectedStatus || row.dataset.status === selectedStatus;
+         const matchesCategory = !selectedCategory || row.dataset.category === selectedCategory;
+         const visible = matchesText && matchesStatus && matchesCategory;
+         row.hidden = !visible;
+         if (visible) fileVisibleRows += 1;
+       }}
+       const fileVisible = fileVisibleRows > 0;
+       file.hidden = !fileVisible;
+       if (fileVisible) {{
+         folderHasVisibleFile = true;
+         visibleFiles += 1;
+         visibleTests += fileVisibleRows;
+       }}
      }}
-     const visibleFiles = folderFiles.some(file => !file.hidden);
-     folder.hidden = !visibleFiles;
+     folder.hidden = !folderHasVisibleFile;
+     if (folderHasVisibleFile) visibleFolders += 1;
+   }}
+
+   const note = document.getElementById("filter-note");
+   if (note) {{
+     note.textContent = `${{visibleFolders}} folders · ` +
+       `${{visibleFiles}} files · ` +
+       `${{visibleTests.toLocaleString()}} visible test results.`;
    }}
  }};
  search?.addEventListener("input", apply);
  status?.addEventListener("change", apply);
+ category?.addEventListener("change", apply);
+ apply();
  document.getElementById("expand-all")?.addEventListener("click", () => {{
    folders.forEach(folder => {{ folder.open = true; }});
    files.forEach(file => {{ if (!file.hidden) file.open = true; }});
@@ -716,11 +924,7 @@ def generate_qa_report(
         raise ValueError("generated_at must be timezone-aware")
     filename_time = timestamp.astimezone().strftime("%d%m%Y_%H%M%S")
     filename = f"Hachi_{report_type}_Test_Report_{filename_time}.html"
-    directory = (
-        Path(output_dir)
-        if output_dir is not None
-        else Path.cwd() / ".qa" / "reports"
-    )
+    directory = Path(output_dir) if output_dir is not None else Path.cwd() / ".qa" / "reports"
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / filename
     document = _render(
@@ -737,3 +941,93 @@ def generate_qa_report(
         destination.unlink(missing_ok=True)
         raise
     return destination
+
+
+_REPORT_RUN_ID = re.compile(
+    r'<div class="meta-card">\s*<span>Run ID</span>\s*'
+    r"<strong>(.*?)</strong>\s*</div>",
+    re.DOTALL,
+)
+
+
+def _report_run_id(path: Path) -> str | None:
+    """Read the persisted run ID from a generated QA report."""
+    content = path.read_text(encoding="utf-8")
+    match = _REPORT_RUN_ID.search(content)
+    if match is None:
+        return None
+    value = html.unescape(match.group(1)).strip()
+    return value or None
+
+
+def retain_qa_reports(
+    output_dir: str | Path,
+    store: QARunStore,
+    *,
+    limit: int = 10,
+) -> list[Path]:
+    """Keep the newest reports and remove unreferenced non-baseline runs.
+
+    Files are first moved into a temporary quarantine directory. If database
+    cleanup fails, the files are restored and the exception is propagated.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit must be a positive integer")
+
+    directory = Path(output_dir)
+    if not directory.exists():
+        return []
+
+    reports = [path for path in directory.glob("Hachi_*_Test_Report_*.html") if path.is_file()]
+    reports.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
+
+    stale = reports[limit:]
+    if not stale:
+        return []
+
+    retained_ids = set()
+    for report in reports[:limit]:
+        run_id = _report_run_id(report)
+        if run_id:
+            retained_ids.add(run_id)
+
+    stale_ids = set()
+    for report in stale:
+        run_id = _report_run_id(report)
+        if run_id:
+            stale_ids.add(run_id)
+
+    # Unknown or malformed report identities are never used to delete DB rows.
+    run_ids_to_delete = stale_ids - retained_ids
+
+    quarantine = Path(
+        tempfile.mkdtemp(
+            prefix=".qa-report-retention-",
+            dir=directory,
+        )
+    )
+    moved: list[tuple[Path, Path]] = []
+
+    try:
+        for report in stale:
+            destination = quarantine / report.name
+            os.replace(report, destination)
+            moved.append((destination, report))
+
+        # The store protects pinned baselines and cascades dependent rows.
+        store.delete_runs(run_ids_to_delete)
+
+    except Exception:
+        for quarantined, original in reversed(moved):
+            if quarantined.exists():
+                os.replace(quarantined, original)
+        quarantine.rmdir()
+        raise
+
+    # Database cleanup committed. Remove quarantined report files permanently.
+    removed = [original for _, original in moved]
+    for quarantined, _ in moved:
+        quarantined.unlink()
+    quarantine.rmdir()
+
+    return removed
