@@ -100,6 +100,19 @@ class TestIsTransient:
     def test_generic_exception_not_transient(self) -> None:
         assert not _is_transient(ValueError("invalid"))
 
+    def test_explicit_transient_false_overrides_name_heuristic(self) -> None:
+        # BB-120: an exception can opt out of retry even if its name says "Timeout".
+        class UnansweredTimeoutError(TimeoutError):
+            transient = False
+
+        assert not _is_transient(UnansweredTimeoutError("no answer"))
+
+    def test_explicit_transient_true_is_honoured(self) -> None:
+        class Odd(Exception):  # noqa: N818
+            transient = True
+
+        assert _is_transient(Odd("retry me"))
+
 
 # ---------------------------------------------------------------------------
 # resilient_call
@@ -112,6 +125,37 @@ class TestResilientCall:
         recorder = _make_recorder()
         result = resilient_call(lambda: "ok", policy, recorder)
         assert result == "ok"
+
+    def test_does_not_retry_timeout_marked_non_transient(self) -> None:
+        # BB-120: a "...Timeout..." error with transient=False must run exactly once.
+        attempts = [0]
+
+        class UnansweredTimeoutError(TimeoutError):
+            transient = False
+
+        def _fn():
+            attempts[0] += 1
+            raise UnansweredTimeoutError("no answer")
+
+        policy = RetryPolicy(max_attempts=3, backoff_base_s=0.0)
+        with pytest.raises(UnansweredTimeoutError):
+            resilient_call(_fn, policy, _make_recorder())
+        assert attempts[0] == 1
+
+    def test_still_retries_timeout_without_transient_attribute(self) -> None:
+        attempts = [0]
+
+        class PlainTimeoutError(TimeoutError):
+            pass
+
+        def _fn():
+            attempts[0] += 1
+            raise PlainTimeoutError("slow")
+
+        policy = RetryPolicy(max_attempts=3, backoff_base_s=0.0)
+        with pytest.raises(PlainTimeoutError):
+            resilient_call(_fn, policy, _make_recorder())
+        assert attempts[0] == 3
 
     def test_retries_transient_error(self) -> None:
         attempts = [0]
@@ -344,6 +388,78 @@ class TestResilientClient:
         assert primary._call_count == 1  # only the initial failed stream attempt
         assert fallback._call_count == 1  # the fallback, exactly once
         assert chunks == ["ok"]
+
+    def test_stream_never_fails_over_after_primary_emitted_text(self) -> None:
+        """BB-118: once the primary stream has yielded text, a later failure must
+        propagate — falling back would append the fallback's full answer to the
+        primary's partial output ("The answer is fortyThe answer is forty-two.").
+        """
+
+        class _PartialThenFail(_FakeClient):
+            def generate_stream(  # type: ignore[override]
+                self, messages: list[Message], **kwargs: Any
+            ) -> Generator[str, None, LLMResponse]:
+                yield "The answer is "
+                yield "forty"
+                raise _TransientError("stream broke mid-way")
+
+        primary = _PartialThenFail([], model="primary")
+        fallback = _FakeClient(
+            [LLMResponse(content="The answer is forty-two.", usage=TokenUsage())],
+            model="fallback",
+        )
+        client = ResilientClient(
+            inner=primary,
+            policy=RetryPolicy(max_attempts=1, backoff_base_s=0.0),
+            recorder=_make_recorder("primary", 1),
+            fallbacks=[(fallback, _make_recorder("fallback", 1))],
+        )
+
+        seen: list[str] = []
+        with pytest.raises(_TransientError):
+            for chunk in client.generate_stream([Message(role="user", content="hi")]):
+                seen.append(chunk)
+
+        assert seen == ["The answer is ", "forty"]
+        assert fallback._call_count == 0
+
+    def test_abandoning_the_stream_closes_the_primary_stream(self) -> None:
+        """BB-118: the hand-written delegation must still close the provider stream
+        when the consumer abandons it (e.g. a user Stop), as ``yield from`` did.
+        """
+        closed: list[bool] = []
+        made: list[Generator[str, None, LLMResponse]] = []
+
+        def _provider_stream() -> Generator[str, None, LLMResponse]:
+            try:
+                yield "partial"
+                yield "more"
+                return LLMResponse()
+            finally:
+                closed.append(True)
+
+        class _Tracked(_FakeClient):
+            def generate_stream(  # type: ignore[override]
+                self, messages: list[Message], **kwargs: Any
+            ) -> Generator[str, None, LLMResponse]:
+                gen = _provider_stream()
+                # Hold a reference so only an explicit close() can close it (refcount
+                # cleanup would otherwise hide a missing close).
+                made.append(gen)
+                return gen
+
+        primary = _Tracked([], model="primary")
+        client = ResilientClient(
+            inner=primary,
+            policy=RetryPolicy(max_attempts=1, backoff_base_s=0.0),
+            recorder=_make_recorder("primary", 1),
+        )
+
+        stream = client.generate_stream([Message(role="user", content="hi")])
+        assert next(stream) == "partial"
+        stream.close()
+
+        assert closed == [True]
 
     def test_all_fallbacks_exhausted_raises(self) -> None:
         primary = _FakeClient([_TransientError("fail")] * 5, model="p")

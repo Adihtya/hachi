@@ -249,7 +249,7 @@ def main() -> int:
             why = (
                 "--no-frontend"
                 if args.no_frontend
-                else "frontend/node_modules absent (npm install --prefix frontend)"
+                else "frontend/node_modules absent (npm ci --prefix frontend)"
             )
             results.append(Result(step, "skip", detail=why))
             print(f"  {YELLOW('skip')}  {step.name} {DIM('(' + why + ')')}")

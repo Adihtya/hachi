@@ -26,6 +26,7 @@ import pytest
 from hachi.core.config_loader import load_effective_config
 from hachi.core.onboarding import (
     OnboardingService,
+    forget_provider_api_key,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
 )
@@ -279,3 +280,53 @@ def test_probe_ollama_connection_refused_gives_serve_hint() -> None:
     )
     assert res.ok is False
     assert "ollama serve" in res.message.lower()
+
+
+# ── BB-121: forgetting a rejected key must clear every store ────────────────
+
+
+def test_forget_provider_api_key_clears_env_keyring_and_dotenv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rejected key must not survive in env, keyring, or .env (issue #196)."""
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    env_file = paths.config_dir / ".env"
+    env_file.write_text("SOME_OTHER_KEY=keep-me\nOPENAI_API_KEY=sk-bad\n", encoding="utf-8")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-bad")
+
+    stored: dict[str, str] = {"OPENAI_API_KEY": "sk-bad"}
+    fake_store = SimpleNamespace(
+        set=lambda k, v: stored.__setitem__(k, v),
+        get=lambda k: stored.get(k),
+        delete=lambda k: stored.pop(k, None),
+    )
+
+    cleared = forget_provider_api_key(
+        "openai-compatible",
+        api_key_env="OPENAI_API_KEY",
+        paths=paths,
+        secret_store=fake_store,
+    )
+
+    # validate_provider() consults both of these, so both must be empty now.
+    assert os.environ.get("OPENAI_API_KEY") is None
+    assert fake_store.get("OPENAI_API_KEY") is None
+    # Unrelated lines in the same .env survive.
+    text = env_file.read_text(encoding="utf-8")
+    assert "SOME_OTHER_KEY=keep-me" in text
+    assert "OPENAI_API_KEY" not in text
+    assert len(cleared) == 3
+
+
+def test_forget_provider_api_key_reports_nothing_when_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _paths(tmp_path)
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    fake_store = SimpleNamespace(
+        get=lambda _k: None, delete=lambda _k: None, set=lambda _k, _v: None
+    )
+    assert forget_provider_api_key("groq", paths=paths, secret_store=fake_store) == []

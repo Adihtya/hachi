@@ -679,3 +679,77 @@ def test_cli_doctor_fix_triggers_wizard_when_setup_needed(
     assert res.exit_code == 0, res.output
     assert "Action needed" in res.output
     assert called["wizard"] == 1
+
+
+# ── BB-121 / issue #196: retry must re-prompt for a replacement key ─────────
+
+
+def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Choosing "Retry connection / re-enter key" must ask for a new key.
+
+    Before BB-121 the retry branch popped only ``os.environ``. The rejected key
+    was still in the secret store, ``validate_provider`` found it there, reported
+    "API key found (keyring)", and the wizard silently re-probed the same bad
+    key — the user could never recover inside quickstart (issue #196).
+    """
+    paths = _paths(tmp_path)
+    console, out = _console()
+
+    stored: dict[str, str] = {}
+    fake_store = SimpleNamespace(
+        set=lambda k, v: stored.__setitem__(k, v),
+        get=lambda k: stored.get(k),
+        delete=lambda k: stored.pop(k, None),
+    )
+    monkeypatch.setattr(
+        "hachi.core.secret_store.create_default_secret_store",
+        lambda *_a, **_kw: fake_store,
+    )
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    #  1. custom base URL      -> Enter (OpenAI default)
+    #  2. paste a BAD key
+    #  3. recovery menu        -> "1" = retry / re-enter key
+    #  4. paste a GOOD key     <- the prompt the bug suppressed
+    #  5. allowed folders      -> Enter (guided tier asks)
+    #  6. per-session cap      -> Enter (unlimited)
+    answers = iter(["", "sk-bad", "1", "sk-good", "", ""])
+    asked: list[str] = []
+
+    def _ask(prompt: str = "", *_a: object, **_kw: object) -> str:
+        asked.append(str(prompt))
+        return next(answers)
+
+    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", _ask)
+
+    probes: list[str | None] = []
+
+    def _probe(**kwargs: object) -> ProviderProbeResult:
+        probes.append(kwargs.get("api_key"))  # type: ignore[arg-type]
+        if len(probes) == 1:
+            return ProviderProbeResult(
+                ok=False, status_code=401, message="API key rejected (HTTP 401)."
+            )
+        return ProviderProbeResult(
+            ok=True, status_code=200, latency_ms=120, message="Connected (120ms)."
+        )
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="openai-compatible",
+        tier="guided",
+        probe_fn=_probe,
+        interactive_arrows=False,
+    )
+
+    key_prompts = [p for p in asked if "Paste" in p]
+    assert len(key_prompts) == 2, f"retry did not re-prompt for a key: {asked!r}"
+    assert probes == ["sk-bad", "sk-good"]
+    assert stored.get("OPENAI_API_KEY") == "sk-good"
+    assert result.verified is True
+    assert "Cleared the rejected" in out.getvalue()
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)

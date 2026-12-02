@@ -52,6 +52,11 @@ _TRANSIENT_EXCEPTION_NAMES: tuple[str, ...] = (
 
 def _is_transient(exc: BaseException) -> bool:
     """Return ``True`` when *exc* is likely a transient error worth retrying."""
+    # BB-120: an exception may explicitly opt in/out of retry (e.g. a request that
+    # reached the server but was unanswered must not be re-sent).
+    flag = getattr(exc, "transient", None)
+    if isinstance(flag, bool):
+        return flag
     cls_name = type(exc).__name__
     for name in _TRANSIENT_EXCEPTION_NAMES:
         if name in cls_name:
@@ -426,22 +431,44 @@ class ResilientClient(BaseLLMClient):  # type: ignore[misc]
         # Streaming complicates the retry/fallback story; we use the primary directly
         # for streaming and fall back to generate() on failure.
         t0 = time.monotonic()
+        # BB-118: track whether any text reached the caller; after that, failing
+        # over would append the fallback's full answer to the partial output.
+        emitted = False
         try:
             # Capture and RETURN the inner generator's value (the final LLMResponse).
-            # `yield from` evaluates to the delegated generator's return value; dropping
-            # it makes this generator return None, so callers that read the streamed
-            # response (loop.run → response.usage) crash on a successful stream.
-            response = yield from self._inner.generate_stream(
+            # Delegate by hand (instead of `yield from`) so we can see whether a chunk
+            # was yielded, while still capturing StopIteration.value; dropping it makes
+            # this generator return None, so callers that read the streamed
+            # response (loop.run -> response.usage) crash on a successful stream.
+            inner_gen = self._inner.generate_stream(
                 messages=messages,
                 system_prompt=system_prompt,
                 tools=tools,
                 dynamic_system=dynamic_system,
             )
+            while True:
+                try:
+                    chunk = next(inner_gen)
+                except StopIteration as stop:
+                    response = stop.value
+                    break
+                emitted = True
+                try:
+                    yield chunk
+                except GeneratorExit:
+                    # BB-118: the consumer abandoned the stream (e.g. a user Stop);
+                    # close the provider stream now, as `yield from` used to.
+                    inner_gen.close()
+                    raise
             latency_ms = (time.monotonic() - t0) * 1000
             self._recorder.record_success(latency_ms)
             return response
         except Exception as exc:
             self._recorder.record_failure()
+            if emitted:
+                # BB-118: mid-stream failure; never retry/fail over (matches
+                # ExecutionLoop._stream_generate).
+                raise
             if self._fallbacks:
                 logger.warning(
                     "ResilientClient.generate_stream: primary failed (%s); "
