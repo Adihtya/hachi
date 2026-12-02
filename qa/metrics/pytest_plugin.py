@@ -254,6 +254,7 @@ class QAMetricsCollector:
         self.disabled_reason: str | None = None
         self.worker_count = 1
         self.active_workers = 1
+        self._progress_started = False
         self._progress_finished = False
         self._progress_status = "RUNNING"
         self._file_nodeids: dict[str, set[str]] = defaultdict(set)
@@ -442,20 +443,19 @@ class QAMetricsCollector:
         )
 
     def _render_progress(self, *, force: bool = False) -> None:
-        """Rewrite one HACHI status line through pytest's terminal writer."""
+        """Refresh the complete nine-line HACHI panel on interactive terminals."""
         if self.store is None:
             return
 
         pluginmanager = getattr(self.config, "pluginmanager", None)
         if pluginmanager is None:
-            # Minimal fake configs in unit tests have no terminal reporter.
             return
         reporter = pluginmanager.get_plugin("terminalreporter")
         writer = getattr(reporter, "_tw", None)
         stream = getattr(writer, "_file", None)
-        rewrite = getattr(writer, "rewrite", None)
+        write = getattr(writer, "write", None)
         flush = getattr(writer, "flush", None)
-        if stream is None or not callable(rewrite) or not callable(flush):
+        if stream is None or not callable(write) or not callable(flush):
             return
         try:
             if not stream.isatty():
@@ -474,6 +474,9 @@ class QAMetricsCollector:
             _completed,
         ) = self._progress_counts()
 
+        def pct(value: int) -> str:
+            return f"{(value / cases_total * 100):.1f}%" if cases_total else "0.0%"
+
         if self._xdist_mode:
             worker_label = (
                 f"{self.worker_count} (parallel)"
@@ -488,19 +491,30 @@ class QAMetricsCollector:
             if self.started_monotonic is not None
             else 0.0
         )
-        line = (
-            f"HACHI QA | {self._progress_status} | {worker_label} | "
-            f"Files {files_done}/{files_total} | "
-            f"Cases {cases_done}/{cases_total} | "
-            f"P:{passed} F:{failed} S:{skipped} | "
-            f"{_format_duration_ms(elapsed_ms)}"
-        )
+        lines = [
+            "HACHI QA TEST RUN",
+            f"Status       : {self._progress_status}",
+            f"Elapsed time : {_format_duration_ms(elapsed_ms)}",
+            f"Workers      : {worker_label}",
+            f"Test files   : {files_done}/{files_total}",
+            f"Test cases   : {cases_done}/{cases_total}",
+            f"Passed       : {passed} ({pct(passed)})",
+            f"Failed       : {failed} ({pct(failed)})",
+            f"Skipped      : {skipped} ({pct(skipped)})",
+        ]
 
-        # TerminalWriter owns the current line. Avoid raw cursor save/restore
-        # sequences, which are corrupted when pytest/xdist writes concurrently.
-        rewrite(line, erase=True)
-        if force and self._progress_finished:
-            writer.line()
+        # Keep the full panel. Redraw it as one terminal write, moving up the
+        # known panel height rather than using the terminal's shared save/restore
+        # cursor slot (which pytest/xdist output can overwrite).
+        if not self._progress_started:
+            write("\\n")
+            self._progress_started = True
+        else:
+            write(f"\\x1b[{len(lines)}A")
+
+        for line in lines:
+            write("\\r\\x1b[2K" + line + "\\n")
+
         flush()
 
     def pytest_warning_recorded(
