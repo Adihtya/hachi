@@ -83,8 +83,7 @@ STEPS: list[Step] = [
     # can't grow a new dependency on its delivery edges. Blocking & green; see
     # pyproject [tool.importlinter]. A new cross-layer import fails here.
     Step("import-linter (layers)", [["uv", "run", "lint-imports"]]),
-    # Advisory -- mirrors CI (the security job is continue-on-error on main).
-    # Surfaced, never blocks.
+    # Advisory -- mirrors CI (the security job is continue-on-error on main). Surfaced, never blocks.
     # --scan-tree mirrors the CI security job: scan the tracked files for committed
     # credentials (PRODUCT-AUDIT P-30), not just the environment/config posture.
     Step(
@@ -115,8 +114,7 @@ STEPS: list[Step] = [
     ),
     # Docs rail (Guardrails Phase 3): the ADRs under docs/architecture/adr/ stay well-formed and
     # indexed (no orphans, NNNN-kebab names, required sections). Baseline is clean, so this can
-    # ratchet to blocking; kept advisory for one cycle like the other rails.
-    # See scripts/check_adrs.py.
+    # ratchet to blocking; kept advisory for one cycle like the other rails. See scripts/check_adrs.py.
     Step("adr-lint (docs)", [["uv", "run", "python", "scripts/check_adrs.py"]], blocking=False),
     Step("eval regression", [["uv", "run", "hachi", "eval", "run"]]),
     # CI parity. `.github/workflows/ci.yml` has a blocking `benchmark` job; it was

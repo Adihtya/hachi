@@ -172,8 +172,8 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 norecursedirs = ["tokoboros", "*.egg", ".git", ".venv", "node_modules", "build", "dist"]
-# Sequential execution is the default (xdist is opt-in via `-n <N>` or `-n auto`).
-# When parallelism is requested, loadfile keeps each test file on one worker.
+# --dist=loadfile keeps all tests from the same file on the same worker, preventing
+# module-level singleton / patch.dict conflicts. Pass -n <N> or -n auto on the CLI.
 addopts = "--dist=loadfile"
 
 [tool.hatch.build]

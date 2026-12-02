@@ -2,9 +2,31 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # `test` (pytest, 3-OS matrix) and `benchmark` were REMOVED from this workflow on
+  # 2026-11-23 by maintainer decision — to stop the runs, not because they failed.
+  # Both were green when removed: branch fix/ci-unbreak-gate ran 10/10 checks passed.
+  #
+  # Neither check is gone from the repo:
+  #   * restore the jobs from git history (the removal commit is referenced in
+  #     docs/DECISIONS.md, "CI test matrix + benchmark deferred / removed");
+  #   * both still run locally — `uv run python scripts/preflight.py` (pytest and the
+  #     benchmark, full mode) and plain `uv run pytest -q`;
+  #   * `main`'s required status checks no longer list them, so no PR waits forever
+  #     on a check that will never report.
+  #
+  # CONSEQUENCE, stated once so nobody rediscovers it the hard way: there is now NO
+  # CI enforcement of the test suite. The keyless-boot bug (BB-96) was caught ONLY in
+  # CI, because CI has no provider key while a developer machine usually does — that
+  # class of defect can now land silently. `uv run pytest -q` is a hard prerequisite
+  # for pushing, not a suggestion.
+  # ---------------------------------------------------------------------------
+
   security:
     runs-on: ubuntu-latest
     # Hachi's security-audit mixes two kinds of check:
