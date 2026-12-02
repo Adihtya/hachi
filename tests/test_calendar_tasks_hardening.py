@@ -6,7 +6,10 @@ Approval gating is exercised via a fake require_approval on the client.
 
 from __future__ import annotations
 
+import zoneinfo
 from typing import Any
+
+import pytest
 
 from hachi.integrations.google.calendar import CalendarService
 from hachi.integrations.google.tasks import TasksService
@@ -338,3 +341,263 @@ def test_list_tasks_no_next_token_when_last_page() -> None:
     result = _tasks(client).list_tasks()
     assert "TOKEN" not in result
     assert "page_token" not in result
+
+
+# ---------------------------------------------------------------------------
+# BB-122 — the DEFAULT timezone path (HACHI_TIMEZONE / settings / host)
+#
+# Pre-fix, ``_local_timezone()`` read ``datetime.now().astimezone().tzinfo`` — a
+# fixed-offset ``datetime.timezone``, which NEVER has ``.key`` — so the ``hasattr``
+# branch was unreachable and the helper always returned ``"UTC"``.  Every
+# default-path event therefore POSTed ``timeZone: "UTC"``, and a naive datetime
+# was resolved by Google in UTC (5h30m late on the reporting IST host).
+# ---------------------------------------------------------------------------
+
+IST = "Asia/Kolkata"
+
+
+def _post_body(client: FakeGoogleClient) -> dict[str, Any]:
+    posts = [c for c in client.calls if c[0] == "POST"]
+    assert posts, "no POST was made"
+    return posts[0][2]["json_data"]
+
+
+def _stub_host_zone(monkeypatch: pytest.MonkeyPatch, zone: str | None = IST) -> None:
+    """Pin host-zone discovery so no test depends on the machine's /etc files."""
+    from hachi.core import timezones
+
+    monkeypatch.delenv("HACHI_TIMEZONE", raising=False)
+    monkeypatch.setattr(timezones, "_settings_timezone", lambda: None)
+    monkeypatch.setattr(timezones, "_symlinked_localtime", lambda: None)
+    monkeypatch.setattr(timezones, "_etc_timezone", lambda: None)
+    monkeypatch.setattr(timezones, "_offset_matched_timezone", lambda: zone)
+
+
+def test_resolver_default_path_uses_host_zone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The resolver must reach the host-zone step and return its IANA name."""
+    from hachi.core import timezones
+
+    _stub_host_zone(monkeypatch)
+    assert timezones.resolve_timezone_name() == IST
+
+
+def test_resolver_detects_zone_from_localtime_symlink_target() -> None:
+    """``/etc/localtime`` targets name the zone after the ``zoneinfo`` component."""
+    from hachi.core import timezones
+
+    # Both real host layouts (macOS /var/db/timezone, Linux /usr/share/zoneinfo)
+    # and a relative target, as seen on the reporting host.
+    assert timezones._name_from_zoneinfo_path("/var/db/timezone/zoneinfo/Asia/Kolkata") == IST
+    assert timezones._name_from_zoneinfo_path("/usr/share/zoneinfo/Asia/Kolkata") == IST
+    assert timezones._name_from_zoneinfo_path("../usr/share/zoneinfo/Europe/Berlin") == (
+        "Europe/Berlin"
+    )
+    # Not a zoneinfo path, and a path naming a zone that does not exist.
+    assert timezones._name_from_zoneinfo_path("/etc/machine-info") is None
+    assert timezones._name_from_zoneinfo_path("/usr/share/zoneinfo/Not_A_Zone") is None
+
+
+def test_resolver_reads_etc_timezone_file(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Debian-family hosts name the zone in ``/etc/timezone`` (trailing newline)."""
+    from hachi.core import timezones
+
+    target = tmp_path / "timezone"
+    target.write_text(f"{IST}\n", encoding="utf-8")
+    monkeypatch.setattr(timezones, "ETC_TIMEZONE_FILE", target)
+    assert timezones._etc_timezone() == IST
+
+
+def test_resolver_env_beats_host_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``HACHI_TIMEZONE`` is precedence 1 — above the host's zone."""
+    from hachi.core import timezones
+
+    _stub_host_zone(monkeypatch, zone="America/New_York")
+    monkeypatch.setenv("HACHI_TIMEZONE", IST)
+    assert timezones.resolve_timezone_name() == IST
+
+
+def test_resolver_invalid_value_falls_through_to_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bogus ``HACHI_TIMEZONE`` must not be emitted verbatim — fall through."""
+    from hachi.core import timezones
+
+    _stub_host_zone(monkeypatch)
+    monkeypatch.setenv("HACHI_TIMEZONE", "Mars/Olympus_Mons")
+    assert timezones.resolve_timezone_name() == IST
+
+
+def test_resolver_falls_back_to_utc_when_nothing_resolves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Last resort stays UTC (and is still a valid IANA name)."""
+    from hachi.core import timezones
+
+    _stub_host_zone(monkeypatch, zone=None)
+    assert timezones.resolve_timezone_name() == "UTC"
+
+
+def test_resolver_honours_settings_timezone(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``[locale] timezone`` in settings.toml is used when the env var is unset."""
+    from hachi.core import config_loader, timezones
+    from hachi.core.paths import HachiPaths
+
+    (tmp_path / "settings.toml").write_text(f'[locale]\ntimezone = "{IST}"\n', encoding="utf-8")
+    paths = HachiPaths(
+        config_dir=tmp_path, data_dir=tmp_path, cache_dir=tmp_path, state_dir=tmp_path
+    )
+    monkeypatch.setattr(config_loader, "get_hachi_paths", lambda: paths)
+    monkeypatch.delenv("HACHI_TIMEZONE", raising=False)
+    monkeypatch.setattr(timezones, "_symlinked_localtime", lambda: None)
+    monkeypatch.setattr(timezones, "_etc_timezone", lambda: None)
+    monkeypatch.setattr(timezones, "_offset_matched_timezone", lambda: "America/New_York")
+
+    assert config_loader.load_effective_config().locale.timezone == IST
+    assert timezones.resolve_timezone_name() == IST
+
+
+def test_local_timezone_helper_is_not_utc_when_host_is_not_utc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The calendar helper delegates to the shared resolver (no hard-coded UTC)."""
+    from hachi.integrations.google import calendar as calendar_module
+
+    _stub_host_zone(monkeypatch)
+    assert calendar_module._local_timezone() == IST
+
+
+def test_scheduler_local_uses_the_shared_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``jobs.scheduler._resolve_tz("local")`` uses the same resolver as calendar."""
+    from hachi.jobs import scheduler
+
+    _stub_host_zone(monkeypatch)
+    assert scheduler._resolve_tz("local") == zoneinfo.ZoneInfo(IST)
+
+
+def test_create_event_default_path_honours_hachi_timezone_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No ``timezone=`` arg + HACHI_TIMEZONE set → the payload must carry it.
+
+    Fails pre-BB-122 with ``timeZone == "UTC"``.
+    """
+    monkeypatch.setenv("HACHI_TIMEZONE", IST)
+    client = FakeGoogleClient()
+    client.add_response("POST", "/calendar/v3/calendars/primary/events", {"htmlLink": "L"})
+    _cal(client).create_calendar_event(
+        title="Standup",
+        start_time_iso="2026-03-02T10:00:00+05:30",
+        end_time_iso="2026-03-02T10:30:00+05:30",
+    )
+    body = _post_body(client)
+    assert body["start"]["timeZone"] == IST
+    assert body["end"]["timeZone"] == IST
+
+
+def test_create_event_default_path_uses_resolved_host_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no env/settings override the resolved host zone is embedded."""
+    _stub_host_zone(monkeypatch)
+    client = FakeGoogleClient()
+    client.add_response("POST", "/calendar/v3/calendars/primary/events", {"htmlLink": "L"})
+    _cal(client).create_calendar_event(
+        title="Standup",
+        start_time_iso="2026-03-02T10:00:00+05:30",
+        end_time_iso="2026-03-02T10:30:00+05:30",
+    )
+    body = _post_body(client)
+    assert body["start"]["timeZone"] == IST
+    assert body["end"]["timeZone"] == IST
+
+
+def test_create_event_naive_datetime_normalised_into_resolved_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A naive datetime must be interpreted in the resolved zone, not UTC."""
+    _stub_host_zone(monkeypatch)
+    client = FakeGoogleClient()
+    client.add_response("POST", "/calendar/v3/calendars/primary/events", {"htmlLink": "L"})
+    _cal(client).create_calendar_event(
+        title="Standup",
+        start_time_iso="2026-03-02T10:00:00",
+        end_time_iso="2026-03-02T10:30:00",
+    )
+    body = _post_body(client)
+    assert body["start"]["dateTime"] == "2026-03-02T10:00:00+05:30"
+    assert body["end"]["dateTime"] == "2026-03-02T10:30:00+05:30"
+    assert body["start"]["timeZone"] == IST
+
+
+def test_create_event_aware_datetime_keeps_instant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An explicit offset is preserved; only the IANA ``timeZone`` is added."""
+    _stub_host_zone(monkeypatch)
+    client = FakeGoogleClient()
+    client.add_response("POST", "/calendar/v3/calendars/primary/events", {"htmlLink": "L"})
+    _cal(client).create_calendar_event(
+        title="Standup",
+        start_time_iso="2026-03-02T10:00:00Z",
+        end_time_iso="2026-03-02T10:30:00Z",
+    )
+    body = _post_body(client)
+    assert body["start"]["dateTime"] == "2026-03-02T10:00:00+00:00"
+    assert body["start"]["timeZone"] == IST
+
+
+def test_update_event_naive_datetime_normalised_into_resolved_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``update_event`` shares the same normalisation as create."""
+    _stub_host_zone(monkeypatch)
+    client = FakeGoogleClient()
+    client.add_response("GET", "/calendar/v3/calendars/primary/events/evt-1", {"id": "evt-1"})
+    _cal(client).update_event(
+        "evt-1",
+        start_time_iso="2026-03-02T10:00:00",
+        end_time_iso="2026-03-02T10:30:00",
+    )
+    patches = [c for c in client.calls if c[0] == "PATCH"]
+    assert patches, "no PATCH was made"
+    body = patches[0][2]["json_data"]
+    assert body["start"] == {"dateTime": "2026-03-02T10:00:00+05:30", "timeZone": IST}
+    assert body["end"] == {"dateTime": "2026-03-02T10:30:00+05:30", "timeZone": IST}
+
+
+def test_find_free_time_uses_resolved_host_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """freeBusy must ask for the resolved zone, not UTC."""
+    _stub_host_zone(monkeypatch)
+    client = FakeGoogleClient()
+    client.add_response("POST", "/calendar/v3/freeBusy", {"calendars": {"primary": {"busy": []}}})
+    result = _cal(client).find_free_time(duration_minutes=30, days_ahead=2)
+    body = _post_body(client)
+    assert body["timeZone"] == IST
+    assert body["timeMin"].endswith("+05:30"), body["timeMin"]
+    assert IST in result
+
+
+class _RecordingRegistry:
+    """Minimal stand-in for ToolRegistry — only ``register`` is needed."""
+
+    def __init__(self) -> None:
+        self.schemas: list[dict[str, Any]] = []
+
+    def register(self, schema: dict[str, Any], fn: Any) -> None:
+        self.schemas.append(schema)
+
+
+def test_tool_schema_does_not_claim_a_false_timezone_default() -> None:
+    """The schema said 'Defaults to system local timezone' while it sent UTC."""
+    registry = _RecordingRegistry()
+    _cal().register_tools(registry)  # type: ignore[arg-type]
+    by_name = {s["name"]: s for s in registry.schemas}
+    for tool in (
+        "google_create_event",
+        "google_create_recurring_event",
+        "google_find_free_time",
+        "google_update_event",
+    ):
+        description = by_name[tool]["input_schema"]["properties"]["timezone"]["description"]
+        assert "system local timezone" not in description.lower(), tool
+        assert "configured" in description.lower(), tool

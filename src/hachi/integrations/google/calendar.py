@@ -7,6 +7,7 @@ import zoneinfo
 
 from hachi.core.idempotency import make_idempotency_key
 from hachi.core.loop import ToolRegistry
+from hachi.core.timezones import DEFAULT_TIMEZONE, resolve_timezone_name, resolve_tzinfo
 from hachi.core.validators import (
     validate_emails,
     validate_iso_datetime,
@@ -15,21 +16,43 @@ from hachi.core.validators import (
 )
 from hachi.integrations.google.service import GoogleService
 
-# Fall back to UTC if the local timezone cannot be resolved.
-_DEFAULT_TZ = "UTC"
+# Last resort when nothing on the host resolves (see hachi.core.timezones).
+_DEFAULT_TZ = DEFAULT_TIMEZONE
 
 
 def _local_timezone() -> str:
-    """Return the local IANA timezone name, or UTC if it cannot be determined."""
+    """Return the user's IANA timezone name (never a bare UTC offset).
+
+    Delegates to :func:`hachi.core.timezones.resolve_timezone_name`, which walks
+    ``HACHI_TIMEZONE`` → ``[locale] timezone`` → ``/etc/localtime`` →
+    ``/etc/timezone`` → offset match → UTC.
+
+    BB-122: this used to read ``datetime.now().astimezone().tzinfo``, a
+    fixed-offset ``datetime.timezone`` that never exposes ``.key`` — so the
+    ``hasattr`` branch was unreachable and every event was created in UTC no
+    matter what the user's zone was.
+    """
+    return resolve_timezone_name()
+
+
+def _normalise_datetime(iso: str, tz: datetime.tzinfo) -> str:
+    """Attach *tz*'s offset to a naive ISO datetime; leave aware values alone.
+
+    Google resolves a datetime with no offset in the event's ``timeZone``, so
+    ``2026-03-02T10:00:00`` on an IST host used to land at 15:30 IST.  Values
+    that already carry an offset (``Z``, ``+05:30``) pin an instant and are
+    passed through unchanged.
+    """
+    text = iso.strip()
+    if text.endswith(("Z", "z")):
+        text = f"{text[:-1]}+00:00"
     try:
-        # Prefer zoneinfo.available_timezones lookup via datetime
-        key = datetime.datetime.now().astimezone().tzinfo
-        if hasattr(key, "key"):  # ZoneInfo objects expose .key
-            return key.key  # type: ignore[union-attr]
-        # Last resort: UTC
-        return _DEFAULT_TZ
-    except Exception:
-        return _DEFAULT_TZ
+        parsed = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return iso
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=tz)
+    return parsed.isoformat()
 
 
 class CalendarService(GoogleService):
@@ -50,13 +73,19 @@ class CalendarService(GoogleService):
         string already contains an offset or trailing 'Z'.  Including it for all
         event types is safe and avoids 400s on RRULE requests.
 
+        A naive ``iso`` (no UTC offset) is interpreted in the resolved zone before
+        it is sent, so Google cannot fall back to UTC for it (BB-122).
+
         Args:
             iso:      ISO-8601 datetime string.
-            timezone: IANA timezone name to embed.  Falls back to the caller's
-                      configured/local timezone, then UTC.
+            timezone: IANA timezone name to embed.  Falls back to the user's
+                      configured/host timezone (see hachi.core.timezones).
         """
         tz_name = timezone if timezone else _local_timezone()
-        return {"dateTime": iso, "timeZone": tz_name}
+        return {
+            "dateTime": _normalise_datetime(iso, resolve_tzinfo(tz_name)),
+            "timeZone": tz_name,
+        }
 
     def create_calendar_event(
         self,
@@ -78,7 +107,7 @@ class CalendarService(GoogleService):
             create_meet_link: Attach a Google Meet link if True.
             attendees:       Optional list of attendee email addresses.
             timezone:        IANA timezone name (e.g. "America/New_York").  Defaults
-                             to the system local timezone.
+                             to the user's configured/host timezone.
         """
         from typing import Any as _Any
 
@@ -175,7 +204,7 @@ class CalendarService(GoogleService):
             duration_minutes: Desired meeting length in minutes.
             days_ahead:       How many calendar days to look ahead.
             timezone:         IANA timezone for interpreting working hours.  Defaults
-                              to the system local timezone.
+                              to the user's configured/host timezone.
         """
         # UC-CAL-004: use the caller's timezone rather than blind UTC.
         tz_name = timezone if timezone else _local_timezone()
@@ -430,8 +459,9 @@ class CalendarService(GoogleService):
                         "title": {"type": "string", "description": "Title of the event"},
                         "start_time_iso": {
                             "type": "string",
-                            "description": "Start time in ISO format INCLUDING the local timezone "
-                            "offset (e.g., 2026-05-01T23:30:00+05:30)",
+                            "description": "Start time in ISO format. Include the local "
+                            "timezone offset (e.g., 2026-05-01T23:30:00+05:30); a value "
+                            "with no offset is interpreted in the configured/host timezone.",
                         },
                         "end_time_iso": {
                             "type": "string",
@@ -452,7 +482,7 @@ class CalendarService(GoogleService):
                         "timezone": {
                             "type": "string",
                             "description": "IANA timezone name (e.g. 'America/New_York'). "
-                            "Defaults to system local timezone.",
+                            "Defaults to the user's configured or host timezone.",
                         },
                     },
                     "required": ["title", "start_time_iso", "end_time_iso"],
@@ -492,7 +522,8 @@ class CalendarService(GoogleService):
                         "timezone": {
                             "type": "string",
                             "description": "IANA timezone name for interpreting working hours "
-                            "(e.g. 'Europe/London'). Defaults to system local timezone.",
+                            "(e.g. 'Europe/London'). Defaults to the user's configured or "
+                            "host timezone.",
                         },
                     },
                 },
@@ -523,7 +554,8 @@ class CalendarService(GoogleService):
                         },
                         "timezone": {
                             "type": "string",
-                            "description": "IANA timezone name to embed in updated times.",
+                            "description": "IANA timezone name to embed in updated times. "
+                            "Defaults to the user's configured or host timezone.",
                         },
                     },
                     "required": ["event_id"],
@@ -597,7 +629,7 @@ class CalendarService(GoogleService):
                         "timezone": {
                             "type": "string",
                             "description": "IANA timezone name (e.g. 'Asia/Kolkata'). "
-                            "Defaults to system local timezone.",
+                            "Defaults to the user's configured or host timezone.",
                         },
                     },
                     "required": ["title", "start_time_iso", "end_time_iso", "recurrence_rule"],

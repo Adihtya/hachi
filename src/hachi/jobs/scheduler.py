@@ -73,6 +73,7 @@ import httpx
 from hachi.core.file_lock import file_lock
 from hachi.core.net_guard import validate_outbound_url
 from hachi.core.secret_scanner import redact_outbound
+from hachi.core.timezones import resolve_tzinfo
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,9 @@ def _resolve_tz(tz_name: str) -> timezone | Any:
 
     Accepts:
     - ``"utc"`` / ``"UTC"`` → :data:`datetime.UTC`
-    - ``"local"`` → the system local timezone (via :meth:`datetime.astimezone`)
+    - ``"local"`` → the user's configured/host timezone, resolved by
+      :func:`hachi.core.timezones.resolve_tzinfo` (the same resolver Google
+      Calendar uses — BB-122)
     - Any IANA name understood by :mod:`zoneinfo` (Python 3.9+), e.g.
       ``"America/New_York"``
 
@@ -183,9 +186,10 @@ def _resolve_tz(tz_name: str) -> timezone | Any:
     """
     if tz_name.lower() in ("utc", "z"):
         return UTC
-    if tz_name.lower() == "local":
-        # datetime.now().astimezone().tzinfo gives the local tzinfo on all platforms.
-        return datetime.now().astimezone().tzinfo
+    if tz_name.strip().lower() == "local":
+        # One resolver for the whole engine (BB-122): HACHI_TIMEZONE →
+        # [locale] timezone → /etc/localtime → /etc/timezone → offset match.
+        return resolve_tzinfo()
     try:
         from zoneinfo import ZoneInfo  # Python 3.9+
 

@@ -127,6 +127,18 @@ Named additional providers for multi-model routing.  Same fields as `[provider]`
 | `max_tokens` | int | `8192` | Max tokens per generated turn |
 | `temperature` | float | `0.0` | Sampling temperature |
 
+### [locale]
+
+| Key | Type | Default | Effect |
+|-----|------|---------|--------|
+| `timezone` | str\|null | `null` | IANA zone for calendar times and `"local"` schedules (e.g. `"Asia/Kolkata"`); `null` = resolve from the host |
+
+`[locale] timezone` is the user-facing timezone setting.  It is consumed by the
+shared resolver in `hachi.core.timezones` (see [Timezones](#timezones)) — Google
+Calendar embeds it as the event `timeZone`, and it is what a `timezone = "local"`
+cron schedule is evaluated in.  An invalid name is ignored (the host is used) rather
+than propagated to an API.  `HACHI_TIMEZONE` overrides it.
+
 ### [permissions]
 
 | Key | Type | Default | Effect |
@@ -423,6 +435,33 @@ The `speak_text` tool synthesizes speech to a local audio file via an OpenAI-com
 | `HACHI_TTS_BASE_URL` | `OPENAI_BASE_URL` or `https://api.openai.com/v1` | Speech-compatible endpoint. |
 | `HACHI_TTS_MODEL` | `tts-1` | Synthesis model id. |
 | `HACHI_TTS_VOICE` | `alloy` | Default voice (provider-specific). |
+
+## Timezones
+
+Calendar times and cron schedules need a **named** IANA zone (a bare UTC offset is not
+enough: Google resolves a datetime without an offset in the event's `timeZone`).  One
+resolver — `hachi.core.timezones.resolve_timezone_name` — feeds both, with this
+precedence:
+
+1. `HACHI_TIMEZONE` environment variable
+2. `[locale] timezone` in `settings.toml`
+3. the `/etc/localtime` symlink target (Linux, macOS)
+4. the `/etc/timezone` file (Debian / Ubuntu)
+5. a zone whose *current* UTC offset matches the host's offset
+6. `UTC` — the last resort
+
+Every candidate is validated with `zoneinfo.ZoneInfo` and dropped on failure, so an
+invalid or unset value falls through to the next step instead of being sent to Google
+as a bogus `timeZone`.  `"local"` and an empty value both mean "ask the host"
+(steps 3-6).
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `HACHI_TIMEZONE` | – (resolve from host) | IANA zone that overrides `[locale] timezone` and host detection, e.g. `Asia/Kolkata`. |
+
+Calendar tools accept naive datetimes (`2026-03-02T10:00:00`, no offset); they are
+interpreted in the resolved zone and sent with that offset attached, so a meeting is
+never quietly resolved in UTC and placed hours away from where the user meant.
 
 ## Safety, budgets & rate limits
 

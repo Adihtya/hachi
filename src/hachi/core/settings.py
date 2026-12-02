@@ -432,10 +432,30 @@ class RetentionSettings(BaseModel):
     sweep_interval_seconds: float = 3600.0
 
 
+class LocaleSettings(BaseModel):
+    """Optional ``[locale]`` config section (BB-122).
+
+    ``timezone`` is the user's IANA zone (e.g. ``"Asia/Kolkata"``).  It is what
+    :func:`hachi.core.timezones.resolve_timezone_name` prefers after the
+    ``HACHI_TIMEZONE`` env var, and it is used to interpret naive datetimes for
+    Google Calendar and to evaluate cron schedules set to ``"local"``.
+
+    ``None`` (the default) means "resolve from the host"; ``"local"`` is treated
+    the same way.  An invalid name is ignored rather than propagated — it must
+    never reach a remote API as a bogus ``timeZone``.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    timezone: str | None = None
+
+
 class ResolvedConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     meta: ConfigMeta = Field(default_factory=ConfigMeta)
+    # Optional [locale] section — absent = resolve the timezone from the host.
+    locale: LocaleSettings = Field(default_factory=LocaleSettings)
     provider: ProviderSettings = Field(default_factory=ProviderSettings)
     # Named additional providers for multi-provider /model switching.
     # Configure via [providers.NAME] sections in ~/.hachi/settings.toml.
