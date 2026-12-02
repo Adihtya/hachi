@@ -281,13 +281,16 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # Keep in lockstep with frontend/Dockerfile's build stage (node:22-alpine).
+          # CI typechecks and contract-checks the frontend, but users self-host the
+          # image built on 22 — a skew means the checks run on a major nobody ships.
+          node-version: "22"
 
       - name: Sync Python dependencies
         run: uv sync --extra dev
 
       - name: Install frontend dependencies
-        run: npm install --prefix frontend
+        run: npm ci --prefix frontend
 
       - name: Export OpenAPI schema
         run: uv run hachi gateway-openapi --output openapi/hachi-openapi.json
