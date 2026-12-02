@@ -1,12 +1,13 @@
-"""Pytest plugin that persists test-run metrics through :class:`QARunStore`.
+"""Persist pytest metrics and generate one controller-owned Hachi QA report.
 
-The collector intentionally supports sequential pytest execution only. The
-project can add xdist aggregation after a trustworthy sequential baseline has
-been captured.
+Sequential execution is the default. pytest-xdist is supported when explicitly
+requested with ``-n``; workers forward their reports to the controller, which
+owns the metrics database, progress display, and HTML report.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import math
 import os
@@ -58,6 +59,14 @@ def _warning_record(
 
 def _utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def _format_duration_ms(value: float | int) -> str:
+    """Format milliseconds as HH:MM:SS."""
+    seconds = max(0, int(float(value) / 1000))
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
 def _nearest_rank(values: list[float], percentile: float) -> float | None:
@@ -134,8 +143,30 @@ def _peak_memory_bytes() -> int | None:
     return peak if sys.platform == "darwin" else peak * 1024
 
 
-def _category_for_item(item: Any) -> str:
-    """Use an explicit QA category marker; never infer a category from names."""
+def _load_module_categories(root: Path) -> dict[str, str]:
+    """Load module categories from the reviewed M4 classification CSV."""
+    audit_file = root / "qa-module-reviewed.csv"
+    if not audit_file.is_file():
+        return {}
+
+    categories: dict[str, str] = {}
+    with audit_file.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            module = (row.get("module") or "").strip().replace("\\\\", "/")
+            category = (row.get("reviewed_primary_category") or "").strip()
+            if module and category:
+                categories[module.removeprefix("./")] = category
+
+    return categories
+
+
+def _category_for_item(
+    item: Any,
+    module_categories: dict[str, str] | None = None,
+    root: Path | None = None,
+) -> str:
+    """Resolve explicit marker first, then the reviewed M4 module category."""
     for marker in item.iter_markers():
         if marker.name not in {"qa_category", "category"}:
             continue
@@ -144,6 +175,24 @@ def _category_for_item(item: Any) -> str:
             value = marker.args[0]
         if isinstance(value, str) and value.strip():
             return value.strip().lower()
+
+    if module_categories and root is not None:
+        item_path = getattr(item, "path", None)
+        if item_path is not None:
+            try:
+                module_path = (
+                    Path(str(item_path))
+                    .resolve()
+                    .relative_to(root.resolve())
+                    .as_posix()
+                )
+            except (ValueError, OSError):
+                module_path = Path(str(item_path)).as_posix()
+
+            category = module_categories.get(module_path)
+            if category:
+                return category
+
     return "uncategorized"
 
 
@@ -181,6 +230,7 @@ class QAMetricsCollector:
     def __init__(self, config: Any) -> None:
         self.config = config
         self.root = Path(str(config.rootpath))
+        self.module_categories = _load_module_categories(self.root)
         self.run_id = str(uuid.uuid4())
         self.store: QARunStore | None = None
         self.started_at: str | None = None
@@ -202,25 +252,40 @@ class QAMetricsCollector:
         self.warnings: list[dict[str, Any]] = []
         self.git = _git_snapshot(self.root)
         self.disabled_reason: str | None = None
+        self.worker_count = 1
+        self.active_workers = 1
+        self._progress_started = False
+        self._progress_cursor_saved = False
+        self._progress_lines = 8
+        self._progress_finished = False
+        self._progress_status = "RUNNING"
+        self._file_nodeids: dict[str, set[str]] = defaultdict(set)
+        self._completed_nodeids: set[str] = set()
+        self._xdist_mode = False
+
+    def _disable_pytest_progress(self) -> None:
+        """Let the HACHI panel own progress display; suppress pytest [N%]."""
+        pluginmanager = getattr(self.config, "pluginmanager", None)
+        if pluginmanager is None:
+            return
+        reporter = pluginmanager.get_plugin("terminalreporter")
+        if reporter is not None and hasattr(reporter, "_show_progress_info"):
+            reporter._show_progress_info = False
 
     def pytest_sessionstart(self, session: Any) -> None:
         del session
-        enabled = bool(getattr(self.config.option, "qa_metrics", False)) or (
-            os.environ.get("HACHI_QA_METRICS") == "1"
-        )
-        if not enabled:
-            self.disabled_reason = "opt-in not enabled"
+        self._disable_pytest_progress()
+        if getattr(self.config.option, "no_qa_report", False):
+            self.disabled_reason = "disabled by --no-qa-report"
+            return
+        if getattr(self.config, "workerinput", None) is not None:
+            # xdist workers execute tests and forward TestReport objects to the
+            # controller. Only the controller may open the run store or report.
+            self.disabled_reason = "xdist worker; controller owns QA metrics"
             return
         if getattr(self.config.option, "collectonly", False):
             self.disabled_reason = "collection-only invocation"
             return
-
-        workers = getattr(self.config.option, "numprocesses", None)
-        if workers not in (None, 0, "0"):
-            raise pytest.UsageError(
-                "Hachi QA metrics aggregation does not support pytest-xdist yet. "
-                "Run without -n or disable --qa-metrics."
-            )
 
         self.started_at = _utc_now()
         self.started_monotonic = time.perf_counter()
@@ -248,12 +313,20 @@ class QAMetricsCollector:
                 self.store = None
 
     def pytest_collection_finish(self, session: Any) -> None:
-        self.items = {item.nodeid: item for item in session.items}
+        self._disable_pytest_progress()
+        collected = {item.nodeid: item for item in session.items}
+        if collected or not self._xdist_mode:
+            self.items = collected
+            self._file_nodeids.clear()
+            for item in session.items:
+                path = str(getattr(item, "path", "<unknown>"))
+                self._file_nodeids[path].add(item.nodeid)
         self.collection_finished_monotonic = time.perf_counter()
         if self.started_monotonic is not None:
             self.collection_duration_ms = (
                 self.collection_finished_monotonic - self.started_monotonic
             ) * 1000
+        self._render_progress(force=True)
 
     def pytest_deselected(self, items: list[Any]) -> None:
         self.deselected_ids.update(item.nodeid for item in items)
@@ -277,9 +350,13 @@ class QAMetricsCollector:
         if self.first_test_started is None:
             self.first_test_started = now
 
+    @pytest.hookimpl(trylast=True)
     def pytest_runtest_logfinish(self, nodeid: str, location: Any) -> None:
-        del nodeid, location
+        del location
         self.last_test_finished = time.perf_counter()
+        if nodeid in self.items:
+            self._completed_nodeids.add(nodeid)
+            self._render_progress()
 
     def pytest_runtest_logreport(self, report: Any) -> None:
         nodeid = report.nodeid
@@ -290,9 +367,163 @@ class QAMetricsCollector:
         if (phase == "setup" and seen) or (phase == "call" and phase in seen):
             self.phase_attempts[nodeid] += 1
             seen.clear()
+            self._completed_nodeids.discard(nodeid)
         attempt = self.phase_attempts[nodeid]
         seen.add(phase)
         self.reports[nodeid].append((attempt, report))
+        if phase == "teardown" or (phase == "setup" and report.outcome in {"failed", "skipped"}):
+            self._completed_nodeids.add(nodeid)
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_xdist_setupnodes(self, config: Any, specs: list[Any]) -> None:
+        """Capture the resolved worker count (including ``-n auto``)."""
+        del config
+        self._xdist_mode = True
+        self.worker_count = max(1, len(specs))
+        self.active_workers = self.worker_count
+        self._render_progress(force=True)
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_xdist_node_collection_finished(self, node: Any, ids: list[str]) -> None:
+        """Receive the controller's collected node IDs from an xdist worker."""
+        del node
+        if self.store is None:
+            return
+        from types import SimpleNamespace
+
+        for nodeid in ids:
+            relative_path = nodeid.split("::", 1)[0]
+            item_path = Path(relative_path)
+            if not item_path.is_absolute():
+                item_path = self.root / item_path
+            item = SimpleNamespace(
+                nodeid=nodeid,
+                name=nodeid.rsplit("::", 1)[-1],
+                path=item_path,
+                iter_markers=lambda: (),
+            )
+            self.items[nodeid] = item
+            self._file_nodeids[str(item_path)].add(nodeid)
+        self._render_progress(force=True)
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_testnodedown(self, node: Any, error: Any) -> None:
+        """Keep the displayed active count accurate if a worker exits early."""
+        del node, error
+        self.active_workers = max(0, self.active_workers - 1)
+        self._render_progress(force=True)
+
+    def _progress_statuses(self) -> dict[str, str]:
+        statuses: dict[str, str] = {}
+        for nodeid in self._completed_nodeids:
+            attempts = self.reports.get(nodeid, [])
+            if not attempts:
+                continue
+            latest = max(attempt for attempt, _ in attempts)
+            reports = [report for attempt, report in attempts if attempt == latest]
+            status = _final_test_status(reports)
+            if latest > 1 and status == "passed":
+                status = "flaky"
+            statuses[nodeid] = status
+        return statuses
+
+    def _progress_counts(self) -> tuple[int, int, int, int, int, int, int, int]:
+        statuses = self._progress_statuses()
+        completed_files = sum(
+            bool(nodeids) and nodeids.issubset(self._completed_nodeids)
+            for nodeids in self._file_nodeids.values()
+        )
+        return (
+            completed_files,
+            len(self._file_nodeids),
+            len(statuses),
+            len(self.items),
+            sum(status == "passed" for status in statuses.values()),
+            sum(status in {"failed", "error"} for status in statuses.values()),
+            sum(status in {"skipped", "xfailed"} for status in statuses.values()),
+            len(statuses),
+        )
+
+    def _render_progress(self, *, force: bool = False) -> None:
+        """Refresh the multi-line HACHI panel in place on interactive terminals."""
+        del force
+        if self.store is None:
+            return
+
+        pluginmanager = getattr(self.config, "pluginmanager", None)
+        if pluginmanager is None:
+            # Minimal fake configs in unit tests have no terminal reporter.
+            return
+        reporter = pluginmanager.get_plugin("terminalreporter")
+        writer = getattr(reporter, "_tw", None)
+        stream = getattr(writer, "_file", None)
+        if stream is None:
+            return
+        try:
+            if not stream.isatty():
+                return
+        except (AttributeError, OSError):
+            return
+
+        write = getattr(writer, "write", None)
+        flush = getattr(writer, "flush", None)
+        if not callable(write) or not callable(flush):
+            return
+
+        (
+            files_done,
+            files_total,
+            cases_done,
+            cases_total,
+            passed,
+            failed,
+            skipped,
+            _completed,
+        ) = self._progress_counts()
+
+        def pct(value: int) -> str:
+            return f"{(value / cases_total * 100):.1f}%" if cases_total else "0.0%"
+
+        if self._xdist_mode:
+            worker_label = (
+                f"{self.worker_count} (parallel)"
+                if self._progress_finished
+                else f"{self.active_workers}/{self.worker_count} active"
+            )
+        else:
+            worker_label = "1 (sequential)"
+
+        elapsed_ms = (
+            (time.perf_counter() - self.started_monotonic) * 1000
+            if self.started_monotonic is not None
+            else 0.0
+        )
+        lines = [
+            "HACHI QA TEST RUN",
+            f"Status       : {self._progress_status}",
+            f"Elapsed time : {_format_duration_ms(elapsed_ms)}",
+            f"Workers      : {worker_label}",
+            f"Test files   : {files_done}/{files_total}",
+            f"Test cases   : {cases_done}/{cases_total}",
+            f"Passed       : {passed} ({pct(passed)})",
+            f"Failed       : {failed} ({pct(failed)})",
+            f"Skipped      : {skipped} ({pct(skipped)})",
+        ]
+
+        if not self._progress_started:
+            # Start on a fresh line and save the panel-top cursor position.
+            write("\n\x1b[s")
+            self._progress_started = True
+            self._progress_cursor_saved = True
+        elif self._progress_cursor_saved:
+            # Restore the exact panel-top position. Relative cursor-up counts
+            # drift when pytest writes output between panel refreshes.
+            write("\x1b[u")
+
+        for line in lines:
+            write("\r\x1b[2K" + line + "\n")
+
+        flush()
 
     def pytest_warning_recorded(
         self,
@@ -307,6 +538,15 @@ class QAMetricsCollector:
     def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
         if self.store is None:
             return
+        if int(exitstatus) == int(pytest.ExitCode.OK):
+            final_status = "PASSED"
+        elif int(exitstatus) == int(pytest.ExitCode.INTERRUPTED):
+            final_status = "INTERRUPTED"
+        else:
+            final_status = "FAILED"
+        self._progress_status = final_status
+        self._progress_finished = True
+        self._render_progress(force=True)
         try:
             completed_monotonic = time.perf_counter()
             completed_at = _utc_now()
@@ -337,7 +577,11 @@ class QAMetricsCollector:
                 counts[status] += 1
                 item = self.items.get(nodeid)
                 category = (
-                    _category_for_item(item) if item is not None else "uncategorized"
+                    _category_for_item(
+                        item, self.module_categories, self.root
+                    )
+                    if item is not None
+                    else "uncategorized"
                 )
                 category_counts[category] += 1
                 file_path = None
@@ -467,6 +711,16 @@ class QAMetricsCollector:
                     "unit": "cores",
                 },
                 {
+                    "metric_name": "pytest_worker_count",
+                    "value": self.worker_count,
+                    "unit": "workers",
+                },
+                {
+                    "metric_name": "pytest_worker_mode",
+                    "value": "parallel" if self._xdist_mode else "sequential",
+                    "unit": "mode",
+                },
+                {
                     "metric_name": "test_file_count",
                     "value": len(discovered_files),
                     "unit": "files",
@@ -532,12 +786,22 @@ class QAMetricsCollector:
             )
 
             try:
-                generate_qa_report(
+                report_path = generate_qa_report(
                     self.run_id,
                     report_type="Full_QA",
                     output_dir=self.root / "reports",
                     store=self.store,
                 )
+                reporter = self.config.pluginmanager.get_plugin("terminalreporter")
+                final_duration = _format_duration_ms(wall_duration_ms)
+                final_message = (
+                    f"Hachi QA run: {final_status} | "
+                    f"Duration: {final_duration} | Report: {report_path}"
+                )
+                if reporter is not None:
+                    reporter.write_sep("=", final_message)
+                else:
+                    print(final_message)
                 retain_qa_reports(
                     self.root / "reports",
                     self.store,
@@ -604,23 +868,47 @@ class QAMetricsCollector:
 
 
 def pytest_addoption(parser: Any) -> None:
-    """Expose explicit opt-in for repository-local QA metrics."""
+    """Enable reports by default; allow an explicit opt-out."""
     group = parser.getgroup("hachi")
     group.addoption(
         "--qa-metrics",
         action="store_true",
         default=False,
-        help="persist this pytest run and generate a standalone QA report",
+        help="(legacy) explicitly enable Hachi QA metrics; reporting is now enabled by default",
     )
+    group.addoption(
+        "--no-qa-report",
+        action="store_true",
+        default=False,
+        help="disable Hachi QA metrics persistence and HTML report generation",
+    )
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_report_teststatus(report: Any, config: Any) -> tuple[str, str, str] | None:
+    """Suppress pytest's per-test characters while preserving outcome accounting."""
+    del config
+    if _COLLECTOR is None:
+        return None
+
+    # A blank letter and word make TerminalReporter skip both test characters
+    # and its percentage progress display. Keep meaningful categories so the
+    # terminal summary still counts passed, failed, skipped and xfailed tests.
+    if report.when in {"setup", "teardown"} and report.passed:
+        return ("", "", "")
+    if report.when in {"setup", "teardown"} and report.failed:
+        category = "error"
+    elif getattr(report, "wasxfail", None):
+        category = "xpassed" if report.passed else "xfailed"
+    else:
+        category = report.outcome
+    return (category, "", "")
 
 
 def pytest_configure(config: Any) -> None:
-    """Register the collector only when explicitly enabled."""
+    """Register the collector by default unless explicitly disabled."""
     global _COLLECTOR
-    enabled = bool(getattr(config.option, "qa_metrics", False)) or (
-        os.environ.get("HACHI_QA_METRICS") == "1"
-    )
-    if not enabled:
+    if getattr(config.option, "no_qa_report", False):
         return
     if config.pluginmanager.get_plugin("hachi-qa-metrics-collector") is not None:
         return

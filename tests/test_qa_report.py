@@ -288,3 +288,91 @@ def test_report_retention_deletes_oldest_report_and_database_records(tmp_path):
             _report_run_id(report) for report in remaining_reports
         }
         assert remaining_report_ids == set(run_ids[1:])
+
+
+
+def test_category_summary_aggregates_execution_outcomes():
+    from qa.metrics.report import _category_summary
+
+    results = [
+        {"category": "API & Gateway", "status": "passed"},
+        {"category": "API & Gateway", "status": "failed"},
+        {"category": "API & Gateway", "status": "skipped"},
+        {"category": "Security & Trust", "status": "passed"},
+        {"category": "uncategorized", "status": "error"},
+    ]
+
+    assert _category_summary(results) == [
+        ["API &amp; Gateway", "3", "1", "1", "0", "1", "0", "0", "0", "0", "33.3%"],
+        ["Security &amp; Trust", "1", "1", "0", "0", "0", "0", "0", "0", "0", "100.0%"],
+        ["uncategorized", "1", "0", "0", "1", "0", "0", "0", "0", "0", "0.0%"],
+    ]
+
+
+def test_report_uses_row_level_filters_and_category_distribution(tmp_path, completed_store):
+    path = generate_qa_report(
+        "report-run-1",
+        output_dir=tmp_path,
+        store=completed_store,
+        generated_at=_FIXED,
+    )
+    text = path.read_text()
+
+    assert 'id="qa-category"' in text
+    assert 'All QA categories' in text
+    assert 'Category distribution' in text
+    assert 'data-test-row' in text
+    assert 'data-status="passed"' in text
+    assert 'data-status="failed"' in text
+    assert '<option value="flaky">Flaky</option>' in text
+    assert 'data-category="api"' in text
+    assert 'row.dataset.status === selectedStatus' in text
+    assert 'row.dataset.category === selectedCategory' in text
+    assert 'visibleTests.toLocaleString()' in text
+    assert 'Search, status and category filters operate on individual persisted test records.' in text
+
+
+def test_report_displays_pass_rate_denominators_explicitly(tmp_path):
+    with QARunStore(tmp_path / "rate_runs.db") as store:
+        store.record_run(
+            {
+                "run_id": "rate-run",
+                "source": "pytest",
+                "started_at": "2026-11-25T10:00:00Z",
+                "completed_at": "2026-11-25T10:00:10Z",
+                "duration_ms": 10000,
+                "total": 4,
+                "passed": 2,
+                "failed": 1,
+                "skipped": 1,
+                "environment": "test",
+                "exit_code": 1,
+            },
+            [
+                {
+                    "test_id": "a", "file_path": "tests/test_rates.py",
+                    "test_name": "test_a", "category": "api", "status": "passed",
+                },
+                {
+                    "test_id": "b", "file_path": "tests/test_rates.py",
+                    "test_name": "test_b", "category": "api", "status": "passed",
+                },
+                {
+                    "test_id": "c", "file_path": "tests/test_rates.py",
+                    "test_name": "test_c", "category": "api", "status": "failed",
+                },
+                {
+                    "test_id": "d", "file_path": "tests/test_rates.py",
+                    "test_name": "test_d", "category": "api", "status": "skipped",
+                },
+            ],
+        )
+        path = generate_qa_report(
+            "rate-run", output_dir=tmp_path / "out", store=store, generated_at=_FIXED
+        )
+        text = path.read_text()
+
+    assert "Pass rate · all results" in text
+    assert "Pass rate · excluding skipped" in text
+    assert "50.0%" in text
+    assert "66.7%" in text
