@@ -2373,6 +2373,13 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Avoid:** never write directly onto a live file you are replacing — stage in the destination's own directory, `fsync`, then `os.replace`, which is atomic on POSIX and Windows and keeps the live file intact on any earlier failure. Keep the temp-file cleanup on `except BaseException`, not `except Exception`, so Ctrl-C still removes the staged file.
 - **Locked by:** `tests/test_backup_restore.py::TestRestoreCommand::test_failed_sessions_db_restore_preserves_live_database`, `tests/test_backup_restore.py::TestRestoreCommand::test_failed_config_restore_preserves_live_config`.
 
+### BB-121 — Quickstart's "Retry connection / re-enter key" re-used the key it had just rejected
+
+- **Symptom:** In `hachi quickstart`, a wrong API key was accepted by the wizard, the live probe failed with HTTP 401, the user chose **Retry connection / re-enter key** — and the wizard asked for nothing, silently re-probing the same rejected key, forever. The only escape was to quit and run `hachi secrets --set`. Reported as issue #196 against 0.1.0.
+- **Root cause:** the retry branch cleared only `os.environ[env_name]`, but `OnboardingService.validate_provider()` resolves the key from the process env **or the OS secret store**, and the wizard persists a key the moment it is pasted (`persist_provider_api_key_with_fallback`). So the next iteration reported "API key found (keyring)", set `key_storage = "existing"`, skipped the paste prompt, and probed with `api_key=None`, which resolves back to the rejected key.
+- **Avoid:** when a credential is rejected, remove it from **every** store it was written to — process env, OS keyring (verified by read-back), and the `0600` `.env` fallback — via `core.onboarding.forget_provider_api_key()`, and force the prompt on the next pass instead of trusting a saved key. Clearing one store is not clearing the credential: the reader consults all of them.
+- **Locked by:** `tests/test_cli_wizard.py::test_retry_after_auth_failure_clears_the_key_and_prompts_again` (fails on the previous code with "retry did not re-prompt for a key"), `tests/test_setup_engine.py::test_forget_provider_api_key_clears_env_keyring_and_dotenv`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line **Avoid:**, link the locking test,
 and (if the constraint is subtle) drop a comment next to the code itself — the agent

@@ -245,6 +245,82 @@ def persist_provider_api_key_with_fallback(
         )
 
 
+def _remove_dotenv_key(env_file: Path, env_name: str) -> bool:
+    """Delete the ``env_name=...`` line from *env_file*. Returns True if one was removed."""
+    if not env_file.exists():
+        return False
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    kept = [ln for ln in lines if not ln.startswith(f"{env_name}=")]
+    if len(kept) == len(lines):
+        return False
+    try:
+        env_file.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
+def forget_provider_api_key(
+    kind: str,
+    *,
+    api_key_env: str | None = None,
+    paths: HachiPaths | None = None,
+    secret_store: Any | None = None,
+) -> list[str]:
+    """Remove a remembered provider API key from **every** store it may live in.
+
+    A key rejected by a live probe must not survive anywhere, otherwise the next
+    setup pass finds it again and silently re-uses it: ``validate_provider``
+    checks the process env *and* the OS keyring, so clearing only ``os.environ``
+    (the pre-BB-121 behaviour) left the rejected key in place and the wizard
+    skipped the "paste a key" prompt (issue #196).
+
+    Clears, best effort, in this order:
+
+    1. ``os.environ[env_name]`` for the running process;
+    2. the OS secret store (keyring), verified by read-back;
+    3. the ``0600`` ``config_dir/.env`` fallback written on headless machines.
+
+    Returns a short human-readable list of the places a key was actually
+    removed from, so the caller can tell the user what changed. An empty list
+    means nothing was stored under that name.
+    """
+    env_name = (api_key_env or default_api_key_env_for(kind) or "").strip()
+    if not env_name:
+        return []
+
+    resolved_paths = paths if paths is not None else get_hachi_paths()
+    cleared: list[str] = []
+
+    if os.environ.pop(env_name, None) is not None:
+        cleared.append("this session's environment")
+
+    try:
+        store = secret_store
+        if store is None:
+            from hachi.core.secret_store import create_default_secret_store
+
+            store = create_default_secret_store(paths=resolved_paths)
+        # Only report the keyring when a key was actually there and is now gone;
+        # "get() is None" alone is also true when nothing was ever stored.
+        had_key = store.get(env_name) is not None
+        store.delete(env_name)
+        if had_key and store.get(env_name) is None:
+            cleared.append("the OS secret store")
+    except Exception:
+        # A keyring that cannot delete is reported as "not cleared"; the caller
+        # still forces the prompt, so a new key overwrites it either way.
+        pass
+
+    if _remove_dotenv_key(resolved_paths.config_dir / ".env", env_name):
+        cleared.append(str(resolved_paths.config_dir / ".env"))
+
+    return cleared
+
+
 def persist_provider_api_key(
     kind: str,
     raw_key: str,
