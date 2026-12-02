@@ -60,7 +60,9 @@ def uv_tool(*args: str) -> list[str] | None:
     return [uv, "run", *args] if uv else None
 
 
-def run(argv: list[str], cwd: str | Path | None = None, timeout: float | None = None) -> subprocess.CompletedProcess:
+def run(
+    argv: list[str], cwd: str | Path | None = None, timeout: float | None = None
+) -> subprocess.CompletedProcess:
     """Run a subprocess, capturing text output. Never raises on non-zero exit."""
     return subprocess.run(
         argv,

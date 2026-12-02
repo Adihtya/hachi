@@ -254,9 +254,7 @@ def test_report_retention_deletes_oldest_report_and_database_records(tmp_path):
 
         removed = retain_qa_reports(reports_dir, store, limit=10)
 
-        remaining_reports = list(
-            reports_dir.glob("Hachi_*_Test_Report_*.html")
-        )
+        remaining_reports = list(reports_dir.glob("Hachi_*_Test_Report_*.html"))
 
         assert len(removed) == 1
         assert len(remaining_reports) == 10
@@ -279,16 +277,11 @@ def test_report_retention_deletes_oldest_report_and_database_records(tmp_path):
             ).fetchone()[0]
             assert count == 0, f"{table} still contains records for {oldest_run_id}"
 
-        remaining_run_ids = {
-            run["run_id"] for run in store.list_runs(limit=20)
-        }
+        remaining_run_ids = {run["run_id"] for run in store.list_runs(limit=20)}
         assert remaining_run_ids == set(run_ids[1:])
 
-        remaining_report_ids = {
-            _report_run_id(report) for report in remaining_reports
-        }
+        remaining_report_ids = {_report_run_id(report) for report in remaining_reports}
         assert remaining_report_ids == set(run_ids[1:])
-
 
 
 def test_category_summary_aggregates_execution_outcomes():
@@ -319,17 +312,19 @@ def test_report_uses_row_level_filters_and_category_distribution(tmp_path, compl
     text = path.read_text()
 
     assert 'id="qa-category"' in text
-    assert 'All QA categories' in text
-    assert 'Category distribution' in text
-    assert 'data-test-row' in text
+    assert "All QA categories" in text
+    assert "Category distribution" in text
+    assert "data-test-row" in text
     assert 'data-status="passed"' in text
     assert 'data-status="failed"' in text
     assert '<option value="flaky">Flaky</option>' in text
     assert 'data-category="api"' in text
-    assert 'row.dataset.status === selectedStatus' in text
-    assert 'row.dataset.category === selectedCategory' in text
-    assert 'visibleTests.toLocaleString()' in text
-    assert 'Search, status and category filters operate on individual persisted test records.' in text
+    assert "row.dataset.status === selectedStatus" in text
+    assert "row.dataset.category === selectedCategory" in text
+    assert "visibleTests.toLocaleString()" in text
+    assert (
+        "Search, status and category filters operate on individual persisted test records." in text
+    )
 
 
 def test_report_displays_pass_rate_denominators_explicitly(tmp_path):
@@ -350,20 +345,32 @@ def test_report_displays_pass_rate_denominators_explicitly(tmp_path):
             },
             [
                 {
-                    "test_id": "a", "file_path": "tests/test_rates.py",
-                    "test_name": "test_a", "category": "api", "status": "passed",
+                    "test_id": "a",
+                    "file_path": "tests/test_rates.py",
+                    "test_name": "test_a",
+                    "category": "api",
+                    "status": "passed",
                 },
                 {
-                    "test_id": "b", "file_path": "tests/test_rates.py",
-                    "test_name": "test_b", "category": "api", "status": "passed",
+                    "test_id": "b",
+                    "file_path": "tests/test_rates.py",
+                    "test_name": "test_b",
+                    "category": "api",
+                    "status": "passed",
                 },
                 {
-                    "test_id": "c", "file_path": "tests/test_rates.py",
-                    "test_name": "test_c", "category": "api", "status": "failed",
+                    "test_id": "c",
+                    "file_path": "tests/test_rates.py",
+                    "test_name": "test_c",
+                    "category": "api",
+                    "status": "failed",
                 },
                 {
-                    "test_id": "d", "file_path": "tests/test_rates.py",
-                    "test_name": "test_d", "category": "api", "status": "skipped",
+                    "test_id": "d",
+                    "file_path": "tests/test_rates.py",
+                    "test_name": "test_d",
+                    "category": "api",
+                    "status": "skipped",
                 },
             ],
         )

@@ -102,7 +102,8 @@ def main() -> int:
     # (3) The sentinel must be created by the human, never forged via Bash.
     if _FORGE.search(cmd) and _FORGE_VERB.search(cmd):
         return _block(
-            "[bash_guard] The push-approval sentinel may only be created by the human, not via Bash.\n"
+            "[bash_guard] The push-approval sentinel may only be created by the "
+            "human, not via Bash.\n"
             "Ask the user to approve the push explicitly."
         )
 

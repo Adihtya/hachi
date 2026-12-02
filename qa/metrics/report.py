@@ -119,19 +119,21 @@ def _category_summary(results: list[dict[str, Any]]) -> list[list[str]]:
         total = values["total"]
         pass_rate = values["passed"] / total * 100 if total else 0.0
 
-        rows.append([
-            _e(category),
-            str(total),
-            str(values["passed"]),
-            str(values["failed"]),
-            str(values["error"]),
-            str(values["skipped"]),
-            str(values["xfailed"]),
-            str(values["xpassed"]),
-            str(values["flaky"]),
-            str(values["other"]),
-            f"{pass_rate:.1f}%",
-        ])
+        rows.append(
+            [
+                _e(category),
+                str(total),
+                str(values["passed"]),
+                str(values["failed"]),
+                str(values["error"]),
+                str(values["skipped"]),
+                str(values["xfailed"]),
+                str(values["xpassed"]),
+                str(values["flaky"]),
+                str(values["other"]),
+                f"{pass_rate:.1f}%",
+            ]
+        )
 
     return rows
 
@@ -154,7 +156,7 @@ def _category_distribution_html(results: list[dict[str, Any]]) -> str:
             '<div class="category-bar-row">'
             f'<span class="category-bar-label" title="{_e(category)}">{_e(category)}</span>'
             f'<div class="bar"><i style="width:{width:.2f}%"></i></div>'
-            f'<b>{count:,}</b></div>'
+            f"<b>{count:,}</b></div>"
         )
     return "".join(rows)
 
@@ -165,8 +167,7 @@ def _category_filter_options(results: list[dict[str, Any]]) -> str:
         key=str.lower,
     )
     return "".join(
-        f'<option value="{_e(category)}">{_e(category)}</option>'
-        for category in categories
+        f'<option value="{_e(category)}">{_e(category)}</option>' for category in categories
     )
 
 
@@ -198,7 +199,7 @@ def _grouped_results_html(results: list[dict[str, Any]]) -> tuple[str, int, int]
                 category = str(row.get("category") or "uncategorized")
                 test_name = str(row.get("test_name") or "")
                 test_row_attributes.append(
-                    ' data-test-row'
+                    " data-test-row"
                     f' data-status="{_e(status)}"'
                     f' data-category="{_e(category)}"'
                     f' data-search="{_e((test_name + " " + file_path).lower())}"'
@@ -302,8 +303,14 @@ def _render(
             metric_card("Errors", f"{errors:,}", "red" if errors else ""),
             metric_card("Skipped", f"{skipped:,}", "orange" if skipped else ""),
             metric_card("Warnings", f"{int(run.get('warning_count') or 0):,}"),
-            metric_card("Pass rate · all results", f"{all_results_rate:.1f}%" if all_results_rate is not None else "N/A"),
-            metric_card("Pass rate · excluding skipped", f"{non_skipped_rate:.1f}%" if non_skipped_rate is not None else "N/A"),
+            metric_card(
+                "Pass rate · all results",
+                f"{all_results_rate:.1f}%" if all_results_rate is not None else "N/A",
+            ),
+            metric_card(
+                "Pass rate · excluding skipped",
+                f"{non_skipped_rate:.1f}%" if non_skipped_rate is not None else "N/A",
+            ),
         ]
     )
 
@@ -453,9 +460,7 @@ def _render(
     timing_rows = [
         [
             label,
-            _format_duration_ms(run.get(key))
-            if key == "duration_ms"
-            else _fmt(run.get(key), unit),
+            _format_duration_ms(run.get(key)) if key == "duration_ms" else _fmt(run.get(key), unit),
         ]
         for label, key, unit in [
             ("Wall duration", "duration_ms", " ms"),
@@ -546,7 +551,12 @@ gap:10px;
 align-items:center;
 padding:7px 0;
 font-size:12px}}
-.category-bar-row{{display:grid;grid-template-columns:minmax(120px,190px) 1fr 48px;gap:10px;align-items:center;padding:5px 0;font-size:11px}}
+.category-bar-row{{display:grid;
+grid-template-columns:minmax(120px,190px) 1fr 48px;
+gap:10px;
+align-items:center;
+padding:5px 0;
+font-size:11px}}
 .category-bar-label{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .category-bar-row .bar{{height:10px}}
 .category-bar-row .bar i{{background:var(--purple)}}
@@ -856,7 +866,11 @@ Generated from Hachi QARunStore · Run ID {run_id}
    }}
 
    const note = document.getElementById("filter-note");
-   if (note) note.textContent = `${{visibleFolders}} folders · ${{visibleFiles}} files · ${{visibleTests.toLocaleString()}} visible test results.`;
+   if (note) {{
+     note.textContent = `${{visibleFolders}} folders · ` +
+       `${{visibleFiles}} files · ` +
+       `${{visibleTests.toLocaleString()}} visible test results.`;
+   }}
  }};
  search?.addEventListener("input", apply);
  status?.addEventListener("change", apply);
@@ -910,11 +924,7 @@ def generate_qa_report(
         raise ValueError("generated_at must be timezone-aware")
     filename_time = timestamp.astimezone().strftime("%d%m%Y_%H%M%S")
     filename = f"Hachi_{report_type}_Test_Report_{filename_time}.html"
-    directory = (
-        Path(output_dir)
-        if output_dir is not None
-        else Path.cwd() / ".qa" / "reports"
-    )
+    directory = Path(output_dir) if output_dir is not None else Path.cwd() / ".qa" / "reports"
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / filename
     document = _render(
@@ -968,10 +978,7 @@ def retain_qa_reports(
     if not directory.exists():
         return []
 
-    reports = [
-        path for path in directory.glob("Hachi_*_Test_Report_*.html")
-        if path.is_file()
-    ]
+    reports = [path for path in directory.glob("Hachi_*_Test_Report_*.html") if path.is_file()]
     reports.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
 
     stale = reports[limit:]
@@ -993,10 +1000,12 @@ def retain_qa_reports(
     # Unknown or malformed report identities are never used to delete DB rows.
     run_ids_to_delete = stale_ids - retained_ids
 
-    quarantine = Path(tempfile.mkdtemp(
-        prefix=".qa-report-retention-",
-        dir=directory,
-    ))
+    quarantine = Path(
+        tempfile.mkdtemp(
+            prefix=".qa-report-retention-",
+            dir=directory,
+        )
+    )
     moved: list[tuple[Path, Path]] = []
 
     try:
