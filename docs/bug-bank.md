@@ -2414,6 +2414,12 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 - **Root cause:** `generate_stream` delegated with `yield from` and, in its `except`, unconditionally fell back to the chain whenever fallbacks existed, with no knowledge of whether text had already reached the caller.
 - **Avoid:** never fail over or retry a stream after any chunk has been yielded to the caller; fall back only when the failure happened before the first chunk (this is what `ExecutionLoop._stream_generate` already does).
 - **Locked by:** `tests/test_resilience.py::TestResilientClient::test_stream_never_fails_over_after_primary_emitted_text`, `tests/test_resilience.py::TestResilientClient::test_abandoning_the_stream_closes_the_primary_stream` (the pre-output fallback case stays covered by `tests/test_resilience.py::TestResilientClient::test_stream_failover_does_not_reinvoke_primary`).
+### BB-119 — CI typechecked the frontend on a Node major nobody self-hosts
+
+- **Symptom:** the `frontend-contract` job stayed green on Node 20 while `frontend/Dockerfile` built the shipped SPA on `node:22-alpine`. A frontend failure that only exists on the major the image uses (or only on the one CI used) could pass the contract checks, or pass locally, and surface only as a `docker-smoke` image build — or never.
+- **Root cause:** the two pins were written independently — `node-version` in `.github/workflows/ci.yml` and the `FROM node:` line in `frontend/Dockerfile` — with no `engines` field and no `.nvmrc`, so nothing in the repo stated "one Node major" and nothing could fail when they drifted apart. The job also installed with `npm install`, which may re-resolve the tree instead of honoring the `package-lock.json` that the image's `npm ci` pins.
+- **Avoid:** name the same Node major in CI, the frontend image, and `frontend/package.json#engines`, and install in CI with `npm ci` so the checks run against the lockfile that actually ships.
+- **Locked by:** `tests/test_docker_assets.py::test_ci_node_major_matches_frontend_image_and_engines`, `tests/test_docker_assets.py::test_ci_installs_frontend_from_the_lockfile`.
 
 ### BB-121 — Quickstart's "Retry connection / re-enter key" re-used the key it had just rejected
 
