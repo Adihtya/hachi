@@ -55,6 +55,12 @@ from hachi.core.turn_context import TurnContext
 
 logger = logging.getLogger(__name__)
 
+# BB-114: appended to a returned final answer cut off by the output-token limit.
+_TRUNCATED_ANSWER_MARKER = (
+    "\n\n[Response truncated: the model reached its output-token limit. "
+    "Reply 'continue' for the rest.]"
+)
+
 # Transient HTTP statuses worth retrying on (rate limit, overloaded, gateway errors).
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 _RETRYABLE_HINTS = ("overloaded", "rate limit", "timeout", "timed out", "temporarily", "connection")
@@ -737,6 +743,10 @@ class ExecutionLoop:
         whether the user configured any opt-in budget.  It prevents true runaway
         token consumption when no other cap is active.
 
+        BB-116: cache-read tokens are excluded from the count — they are repeated
+        reads of the same cached prefix, not new consumption, and including them
+        permanently disabled normal long sessions.
+
         S1: checked PRE-FLIGHT, not just post-hoc. A pure ``snapshot >= ceiling``
         check only ever catches an overrun *after* a call has already happened —
         a single generation can cross the ceiling by its own full token cost before
@@ -753,10 +763,14 @@ class ExecutionLoop:
         # possible, falls back to the pure post-hoc check for that call).
         worst_case_next_call = getattr(self, "_turn_client", None)
         next_call_ceiling_tokens = getattr(worst_case_next_call, "max_tokens", 0) or 0
-        projected = snap.total_tokens + next_call_ceiling_tokens
+        # BB-116: cache reads re-read the same prefix every call; counting them
+        # tripped the ceiling after ~49 calls at a 40K context. Count only fresh
+        # input/output/cache-creation tokens.
+        consumed = snap.total_tokens - snap.cache_read_tokens
+        projected = consumed + next_call_ceiling_tokens
         if projected >= self._TOKEN_SAFETY_CEILING:
             return (
-                f"token safety ceiling reached ({snap.total_tokens:,} "
+                f"token safety ceiling reached ({consumed:,} "
                 f"+ up to {next_call_ceiling_tokens:,} for the next call "
                 f">= {self._TOKEN_SAFETY_CEILING:,})"
             )
@@ -1141,6 +1155,14 @@ class ExecutionLoop:
                 if not response.tool_calls:
                     # Sync facts and log the completed task via the memory seam.
                     self.memory.complete_task(user_input_for_turn, response.content or "")
+                    # BB-114: flag an answer cut off by the output-token limit in the
+                    # returned reply; the loop's own history keeps the model's raw text.
+                    if response.stop_reason in {"max_tokens", "length"}:
+                        logger.warning(
+                            "Final answer truncated by output-token limit (stop_reason=%s)",
+                            response.stop_reason,
+                        )
+                        return (response.content or "") + _TRUNCATED_ANSWER_MARKER
                     return response.content
 
                 # 3. Execute requested tools and detect skill switches
@@ -1199,13 +1221,41 @@ class ExecutionLoop:
                         self._execute_single_tool, tool_call, _otel_ctx, _trace_ctx
                     )
 
+                # BB-115: all calls are already submitted, so a suspend must not
+                # relabel calls that really ran as "[not executed]" (the model would
+                # redo side effects on resume). On the first suspend, cancel() every
+                # later call: True means it never started; anything else ran (or is
+                # running) and is collected below with its REAL result.
+                _never_ran: set[str] = set()
                 for tool_call in response.tool_calls:
-                    if suspend_exc is not None:
-                        break
+                    if tool_call.id in _never_ran:
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tool_call.id,
+                                "content": "[not executed: workflow suspended]",
+                            }
+                        )
+                        continue
                     raw_result, tool_error, _suspend = _futures[tool_call.id].result()
                     if _suspend is not None:
-                        suspend_exc = _suspend
-                        break
+                        if suspend_exc is None:
+                            suspend_exc = _suspend  # the first suspend is the one returned
+                            _seen = False
+                            for _later in response.tool_calls:
+                                if _later.id == tool_call.id:
+                                    _seen = True
+                                elif _seen and _futures[_later.id].cancel():
+                                    _never_ran.add(_later.id)
+                        # The suspending call ran; it IS the suspend.
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tool_call.id,
+                                "content": f"[workflow suspended: {_suspend.reason}]",
+                            }
+                        )
+                        continue
 
                     # Most tools return text (stringified here). A tool that needs
                     # the model to *see* richer content (e.g. an image) returns a
@@ -1238,8 +1288,7 @@ class ExecutionLoop:
 
                 # Every tool_use block in the assistant message MUST have a matching
                 # tool_result, or the next turn's history is rejected by the Anthropic
-                # API (400). On suspend we break early, so synthesize results for the
-                # suspending tool and any that never ran.
+                # API (400). Safety net: synthesize a result for any call not answered above.
                 answered_ids = {tr["tool_use_id"] for tr in tool_results}
                 for tool_call in response.tool_calls:
                     if tool_call.id not in answered_ids:
