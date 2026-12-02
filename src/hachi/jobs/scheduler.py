@@ -904,7 +904,10 @@ class ScheduleRunner:
     def stop(self, timeout: float = 2.0) -> None:
         """Signal the runner to exit and join its thread."""
         self._stop.set()
-        self._thread.join(timeout=timeout)
+        # BB-119: only the first session's runner is ever started; joining an
+        # unstarted thread raises RuntimeError and aborts AgentSession.shutdown.
+        if self._thread.ident is not None:
+            self._thread.join(timeout=timeout)
 
     def _loop(self) -> None:
         while not self._stop.wait(self._interval):

@@ -9,6 +9,8 @@ fast, with no daemon. A live image build + ``docker compose up`` is verified by 
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,3 +94,39 @@ def test_frontend_entrypoint_reads_token_secret_then_delegates() -> None:
 def test_frontend_dockerignore_excludes_node_modules() -> None:
     ign = (ROOT / "frontend" / ".dockerignore").read_text(encoding="utf-8")
     assert "node_modules" in ign
+
+
+# --- P-23: Node version skew between CI and the shipped frontend image -------
+
+
+def _ci_node_major() -> int:
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    match = re.search(r'node-version:\s*"(\d+)"', ci)
+    assert match, "ci.yml must pin actions/setup-node's node-version"
+    return int(match.group(1))
+
+
+def _frontend_image_node_major() -> int:
+    dockerfile = (ROOT / "frontend" / "Dockerfile").read_text(encoding="utf-8")
+    match = re.search(r"^FROM\s+node:(\d+)", dockerfile, re.MULTILINE)
+    assert match, "frontend/Dockerfile must build on a node:<major> image"
+    return int(match.group(1))
+
+
+def test_ci_node_major_matches_frontend_image_and_engines() -> None:
+    # P-23: CI pinned Node 20 while this image built on 22, so the frontend was
+    # typechecked and contract-checked on a major no self-hoster ever runs, and a
+    # break in the shipped path stayed invisible until the docker-smoke build.
+    # All three pins must move together; engines makes a local drift warn at install.
+    image_major = _frontend_image_node_major()
+    assert _ci_node_major() == image_major
+    engines = json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))
+    assert engines["engines"]["node"].startswith(f">={image_major}")
+
+
+def test_ci_installs_frontend_from_the_lockfile() -> None:
+    # The image installs with `npm ci` (exact lockfile). CI must not use
+    # `npm install`, which may re-resolve and green a dependency tree nobody ships.
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "npm ci --prefix frontend" in ci
+    assert "npm install --prefix frontend" not in ci
