@@ -59,7 +59,8 @@ agent's behaviour without supervision**. Hachi is built to make both structurall
 ### One-line install (recommended)
 
 Installs `uv` + Python 3.11+ automatically, puts `hachi` on your `PATH`, and launches the
-interactive inline setup guide (`hachi quickstart`):
+interactive inline setup guide (`hachi quickstart`). During pre-release, the installer
+automatically falls back to a source checkout since the PyPI package isn't published yet.
 
 **macOS / Linux:**
 
@@ -73,7 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.sh 
 irm https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.ps1 | iex
 ```
 
-**Or install directly with `uv` / `pipx` (once published to PyPI):**
+**Or install directly with `uv` / `pipx` (not working yet — pending `v0.1.0` on PyPI):**
 
 ```bash
 uv tool install hachi-og     # or: pipx install hachi-og
@@ -83,22 +84,38 @@ hachi                        # start chatting
 
 ### From source (contributors)
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop or to
-run the test suite. See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup.
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop.
 
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
 uv sync
-uv run hachi quickstart      # interactive guide: provider, live key check, permissions & budget
-uv run hachi                 # start chatting
+uv run hachi quickstart
+uv run hachi
 ```
 
-The guided setup validates your provider connection **live before** your first message (including
-free-tier Gemini and local Ollama model discovery) and writes both `settings.toml` and
-`device-permissions.og`. Prefer a one-shot? `uv run hachi run --once "summarise today's changes"`.
+### Web UI (optional)
+
+Requires Node.js and npm.
+
+**Dev mode** (hot reload; proxies `/api` to the gateway):
 
 ```bash
-uv run hachi serve           # gateway + web UI on http://127.0.0.1:8787
+uv run hachi gateway                          # terminal 1
+cd frontend && npm ci && npm run dev          # terminal 2
+```
+
+**Production build** (served by `hachi serve`):
+
+```bash
+cd frontend && npm ci && npm run build
+cd .. && uv run hachi serve                   # http://127.0.0.1:8787
+```
+
+Use `npm ci`, not `npm install`, so `package-lock.json` isn't modified.
+
+### Other commands
+
+```bash
 uv run hachi doctor          # diagnostics (add --live for API check, --fix to repair)
 uv run hachi skill benchmark # reproduce the .og token-savings number
 ```
@@ -251,9 +268,11 @@ Vulnerability disclosure: [SECURITY.md](SECURITY.md) · Conduct: [CODE_OF_CONDUC
 
 <a name="project-status"></a>
 
-**Pre-release.** Not yet on PyPI and not yet public, so `pipx install hachi-og` and the
-`curl | bash` one-liner **do not work today** — install from source as shown above. The first
-public beta will be `v0.1.0`, accompanied by a changelog and a signed release.
+**Pre-release.** The repository is public and the one-line installers (`curl | bash` / `irm | iex`)
+work today via their source-checkout fallback, as does installing from source above. The package
+is not yet on PyPI, so `uv tool install hachi-og` and `pipx install hachi-og` **do not work
+today** — they will become available with the first public beta (`v0.1.0`), accompanied by a
+changelog and a signed release.
 
 What that means in practice: the CLI surface and the `.og` format are settling but may still
 change between minor versions. Treat `0.x` minor bumps as potentially breaking.
