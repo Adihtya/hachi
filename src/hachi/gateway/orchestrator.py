@@ -2963,6 +2963,7 @@ def boot_agent(
             policy=_routing_policy,
             providers=_provider_registry,
             resilience=_retry_policy,
+            max_tokens=max_tokens,  # BB-117
         )
 
         # Phase 3: ensure RoutingConfigStore exists on the shared singleton and holds

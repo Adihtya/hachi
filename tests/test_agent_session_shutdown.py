@@ -51,3 +51,40 @@ class TestAgentSessionShutdown:
         agent.shutdown()
 
         agent.loop.shutdown.assert_called_once()
+
+
+class TestUnstartedScheduleRunner:
+    """BB-119: every session owns a ScheduleRunner but only the first is started."""
+
+    def test_runner_stop_on_unstarted_runner_does_not_raise(self) -> None:
+        from hachi.jobs.scheduler import Scheduler, ScheduleRunner
+
+        sched = Scheduler.__new__(Scheduler)
+        runner = ScheduleRunner(sched, fire=lambda _s: None, tick_interval_seconds=60)
+
+        runner.stop(timeout=0.1)  # never started: must not raise
+
+        assert runner._stop.is_set()
+
+    def test_runner_stop_still_stops_a_started_runner(self) -> None:
+        from hachi.jobs.scheduler import Scheduler, ScheduleRunner
+
+        sched = Scheduler.__new__(Scheduler)
+        runner = ScheduleRunner(sched, fire=lambda _s: None, tick_interval_seconds=60)
+        runner.start()
+        runner.stop(timeout=3.0)
+
+        assert not runner._thread.is_alive()
+
+    def test_shutdown_with_unstarted_runner_still_reaches_later_cleanup(self) -> None:
+        from hachi.jobs.scheduler import Scheduler, ScheduleRunner
+
+        agent = _minimal_agent_session()
+        sched = Scheduler.__new__(Scheduler)
+        agent._schedule_runner = ScheduleRunner(
+            sched, fire=lambda _s: None, tick_interval_seconds=60
+        )
+
+        agent.shutdown()
+
+        agent.loop.shutdown.assert_called_once()

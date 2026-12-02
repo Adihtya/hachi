@@ -44,6 +44,7 @@ from hachi.core.onboarding import (
     ProviderProbeResult,
     default_api_key_env_for,
     default_model_for,
+    forget_provider_api_key,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
     provider_requires_api_key,
@@ -712,6 +713,9 @@ def run_guided_setup(
     key_storage = "none"
     verified = False
     raw_key: str | None = None
+    # BB-121: set when the user chose "Retry connection / re-enter key", so the next
+    # iteration always prompts for a key instead of trusting a saved one.
+    force_key_prompt = False
 
     while True:
         env_name = default_api_key_env_for(chosen_kind)
@@ -754,7 +758,10 @@ def run_guided_setup(
                     )
         else:
             key_ok, key_msg = svc.validate_provider(kind=chosen_kind, api_key_env=env_name)
-            if key_ok:
+            # BB-121: after a failed probe the user asked to re-enter the key, so the
+            # saved one must not short-circuit the prompt even if a store could not be
+            # cleared (a locked keyring, or a key held by another process).
+            if key_ok and not force_key_prompt:
                 out.print(f"  [green]✓[/green] {key_msg}")
                 key_storage = "existing"
             elif yes:
@@ -763,7 +770,9 @@ def run_guided_setup(
                 portal = PROVIDER_KEY_URLS.get(chosen_kind, "")
                 if portal:
                     out.print(f"  Get a key here: [link={portal}][cyan]{portal}[/cyan][/link]")
-                if chosen_kind == "openai-compatible":
+                # BB-121: a retry is about the key, not the endpoint — do not make the
+                # user re-answer the base URL they just supplied.
+                if chosen_kind == "openai-compatible" and not force_key_prompt:
                     custom_url = Prompt.ask(
                         "  Custom base URL [dim](Enter for OpenAI default)[/dim]",
                         default="",
@@ -796,6 +805,10 @@ def run_guided_setup(
                         f"  [yellow]⚠[/yellow] Skipped key entry. You can set it later with "
                         f"[bold]hachi secrets --set {env_name}=<key>[/bold]"
                     )
+
+        # BB-121: the forced prompt has now been shown (or skipped), so a later
+        # iteration goes back to trusting a saved key.
+        force_key_prompt = False
 
         # Live verification (unless --yes / --skip-verify or user skipped entering a key).
         # A custom endpoint is probed even without a key: "no auth" is the normal
@@ -878,9 +891,21 @@ def run_guided_setup(
             interactive_arrows=interactive_arrows,
         )
         if recovery == "retry":
-            key_storage = "none"
+            # BB-121: clear every store, not just os.environ. validate_provider()
+            # also reads the OS keyring, so leaving the rejected key there made the
+            # next iteration report "API key found (keyring)" and skip the prompt —
+            # the user could never recover inside quickstart (issue #196).
             if env_name:
-                os.environ.pop(env_name, None)
+                cleared = forget_provider_api_key(
+                    chosen_kind, api_key_env=env_name, paths=resolved_paths
+                )
+                if cleared:
+                    out.print(
+                        f"  [dim]Cleared the rejected [bold]{env_name}[/bold] from "
+                        f"{', '.join(cleared)}.[/dim]"
+                    )
+            key_storage = "none"
+            force_key_prompt = True
             continue
         if recovery == "switch":
             provider_options, default_idx = _build_provider_options(detected)
