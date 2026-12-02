@@ -30,6 +30,14 @@ _JWT = "eyJ" + "abcdefghijklmno" + "." + "abcdefghijklmno" + "." + "abcdefghijkl
         (_NPM, "npm_token"),
         (_JWT, "jwt"),
     ],
+    ids=[
+        "github_fine_grained_pat",
+        "google_oauth_secret",
+        "stripe_key",
+        "sendgrid_key",
+        "npm_token",
+        "jwt",
+    ],
 )
 def test_detects_and_redacts_new_kinds(secret: str, kind: str) -> None:
     assert contains_secret(secret)
