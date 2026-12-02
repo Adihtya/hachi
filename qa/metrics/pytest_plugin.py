@@ -273,8 +273,8 @@ class QAMetricsCollector:
     def pytest_sessionstart(self, session: Any) -> None:
         del session
         self._disable_pytest_progress()
-        if getattr(self.config.option, "no_qa_report", False):
-            self.disabled_reason = "disabled by --no-qa-report"
+        if not _qa_metrics_enabled(self.config):
+            self.disabled_reason = "QA metrics are opt-in (--qa-metrics)"
             return
         if getattr(self.config, "workerinput", None) is not None:
             # xdist workers execute tests and forward TestReport objects to the
@@ -860,20 +860,36 @@ class QAMetricsCollector:
 
 
 def pytest_addoption(parser: Any) -> None:
-    """Enable reports by default; allow an explicit opt-out."""
+    """Opt in to repository-local QA metrics and report generation."""
     group = parser.getgroup("hachi")
     group.addoption(
         "--qa-metrics",
         action="store_true",
         default=False,
-        help="(legacy) explicitly enable Hachi QA metrics; reporting is now enabled by default",
+        help="persist this pytest run and generate a standalone QA report",
     )
     group.addoption(
         "--no-qa-report",
         action="store_true",
         default=False,
-        help="disable Hachi QA metrics persistence and HTML report generation",
+        help="force QA metrics off even when --qa-metrics / HACHI_QA_METRICS=1 is set",
     )
+
+
+def _qa_metrics_enabled(config: Any) -> bool:
+    """True only when the caller explicitly opted in to QA metrics.
+
+    Reporting is deliberately opt-in: a plain `uv run pytest -q` must stay a
+    read-only gate that writes nothing (no `.qa/qa_runs.db`, no
+    `reports/*.html`). The tree staying clean today is only because
+    `.gitignore` happens to cover `.qa/` and `*.html` — that is an accident of
+    the ignore file, not a guarantee.
+    """
+    if getattr(config.option, "no_qa_report", False):
+        return False
+    if bool(getattr(config.option, "qa_metrics", False)):
+        return True
+    return os.environ.get("HACHI_QA_METRICS") == "1"
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -898,9 +914,9 @@ def pytest_report_teststatus(report: Any, config: Any) -> tuple[str, str, str] |
 
 
 def pytest_configure(config: Any) -> None:
-    """Register the collector by default unless explicitly disabled."""
+    """Register the collector only when QA metrics were explicitly requested."""
     global _COLLECTOR
-    if getattr(config.option, "no_qa_report", False):
+    if not _qa_metrics_enabled(config):
         return
     if config.pluginmanager.get_plugin("hachi-qa-metrics-collector") is not None:
         return

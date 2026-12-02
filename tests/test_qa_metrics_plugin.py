@@ -245,13 +245,13 @@ def test_collector_records_warning_event_with_source_and_phase(tmp_path):
 
 
 
-def test_pytest_configure_registers_collector_by_default(monkeypatch):
+def test_pytest_configure_registers_collector_when_enabled(monkeypatch):
     import qa.metrics.pytest_plugin as plugin_module
 
     monkeypatch.setattr(plugin_module, "_COLLECTOR", None)
     registered = []
     config = SimpleNamespace(
-        option=SimpleNamespace(qa_metrics=False, no_qa_report=False),
+        option=SimpleNamespace(qa_metrics=True, no_qa_report=False),
         pluginmanager=SimpleNamespace(
             get_plugin=lambda _name: None,
             register=lambda plugin, _name: registered.append(plugin),
@@ -261,6 +261,26 @@ def test_pytest_configure_registers_collector_by_default(monkeypatch):
     plugin_module.pytest_configure(config)
     assert len(registered) == 1
     assert plugin_module._COLLECTOR is registered[0]
+
+
+def test_pytest_configure_does_not_register_collector_by_default(monkeypatch):
+    """A plain pytest run must write nothing: reporting is opt-in."""
+    import qa.metrics.pytest_plugin as plugin_module
+
+    monkeypatch.setattr(plugin_module, "_COLLECTOR", None)
+    monkeypatch.delenv("HACHI_QA_METRICS", raising=False)
+    config = SimpleNamespace(
+        option=SimpleNamespace(qa_metrics=False, no_qa_report=False),
+        pluginmanager=SimpleNamespace(
+            get_plugin=lambda _name: None,
+            register=lambda *_args: (_ for _ in ()).throw(
+                AssertionError("collector must not be registered by default")
+            ),
+        ),
+        rootpath=__import__("pathlib").Path("."),
+    )
+    plugin_module.pytest_configure(config)
+    assert plugin_module._COLLECTOR is None
 
 
 def test_pytest_configure_respects_no_qa_report(monkeypatch):
@@ -281,10 +301,12 @@ def test_pytest_configure_respects_no_qa_report(monkeypatch):
 
 
 def test_xdist_worker_does_not_open_metrics_store(tmp_path):
+    # QA metrics must be enabled for the xdist-worker branch to be reached;
+    # otherwise the opt-in gate short-circuits first.
     config = SimpleNamespace(
         rootpath=tmp_path,
         workerinput={"workerid": "gw0"},
-        option=SimpleNamespace(no_qa_report=False, collectonly=False),
+        option=SimpleNamespace(no_qa_report=False, collectonly=False, qa_metrics=True),
     )
     collector = QAMetricsCollector(config)
     collector.pytest_sessionstart(SimpleNamespace())
