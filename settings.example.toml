@@ -89,6 +89,18 @@ max_tokens = 8192
 temperature = 0.0
 
 # ---------------------------------------------------------------------------
+# [locale] — user timezone (BB-122)
+# ---------------------------------------------------------------------------
+[locale]
+# type: str | null, default: null
+# effect: IANA zone used to interpret naive datetimes for Google Calendar and to
+#         evaluate cron schedules with timezone = "local".
+#         null = resolve from the host (/etc/localtime, /etc/timezone, then a
+#         UTC-offset match); an invalid name is ignored and the host is used.
+# env: HACHI_TIMEZONE overrides this value.
+timezone = null                    # e.g. "Asia/Kolkata"
+
+# ---------------------------------------------------------------------------
 # [permissions] — access-control tier
 # ---------------------------------------------------------------------------
 [permissions]
