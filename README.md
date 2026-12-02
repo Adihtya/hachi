@@ -56,12 +56,35 @@ agent's behaviour without supervision**. Hachi is built to make both structurall
 
 ## Quickstart
 
-> **Pre-release.** The PyPI package and one-line installers are not available
-> until `v0.1.0`. Install from source.
+### One-line install (recommended)
 
-### From source (works today)
+Installs `uv` + Python 3.11+ automatically, puts `hachi` on your `PATH`, and launches the
+interactive inline setup guide (`hachi quickstart`). During pre-release, the installer
+automatically falls back to a source checkout since the PyPI package isn't published yet.
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key needed to develop.
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/OpenGigantic/hachi/main/install.ps1 | iex
+```
+
+**Or install directly with `uv` / `pipx` (not working yet — pending `v0.1.0` on PyPI):**
+
+```bash
+uv tool install hachi-og     # or: pipx install hachi-og
+hachi init                   # interactive inline guide: provider, live key check, safety tier
+hachi                        # start chatting
+```
+
+### From source (contributors)
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to develop.
 
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
@@ -72,7 +95,7 @@ uv run hachi
 
 ### Web UI (optional)
 
-Requires Node.js <version from package.json>.
+Requires Node.js and npm.
 
 **Dev mode** (hot reload; proxies `/api` to the gateway):
 
@@ -89,14 +112,6 @@ cd .. && uv run hachi serve                   # http://127.0.0.1:8787
 ```
 
 Use `npm ci`, not `npm install`, so `package-lock.json` isn't modified.
-
-### After v0.1.0 (not working yet)
-
-```bash
-curl -fsSL .../install.sh | bash             # macOS / Linux
-irm .../install.ps1 | iex                     # Windows
-uv tool install hachi-og                      # or: pipx install hachi-og
-```
 
 ---
 
@@ -250,9 +265,11 @@ Vulnerability disclosure: [SECURITY.md](SECURITY.md) · Conduct: [CODE_OF_CONDUC
 
 <a name="project-status"></a>
 
-**Pre-release.** Not yet on PyPI and not yet public, so `pipx install hachi-og` and the
-`curl | bash` one-liner **do not work today** — install from source as shown above. The first
-public beta will be `v0.1.0`, accompanied by a changelog and a signed release.
+**Pre-release.** The repository is public and the one-line installers (`curl | bash` / `irm | iex`)
+work today via their source-checkout fallback, as does installing from source above. The package
+is not yet on PyPI, so `uv tool install hachi-og` and `pipx install hachi-og` **do not work
+today** — they will become available with the first public beta (`v0.1.0`), accompanied by a
+changelog and a signed release.
 
 What that means in practice: the CLI surface and the `.og` format are settling but may still
 change between minor versions. Treat `0.x` minor bumps as potentially breaking.
