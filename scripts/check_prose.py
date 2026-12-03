@@ -132,14 +132,23 @@ class Context:
     _ignored: dict[str, bool] = field(default_factory=dict)
 
     def is_ignored(self, rel: str) -> bool:
-        """True when .gitignore covers the path, e.g. build output or local config."""
+        """True when .gitignore covers the path, e.g. build output or local config.
+
+        A pattern such as ``dist/`` only matches a directory, and git can't tell that a
+        path which doesn't exist is a directory, so the path is also tried with a
+        trailing slash. Without that, the answer depends on whether the folder happens
+        to exist on this machine.
+        """
         if rel not in self._ignored:
-            proc = subprocess.run(
-                ["git", "check-ignore", "-q", "--no-index", "--", rel],
-                cwd=self.root,
-                capture_output=True,
+            self._ignored[rel] = any(
+                subprocess.run(
+                    ["git", "check-ignore", "-q", "--no-index", "--", candidate],
+                    cwd=self.root,
+                    capture_output=True,
+                ).returncode
+                == 0
+                for candidate in (rel, rel.rstrip("/") + "/")
             )
-            self._ignored[rel] = proc.returncode == 0
         return self._ignored[rel]
 
 
