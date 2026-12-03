@@ -2,7 +2,6 @@
 
 - **Status:** Proposed (Gate B)
 - **Date:** 2026-06-21
-- **Related:** [12](../12-event-architecture.md)
 
 ## Context
 

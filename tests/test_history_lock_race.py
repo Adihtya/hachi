@@ -1,4 +1,4 @@
-"""Regression test for H1 (docs/audit/2026-07-03 PRODUCTION_READINESS.md §4):
+"""Regression test for unlocked access to the session history:
 
 ``_history`` was mutated/read without consistently holding ``_history_lock``.
 ``_sliding_window_compact`` took the lock around its ``self._history = ...``

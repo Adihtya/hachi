@@ -17,6 +17,7 @@ CLEAN_FILES = [
     "scripts/check_prose.py",
     "tests/test_check_prose.py",
     "docs/style-guide.md",
+    "docs/README.md",
     "AGENTS.md",
     "CLAUDE.md",
     ".pre-commit-config.yaml",

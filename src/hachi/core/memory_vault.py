@@ -109,6 +109,7 @@ def _core_recency_key(meta: dict[str, Any] | None) -> str:
     meta = meta or {}
     return max(str(meta.get(_LAST_ACCESSED_KEY) or ""), str(meta.get("timestamp") or ""))
 
+
 # ---------------------------------------------------------------------------
 # M2 — Memory decay constants
 #
@@ -248,8 +249,7 @@ def _guard_filter_docs(docs: list[str]) -> list[str]:
     that previously skipped it entirely.
 
     This is intentionally the same-strength check as the write-time guard (still a
-    small regex blocklist, not a rewrite of MemoryGuard itself) — see M8 in
-    ``docs/audit/2026-07-03/PRODUCTION_READINESS.md``.
+    small regex blocklist, not a rewrite of MemoryGuard itself).
 
     Args:
         docs: Raw document strings read from a ChromaDB collection.

@@ -3,7 +3,7 @@
 - **Status:** Proposed (Gate B)
 - **Date:** 2026-06-21
 - **Deciders:** Principal Architect (pending Gate B/C approval)
-- **Related:** [11](../11-domain-boundaries.md), [13](../13-provider-architecture.md); enables ADR-0001
+- **Related:** enables ADR-0001
 
 ## Context
 

@@ -1,46 +1,35 @@
-# Hachi Documentation
+# Hachi documentation
 
-The map of `docs/`. Canonical project files (`README.md`, `ARCHITECTURE.md`, `CLAUDE.md`,
-`AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`) stay at the repository root by
-convention; everything else lives here.
+This folder holds everything except the files GitHub expects at the repository root.
+Start with the [README](../README.md) for what Hachi is and how to install it.
 
-**Naming convention:** canonical running logs keep UPPERCASE names (`DECISIONS.md`,
-`AUDIT.md`, `bug-bank.md`); topic guides and reference docs use kebab-case.
+## Guides
 
-## Guides — how to use & operate Hachi
+- [Configuration](guides/configuration.md): every `settings.toml` key and environment variable, setting secrets on Windows, and the background daemon.
+- [Cookbook](guides/cookbook.md): recipes for common tasks.
+- [Memory](guides/memory.md): how Hachi remembers across turns and sessions.
+- [Git sync](guides/git-sync.md): keep the memory graph in sync across devices.
+- [Releasing](guides/releasing.md): cut and publish a release.
 
-- [guides/configuration.md](guides/configuration.md) — `settings.toml` keys, the authority model, every environment variable, Windows secret-setting, and the background daemon
-- [guides/cookbook.md](guides/cookbook.md) — copy-paste recipes for common tasks
-- [guides/memory.md](guides/memory.md) — how Hachi remembers across turns and sessions
-- [guides/git-sync.md](guides/git-sync.md) — keep the memory graph in sync across devices
-- [guides/releasing.md](guides/releasing.md) — cut and publish a release
+## Reference
 
-## Reference — specifications & measured results
+- [ObjectGraph format](reference/objectgraph-spec.md): the `.og` format, the reasoning behind it, and how the reader and transpiler work.
+- [Benchmark](reference/benchmark.md): how the `.og` token-savings number is measured.
+- [`.og` security](reference/og-security.md): the trust tiers for skill files.
+- [Normative spec](../spec/og-spec-v1.0.md) and its [conformance fixtures](../spec/conformance/README.md): the machine-checked definition of the format.
 
-- [reference/objectgraph-spec.md](reference/objectgraph-spec.md) — the complete `.og` format whitepaper (rationale, format reference, transpiler & reader guide)
-- [reference/benchmark.md](reference/benchmark.md) — `.og` token-efficiency benchmark + methodology
-- [reference/og-security.md](reference/og-security.md) — `.og` tiered trust model
+## How the project works
 
-> The machine-checked **normative** format spec and its conformance fixtures live in
-> [`spec/`](../spec/) at the repo root (`spec/og-spec-v1.0.md` + `spec/conformance/`).
+- [Architecture](architecture/README.md): the components, how a request flows through them, and the module layers.
+- [Decisions](DECISIONS.md): the running log of settled decisions, newest at the bottom.
+- [ADRs](architecture/adr/README.md): numbered records for major architectural choices.
+- [Bug bank](bug-bank.md): past bugs and the rule each one left behind, worth reading before you debug.
+- [Writing style guide](style-guide.md): how to write docs, comments, commit messages, and UI text.
 
-## Decisions & review
+## Design
 
-- [DECISIONS.md](DECISIONS.md) — the running decision log (default home for decisions; newest at the bottom)
-- [architecture/adr/README.md](architecture/adr/README.md) — numbered ADRs for major architectural decisions
-- [AUDIT.md](AUDIT.md) — the architecture review board (living document)
-- [bug-bank.md](bug-bank.md) — regression autopsies; check before debugging
+- [TUI spec](design/hachi-tui-spec.md) and [web UI requirements](design/hachi-web-ui-requirements.md).
+- [Backend API gaps](web/backend-api-gaps.md): frontend features that still need gateway support.
+- [Brand assets](brand/): the logo marks, app icon, and design tokens.
 
-## Architecture & strategy
-
-- [architecture/README.md](architecture/README.md) — design docs (01–29) and ADRs
-- [strategy/00-index.md](strategy/00-index.md) — product strategy, evaluation, and roadmap (00–09)
-- [strategy/2026-07-05-competitive-review/README.md](strategy/2026-07-05-competitive-review/README.md) — fresh competitive/gap analysis vs OpenClaw, Hermes, Claude Code, Copilot, Cursor + positioning (updates the 2026-06-12 competitive doc)
-- [audit/2026-07-03/BACKLOG.md](audit/2026-07-03/BACKLOG.md) — **consolidated forward backlog**: the 2026-07-03 production audit (remediated) + the competitive review's bets, compiled into cold-start-able unit tasks (Workstreams A–G) — the next-session entry point
-- [design/](design/) — TUI and web UI design specs
-- [web/backend-api-gaps.md](web/backend-api-gaps.md) — frontend ↔ gateway API notes
-
-## Brand & history
-
-- [brand/](brand/) — marks, app icon, and design tokens (`hachi-token.css`)
-- [history/](history/) — archived pre-rename documents (roadmap + TUI product brief)
+Running logs keep uppercase names (`DECISIONS.md`); everything else uses kebab-case.

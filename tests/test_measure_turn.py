@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 
 _REPO_ROOT = Path(__file__).parent.parent
-_BASELINE_FILE = _REPO_ROOT / "docs" / "audit" / "2026-06-28" / "COST_BASELINE.json"
+_BASELINE_FILE = _REPO_ROOT / "benchmarks" / "COST_BASELINE.json"
 
 # The live "after" baseline captured on 2026-06-28: 5 037 input tokens for a trivial
 # turn (brain.og + 19 core tool schemas + 10-token user message).

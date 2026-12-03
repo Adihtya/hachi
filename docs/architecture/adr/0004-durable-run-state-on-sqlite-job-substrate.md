@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (Gate B)
 - **Date:** 2026-06-21
-- **Related:** [16](../16-durable-execution.md); depends on ADR-0003
+- **Related:** depends on ADR-0003
 
 ## Context
 

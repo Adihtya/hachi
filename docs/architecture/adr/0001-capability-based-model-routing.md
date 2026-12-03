@@ -3,7 +3,6 @@
 - **Status:** Proposed (Gate B)
 - **Date:** 2026-06-21
 - **Deciders:** Principal Architect (pending Gate B/C approval)
-- **Related:** [13](../13-provider-architecture.md), [14](../14-capability-registry.md), [15](../15-model-routing.md)
 
 ## Context
 

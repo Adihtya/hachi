@@ -11,8 +11,6 @@ All tools are permission-gated (``PermissionGate``) like ``os_tools``.  The
 ``search_attachments`` tool indexes via the RRF fusion seam
 (``memory_vault.py:785``) so results merge through ``semantic_search`` without
 caller changes.
-
-Design doc: docs/architecture/18-attachment-platform.md §5.
 """
 
 from __future__ import annotations

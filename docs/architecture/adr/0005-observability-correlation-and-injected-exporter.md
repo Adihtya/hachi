@@ -2,7 +2,7 @@
 
 - **Status:** Active (Phases 0–5 implemented 2026-07-06)
 - **Date:** 2026-06-21 (amended 2026-07-06)
-- **Related:** [21](../21-observability.md); composes with ADR-0003
+- **Related:** composes with ADR-0003
 
 ## Context
 
