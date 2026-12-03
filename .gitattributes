@@ -10,3 +10,9 @@ frontend/**/*.ts text eol=lf
 frontend/**/*.tsx text eol=lf
 frontend/**/*.css text eol=lf
 frontend/biome.json text eol=lf
+
+*.sh   text eol=lf
+hachi  text eol=lf
+*.ps1  text eol=crlf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
