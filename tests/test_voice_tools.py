@@ -35,7 +35,7 @@ class _Gate:
 
 def _wav(tmp_path: Path, name: str = "note.wav") -> Path:
     p = tmp_path / name
-    p.write_bytes(b"RIFF....WAVEfmt ")  # bytes don't matter — transcriber is faked
+    p.write_bytes(b"RIFF....WAVEfmt ")  # bytes don't matter: the transcriber is faked
     return p
 
 

@@ -1,10 +1,8 @@
-"""Phase 4 — Gateway request-tracing middleware + thread-hop span propagation.
+"""Gateway request-tracing middleware and thread-hop span propagation.
 
-Failing-first per the regression law.  The module
-``gateway/middleware/trace.py`` does not exist before Phase 4.
-
-Step A: proves the OTel context survives the sync-route threadpool hop
-so agent.turn nests under http.request automatically.
+Covers ``gateway/middleware/trace.py``, and proves the OTel context survives
+the sync-route threadpool hop so agent.turn nests under http.request
+automatically.
 """
 
 from __future__ import annotations
@@ -37,7 +35,7 @@ def _configure() -> InMemorySpanExporter:
 
 
 # ---------------------------------------------------------------------------
-# Step A — import / basic structure
+# Import and basic structure
 # ---------------------------------------------------------------------------
 
 
@@ -58,7 +56,7 @@ def test_trace_middleware_is_callable():
 
 
 # ---------------------------------------------------------------------------
-# Step A — thread-hop span propagation
+# Thread-hop span propagation
 # ---------------------------------------------------------------------------
 
 
@@ -93,14 +91,14 @@ def test_step_a_context_survives_thread_hop():
 
     assert http_span is not None, "http.request span missing"
     assert turn_span is not None, "agent.turn span missing"
-    assert turn_span.parent is not None, "agent.turn has no parent — thread-hop propagation failed"
+    assert turn_span.parent is not None, "agent.turn has no parent; thread-hop propagation failed"
     assert turn_span.parent.span_id == http_span.context.span_id, (
         f"agent.turn parent {turn_span.parent.span_id} != http.request {http_span.context.span_id}"
     )
 
 
 # ---------------------------------------------------------------------------
-# Middleware behaviour (TestClient integration)
+# Middleware behavior (TestClient integration)
 # ---------------------------------------------------------------------------
 
 
@@ -213,7 +211,7 @@ def test_middleware_malformed_traceparent_creates_new_root():
 
 
 def test_middleware_noop_when_tracing_off():
-    """When tracing is not configured the middleware is transparent — no error, no spans."""
+    """When tracing is not configured the middleware is transparent: no error, no spans."""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 

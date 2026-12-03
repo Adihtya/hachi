@@ -248,7 +248,7 @@ def test_sub_agent_peek_skill_hides_orchestrator_scoped_nodes(tmp_path: Path) ->
     # Public node is accessible
     assert "deploy" in results
     assert "error" not in results["deploy"]
-    # Orchestrator-private node is hidden — appears as an error entry
+    # Orchestrator-private node is hidden and appears as an error entry
     assert "error" in results["brain_identity"]
 
 
@@ -285,7 +285,7 @@ def test_sub_agent_load_skill_blocked_for_orchestrator_node() -> None:
     # get_node returns None for invisible nodes
     assert worker_engine.get_node("brain_rules") is None
 
-    # resolve_node returns an error string — the secret content must NOT appear
+    # resolve_node returns an error string; the secret content must NOT appear
     result = worker_engine.resolve_node("brain_rules")
     assert "not found" in result.lower() or "error" in result.lower()
     assert "Super secret" not in result

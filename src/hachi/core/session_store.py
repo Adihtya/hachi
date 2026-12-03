@@ -34,7 +34,7 @@ class SessionStore:
     Uses WAL journal mode so background log_message calls never block
     the main agent loop's reads.
 
-    Write batching (MED-001): ``log_message`` accumulates rows in memory and
+    Write batching: ``log_message`` accumulates rows in memory and
     flushes to SQLite either when ``_BATCH_SIZE`` rows are pending or after
     ``_BATCH_INTERVAL_S`` seconds, whichever comes first.  A background timer
     thread fires the interval flush.  Call ``flush_sync()`` for an immediate
@@ -64,13 +64,13 @@ class SessionStore:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         # Wait up to 5s for a competing writer instead of immediately raising
-        # "database is locked" — multiple sessions open separate connections to
+        # "database is locked": multiple sessions open separate connections to
         # the same sessions.db.
         self._conn.execute("PRAGMA busy_timeout=5000")
 
-        # MED-001: commit-batching. Rows are INSERTed synchronously (so foreign-key
+        # Commit-batching. Rows are INSERTed synchronously (so foreign-key
         # violations raise immediately and same-connection reads see the row and its
-        # truncation); only the COMMIT is deferred to amortise disk-sync overhead.
+        # truncation); only the COMMIT is deferred to amortize disk-sync overhead.
         self._uncommitted: int = 0
         self._last_flush: float = time.monotonic()
         self._flush_timer: threading.Timer | None = None
@@ -106,7 +106,7 @@ class SessionStore:
 
             -- Daily spend ledger: one row per calendar date (ISO, e.g. "2026-06-22").
             -- Rows are only created when spend is first recorded for a date, so a
-            -- missing row is equivalent to 0.0.  Rollover is automatic — a new local
+            -- missing row is equivalent to 0.0.  Rollover is automatic: a new local
             -- date produces a fresh row without any explicit reset logic.
             CREATE TABLE IF NOT EXISTS daily_spend (
                 date        TEXT PRIMARY KEY,
@@ -114,7 +114,7 @@ class SessionStore:
                 updated_at  REAL NOT NULL
             );
 
-            -- Ingress idempotency (AUDIT P0-3): maps a client-supplied Idempotency-Key to
+            -- Ingress idempotency: maps a client-supplied Idempotency-Key to
             -- the COMPLETED turn response, so a retried / reconnected / double-clicked
             -- POST /messages replays the stored result instead of re-running the whole turn
             -- (no double spend, no duplicate side effects). Scoped per session; first write
@@ -127,8 +127,8 @@ class SessionStore:
                 PRIMARY KEY (session_id, idem_key)
             );
 
-            -- Per-interaction eval/audit log (AUDIT P0-2): one row per completed turn — the
-            -- row-level ground truth that unlocks good/bad rating, failure mining, per-turn
+            -- Per-interaction eval/audit log: one row per completed turn, the
+            -- row-level ground truth for good/bad rating, failure mining, per-turn
             -- audit, and output-regression eval. Written best-effort (never blocks a turn).
             -- tool_calls / memory_hits are JSON arrays; rating + notes are filled later via a
             -- /review surface (NULL until then).
@@ -172,7 +172,7 @@ class SessionStore:
         if "total_cost_usd" not in existing:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN total_cost_usd REAL DEFAULT 0.0")
             self._conn.commit()
-        # C1: session ownership — NULL for legacy rows (backward-compat = allow access).
+        # Session ownership: NULL for legacy rows (backward-compat = allow access).
         if "owner_token_hash" not in existing:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN owner_token_hash TEXT")
             self._conn.commit()
@@ -198,7 +198,7 @@ class SessionStore:
             self._conn.commit()
         # NOTE(issue12): no automatic ghost-cleanup runs here. Silently deleting
         # message-less session rows on every DB open is dangerous (it would also
-        # remove legacy rows a caller still expects). Cleanup is explicit instead —
+        # remove legacy rows a caller still expects). Cleanup is explicit instead,
         # via delete_empty_sessions(), the POST /sessions/cleanup-empty route, and
         # `hachi doctor`.
 
@@ -214,9 +214,9 @@ class SessionStore:
         immediately visible to other connections (callers read session state right
         after creation, e.g. per-session cost recording).
 
-        Ghost (zero-message) sessions are NOT prevented by deferring this insert —
-        deferral removed FK-integrity and synchronous-commit guarantees that other
-        code and tests rely on. Instead, empty sessions are hidden from the UI by
+        Ghost (zero-message) sessions are NOT prevented by deferring this insert:
+        deferral would remove FK-integrity and synchronous-commit guarantees that
+        other code and tests rely on. Instead, empty sessions are hidden from the UI by
         :meth:`get_recent_sessions` and removed on demand by
         :meth:`delete_empty_sessions` (Issue 12; rationale in DECISIONS.md).
 
@@ -240,7 +240,7 @@ class SessionStore:
     def set_session_owner(self, session_id: str, owner_token_hash: str) -> None:
         """Persist the sha256 hex-digest of the bearer token that created this session.
 
-        C1 — session ownership: called immediately after session creation so that
+        Session ownership: called immediately after session creation so that
         subsequent requests can verify ownership before granting access.
 
         Args:
@@ -258,8 +258,8 @@ class SessionStore:
     def get_session_owner(self, session_id: str) -> str | None:
         """Return the stored owner_token_hash for *session_id*, or None if not set.
 
-        C1 — NULL means the session was created before ownership tracking was
-        introduced; callers should allow access in that case (backward-compat).
+        NULL means the session predates ownership tracking; callers should allow
+        access in that case (backward-compat).
 
         Args:
             session_id: The session to look up.
@@ -342,7 +342,7 @@ class SessionStore:
             self._conn.commit()
 
         logger.debug(
-            "Session cost recorded: %s — %d tokens / $%.6f",
+            "Session cost recorded: %s: %d tokens / $%.6f",
             session_id,
             total_tokens,
             total_cost_usd,
@@ -398,7 +398,7 @@ class SessionStore:
         return val
 
     # ------------------------------------------------------------------
-    # Ingress idempotency (AUDIT P0-3 / Theme A)
+    # Ingress idempotency
     # ------------------------------------------------------------------
 
     def get_idempotent_response(self, session_id: str, idem_key: str) -> dict[str, Any] | None:
@@ -413,7 +413,7 @@ class SessionStore:
 
         Returns:
             The previously stored response dict, or ``None`` if this key is unseen (or the
-            stored payload is unreadable — in which case the turn is safely re-run).
+            stored payload is unreadable, in which case the turn is safely re-run).
         """
         with self._lock:
             row = self._conn.execute(
@@ -434,7 +434,7 @@ class SessionStore:
         """Persist a completed turn's response under ``(session_id, idem_key)`` for replay.
 
         ``INSERT OR IGNORE`` makes this first-write-wins: if two concurrent duplicates both
-        complete, the first stored response is the one that replays — never a mix.
+        complete, the first stored response is the one that replays, never a mix.
         """
         payload = json.dumps(response)
         now_ts = time.time()
@@ -447,7 +447,7 @@ class SessionStore:
             self._conn.commit()
 
     # ------------------------------------------------------------------
-    # Interaction log — per-turn eval/audit ground truth (AUDIT P0-2)
+    # Interaction log: per-turn eval/audit ground truth
     # ------------------------------------------------------------------
 
     def log_interaction(
@@ -467,9 +467,9 @@ class SessionStore:
     ) -> str:
         """Append one ``interaction_log`` row (one completed turn). Returns the new row id.
 
-        This is the keystone of the eval loop: a durable, queryable record of what the user
-        asked, what Hachi answered, which tools/memories it used, the model, and the per-turn
-        cost — so turns can be rated, mined for failures, audited, and used as a regression
+        This is the core record of the eval loop: a durable, queryable record of what the
+        user asked, what Hachi answered, which tools/memories it used, the model, and the
+        per-turn cost, so turns can be rated, mined for failures, audited, and used as a regression
         baseline. ``tool_calls`` and ``memory_hits`` are stored as JSON arrays.
         """
         row_id = str(uuid.uuid4())
@@ -639,13 +639,13 @@ class SessionStore:
 
         Called after every user input and assistant response.  The INSERT runs
         immediately (so foreign-key violations raise here and same-connection reads
-        see the row + 50K truncation), while the COMMIT is deferred (MED-001) and
+        see the row + 50K truncation), while the COMMIT is deferred and
         fired by ``_BATCH_SIZE`` rows, the ``_BATCH_INTERVAL_S`` timer, or an explicit
-        :meth:`flush_sync` — whichever comes first.
+        :meth:`flush_sync`, whichever comes first.
 
         Args:
             session_id: The active session ID.
-            role: Message role — 'user', 'assistant', or 'tool'.
+            role: Message role: 'user', 'assistant', or 'tool'.
             content: The message text. Truncated to 50K chars to bound DB growth.
             tool_name: Optional tool name if this is a tool call/result.
             model: LLM model id used to generate this message (assistant rows only).
@@ -656,7 +656,7 @@ class SessionStore:
 
         with self._lock:
             # Synchronous INSERT: an unknown session_id raises immediately (foreign-key
-            # enforcement — start_session must have created the row) and same-connection
+            # enforcement: start_session must have created the row) and same-connection
             # reads see the row without a flush.
             self._conn.execute(
                 "INSERT INTO messages (session_id, role, content, tool_name, timestamp, model) "
@@ -708,7 +708,7 @@ class SessionStore:
     def search_sessions(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """Full-text search across all session messages.
 
-        Uses SQLite LIKE for simplicity — sufficient for the expected data volumes
+        Uses SQLite LIKE for simplicity, which is sufficient for the expected data volumes
         (~1000s of sessions). Searches message content and returns the session
         context around each match.
 
@@ -770,7 +770,7 @@ class SessionStore:
         self.flush_sync()
         with self._lock:
             # Issue 12: hide ghost sessions (nothing logged) but keep any session with
-            # real signal — messages, recorded cost, a stored title, or counted turns.
+            # real signal: messages, recorded cost, a stored title, or counted turns.
             rows = self._conn.execute(
                 "SELECT id, started_at, ended_at, model, total_turns, title, "
                 "total_tokens, total_cost_usd "
@@ -859,7 +859,7 @@ class SessionStore:
                 chronological order). Bounds context bloat on very long sessions.
 
         Returns:
-            List of dicts with role, content, tool_name, timestamp, model — oldest first.
+            List of dicts with role, content, tool_name, timestamp, model; oldest first.
         """
         self.flush_sync()
         with self._lock:
@@ -869,7 +869,7 @@ class SessionStore:
                 (session_id, limit),
             ).fetchall()
 
-        # Fetched newest-first to honour the limit, then reversed to chronological.
+        # Fetched newest-first to honor the limit, then reversed to chronological.
         return [dict(row) for row in reversed(rows)]
 
     def delete_session(self, session_id: str) -> bool:
@@ -930,7 +930,7 @@ class SessionStore:
     def delete_empty_sessions(self) -> int:
         """Delete all sessions that have no messages and return the count deleted.
 
-        A session is an "abandoned ghost" only when it has NO real signal at all —
+        A session is an "abandoned ghost" only when it has NO real signal at all:
         no messages, no recorded cost, no title, and no turns. Sessions with any of
         those are preserved (mirrors the get_recent_sessions visibility predicate).
 
@@ -966,7 +966,7 @@ class SessionStore:
 
         Uses sqlite3's built-in ``Connection.backup()`` API, which works safely
         even while other connections are reading or writing (no exclusive lock is
-        held for the full duration — the backup proceeds page-by-page).
+        held for the full duration; the backup proceeds page-by-page).
 
         Pending (uncommitted) writes are flushed first so the backup reflects the
         most recent state.  The destination file is created or overwritten.

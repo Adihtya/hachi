@@ -4,7 +4,7 @@ export type MascotState = 'on-watch' | 'working' | 'done' | 'blocked' | 'resting
 
 export interface HachiMascotProps {
   state: MascotState
-  /** Cell size multiplier — each pixel = scale px. @default 3 */
+  /** Cell size multiplier: each pixel = scale px. @default 3 */
   scale?: number
   /** Show decorative overlay: loyal-loop when working, floating "z" when resting. @default false */
   decor?: boolean
@@ -132,7 +132,7 @@ function buildGrid(
 }
 
 /**
- * HachiMascot — pixel-grid morphing sprite for all five Hachi states.
+ * HachiMascot: pixel-grid morphing sprite for all five Hachi states.
  *
  * States:
  *  - on-watch  : breathes slowly, eyes blink every ~4.6s
@@ -210,7 +210,7 @@ export function HachiMascot({
 
   return (
     <div style={boxStyle}>
-      {/* Loyal-loop figure-8 overlay — shown when working + decor */}
+      {/* Loyal-loop figure-8 overlay, shown when working + decor */}
       {showLoop && (
         <svg
           viewBox="0 0 100 56"
@@ -236,7 +236,7 @@ export function HachiMascot({
         </svg>
       )}
 
-      {/* Floating "z" — shown when resting + decor */}
+      {/* Floating "z", shown when resting + decor */}
       {showZ && (
         <span style={zStyle} aria-hidden="true">
           z

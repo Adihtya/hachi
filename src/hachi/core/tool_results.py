@@ -2,14 +2,14 @@
 
 Most tools return a string, which the execution loop drops verbatim into the
 ``tool_result`` block's ``content`` field. That is correct for text, but it makes
-it impossible to hand richer content — most importantly **images** — back to the
+it impossible to hand richer content (most importantly **images**) back to the
 model, because Anthropic's ``tool_result`` ``content`` accepts *either* a string
 *or* a list of content blocks (``text``/``image``), never an arbitrary dict.
 
 :class:`ToolResultBlocks` is the opt-in escape hatch. A tool that wants the model
 to *see* an image returns ``ToolResultBlocks([...image/text blocks...])`` and the
 loop passes those blocks straight through instead of calling ``str()`` on the
-result. Every other tool is unaffected — only this exact type triggers
+result. Every other tool is unaffected; only this exact type triggers
 pass-through, so tools that legitimately return plain dicts keep being stringified.
 """
 

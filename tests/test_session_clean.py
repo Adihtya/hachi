@@ -51,7 +51,7 @@ def _mock_store(sessions=None, delete_before_result: int = 1) -> MagicMock:
 
 
 # ---------------------------------------------------------------------------
-# SessionStore.delete_sessions_before — real SQLite backend
+# SessionStore.delete_sessions_before: real SQLite backend
 # ---------------------------------------------------------------------------
 
 
@@ -124,14 +124,14 @@ def test_delete_sessions_before_returns_zero_when_nothing_matches(tmp_path: Path
 
     _seed_sessions(store._conn)
 
-    # Cutoff in the distant past — nothing matches
+    # Cutoff in the distant past: nothing matches
     deleted = store.delete_sessions_before("1990-01-01T00:00:00")
     assert deleted == 0
     store.shutdown()
 
 
 # ---------------------------------------------------------------------------
-# CLI: session clean — happy path
+# CLI: session clean, happy path
 # ---------------------------------------------------------------------------
 
 

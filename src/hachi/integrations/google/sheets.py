@@ -58,7 +58,7 @@ class SheetsService(GoogleService):
         call. Results are capped at 1 000 rows; when the response is truncated a
         note is appended so the caller knows to narrow the range.
 
-        Note: formulas are *not* evaluated by this method — the Sheets API returns
+        Note: formulas are *not* evaluated by this method. The Sheets API returns
         the display value (the rendered cell content) rather than the formula text,
         unless the sheet is configured to return formulas. If you need the
         underlying formula, use a dedicated formula-extraction approach.

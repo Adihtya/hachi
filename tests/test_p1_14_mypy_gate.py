@@ -1,4 +1,4 @@
-"""P1-14: Scoped strict mypy gate — validates the gate config catches new errors.
+"""Check that the scoped strict mypy gate config catches new errors.
 
 The gate (mypy-strict-gate.ini) covers 36 currently-clean files in core/,
 og_engine/, and gateway/. This test proves:
@@ -35,7 +35,7 @@ def test_gate_is_green_on_shipped_sources() -> None:
     """Gate must pass with zero errors on the current working tree (green on main)."""
     result = _run_gate()
     assert result.returncode == 0, (
-        f"Strict mypy gate is failing on shipped sources — "
+        f"Strict mypy gate is failing on shipped sources: "
         f"a gated file has a new type error:\n{result.stdout}\n{result.stderr}"
     )
 

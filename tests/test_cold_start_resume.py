@@ -1,4 +1,4 @@
-"""Tests for P2-10 — cold-start resume.
+"""Tests for cold-start resume.
 
 Verifies that resume_run() rehydrates a session from the durable SQLite
 transcript when the live-session map is empty (simulating a gateway restart),
@@ -13,7 +13,7 @@ The scripted LLM client is fake, but the session rehydration path is REAL:
 * The test's fake boot_agent captures the resume_session_id argument and
   builds a _ScriptedAgent that loads the prior messages from the REAL store.
 * The key assertion checks that the rehydrated agent's
-  ``seen_resume_session_id`` equals the original session's id — proving that
+  ``seen_resume_session_id`` equals the original session's id, proving that
   boot_agent was called with the right argument, not with a faked session.
 """
 
@@ -52,7 +52,7 @@ class _ScriptedAgent:
         resume_session_id: str | None,
     ) -> None:
         self._store = session_store
-        #: The resume_session_id argument passed to boot_agent — our proof that
+        #: The resume_session_id argument passed to boot_agent: our proof that
         #: rehydration called boot_agent with the right argument.
         self.seen_resume_session_id: str | None = resume_session_id
         # Eagerly load the transcript so tests can assert on it.
@@ -152,7 +152,7 @@ def _waiting_run(run_id: str, session_id: str, run_store: RunStateStore) -> RunS
 
 
 # ---------------------------------------------------------------------------
-# Test 1 — cold start: rehydrates from transcript, resumed turn runs
+# Test 1, cold start: rehydrates from transcript, resumed turn runs
 # ---------------------------------------------------------------------------
 
 
@@ -207,7 +207,7 @@ class TestColdStartResume:
 
         monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
 
-        # The live-session map is EMPTY — simulates a cold start after restart.
+        # The live-session map is EMPTY, which simulates a cold start after restart.
         assert not runtime._agents, "precondition: no live sessions"
 
         # === THE CALL ===
@@ -221,7 +221,7 @@ class TestColdStartResume:
         #    If this is the real id, the SQLite transcript was looked up in the REAL store.
         assert agent.seen_resume_session_id == prior_sid, (
             f"boot_agent must be called with resume_session_id={prior_sid!r}, "
-            f"got {agent.seen_resume_session_id!r} — rehydration did NOT use the real transcript"
+            f"got {agent.seen_resume_session_id!r}; rehydration did NOT use the real transcript"
         )
 
         # 3. The rehydrated agent actually loaded the prior messages from the real store.
@@ -244,7 +244,7 @@ class TestColdStartResume:
 
 
 # ---------------------------------------------------------------------------
-# Test 2 — live session path: no unnecessary reboot when session IS live
+# Test 2, live session path: no unnecessary reboot when session IS live
 # ---------------------------------------------------------------------------
 
 
@@ -296,7 +296,7 @@ class TestLiveSessionPath:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — no runtime: HonestResumeError preserved
+# Test 3, no runtime: HonestResumeError preserved
 # ---------------------------------------------------------------------------
 
 
@@ -306,7 +306,7 @@ class TestNoRuntimeHonestFail:
     def test_raises_honest_resume_error_when_no_runtime(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Standalone CLI context: _ACTIVE_RUNTIME is None → honest fail."""
+        """Standalone CLI context: _ACTIVE_RUNTIME is None, so HonestResumeError is raised."""
         session_store = _make_store(tmp_path)
         run_store = _make_run_store(tmp_path)
 
@@ -332,7 +332,7 @@ class TestNoRuntimeHonestFail:
 
 
 # ---------------------------------------------------------------------------
-# Test 4 — idempotency: double-wake does not double-run
+# Test 4, idempotency: double-wake does not double-run
 # ---------------------------------------------------------------------------
 
 
@@ -362,12 +362,12 @@ class TestIdempotency:
 
         monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
 
-        # First wake — runs the turn.
+        # First wake runs the turn.
         reply1 = resume_run(run.run_id, {"decision": "approved"})
         assert reply1.startswith("scripted-reply:")
         assert run_store.get(run.run_id).status == RunStatus.COMPLETED
 
-        # Second wake — must be a no-op (run is COMPLETED, not WAITING).
+        # Second wake must be a no-op (run is COMPLETED, not WAITING).
         chat_count_before = len(live_agent.chat_calls)
         reply2 = resume_run(run.run_id, {"decision": "approved"})
 

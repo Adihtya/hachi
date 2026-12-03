@@ -1,4 +1,4 @@
-"""Observability package — trace context, event sink, and metrics facade.
+"""Observability package: trace context, event sink, and metrics facade.
 
 Behind the ``[observability]`` config flag; all components degrade gracefully
 (no-op) when tracing is not configured so the default runtime is unchanged.

@@ -1,11 +1,11 @@
 """
-G5 cleanup tests: L5, L6, M7.
+Tests for three cleanups.
 
-L5 (PERF-11) — engine.py: prefix_qids_per_token built in one pass;
-    search results unchanged.
-L6 (PERF-12) — memory.py: boundary selection is identical to brute-force
-    _is_safe for sample histories.
-M7 (MED-029/UX-14) — onboarding.py: lightning tier now enables memory.
+engine.py: prefix_qids_per_token is built in one pass, and search results
+    are unchanged.
+memory.py: boundary selection is identical to brute-force _is_safe for
+    sample histories.
+onboarding.py: the lightning tier enables memory.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from hachi.core.onboarding import OnboardingService, SetupPlan
 from hachi.core.paths import HachiPaths
 
 # ---------------------------------------------------------------------------
-# L5 — BM25 prefix-set deduplication
+# BM25 prefix-set deduplication
 # ---------------------------------------------------------------------------
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_skill.og"
@@ -62,8 +62,8 @@ class TestL5PrefixSetDedup:
         """
         Verify _prefix_matched_qids is called exactly once per unique query token.
 
-        Before PERF-11 it was called twice: once during candidate collection and
-        once in a separate dict comprehension.  After the fix it is called only
+        It used to be called twice: once during candidate collection and
+        once in a separate dict comprehension.  Now it is called only
         during the candidate loop and the result is reused.
         """
         engine = _engine()
@@ -78,13 +78,12 @@ class TestL5PrefixSetDedup:
         engine.search("deploy run")
         # Two unique tokens → exactly 2 calls (not 4)
         assert len(call_count) == 2, (
-            f"Expected 2 calls to _prefix_matched_qids (one per token), "
-            f"got {len(call_count)}"
+            f"Expected 2 calls to _prefix_matched_qids (one per token), got {len(call_count)}"
         )
 
 
 # ---------------------------------------------------------------------------
-# L6 — O(N) boundary selection produces identical results to O(N²)
+# O(N) boundary selection produces identical results to O(N²)
 # ---------------------------------------------------------------------------
 
 
@@ -147,7 +146,7 @@ class TestL6BoundarySelection:
         )
 
     def test_simple_plain_messages(self):
-        """No tool pairs — any cut is safe."""
+        """No tool pairs, so any cut is safe."""
         msgs = [
             Message(role="user" if i % 2 == 0 else "assistant", content=f"msg {i}")
             for i in range(10)
@@ -155,7 +154,7 @@ class TestL6BoundarySelection:
         self._check(msgs, candidate_cut=5)
 
     def test_paired_inside_retained(self):
-        """tool_use and tool_result both in [cut:] — safe at candidate_cut."""
+        """tool_use and tool_result both in [cut:], so safe at candidate_cut."""
         msgs = [
             Message(role="user", content="ask"),
             Message(role="assistant", content=[_tool_use_block("id1")]),
@@ -170,7 +169,7 @@ class TestL6BoundarySelection:
         msgs = [
             Message(role="user", content="ask"),
             Message(role="assistant", content=[_tool_use_block("id2")]),  # idx 1
-            Message(role="user", content=[_tool_result_block("id2")]),    # idx 2
+            Message(role="user", content=[_tool_result_block("id2")]),  # idx 2
             Message(role="assistant", content="ok"),
             Message(role="user", content="next"),
         ]
@@ -178,7 +177,7 @@ class TestL6BoundarySelection:
         self._check(msgs, candidate_cut=2)
 
     def test_multiple_pairs_all_cuts(self):
-        """Multiple pairs, some crossing boundary — check all cuts."""
+        """Multiple pairs, some crossing the boundary; check all cuts."""
         msgs = [
             Message(role="user", content="q"),
             Message(
@@ -203,7 +202,7 @@ class TestL6BoundarySelection:
 
 
 # ---------------------------------------------------------------------------
-# M7 — Lightning tier enables memory
+# Lightning tier enables memory
 # ---------------------------------------------------------------------------
 
 
@@ -223,7 +222,7 @@ class TestM7LightningMemory:
         plan_dict = svc.build_tier_plan("lightning", answers={})
         plan = SetupPlan.model_validate(plan_dict)
         assert plan.enable_memory is True, (
-            "Lightning tier must enable memory — it is core to the product"
+            "Lightning tier must enable memory; it is core to the product"
         )
 
     def test_all_tiers_enable_memory(self, tmp_path: Path):
@@ -234,9 +233,7 @@ class TestM7LightningMemory:
             plan = SetupPlan.model_validate(plan_dict)
             assert plan.enable_memory is True, f"Tier '{tier}' has enable_memory=False"
 
-    def test_lightning_apply_setup_writes_memory_config(
-        self, tmp_path: Path, monkeypatch
-    ):
+    def test_lightning_apply_setup_writes_memory_config(self, tmp_path: Path, monkeypatch):
         """apply_setup() for lightning tier must write memory enabled to config."""
         from hachi.core.config_loader import load_effective_config
 

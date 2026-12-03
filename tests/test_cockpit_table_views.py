@@ -1,7 +1,7 @@
-"""Tests for the 5 CockpitTable-backed views (Wave-3 implementation).
+"""Tests for the 5 CockpitTable-backed views.
 
 Tests are *synchronous* and wrap Textual Pilot coroutines in ``asyncio.run()``
-(matching the pattern in test_cockpit_foundation.py — no pytest-asyncio needed).
+(matching the pattern in test_cockpit_foundation.py, so no pytest-asyncio needed).
 
 Strategy: use CockpitApp (the full cockpit), navigate to each view, then call
 ``populate()`` and assert on the CockpitTable's internal state.  Views are

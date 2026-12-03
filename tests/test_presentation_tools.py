@@ -79,7 +79,7 @@ def test_safe_filename_empty_fallback() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Graceful degrade — python-pptx not installed
+# Graceful degrade: python-pptx not installed
 # ---------------------------------------------------------------------------
 
 

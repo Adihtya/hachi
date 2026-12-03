@@ -1,4 +1,4 @@
-"""Tests for P2-1: token-based context-window management.
+"""Tests for token-based context-window management.
 
 Verifies:
   1. A history with FEW messages but LARGE content (high estimated tokens) triggers
@@ -51,7 +51,7 @@ def _make_mm(
 
 
 # ---------------------------------------------------------------------------
-# Test 1 — Token budget triggers compaction before message count does
+# Test 1: Token budget triggers compaction before message count does
 # ---------------------------------------------------------------------------
 
 
@@ -74,7 +74,7 @@ def test_token_budget_triggers_compaction_before_count() -> None:
     token_budget = 400
     mm = _make_mm(max_active_messages=30, max_active_tokens=token_budget)
 
-    # anchor — small
+    # anchor: small
     mm._history.append(Message(role="user", content="start"))
     mm._history.append(Message(role="assistant", content="ok"))
     # large middle (8 messages × 250 chars = 500 tokens)
@@ -103,7 +103,7 @@ def test_token_budget_triggers_compaction_before_count() -> None:
         f"history count_before={count_before}, tokens_before={tokens_before}; "
         f"got history roles: {[m.role for m in mm._history]}"
     )
-    # Middle was dropped — history length must be less than the original 12
+    # Middle was dropped: history length must be less than the original 12
     assert len(mm._history) < count_before, (
         f"Middle segment must have been dropped; before={count_before}, after={len(mm._history)}"
     )
@@ -144,7 +144,7 @@ def test_token_budget_triggers_compaction_via_sliding_window_compact_directly() 
         "_sliding_window_compact must insert a CONTEXT CHECKPOINT message; "
         f"got history roles: {[m.role for m in mm._history]}"
     )
-    # The large middle was replaced by a single checkpoint — history must be shorter
+    # The large middle was replaced by a single checkpoint, so history must be shorter
     # than anchor(2) + middle(10) + recent(2) = 14 before compaction.
     assert len(mm._history) < 14, (
         f"Middle segment must have been dropped; history length={len(mm._history)}"
@@ -152,7 +152,7 @@ def test_token_budget_triggers_compaction_via_sliding_window_compact_directly() 
 
 
 # ---------------------------------------------------------------------------
-# Test 2 — Small history does NOT compact
+# Test 2: Small history does NOT compact
 # ---------------------------------------------------------------------------
 
 
@@ -187,7 +187,7 @@ def test_prepare_for_turn_does_not_compact_small_history() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — Message-count trigger still fires for many small messages
+# Test 3: Message-count trigger still fires for many small messages
 # ---------------------------------------------------------------------------
 
 
@@ -208,7 +208,7 @@ def test_message_count_trigger_still_works() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 4 — After compaction tokens are under budget (or as close as allowed)
+# Test 4: After compaction tokens are under budget (or as close as allowed)
 # ---------------------------------------------------------------------------
 
 
@@ -230,11 +230,11 @@ def test_compaction_reduces_tokens_to_under_budget() -> None:
     )
     # The checkpoint itself has some size, but the estimate should be substantially lower.
     # We allow it to still exceed the budget in corner cases where tool-pair safety prevents
-    # dropping more — just verify it shrank.
+    # dropping more, so only verify it shrank.
 
 
 # ---------------------------------------------------------------------------
-# Test 5 — Token budget is configurable via constructor and env var
+# Test 5: Token budget is configurable via constructor and env var
 # ---------------------------------------------------------------------------
 
 
@@ -265,7 +265,7 @@ def test_max_active_tokens_constructor_beats_env() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 6 — Bounded loop: does not hang when every slice still exceeds budget
+# Test 6: Bounded loop: does not hang when every slice still exceeds budget
 # ---------------------------------------------------------------------------
 
 
@@ -273,7 +273,7 @@ def test_compaction_loop_is_bounded() -> None:
     """Even when the retained window is itself huge, the loop must exit cleanly.
 
     We set an impossibly small token budget (1 token) so every pass still exceeds
-    it.  The method must return within _MAX_COMPACT_PASSES iterations — not loop
+    it.  The method must return within _MAX_COMPACT_PASSES iterations and not loop
     forever.
     """
     mm = _make_mm(max_active_messages=30, max_active_tokens=1)
@@ -289,7 +289,7 @@ def test_compaction_loop_is_bounded() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 7 — prepare_for_turn triggers compaction on token-over history
+# Test 7: prepare_for_turn triggers compaction on token-over history
 # ---------------------------------------------------------------------------
 
 

@@ -33,7 +33,7 @@ def _paths(tmp_path: Path) -> HachiPaths:
 
 
 # ---------------------------------------------------------------------------
-# atomic_write_json — unit tests
+# atomic_write_json: unit tests
 # ---------------------------------------------------------------------------
 
 
@@ -59,7 +59,7 @@ class TestAtomicWriteJson:
             with pytest.raises(OSError):
                 atomic_write_json(target, {"bad": "new"})
 
-        # Original file must be untouched — the crash happened before the
+        # Original file must be untouched. The crash happened before the
         # atomic rename, so the old good data must still be there.
         assert json.loads(target.read_text(encoding="utf-8")) == {"good": "data"}
 
@@ -99,7 +99,7 @@ class TestQuarantineCorruptFile:
 
 
 # ---------------------------------------------------------------------------
-# secret_store.py: _MetadataStore — self-wipe regression
+# secret_store.py: _MetadataStore self-wipe regression
 # ---------------------------------------------------------------------------
 
 
@@ -148,7 +148,7 @@ class TestMetadataStoreSelfWipe:
 
 
 # ---------------------------------------------------------------------------
-# secret_store.py: EncryptedFileSecretStore — self-wipe regression
+# secret_store.py: EncryptedFileSecretStore self-wipe regression
 # ---------------------------------------------------------------------------
 
 
@@ -173,13 +173,13 @@ class TestEncryptedFileSecretStoreSelfWipe:
             with pytest.raises(OSError):
                 store.set("api.key", "second-value")
 
-        # Re-read must still find the first value — a torn write must not
+        # Re-read must still find the first value. A torn write must not
         # have replaced the file with a half-written / empty blob.
         assert store.get("api.key") == "first-value"
 
 
 # ---------------------------------------------------------------------------
-# onboarding.py: OnboardingService — self-wipe regression
+# onboarding.py: OnboardingService self-wipe regression
 # ---------------------------------------------------------------------------
 
 
@@ -214,7 +214,7 @@ class TestOnboardingStateSelfWipe:
 
 
 # ---------------------------------------------------------------------------
-# og_engine/engine.py: skill_usage.json — self-wipe regression
+# og_engine/engine.py: skill_usage.json self-wipe regression
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +240,7 @@ class TestSkillUsageSelfWipe:
 
         engine._usage = {"skill.one": {"use_count": 3}, "skill.two": {"use_count": 1}}
         with patch("os.replace", side_effect=OSError("simulated crash")):
-            engine._save_usage()  # must not raise — best-effort persist, but must not corrupt
+            engine._save_usage()  # must not raise (best-effort persist), but must not corrupt
 
         on_disk = json.loads(usage_path.read_text(encoding="utf-8"))
         assert on_disk == {"skill.one": {"use_count": 3}}

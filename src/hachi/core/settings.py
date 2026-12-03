@@ -90,12 +90,12 @@ class MemorySettings(BaseModel):
     enable_session_history: bool = True
     enable_semantic_memory: bool = True
     backend: MemoryBackend = "chroma"
-    # P2-04: M0 — FTS5 index over memory/*.og files, merged via RRF with Chroma.
+    # M0: FTS5 index over memory/*.og files, merged via RRF with Chroma.
     graph: bool = False
-    # Issue 10 — retrieval-quality controls, consumed by MemoryVault:
+    # Issue 10: retrieval-quality controls, consumed by MemoryVault:
     #   recall_distance_max: cosine-distance ceiling in [0, 2]; per-turn recall results
     #     above it are dropped so unrelated facts are never injected into context.
-    #     Set to None to disable the filter (legacy "top-k always" behaviour). Default 0.85.
+    #     Set to None to disable the filter (legacy "top-k always" behavior). Default 0.85.
     #   core_memory_max_entries: soft cap on the core_memory collection; oldest entries
     #     are pruned once exceeded so the store cannot grow unbounded. Default 1000.
     recall_distance_max: float | None = 0.85
@@ -103,7 +103,7 @@ class MemorySettings(BaseModel):
     # M1: number of past-session episodes to inject into each turn's recall block.
     #     Set to 0 to disable episodic recall entirely.
     episodic_top_k: int = 3
-    # M2: optional recency weighting for recall. Half-life in DAYS — a fact this old
+    # M2: optional recency weighting for recall. Half-life in DAYS: a fact this old
     #     ranks as if twice as cosine-distant. None disables (pure relevance order).
     #     Only re-ranks relevance-gated core/episodic recall; NEVER user_profile or
     #     get_recent_facts. A reasonable starting value if enabled is ~30.0.
@@ -119,7 +119,7 @@ class LimitsSettings(BaseModel):
 
     Mirrors the optional ``[limits]`` TOML section that the gateway orchestrator
     reads and the execution loop enforces, so a cap set via
-    ``hachi config-set session_cost_cap_usd`` is actually honoured at runtime
+    ``hachi config-set session_cost_cap_usd`` is actually honored at runtime
     (rather than written to a key nothing reads).
 
     Field semantics:
@@ -152,7 +152,7 @@ class TelegramChannelSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     # Telegram chat ids allowed to talk to the agent. Empty = no restriction
-    # (the bot answers anyone who messages it — only sensible for a private bot).
+    # (the bot answers anyone who messages it, which only makes sense for a private bot).
     allowlist: list[str] = Field(default_factory=list)
 
 
@@ -166,7 +166,7 @@ class ResilienceSettings(BaseModel):
     """Retry and circuit-breaker parameters for the routing resilience layer.
 
     Maps to ``[routing.resilience]`` in ``settings.toml``.  All fields are
-    optional — absent section uses the :class:`~hachi.core.resilience.RetryPolicy`
+    optional; an absent section uses the :class:`~hachi.core.resilience.RetryPolicy`
     defaults.
     """
 
@@ -180,7 +180,7 @@ class ResilienceSettings(BaseModel):
 
 
 class EventsSettings(BaseModel):
-    """Optional ``[events]`` config section (Slice 2.2 — EventBus funnel).
+    """Optional ``[events]`` config section for the EventBus funnel.
 
     The EventBus is the **default** event path.  ``emit_runtime_event`` /
     ``relay_event`` publish through the ``EventBus`` singleton, which fans out
@@ -201,12 +201,12 @@ class EventsSettings(BaseModel):
 
 
 class ObservabilitySettings(BaseModel):
-    """Optional ``[observability]`` config section (Phase 0 — tracing / metrics).
+    """Optional ``[observability]`` config section (tracing / metrics).
 
     When ``enabled=True``, ``boot_agent`` calls
     :func:`~hachi.core.tracing.setup_from_config` and (when
     ``metrics_enabled=True``) :func:`~hachi.core.obs.metrics.setup_metrics`
-    immediately after the EventBus config is parsed — see
+    immediately after the EventBus config is parsed; see
     ``gateway.orchestrator._apply_observability_settings``.
 
     Attributes:
@@ -215,7 +215,7 @@ class ObservabilitySettings(BaseModel):
         exporter:          One of ``"console"`` (default), ``"otlp"``, ``"langfuse"``.
         endpoint:          OTLP endpoint URL (optional; falls back to
                            ``OTEL_EXPORTER_OTLP_ENDPOINT`` env var).
-        metrics_enabled:   When ``True``, also initialise the metrics facade.
+        metrics_enabled:   When ``True``, also initialize the metrics facade.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -228,7 +228,7 @@ class ObservabilitySettings(BaseModel):
 
 
 class JobsSettings(BaseModel):
-    """Optional ``[jobs]`` config section (Slice 2.2 — durable job handlers).
+    """Optional ``[jobs]`` config section for durable job handlers.
 
     When ``durable_handlers=true``:
       - A ``JobRegistry`` is built at boot with the four named handlers.
@@ -251,7 +251,7 @@ class JobsSettings(BaseModel):
 
 
 class EvalReportSettings(BaseModel):
-    """Optional ``[eval_reports]`` config section — weekly failure-report automation.
+    """Optional ``[eval_reports]`` config section for weekly failure-report automation.
 
     When ``enabled=True`` the gateway boots a resident daemon thread that wakes
     every ``interval_seconds`` (default: one week), reads the interaction_log via
@@ -276,7 +276,7 @@ class EvalReportSettings(BaseModel):
 
 
 class VoiceSettings(BaseModel):
-    """Optional ``[voice]`` config section (Initiative F — Voice Platform).
+    """Optional ``[voice]`` config section for the voice platform.
 
     Provides STT/TTS configuration with the established HACHI_STT_* / HACHI_TTS_*
     env-var precedence as the fallback.  All fields are optional; when absent the
@@ -303,11 +303,11 @@ class VoiceSettings(BaseModel):
     tts_api_key_env: str | None = None
     tts_voice: str | None = None
     # Provider selection. "openai" = OpenAI-compatible /audio endpoints (default,
-    # back-compat — covers OpenAI Whisper/TTS and self-hosted compatible servers);
+    # back-compat; covers OpenAI Whisper/TTS and self-hosted compatible servers);
     # "elevenlabs" = ElevenLabs TTS.
     stt_provider: Literal["openai"] = "openai"
     tts_provider: Literal["openai", "elevenlabs"] = "openai"
-    # ElevenLabs (TTS only) — used when ``tts_provider == "elevenlabs"``.
+    # ElevenLabs (TTS only), used when ``tts_provider == "elevenlabs"``.
     elevenlabs_api_key_env: str | None = None
     elevenlabs_voice_id: str | None = None
     # ElevenLabs model id. Defaults to eleven_turbo_v2_5 (low-latency, high quality).
@@ -318,7 +318,7 @@ class RoutingSettings(BaseModel):
     """Optional ``[routing]`` config section.
 
     When absent from ``settings.toml``, :class:`~hachi.core.routing.policy.RoutingPolicy`
-    synthesises back-compat behaviour (single model for every capability).
+    synthesizes back-compat behavior (single model for every capability).
 
     Attributes:
         default_model: The fallback / session model id.
@@ -339,7 +339,7 @@ class RoutingSettings(BaseModel):
 
 
 class FileSettings(BaseModel):
-    """Optional ``[files]`` config section (Initiative E — File Attachment Platform).
+    """Optional ``[files]`` config section for file attachments.
 
     Controls the file ingest pipeline: size cap, allowed MIME types, storage
     backend, scan hook, and whether extracted text is indexed into the
@@ -369,7 +369,7 @@ class FileSettings(BaseModel):
 
 
 class SearchSettings(BaseModel):
-    """Optional ``[search]`` config section (Initiative A — Search Platform).
+    """Optional ``[search]`` config section for the search platform.
 
     When ``provider`` is set to a known provider name (e.g. ``"tavily"``) and
     the corresponding API key is available (env var or SecretStore), the search
@@ -399,7 +399,7 @@ class RetentionSettings(BaseModel):
     """Data-retention TTLs for the periodic maintenance sweep.
 
     Maps to the optional ``[retention]`` section in ``settings.toml``.
-    Defaults are conservative — nothing is deleted aggressively; operators can
+    Defaults are conservative: nothing is deleted aggressively; operators can
     tighten them for storage-constrained installs.
 
     Field semantics:
@@ -441,7 +441,7 @@ class LocaleSettings(BaseModel):
     Google Calendar and to evaluate cron schedules set to ``"local"``.
 
     ``None`` (the default) means "resolve from the host"; ``"local"`` is treated
-    the same way.  An invalid name is ignored rather than propagated — it must
+    the same way.  An invalid name is ignored rather than propagated; it must
     never reach a remote API as a bogus ``timeZone``.
     """
 
@@ -454,7 +454,7 @@ class ResolvedConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     meta: ConfigMeta = Field(default_factory=ConfigMeta)
-    # Optional [locale] section — absent = resolve the timezone from the host.
+    # Optional [locale] section; absent = resolve the timezone from the host.
     locale: LocaleSettings = Field(default_factory=LocaleSettings)
     provider: ProviderSettings = Field(default_factory=ProviderSettings)
     # Named additional providers for multi-provider /model switching.
@@ -466,26 +466,26 @@ class ResolvedConfig(BaseModel):
     memory: MemorySettings = Field(default_factory=MemorySettings)
     capabilities: dict[str, CapabilityState] = Field(default_factory=dict)
     channels: ChannelSettings = Field(default_factory=ChannelSettings)
-    # Optional [routing] section — absent = back-compat (one model for everything).
+    # Optional [routing] section; absent = back-compat (one model for everything).
     routing: RoutingSettings | None = None
-    # Optional [voice] section — absent = fall back to HACHI_STT_* / HACHI_TTS_* env vars.
+    # Optional [voice] section; absent = fall back to HACHI_STT_* / HACHI_TTS_* env vars.
     voice: VoiceSettings | None = None
-    # Optional [events] section — absent = old direct-call funnel (back-compat).
+    # Optional [events] section; absent = old direct-call funnel (back-compat).
     events: EventsSettings = Field(default_factory=EventsSettings)
-    # Optional [jobs] section — absent = func= closures (back-compat).
+    # Optional [jobs] section; absent = func= closures (back-compat).
     jobs: JobsSettings = Field(default_factory=JobsSettings)
-    # Optional [observability] section — absent = tracing off (back-compat).
+    # Optional [observability] section; absent = tracing off (back-compat).
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
-    # Optional [search] section — absent = search tools not registered.
+    # Optional [search] section; absent = search tools not registered.
     search: SearchSettings = Field(default_factory=SearchSettings)
-    # Optional [files] section — absent = default 50 MB cap, all types allowed.
+    # Optional [files] section; absent = default 50 MB cap, all types allowed.
     files: FileSettings = Field(default_factory=FileSettings)
-    # Optional [retention] section — absent = conservative defaults (see RetentionSettings).
+    # Optional [retention] section; absent = conservative defaults (see RetentionSettings).
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
-    # [mcp_servers.<name>] sections — Model Context Protocol servers registered via the
+    # [mcp_servers.<name>] sections: Model Context Protocol servers registered via the
     # UI/CLI. Kept as raw dicts (parsed by MCPServerConfig.from_toml_entry at boot) so the
-    # section survives model_dump() — without this field it was silently dropped and
-    # TOML-registered MCP servers never loaded.
+    # section survives model_dump(). Without this field the section would be silently
+    # dropped and TOML-registered MCP servers would never load.
     mcp_servers: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 

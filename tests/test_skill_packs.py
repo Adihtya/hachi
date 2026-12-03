@@ -1,19 +1,19 @@
 """Tests for the community skill pack system.
 
 Covers:
-1.  _derive_pack_name — GitHub shorthand, archive URL, .og URL
-2.  _parse_shorthand — user/repo, user/repo@ref
-3.  install_pack — local directory (no network)
-4.  install_pack — local dir with pack.json renames pack to canonical name
-5.  install_pack — tar.gz bytes (offline, injected fetcher)
-6.  install_pack — tar.gz GitHub shorthand (injected fetcher)
-7.  install_pack — .zip bytes (offline, injected fetcher)
-8.  install_pack — single .og file URL (injected fetcher)
-9.  install_pack — SSRF blocked URL raises ValueError
-10. list_packs — empty packs dir
-11. list_packs — lists installed packs
-12. remove_pack — removes existing pack
-13. remove_pack — returns False for unknown pack
+1.  _derive_pack_name: GitHub shorthand, archive URL, .og URL
+2.  _parse_shorthand: user/repo, user/repo@ref
+3.  install_pack: local directory (no network)
+4.  install_pack: local dir with pack.json renames pack to canonical name
+5.  install_pack: tar.gz bytes (offline, injected fetcher)
+6.  install_pack: tar.gz GitHub shorthand (injected fetcher)
+7.  install_pack: .zip bytes (offline, injected fetcher)
+8.  install_pack: single .og file URL (injected fetcher)
+9.  install_pack: SSRF blocked URL raises ValueError
+10. list_packs: empty packs dir
+11. list_packs: lists installed packs
+12. remove_pack: removes existing pack
+13. remove_pack: returns False for unknown pack
 14. CLI: skill pack list (empty)
 15. CLI: skill pack install from local dir
 16. CLI: skill pack install --json
@@ -124,7 +124,7 @@ def test_parse_shorthand_custom_ref() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. install_pack — local directory
+# 3. install_pack: local directory
 # ---------------------------------------------------------------------------
 
 
@@ -145,7 +145,7 @@ def test_install_local_dir(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. install_pack — local dir with pack.json renames pack
+# 4. install_pack: local dir with pack.json renames pack
 # ---------------------------------------------------------------------------
 
 
@@ -170,7 +170,7 @@ def test_install_local_dir_with_pack_json(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. install_pack — tar.gz via injected fetcher
+# 5. install_pack: tar.gz via injected fetcher
 # ---------------------------------------------------------------------------
 
 
@@ -189,7 +189,7 @@ def test_install_from_tarball(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 6. install_pack — GitHub shorthand (injected fetcher)
+# 6. install_pack: GitHub shorthand (injected fetcher)
 # ---------------------------------------------------------------------------
 
 
@@ -211,7 +211,7 @@ def test_install_github_shorthand(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 7. install_pack — zip (injected fetcher)
+# 7. install_pack: zip (injected fetcher)
 # ---------------------------------------------------------------------------
 
 
@@ -230,7 +230,7 @@ def test_install_from_zip(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 8. install_pack — single .og URL
+# 8. install_pack: single .og URL
 # ---------------------------------------------------------------------------
 
 
@@ -249,7 +249,7 @@ def test_install_single_og_url(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 9. install_pack — SSRF blocked URL
+# 9. install_pack: SSRF blocked URL
 # ---------------------------------------------------------------------------
 
 
@@ -266,7 +266,7 @@ def test_install_ssrf_blocked_raises(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 10. list_packs — empty
+# 10. list_packs: empty
 # ---------------------------------------------------------------------------
 
 
@@ -277,7 +277,7 @@ def test_list_packs_empty(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 11. list_packs — lists installed packs
+# 11. list_packs: lists installed packs
 # ---------------------------------------------------------------------------
 
 
@@ -299,7 +299,7 @@ def test_list_packs_with_packs(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 12. remove_pack — existing pack
+# 12. remove_pack: existing pack
 # ---------------------------------------------------------------------------
 
 
@@ -314,7 +314,7 @@ def test_remove_pack_existing(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 13. remove_pack — unknown pack
+# 13. remove_pack: unknown pack
 # ---------------------------------------------------------------------------
 
 

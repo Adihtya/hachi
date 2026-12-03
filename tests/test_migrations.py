@@ -1,4 +1,4 @@
-"""Tests for apply_migrations — idempotent SQLite column migration (GATE-MIGRATE)."""
+"""Tests for apply_migrations, the idempotent SQLite column migration."""
 
 from __future__ import annotations
 

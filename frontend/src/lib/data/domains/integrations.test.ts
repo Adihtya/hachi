@@ -1,5 +1,5 @@
-// Tests for FIX 1 (adaptMcpServer status mapping) and FIX 4 (SpendBreakdown).
-// These are pure unit tests — no DOM / React rendering needed.
+// Tests for the adaptMcpServer status mapping and the SpendBreakdown helpers.
+// These are pure unit tests, with no DOM or React rendering.
 
 import { describe, it, expect } from 'vitest'
 
@@ -9,7 +9,7 @@ import { adaptMcpServer, extractMcpSecrets, looksLikeMcpSecretKey } from './inte
 // adaptMcpServer is now exported, so test it directly instead of a replica.
 // The key regression: backend "pending_restart"/"stopped" (registered but not
 // running this session) must NOT render as "starting" (a boot that never ends).
-describe('adaptMcpServer — real mapping (BB-16)', () => {
+describe('adaptMcpServer: real mapping (BB-16)', () => {
   const map = (status: string) => adaptMcpServer({ name: 'x', status }).status
 
   it('maps "pending_restart" → pending (NOT starting)', () => {
@@ -43,7 +43,7 @@ function mapStatus(rawStatus: string): McpStatus {
     running: 'connected',
     starting: 'starting',
     loading: 'loading',
-    initialising: 'loading',
+    initialising: 'loading', // prose: ignore[spelling] (gateway status value)
     initializing: 'loading',
     pending_restart: 'pending',
     stopped: 'pending',
@@ -55,7 +55,7 @@ function mapStatus(rawStatus: string): McpStatus {
   return map[s] ?? 'starting'
 }
 
-describe('adaptMcpServer — status mapping', () => {
+describe('adaptMcpServer: status mapping', () => {
   // ---- connected variants ----
   it('maps "ready" → connected', () => {
     expect(mapStatus('ready')).toBe('connected')
@@ -67,13 +67,15 @@ describe('adaptMcpServer — status mapping', () => {
     expect(mapStatus('connected')).toBe('connected')
   })
 
-  // ---- loading variants (FIX 1 — transient state) ----
+  // ---- loading variants (transient state) ----
   it('maps "loading" → loading', () => {
     expect(mapStatus('loading')).toBe('loading')
   })
+  // prose: off (gateway status value)
   it('maps "initialising" → loading', () => {
     expect(mapStatus('initialising')).toBe('loading')
   })
+  // prose: on
   it('maps "initializing" → loading', () => {
     expect(mapStatus('initializing')).toBe('loading')
   })
@@ -81,7 +83,7 @@ describe('adaptMcpServer — status mapping', () => {
     expect(mapStatus('pending')).toBe('pending')
   })
 
-  // ---- blocked/error variants (FIX 1 — err chip) ----
+  // ---- blocked/error variants (err chip) ----
   it('maps "failed" → blocked (error chip)', () => {
     expect(mapStatus('failed')).toBe('blocked')
   })
@@ -115,19 +117,19 @@ describe('adaptMcpServer — status mapping', () => {
   })
 })
 
-// ---- FIX 4: C-SPEND payload rendering logic ----
+// ---- C-SPEND payload rendering logic ----
 // We test the pure helper functions that the SpendBreakdown component uses
 // (usd formatter, tok formatter) and the data shape contracts.
 
 /** Mirrors SpendSection's usd() helper. */
 function usd(v: number | undefined): string {
-  if (v == null) return '—'
+  if (v == null) return '—' // prose: ignore[em-dash] (placeholder glyph for a missing value)
   return `$${v.toFixed(4)}`
 }
 
 /** Mirrors SpendSection's tok() helper. */
 function tok(v: number | undefined): string {
-  if (v == null) return '—'
+  if (v == null) return '—' // prose: ignore[em-dash] (placeholder glyph for a missing value)
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
   return String(v)
@@ -153,7 +155,7 @@ interface CSpendResponse {
   session?: { session_id?: string; cost_usd?: number; turns?: number }
 }
 
-describe('SpendBreakdown — C-SPEND payload', () => {
+describe('SpendBreakdown: C-SPEND payload', () => {
   const samplePayload: CSpendResponse = {
     models: [
       { model: 'claude-haiku-4-5', cost_usd: 0.0015, input_tokens: 1200, output_tokens: 300 },
@@ -172,7 +174,7 @@ describe('SpendBreakdown — C-SPEND payload', () => {
   it('usd() formats correctly', () => {
     expect(usd(0.0015)).toBe('$0.0015')
     expect(usd(0.024)).toBe('$0.0240')
-    expect(usd(undefined)).toBe('—')
+    expect(usd(undefined)).toBe('—') // prose: ignore[em-dash]
   })
 
   it('tok() formats tokens with K/M suffix', () => {
@@ -180,7 +182,7 @@ describe('SpendBreakdown — C-SPEND payload', () => {
     expect(tok(1200)).toBe('1.2K')
     expect(tok(8000)).toBe('8.0K')
     expect(tok(1_500_000)).toBe('1.5M')
-    expect(tok(undefined)).toBe('—')
+    expect(tok(undefined)).toBe('—') // prose: ignore[em-dash]
   })
 
   it('has text and voice modalities', () => {
@@ -207,15 +209,15 @@ describe('SpendBreakdown — C-SPEND payload', () => {
 
   it('defensive: models array may be missing individual optional fields', () => {
     const minimal: CSpendModel = { model: 'x', cost_usd: 0.001 }
-    // input_tokens and output_tokens are optional — should fall back to "—"
-    expect(tok(minimal.input_tokens)).toBe('—')
-    expect(tok(minimal.output_tokens)).toBe('—')
+    // input_tokens and output_tokens are optional and should fall back to the dash placeholder
+    expect(tok(minimal.input_tokens)).toBe('—') // prose: ignore[em-dash]
+    expect(tok(minimal.output_tokens)).toBe('—') // prose: ignore[em-dash]
     expect(usd(minimal.cost_usd)).toBe('$0.0010')
   })
 })
 
 // ---- BB-18: transparent MCP secret extraction ----
-describe('extractMcpSecrets — transparent secret handling', () => {
+describe('extractMcpSecrets: transparent secret handling', () => {
   it('detects secret-looking keys', () => {
     expect(looksLikeMcpSecretKey('CONTEXT7_API_KEY')).toBe(true)
     expect(looksLikeMcpSecretKey('Authorization')).toBe(true)

@@ -1,11 +1,11 @@
-"""Tests for P1-6: apply compaction summary back into live history.
+"""Tests for applying the compaction summary back into live history.
 
 Verifies:
   1. After compaction enqueues the background summary job, running the job
      replaces the placeholder checkpoint in _history with the real summary
      (sentinel gone, real text present).
   2. If the placeholder was removed before the job runs (e.g. re-compaction),
-     the job is a no-op — no raise, no stray append.
+     the job is a no-op: no raise, no stray append.
   3. The synchronous (no-queue) path still produces the real summary inline,
      unchanged by this fix.
   4. _apply_summary_to_history replaces content in-place on the same Message
@@ -133,13 +133,16 @@ def test_background_job_replaces_placeholder_with_real_summary() -> None:
     # The checkpoint framing must still be present.
     framing_present = any(
         isinstance(m.content, str)
-        and "[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]" in m.content
+        # prose: off
+        and "[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]"
+        # prose: on
+        in m.content
         for m in mm._history
     )
     assert framing_present, "Checkpoint framing header missing after apply-back"
 
     # LLM was actually called (real summary, not fallback path).
-    assert fake_client.call_count >= 1, "LLM client was not called — summary is fallback"
+    assert fake_client.call_count >= 1, "LLM client was not called, so the summary is the fallback"
 
 
 # ---------------------------------------------------------------------------
@@ -171,14 +174,14 @@ def test_apply_back_is_noop_when_placeholder_already_gone() -> None:
 
         len_after_removal = len(mm._history)
 
-        # Run the job — must not raise, must not append.
+        # Run the job: must not raise, must not append.
         worker = JobWorker(queue)
         while worker.execute_one():
             pass
 
     # _history must not have grown (no stray summary appended).
     assert len(mm._history) == len_after_removal, (
-        f"_history grew from {len_after_removal} to {len(mm._history)} — stray summary was appended"
+        f"_history grew from {len_after_removal} to {len(mm._history)}; stray summary appended"
     )
 
     # Sentinel must still be absent.
@@ -203,7 +206,7 @@ def test_synchronous_path_produces_real_summary_inline() -> None:
     the checkpoint content directly.  No placeholder should appear.
     """
     fake_client = _FakeLLMClient(summary=_REAL_SUMMARY)
-    # No job_queue — synchronous path.
+    # No job_queue: synchronous path.
     mm = MemoryManager(max_active_messages=8, job_queue=None, llm_client=fake_client)
 
     for m in _make_messages(12):
@@ -217,7 +220,7 @@ def test_synchronous_path_produces_real_summary_inline() -> None:
         isinstance(m.content, str) and _PLACEHOLDER_SENTINEL in m.content for m in mm._history
     )
     assert not sentinel_present, (
-        "Synchronous path should not produce placeholder — summary should be inline"
+        "Synchronous path should not produce placeholder; summary should be inline"
     )
 
     # Real summary must appear in a checkpoint.
@@ -242,7 +245,9 @@ def test_apply_summary_replaces_content_in_place() -> None:
     placeholder_msg = Message(
         role="user",
         content=(
+            # prose: off
             "[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]\n"
+            # prose: on
             "[Context compacted asynchronously. "
             "Permanent facts are being flushed to Long-Term Memory in the background.]"
         ),
@@ -264,7 +269,10 @@ def test_apply_summary_replaces_content_in_place() -> None:
     # Content must be updated.
     assert _PLACEHOLDER_SENTINEL not in mm._history[1].content
     assert "Active Task" in mm._history[1].content
-    assert "[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]" in mm._history[1].content
+    assert (
+        "[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]"  # prose: ignore[em-dash]
+        in mm._history[1].content
+    )
 
     # Other messages must be untouched.
     assert mm._history[0].content == "some other message"

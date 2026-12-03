@@ -16,7 +16,7 @@ import asyncio
 import pytest
 
 # ──────────────────────────────────────────────────────────────────────────────
-# nav.py tests (pure data — no Textual required)
+# nav.py tests (pure data, no Textual required)
 # ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -30,8 +30,18 @@ class TestNav:
         from hachi.tui.cockpit.nav import VIEWS
 
         expected_ids = [
-            "chat", "dashboard", "agents", "tasks", "approvals", "governance",
-            "memory", "skills", "audit", "resources", "connections", "settings",
+            "chat",
+            "dashboard",
+            "agents",
+            "tasks",
+            "approvals",
+            "governance",
+            "memory",
+            "skills",
+            "audit",
+            "resources",
+            "connections",
+            "settings",
         ]
         assert [v.view_id for v in VIEWS] == expected_ids
 
@@ -40,9 +50,18 @@ class TestNav:
         from hachi.tui.cockpit.nav import VIEWS
 
         expected_mnemonics = {
-            "chat": "c", "dashboard": "d", "agents": "a", "tasks": "t",
-            "approvals": "p", "governance": "g", "memory": "m", "skills": "k",
-            "audit": "l", "resources": "r", "connections": "n", "settings": "s",
+            "chat": "c",
+            "dashboard": "d",
+            "agents": "a",
+            "tasks": "t",
+            "approvals": "p",
+            "governance": "g",
+            "memory": "m",
+            "skills": "k",
+            "audit": "l",
+            "resources": "r",
+            "connections": "n",
+            "settings": "s",
         }
         for v in VIEWS:
             assert v.mnemonic == expected_mnemonics[v.view_id], (
@@ -177,6 +196,7 @@ class TestCockpitDataOffline:
     @pytest.fixture()
     def data(self):
         from hachi.tui.cockpit.data import CockpitData
+
         return CockpitData(None)
 
     def test_skills(self, data) -> None:
@@ -294,15 +314,14 @@ class TestCockpitDataOffline:
         assert hasattr(result, "pending_approvals")
 
     def test_no_method_raises(self, data) -> None:
-        """Comprehensive check: no CockpitData method raises in offline mode."""
+        """Full check: no CockpitData method raises in offline mode."""
         import inspect
 
         from hachi.tui.cockpit.data import CockpitData
 
         instance = CockpitData(None)
         methods = [
-            m for m in dir(instance)
-            if not m.startswith("_") and callable(getattr(instance, m))
+            m for m in dir(instance) if not m.startswith("_") and callable(getattr(instance, m))
         ]
         # methods that require arguments
         arg_methods = {
@@ -324,7 +343,8 @@ class TestCockpitDataOffline:
             sig = inspect.signature(fn)
             # Skip if too many required params
             required = [
-                p for p in sig.parameters.values()
+                p
+                for p in sig.parameters.values()
                 if p.default is inspect.Parameter.empty and p.name != "self"
             ]
             if len(required) > len(args):
@@ -337,7 +357,7 @@ class TestCockpitDataOffline:
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Textual Pilot smoke tests
-# Uses asyncio.run() directly — no pytest-asyncio required.
+# Uses asyncio.run() directly, so no pytest-asyncio is required.
 # Each test function is synchronous and wraps its async body.
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -348,7 +368,7 @@ def _run(coro):  # type: ignore[no-untyped-def]
 
 
 class TestCockpitAppPilot:
-    """Smoke tests using Textual's Pilot — run the cockpit headlessly."""
+    """Smoke tests using Textual's Pilot to run the cockpit headlessly."""
 
     def test_app_mounts(self) -> None:
         """App should mount without raising."""
@@ -417,7 +437,7 @@ class TestCockpitAppPilot:
                     await pilot.press("j")
                 for _ in range(2):
                     await pilot.press("k")
-                # No assertion needed — just no exception
+                # No assertion needed; the test passes if nothing raises
 
         _run(_body())
 

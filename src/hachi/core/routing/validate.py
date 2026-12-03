@@ -1,4 +1,4 @@
-"""validate_routing() — pure validation of a proposed routing config.
+"""validate_routing(): pure validation of a proposed routing config.
 
 Used by both the validate endpoint (no write) and the apply path (write only
 after ok=True) so the two always enforce the same rules.
@@ -33,7 +33,7 @@ def validate_routing(
     registry: ModelRegistry,
     policy: RoutingPolicy,
     *,
-    providers: Any = None,  # ProviderRegistry | None — unused today, reserved for future
+    providers: Any = None,  # ProviderRegistry | None; unused, reserved for future
 ) -> RoutingValidationResult:
     """Check that *policy* + *registry* form a valid, applicable routing config.
 
@@ -47,8 +47,8 @@ def validate_routing(
         any explicit per-capability override that prices orders-of-magnitude
         more than the default model.
 
-    Unknown model IDs in the config are allowed — the router's amendment A11
-    synthesises a minimal descriptor so undeclared models remain usable.
+    Unknown model IDs in the config are allowed: the router's amendment A11
+    synthesizes a minimal descriptor so undeclared models remain usable.
 
     Args:
         registry:  The model catalog to validate against.
@@ -64,14 +64,14 @@ def validate_routing(
 
     # Rule 1: default_model must be non-empty.
     if not (policy.default_model or "").strip():
-        issues.append("default_model is empty or whitespace — a fallback model is required")
+        issues.append("default_model is empty or whitespace; a fallback model is required")
 
     # Rule 2: every capability key must be a known Capability value.
     valid_cap_values = {c.value for c in Capability}
     for cap_name in policy.capabilities or {}:
         if cap_name not in valid_cap_values:
             issues.append(
-                f"Unknown capability key {cap_name!r} — valid values: "
+                f"Unknown capability key {cap_name!r}. Valid values: "
                 + ", ".join(sorted(valid_cap_values))
             )
 

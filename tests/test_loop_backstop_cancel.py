@@ -1,4 +1,4 @@
-"""Tests for spend backstops (MR-6/UC-SPEND-001/ADV-013) and mid-turn cancel (UC-CORE-005).
+"""Tests for spend backstops and mid-turn cancel.
 
 Covers:
 1. Wall-clock backstop: loop stops with TIME LIMIT status/event when max_wall_seconds elapsed.
@@ -171,7 +171,7 @@ def test_wall_clock_backstop_stops_loop() -> None:
         _noop_registry(),
         SubAgentMemory(),
         base_system_prompt="x",
-        max_wall_seconds=0.05,  # very short — first chunk sleep should trigger it
+        max_wall_seconds=0.05,  # very short: first chunk sleep should trigger it
     )
     loop.add_user_message("go")
     result = loop.run(max_iterations=50)
@@ -266,7 +266,7 @@ def test_token_safety_ceiling_distinct_from_opt_in_budget(monkeypatch) -> None:
 
 
 def test_token_safety_ceiling_is_preflight_not_post_hoc(monkeypatch) -> None:
-    """S1: the ceiling must be checked pre-flight against the upcoming call's
+    """The ceiling must be checked pre-flight against the upcoming call's
     worst-case token cost, not only against the already-recorded snapshot.
 
     With ceiling=100 and a single call reporting 90 tokens, a post-hoc-only
@@ -294,7 +294,7 @@ def test_token_safety_ceiling_is_preflight_not_post_hoc(monkeypatch) -> None:
     assert "[BUDGET LIMIT REACHED]" in result
     assert "ceiling" in result.lower()
     # Pre-flight must stop BEFORE the 2nd call would push cumulative usage to
-    # 180 (90 + 90), i.e. it must catch the overrun risk after just 1 call —
+    # 180 (90 + 90), i.e. it must catch the overrun risk after just 1 call,
     # not let a 2nd 90-token call complete and overshoot to 180 >> 100.
     assert llm.calls <= 1, (
         f"Pre-flight ceiling check should refuse the 2nd call before it starts, "
@@ -504,7 +504,7 @@ def test_budget_nudge_emitted_once_when_no_budget() -> None:
         max_cost_usd=0.0,
         max_tokens=0,
     )
-    # Two separate runs — nudge should fire only once.
+    # Two separate runs; nudge should fire only once.
     loop.add_user_message("first")
     loop.run(max_iterations=3)
     loop.add_user_message("second")
@@ -539,11 +539,12 @@ def test_budget_nudge_suppressed_when_budget_set() -> None:
 
 
 def test_iteration_limit_status_is_incomplete() -> None:
-    """SESSION_ITERATION_LIMIT carries the established P1-04 status='incomplete'.
+    """SESSION_ITERATION_LIMIT carries the established status='incomplete'.
 
-    The iteration-cap exit stays distinguishable from the new time-limit / cancel /
+    The iteration-cap exit stays distinguishable from the time-limit / cancel /
     safety-ceiling exits by its unique event name (SESSION_ITERATION_LIMIT), not by
-    overloading the status string — the P1-04 contract pins that to 'incomplete'.
+    overloading the status string. The graceful iteration-limit contract pins that
+    to 'incomplete'.
     """
     from hachi.core.runtime_events import SESSION_ITERATION_LIMIT
 

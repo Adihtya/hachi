@@ -1,5 +1,5 @@
 """
-Tests for M1 — Episodic Memory Store.
+Tests for the episodic memory store.
 
 Covers:
   build_episode_summary: pure function, deterministic, no LLM.
@@ -117,7 +117,7 @@ def _make_vault_with_episodic(
 
 
 # ---------------------------------------------------------------------------
-# build_episode_summary — pure function tests
+# build_episode_summary: pure function tests
 # ---------------------------------------------------------------------------
 
 
@@ -193,9 +193,7 @@ class TestBuildEpisodeSummary:
         assert result != ""  # header line still present
 
     def test_empty_tool_calls_not_included(self) -> None:
-        interactions = [
-            {"user_input": "hi", "agent_output": "hello", "tool_calls": []}
-        ]
+        interactions = [{"user_input": "hi", "agent_output": "hello", "tool_calls": []}]
         result = self._fn(interactions)
         assert "Tools:" not in result
 

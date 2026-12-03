@@ -50,7 +50,7 @@ def _patch_vault(vault: MagicMock):
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — hachi set
+# hachi set
 # ---------------------------------------------------------------------------
 
 
@@ -112,7 +112,7 @@ class TestCredSet:
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — hachi get
+# hachi get
 # ---------------------------------------------------------------------------
 
 
@@ -152,7 +152,7 @@ class TestCredGet:
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — hachi list-keys
+# hachi list-keys
 # ---------------------------------------------------------------------------
 
 
@@ -167,9 +167,7 @@ class TestCredListKeys:
             assert key in result.output
 
     def test_list_keys_vault_status(self) -> None:
-        vault = _make_vault(
-            metadata=[{"name": "ANTHROPIC_API_KEY", "backend": "keyring"}]
-        )
+        vault = _make_vault(metadata=[{"name": "ANTHROPIC_API_KEY", "backend": "keyring"}])
         with _patch_vault(vault):
             result = runner.invoke(app, ["list-keys"])
         assert result.exit_code == 0
@@ -196,9 +194,7 @@ class TestCredListKeys:
 
     def test_list_keys_extra_vault_keys_appended(self) -> None:
         """Keys in vault but not in KNOWN_CREDENTIAL_KEYS must still appear."""
-        vault = _make_vault(
-            metadata=[{"name": "MY_CUSTOM_VENDOR_KEY", "backend": "keyring"}]
-        )
+        vault = _make_vault(metadata=[{"name": "MY_CUSTOM_VENDOR_KEY", "backend": "keyring"}])
         with _patch_vault(vault):
             result = runner.invoke(app, ["list-keys"])
         assert result.exit_code == 0
@@ -206,7 +202,7 @@ class TestCredListKeys:
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — hachi unset
+# hachi unset
 # ---------------------------------------------------------------------------
 
 
@@ -232,7 +228,7 @@ class TestCredUnset:
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — keys sub-app aliases
+# keys sub-app aliases
 # ---------------------------------------------------------------------------
 
 
@@ -267,7 +263,7 @@ class TestKeysSubApp:
 
 
 # ---------------------------------------------------------------------------
-# Task 6d — TOKOBOROS_ → HACHI_ back-compat shim
+# TOKOBOROS_ → HACHI_ back-compat shim
 # ---------------------------------------------------------------------------
 
 
@@ -322,13 +318,11 @@ class TestTokoborosShim:
         _apply_tokoboros_shim()
 
         for old, new in _TOKOBOROS_RENAMES.items():
-            assert os.environ.get(new) == f"value-for-{old}", (
-                f"Shim did not copy {old!r} → {new!r}"
-            )
+            assert os.environ.get(new) == f"value-for-{old}", f"Shim did not copy {old!r} → {new!r}"
 
 
 # ---------------------------------------------------------------------------
-# Task 8c — og history + rollback round-trip
+# og history + rollback round-trip
 # ---------------------------------------------------------------------------
 
 

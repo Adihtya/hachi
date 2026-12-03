@@ -513,7 +513,7 @@ def test_security_audit_ignore_checks_excludes_findings(monkeypatch, tmp_path: P
     # The echoed contract is what CI reads to know what it gated on.
     assert payload["ignored_checks"] == ["sandbox.process_backend"]
     assert payload["ignored_checks_unmatched"] == []
-    # Still fails on the remaining highs — filtering must not clear the gate.
+    # Still fails on the remaining highs: filtering must not clear the gate.
     assert payload["exit_code"] == 2
     assert payload["status"] == "fail"
 
@@ -524,7 +524,7 @@ def test_security_audit_reports_ignore_ids_that_matched_nothing(
     """A typo'd or renamed check id must be visible, not silently a no-op.
 
     `--ignore-checks "sandbox.process back-end"` previously echoed the requested
-    string while the real finding survived — so the log said "ignored" and the
+    string while the real finding survived, so the log said "ignored" and the
     gate still failed, with nothing pointing at the mismatch.
     """
     _security_audit_fixture(monkeypatch, tmp_path)
@@ -549,7 +549,7 @@ def test_security_audit_reports_ignore_ids_that_matched_nothing(
 
 
 def test_security_audit_ignore_checks_can_clear_the_gate(monkeypatch, tmp_path: Path) -> None:
-    """Ignoring every remaining finding makes the gate pass — deterministically.
+    """Ignoring every remaining finding makes the gate pass, deterministically.
 
     Pins the property CI relies on: the gate outcome is a function of the
     ignore set, not of whether Docker happens to be on the runner.

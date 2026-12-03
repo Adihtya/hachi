@@ -1,4 +1,4 @@
-"""memory_exporter.py — P4-06 M4: Chroma → .og files migration.
+"""memory_exporter.py: migrate Chroma collections to .og files.
 
 Converts the five Chroma collections (core_memory, user_profile, agent_profile,
 delegation_log, memory_quarantine) into .og files under a ``memory/`` directory
@@ -152,9 +152,7 @@ def chroma_to_files(
             if str(out_path) not in result.output_files:
                 result.output_files.append(str(out_path))
         elif new_blocks and dry_run:
-            logger.info(
-                "DRY RUN: would write %d blocks to %s", len(new_blocks), out_path
-            )
+            logger.info("DRY RUN: would write %d blocks to %s", len(new_blocks), out_path)
 
     return result
 
@@ -203,16 +201,48 @@ def _file_header(title: str) -> str:
 def _extract_keywords(content: str, max_kw: int = 5) -> list[str]:
     """Extract top-N significant words from content as keywords."""
     _STOPWORDS = {
-        "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for",
-        "of", "is", "are", "was", "were", "be", "been", "by", "with", "from",
-        "this", "that", "it", "i", "you", "we", "they", "my", "your", "our",
-        "has", "have", "had", "not", "no", "can", "will", "do", "does",
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "but",
+        "in",
+        "on",
+        "at",
+        "to",
+        "for",
+        "of",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "by",
+        "with",
+        "from",
+        "this",
+        "that",
+        "it",
+        "i",
+        "you",
+        "we",
+        "they",
+        "my",
+        "your",
+        "our",
+        "has",
+        "have",
+        "had",
+        "not",
+        "no",
+        "can",
+        "will",
+        "do",
+        "does",
     }
-    words = [
-        w.strip(".,;:!?\"'()[]{}").lower()
-        for w in content.split()
-        if len(w) > 3
-    ]
+    words = [w.strip(".,;:!?\"'()[]{}").lower() for w in content.split() if len(w) > 3]
     seen: list[str] = []
     for w in words:
         if w not in _STOPWORDS and w not in seen:

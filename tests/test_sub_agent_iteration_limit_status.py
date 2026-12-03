@@ -1,14 +1,13 @@
-"""S2 — sub-agent iteration-limit exhaustion must not be reported as SUCCESS.
+"""Sub-agent iteration-limit exhaustion must not be reported as SUCCESS.
 
-Bug: ExecutionLoop.run() never raises AgentException when max_iterations is
-exhausted (P1-04 made this a graceful [INCOMPLETE] string return, not a raised
-exception — see tests/test_iteration_limit.py). SubAgentRuntime.run()'s
+ExecutionLoop.run() never raises AgentException when max_iterations is
+exhausted; it returns a graceful [INCOMPLETE] string instead (see
+tests/test_iteration_limit.py). So SubAgentRuntime.run()'s
 `except AgentException as exc:` branch, meant to map iteration-limit
-exhaustion to SubAgentStatus.TIMEOUT, is therefore unreachable dead code: the
-[INCOMPLETE] result string flows straight into the SUCCESS return path
-instead, so a sub-agent that never finished its task (it was still calling
-tools when forcibly cut off) is indistinguishable from one that completed
-normally.
+exhaustion to SubAgentStatus.TIMEOUT, never runs. Without a separate check, the
+[INCOMPLETE] result string flows straight into the SUCCESS return path, and a
+sub-agent that never finished its task (it was still calling tools when
+forcibly cut off) looks the same as one that completed normally.
 """
 
 from __future__ import annotations
@@ -30,7 +29,7 @@ def _tool_registry() -> ToolRegistry:
 
 
 class _NeverFinishesLLM:
-    """Always asks for a tool call — the loop can never finish on its own,
+    """Always asks for a tool call, so the loop can never finish on its own,
     forcing it to exhaust max_iterations and return "[INCOMPLETE] ...".
     """
 

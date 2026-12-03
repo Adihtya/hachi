@@ -1,8 +1,8 @@
-"""Tests for the tracked-tree secret scan (core/secret_scanner, P-30).
+"""Tests for the tracked-tree secret scan (core/secret_scanner).
 
 The scan applies the outbound redaction patterns to git-tracked files so a
 credential committed to the tree fails the CI security gate. Secrets here are
-assembled by concatenation — the same convention as test_secret_scanner.py —
+assembled by concatenation (the same convention as test_secret_scanner.py),
 so this file does not itself trip the scan it tests.
 """
 
@@ -85,7 +85,7 @@ def test_find_secrets_ignores_placeholders_and_truncated_examples() -> None:
 
 
 # ---------------------------------------------------------------------------
-# scan_tree over a scratch tree (walk fallback — no git repo involved)
+# scan_tree over a scratch tree (walk fallback, no git repo involved)
 # ---------------------------------------------------------------------------
 
 
@@ -167,7 +167,7 @@ def test_is_allowlisted_entry_forms() -> None:
     fp = "0123456789ab"
     entry = f"a/b.py:aws_access_key:{fp}"
     assert is_allowlisted("a/b.py", "aws_access_key", fp, [entry])
-    # Any deviation — path, kind, or the value fingerprint — is not covered.
+    # Any deviation (path, kind, or the value fingerprint) is not covered.
     assert not is_allowlisted("a/b.py", "aws_access_key", "fedcba987654", [entry])
     assert not is_allowlisted("a/b.py", "github_token", fp, [entry])
     assert not is_allowlisted("a/c.py", "aws_access_key", fp, [entry])
@@ -211,7 +211,7 @@ def test_repo_tree_scans_clean_with_committed_allowlist() -> None:
     result = scan_tree(_REPO_ROOT, allowlist)
     assert result.findings == ()
     # Fail loudly on an incomplete scan (e.g. broken git) instead of
-    # silently passing — the scan must have actually covered the tree.
+    # silently passing. The scan must have actually covered the tree.
     assert result.errors == ()
     assert result.enumeration == "git"
 
@@ -289,7 +289,7 @@ def test_security_audit_scan_tree_clean_tree_and_allowlist(
     _write(tree / "fixture.py", f'FAKE = "{_AWS}"\n')
 
     # Negative control: without the allowlist, the same tree produces the
-    # finding and fails under --fail-on-high — so the clean run below is a
+    # finding and fails under --fail-on-high, so the clean run below is a
     # meaningful assertion, not a vacuous one.
     control = runner.invoke(
         app,
@@ -319,7 +319,7 @@ def test_security_audit_scan_tree_clean_tree_and_allowlist(
 def test_security_audit_without_scan_tree_does_not_open_files(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Default audit behaviour is unchanged: no tree check unless asked."""
+    """Default audit behavior is unchanged: no tree check unless asked."""
     _audit_fixture(monkeypatch, tmp_path)
     tree = tmp_path / "tree"
     _write(tree / "leaked.py", f'API_KEY = "{_ANTHROPIC}"\n')

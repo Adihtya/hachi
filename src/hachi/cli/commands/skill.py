@@ -326,7 +326,7 @@ def skill_show(
     as_json: bool = typer.Option(False, "--json", help="Emit the skill view as JSON."),
 ):
     """Inspect one skill's Pass-2 view: metadata, dense summary, and a manifest of
-    heavy blocks with their token cost — without loading the full body (the .og
+    heavy blocks with their token cost, without loading the full body (the .og
     3-pass model). Shows why selective loading saves tokens."""
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
@@ -416,8 +416,10 @@ def skill_changelog(
     name: str = typer.Argument(..., help="Exact skill node name (see `skill list`)."),
     as_json: bool = typer.Option(False, "--json", help="Emit the changelog as JSON."),
 ):
-    """Show a skill's version + ::changelog entries — the .og delta-load story:
-    check what changed (a few tokens) without re-reading the heavy content."""
+    """Show a skill's version and ::changelog entries.
+
+    This is the .og delta load: check what changed (a few tokens) without
+    re-reading the heavy content."""
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -453,12 +455,12 @@ def skill_traverse(
     name: str = typer.Argument(..., help="Exact skill node name (see `skill list`)."),
     as_json: bool = typer.Option(False, "--json", help="Emit the traverse hints as JSON."),
 ) -> None:
-    """Show a skill's ::traverse hints — priority, entry node, and depth limit.
+    """Show a skill's ::traverse hints: priority, entry node, and depth limit.
 
     Traverse hints guide how the agent navigates the skill graph:
-    - priority (high/normal/low) — controls ranking in `skill search` results
-    - entry — preferred sub-node to load first when this is a subgraph root
-    - depth — how many requires edges to follow automatically
+    - priority (high/normal/low): controls ranking in `skill search` results
+    - entry: preferred sub-node to load first when this is a subgraph root
+    - depth: how many requires edges to follow automatically
     """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
@@ -494,8 +496,8 @@ def skill_assert(
 ):
     """Check a skill's ::assertion preconditions against parameter values.
 
-    Deterministic — a bounded comparison grammar over the params you supply, no
-    shell or LLM. Exits non-zero if any assertion fails or needs a value, so it
+    The check is deterministic: a bounded comparison grammar over the params you
+    supply, with no shell or LLM. Exits non-zero if any assertion fails or needs a value, so it
     works as a CI gate. Supply inputs with --param k=v (repeatable)."""
     from hachi.core.assertion_eval import evaluate_assertions
     from hachi.gateway.workspace import get_skills_dir
@@ -558,8 +560,8 @@ def skill_graph(
 
     Builds an adjacency view across every loaded skill from their typed
     `requires` edges, then flags entry-point roots, missing (referenced but not
-    loaded) dependencies, and any dependency cycles — the .og dependency-aware
-    traversal at library scale."""
+    loaded) dependencies, and any dependency cycles. This is the .og
+    dependency-aware traversal applied to the whole library."""
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -607,7 +609,7 @@ def skill_viz(
 
     `mermaid` renders inline on GitHub/Markdown/Obsidian with no tooling; `dot`
     is Graphviz source (pipe to `dot -Tsvg -o skills.svg`); `html` is a
-    self-contained interactive graph (drag/zoom/hover) — open it in a browser.
+    self-contained interactive graph (drag/zoom/hover) to open in a browser.
     Nodes are colored by role; roots, cycles, and missing deps are highlighted."""
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
@@ -645,9 +647,9 @@ def skill_report(
 ) -> None:
     """Show skill-usage analytics: most-used, never-used, and stale skills.
 
-    This realizes the .og self-optimization loop — usage is tracked every time
-    the agent calls load_skill, so this report reveals which skills earn their
-    keep and which are dead weight worth pruning or refining.
+    Hachi records a use every time the agent calls load_skill, so this report
+    shows which skills get used and which are candidates to prune or refine.
+    This is the .og self-optimization loop.
     """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
@@ -709,7 +711,7 @@ def skill_report(
 def skill_lint(
     path: str = typer.Argument(..., help="A .og file or a directory of .og skill files."),
     strict: bool = typer.Option(
-        False, "--strict", help="Treat warnings as failures (exit non-zero) — good for CI."
+        False, "--strict", help="Treat warnings as failures (exit non-zero). Useful in CI."
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Output machine-readable JSON (for CI/automation)."
@@ -718,7 +720,7 @@ def skill_lint(
     """Lint .og skill files for structure + token efficiency before shipping them.
 
     Flags un-routable nodes (missing ::index entry/keywords), missing or oversized
-    ::dense blocks, empty nodes, and dangling ::index entries — the conventions the
+    ::dense blocks, empty nodes, and dangling ::index entries: the conventions the
     3-pass loader and search depend on. Exits non-zero on errors (or any warning with
     --strict), so it can gate community skill packs in CI.
     """
@@ -792,7 +794,7 @@ def skill_benchmark(
             "'token' = token-savings only (default). "
             "'fast' = token-savings + M1 retrieval quality (P@5 ≥ 0.80, FPR < 0.20). "
             "'retrieval' = retrieval quality only. "
-            "'full' = all arms (requires D-4 approval for live-LLM arms)."
+            "'full' = all arms (live-LLM arms need separate approval)."
         ),
     ),
     probe_file: str | None = typer.Option(
@@ -803,9 +805,9 @@ def skill_benchmark(
 ) -> None:
     """Benchmark the 3-pass .og model against a dump-all baseline.
 
-    Proves the ObjectGraph token-efficiency moat: loading skills via
+    Measures ObjectGraph token efficiency: loading skills via
     search → peek → resolve uses a fraction of the tokens compared to
-    naively concatenating every skill into the prompt. Run this against
+    concatenating every skill into the prompt. Run this against
     your custom skill pack to see your own savings figure.
 
     --suite fast additionally gates M1 retrieval quality (P@5 ≥ 0.80 on keyword
@@ -863,15 +865,15 @@ def skill_benchmark(
             console.print(f"[red]Cannot load benchmark metrics module: {exc}[/red]")
             raise typer.Exit(2) from exc
 
-        # C3 fix: a naive keywords[0] pick can land on a bare name defined once
-        # per roles/*.og file (e.g. "identity") — resolve_node refuses the
+        # Don't pick keywords[0] blindly: it can land on a bare name defined once
+        # per roles/*.og file (e.g. "identity"). resolve_node refuses the
         # ambiguous match and returns an "Error: ..." sentinel, which would
-        # silently masquerade as real Pass-3 content in the savings measurement.
+        # silently count as real Pass-3 content in the savings measurement.
         query = pick_representative_query(engine)
         if query is None:
             console.print(
-                "[yellow]No indexed keyword resolves to a loadable skill node — "
-                "cannot run token benchmark.[/yellow]"
+                "[yellow]No indexed keyword resolves to a loadable skill node, "
+                "so the token benchmark can't run.[/yellow]"
             )
             raise typer.Exit(2)
 

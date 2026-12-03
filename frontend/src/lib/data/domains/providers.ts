@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — multi-provider admin domain
+// Hachi Web App: multi-provider admin domain
 //
 // Wires:
 //   GET  /config/providers
@@ -124,7 +124,7 @@ export async function testConnection(name: string): Promise<ConnectionTestResult
  *
  * The browser can't call providers directly (CORS + keys stay server-side), so
  * the gateway does the round-trip. `name` lets edit-mode reuse a stored key
- * without re-typing it. Never throws — returns a failed-safe result.
+ * without re-typing it. Never throws; returns a failed-safe result.
  */
 export async function probeProvider(
   spec: ProviderSpec & { name?: string }

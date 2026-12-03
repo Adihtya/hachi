@@ -6,8 +6,8 @@
 
 Two things are wrong with that:
 
-1. It contradicts the promise in CONTRIBUTING.md — "No API key is needed to develop
-   or to run the test suite" — and CLAUDE.md's rule that credentials are resolved
+1. It contradicts the promise in CONTRIBUTING.md ("No API key is needed to develop
+   or to run the test suite") and CLAUDE.md's rule that credentials are resolved
    lazily at call time, not during boot.
 2. The 500 is raised at *session creation*, so every endpoint that needs a live
    session (memory CRUD, config actions, the whole cockpit UI) is unusable on a
@@ -62,7 +62,7 @@ def test_boot_client_is_unconfigured_without_credentials(
         client.generate([])
 
     message = str(excinfo.value)
-    # The message has to tell the user how to fix it — a bare
+    # The message has to tell the user how to fix it. A bare
     # "ANTHROPIC_API_KEY must be provided" does not.
     assert "hachi quickstart" in message
     assert "ANTHROPIC_API_KEY" in message
@@ -91,9 +91,7 @@ def test_gateway_create_session_without_credentials(
     from hachi.client.gateway import GatewayClient
 
     token = _resolve_gateway_auth_token("127.0.0.1")
-    server, base_url, runtime = _start_gateway_server(
-        host="127.0.0.1", port=0, attach_runtime=True
-    )
+    server, base_url, runtime = _start_gateway_server(host="127.0.0.1", port=0, attach_runtime=True)
     try:
         client: Any = GatewayClient(base_url, token)
         resp = client.create_session(client_id="test-boot-no-creds", surface="test")

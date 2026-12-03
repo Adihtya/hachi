@@ -33,7 +33,7 @@ def _service(tmp_path: Path) -> OnboardingService:
 
 
 # ---------------------------------------------------------------------------
-# detect_environment — extended provider detection
+# detect_environment: extended provider detection
 # ---------------------------------------------------------------------------
 
 
@@ -101,7 +101,7 @@ def test_detect_env_none_set(tmp_path: Path, monkeypatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# best_provider_from_env — priority ordering
+# best_provider_from_env: priority ordering
 # ---------------------------------------------------------------------------
 
 
@@ -249,7 +249,7 @@ def test_validate_provider_deepseek_with_key(tmp_path: Path, monkeypatch) -> Non
 
 
 # ---------------------------------------------------------------------------
-# _interactive_first_run_setup — CLI-level interactive recovery
+# _interactive_first_run_setup: CLI-level interactive recovery
 # ---------------------------------------------------------------------------
 
 
@@ -288,7 +288,7 @@ def test_interactive_setup_accepts_typed_key(tmp_path: Path) -> None:
 
 
 def test_interactive_setup_skip_returns_false() -> None:
-    """User picks skip — returns False without setting anything."""
+    """User picks skip: returns False without setting anything."""
     from unittest.mock import MagicMock, patch
 
     from hachi.cli.main import _interactive_first_run_setup
@@ -343,7 +343,7 @@ def test_interactive_setup_returns_false_on_eof() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _pre_flight_check — TTY / non-TTY behaviour
+# _pre_flight_check: TTY / non-TTY behavior
 # ---------------------------------------------------------------------------
 
 

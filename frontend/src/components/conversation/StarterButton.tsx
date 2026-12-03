@@ -1,4 +1,4 @@
-// StarterButton — a suggested chat-starter pill shown on an empty conversation.
+// StarterButton: a suggested chat-starter pill shown on an empty conversation.
 
 import { Icon } from '../icons/Icon'
 

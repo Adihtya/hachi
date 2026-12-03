@@ -1,14 +1,13 @@
 """
-G3 compaction and client-reuse tests.
+Compaction and client-reuse tests.
 
 Covers:
-  G3-T1 / HIGH-015 — sliding-window compaction is off the hot path (no blocking LLM call
-                      inside prepare_for_turn).
-  G3-T1 guard       — no double-enqueue while a compaction job is already in flight.
-  G3-T1 correctness — the summary job eventually runs and the flag is cleared.
-  G3-T6 / MED-022   — MemoryManager._resolve_llm_client() returns the injected shared
-                       client and does NOT fall back to _get_llm_client() when one is
-                       supplied.
+  - Sliding-window compaction is off the hot path (no blocking LLM call
+    inside prepare_for_turn).
+  - No double-enqueue while a compaction job is already in flight.
+  - The summary job eventually runs and the flag is cleared.
+  - MemoryManager._resolve_llm_client() returns the injected shared client and
+    does NOT fall back to _get_llm_client() when one is supplied.
 
 No real API calls are made; the LLM client is mocked throughout.
 """
@@ -78,7 +77,7 @@ def _fill_to_trigger(mm: MemoryManager, extra: int = 1) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G3-T1: prepare_for_turn() returns fast even when compaction is triggered
+# prepare_for_turn() returns fast even when compaction is triggered
 # ---------------------------------------------------------------------------
 
 
@@ -95,21 +94,25 @@ def test_prepare_for_turn_does_not_block_on_llm(tmp_path):
     mm = MemoryManager(max_active_messages=8, job_queue=queue, llm_client=slow_client)
 
     # Fill history directly (bypassing the sliding window check) so we can time
-    # _sliding_window_compact() itself — the actual gated function.
+    # _sliding_window_compact() itself, the actual gated function.
     msgs = _make_messages(12)
     for m in msgs:
         mm._history.append(m)
 
-    # Time _sliding_window_compact() directly — this is the function that was blocking
+    # Time _sliding_window_compact() directly; this is the function that was blocking
     start = time.monotonic()
     mm._sliding_window_compact()
     elapsed = time.monotonic() - start
 
     # Must return fast (well under 100 ms when LLM is mocked to sleep 2 s)
-    assert elapsed < 0.1, f"_sliding_window_compact blocked for {elapsed:.3f}s — LLM on hot path?"
+    assert elapsed < 0.1, (
+        f"_sliding_window_compact blocked for {elapsed:.3f}s; is the LLM on the hot path?"
+    )
 
     # The slow LLM must NOT have been called yet
-    assert slow_client.call_count == 0, "LLM was called synchronously inside _sliding_window_compact"  # noqa: E501
+    assert slow_client.call_count == 0, (
+        "LLM was called synchronously inside _sliding_window_compact"
+    )  # noqa: E501
 
     # A job must be enqueued
     pending = queue.get_pending(limit=10)
@@ -124,7 +127,7 @@ def test_prepare_for_turn_does_not_block_on_llm(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# G3-T1: summary is eventually applied (job runs and clears the flag)
+# The summary is eventually applied (job runs and clears the flag)
 # ---------------------------------------------------------------------------
 
 
@@ -156,7 +159,7 @@ def test_summary_job_runs_and_clears_flag(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# G3-T1: no double-enqueue while a compaction job is in flight
+# No double-enqueue while a compaction job is in flight
 # ---------------------------------------------------------------------------
 
 
@@ -180,19 +183,19 @@ def test_no_double_enqueue_while_compaction_in_flight():
             role = "user" if i % 2 == 0 else "assistant"
             mm._history.append(Message(role=role, content=f"extra {i}"))
 
-        # Second compaction call — should skip the summary job enqueue
+        # Second compaction call: should skip the summary job enqueue
         mm._sliding_window_compact()
 
     # Only one generate_structured_summary job should exist
     all_jobs = queue.get_recent_jobs(limit=50)
     summary_jobs = [j for j in all_jobs if j.name == "generate_structured_summary"]
     assert len(summary_jobs) == 1, (
-        f"Expected 1 summary job but found {len(summary_jobs)} — double-enqueue occurred"
+        f"Expected 1 summary job but found {len(summary_jobs)}: the job was enqueued twice"
     )
 
 
 # ---------------------------------------------------------------------------
-# G3-T1: flag clears on job failure (no permanent lock-out)
+# The flag clears on job failure (no permanent lock-out)
 # ---------------------------------------------------------------------------
 
 
@@ -212,20 +215,18 @@ def test_compaction_flag_clears_on_job_failure():
 
         assert mm._compaction_in_flight is True
 
-        # Drain — the job will fail but the flag should still clear via finally
+        # Drain: the job will fail but the flag should still clear via finally
         worker = JobWorker(queue)
         # Allow enough retries to exhaust max_retries
         for _ in range(10):
             worker.execute_one()
 
     # The flag must be cleared regardless of job failure
-    assert mm._compaction_in_flight is False, (
-        "_compaction_in_flight not cleared after job failure"
-    )
+    assert mm._compaction_in_flight is False, "_compaction_in_flight not cleared after job failure"
 
 
 # ---------------------------------------------------------------------------
-# G3-T6: _resolve_llm_client() returns the injected client
+# _resolve_llm_client() returns the injected client
 # ---------------------------------------------------------------------------
 
 
@@ -256,7 +257,7 @@ def test_background_ops_use_injected_client_not_vault_singleton():
         # Patch _get_llm_client to a sentinel that must NOT be called
         sentinel_client = MagicMock()
         sentinel_client.generate.side_effect = AssertionError(
-            "_get_llm_client() was called — shared client NOT used"
+            "_get_llm_client() was called, so the shared client was NOT used"
         )
         with patch("hachi.core.memory_vault._get_llm_client", return_value=sentinel_client):
             msgs = _make_messages(12)
@@ -273,7 +274,7 @@ def test_background_ops_use_injected_client_not_vault_singleton():
 
 
 # ---------------------------------------------------------------------------
-# G3-T1: reset() clears the compaction flag
+# reset() clears the compaction flag
 # ---------------------------------------------------------------------------
 
 

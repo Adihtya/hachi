@@ -5,10 +5,9 @@ that needs to validate a user-supplied URL before making an outbound request
 (provider test-connection, voice STT/TTS ``base_url`` config, etc.).
 
 The "is this address public?" decision is **delegated** to
-:func:`hachi.core.net_guard.ip_is_public`. This module used to describe itself as
-a "thin wrapper" while importing nothing and duplicating the predicate — and the
-duplicate kept the pre-CGNAT behaviour when the core guard was hardened, which is
-precisely how a documented guarantee rots. Only loopback policy is local.
+:func:`hachi.core.net_guard.ip_is_public`, so the gateway guard can't drift from
+the core guard. A duplicated predicate here would miss core changes, such as
+rejecting CGNAT addresses. Only loopback policy is local.
 
 ``allow_loopback=True`` is used for local providers such as Ollama, where
 connecting to ``http://localhost:11434`` is the expected case.
@@ -16,7 +15,7 @@ connecting to ``http://localhost:11434`` is the expected case.
 ``allow_private`` mirrors the core guard's opt-in and defaults to the
 ``HACHI_REST_ALLOW_PRIVATE`` environment variable, so a self-hoster reaching a
 tailnet (CGNAT / 100.64.0.0/10) Ollama endpoint or voice base URL keeps the same
-escape hatch the channels already honour. Without it, prompting the guard for
+escape hatch the channels already honor. Without it, prompting the guard for
 CGNAT would silently lock out the self-hosted deployments this project targets.
 """
 
@@ -57,7 +56,7 @@ def is_safe_outbound_url(
         allow_loopback: When ``True``, loopback addresses (127.x.x.x, ``::1``,
             ``localhost``) are permitted. Use for local providers (Ollama).
         allow_private: When ``True``, skip the public-address requirement
-            entirely — the same escape hatch core exposes, for overrides that
+            entirely. This is the same escape hatch core exposes, for overrides that
             deliberately target a private or overlay-network host. Defaults to
             the ``HACHI_REST_ALLOW_PRIVATE`` environment variable.
 
@@ -96,7 +95,7 @@ def is_safe_outbound_url(
             continue
 
         # Loopback is exempted before the public-address test because 127/8 is
-        # not public — the exemption must come first, and only when asked for.
+        # not public. The exemption must come first, and only when asked for.
         try:
             import ipaddress
 
@@ -107,7 +106,7 @@ def is_safe_outbound_url(
         if addr.is_loopback:
             if not allow_loopback:
                 return False
-            continue  # allowed — skip remaining checks for this address
+            continue  # allowed: skip remaining checks for this address
 
         if not ip_is_public(raw_ip):
             return False

@@ -5,26 +5,24 @@ This module implements the core reasoning engine for Hachi. It manages the conti
 cycle of observing the environment, reasoning via the LLM, and executing tools until the
 assigned task is completed.
 
-Uses the MemoryManager for intelligent context management across skill switches.
+Uses the MemoryManager to manage context across skill switches.
 
-Phase 1 Update:
-    - Accepts immutable TurnContext per execution instead of mutating base_system_prompt
-    - Prevents mutable shared state issues across concurrent sessions/turns
+Each execution takes an immutable TurnContext instead of mutating base_system_prompt,
+so concurrent sessions and turns don't share mutable state.
 
-Performance & concurrency improvements (BE-4):
-    HIGH-003: ChromaDB writes called by tool callables inside the thread pool can race on the
-              embedded SQLite WAL. The vault serializes its own writes via _vault_lock (added in
-              memory_vault.py); the tool pool here does not need additional coordination.
-              Also: the pool uses max_workers=4 which is conservative; the chat lock from the
-              gateway/orchestrator layer is NOT held across tool dispatch so the anyio thread pool
-              is not exhausted.
-    LOW-016:  Prompt-cache breakpoints are anchored on the stable brain/.og prefix via the
-              TurnContext cacheable_system / dynamic_system split (see _system_blocks()).
-              When a TurnContext is present the cacheable prefix never changes between turns
-              (only the dynamic tail with time/recall varies), so Anthropic's cache hits the
-              large stable prefix on every turn after the first.  The fallback path (no
-              TurnContext) returns the full prompt as a single cacheable block — correct
-              but less efficient; callers should always supply a TurnContext for optimal caching.
+Concurrency and caching:
+    Tool thread pool: ChromaDB writes made by tool callables inside the thread pool can
+        race on the embedded SQLite WAL. The vault serializes its own writes with
+        _vault_lock in memory_vault.py, so the tool pool needs no extra coordination.
+        The pool uses max_workers=4. The chat lock from the gateway/orchestrator layer is
+        NOT held across tool dispatch, so the anyio thread pool is not exhausted.
+    Prompt caching: cache breakpoints are anchored on the stable brain/.og prefix through
+        the TurnContext cacheable_system / dynamic_system split (see _system_blocks()).
+        With a TurnContext the cacheable prefix never changes between turns (only the
+        dynamic tail with time and recall varies), so Anthropic's cache hits the large
+        stable prefix on every turn after the first. The fallback path (no TurnContext)
+        returns the full prompt as a single cacheable block. That is correct but caches
+        less, so callers should always supply a TurnContext.
 """
 
 import concurrent.futures
@@ -67,12 +65,12 @@ _RETRYABLE_HINTS = ("overloaded", "rate limit", "timeout", "timed out", "tempora
 _MAX_LLM_RETRIES = 3
 _LLM_RETRY_BASE_DELAY = 1.0
 
-# R5 — Tool-output compression: cap text results before they enter history.
+# Tool-output compression: cap text results before they enter history.
 # Large tool outputs (e.g. full file contents, long web pages) are truncated to
 # this limit and suffixed with a char-count note so the model knows data was elided.
 _TOOL_OUTPUT_MAX_CHARS: int = 8_000
 
-# R9 — Pre-generation context trim: if estimated token count is still above this
+# Pre-generation context trim: if estimated token count is still above this
 # threshold AFTER the standard per-iteration housekeeping (prepare_for_turn), run
 # a second, more aggressive clear_stale_tool_results pass before the LLM call.
 # Positioned above _TOOL_RESULT_CLEAR_TOKENS (12 000) to avoid redundant sweeps.
@@ -80,7 +78,7 @@ _PRE_GEN_TRIM_THRESHOLD: int = 16_000
 
 
 def _compress_tool_output(text: str, max_chars: int = _TOOL_OUTPUT_MAX_CHARS) -> str:
-    """Truncate an oversized text tool result (R5).
+    """Truncate an oversized text tool result.
 
     If *text* is within *max_chars*, it is returned unchanged. If it exceeds the
     limit, the excess is dropped and a one-line note is appended so the model
@@ -115,12 +113,12 @@ class AgentException(Exception):
     pass
 
 
-# P1-04: ExecutionLoop.run() does NOT raise when max_iterations is exhausted —
-# it returns this prefix in a graceful, partial-summary string instead (see
-# run()'s SESSION_ITERATION_LIMIT branch). Callers that need to distinguish
-# "the task genuinely finished" from "the loop was cut off mid-task" (e.g.
-# SubAgentRuntime mapping this to a non-SUCCESS status) must check for this
-# prefix on the returned string — there is no exception to catch.
+# ExecutionLoop.run() does NOT raise when max_iterations is exhausted. It
+# returns this prefix in a partial-summary string instead (see run()'s
+# SESSION_ITERATION_LIMIT branch). Callers that need to tell "the task
+# finished" from "the loop was cut off mid-task" (e.g. SubAgentRuntime
+# mapping this to a non-SUCCESS status) must check for this prefix on the
+# returned string. There is no exception to catch.
 INCOMPLETE_RESULT_PREFIX = "[INCOMPLETE]"
 
 
@@ -353,7 +351,7 @@ class ToolRegistry:
             The execution result (stringified for LLM ingestion).
 
         Raises:
-            ValueError: If ``tool_call.parse_error`` is set (BB-54) — the
+            ValueError: If ``tool_call.parse_error`` is set (BB-54). The
                 provider's tool-call argument JSON was malformed or truncated
                 (e.g. a max_tokens cutoff mid-tool-call), so ``input`` is not a
                 trustworthy reconstruction of the model's intent. Raising here
@@ -374,7 +372,7 @@ class ToolRegistry:
         except SuspendWorkflow as e:
             raise e  # Let the execution loop handle suspension
         except Exception:
-            raise  # FIX H6: re-raise so run() can set is_error on the tool_result block
+            raise  # Re-raise so run() can set is_error on the tool_result block
 
 
 class ExecutionLoop:
@@ -431,7 +429,7 @@ class ExecutionLoop:
             router: Optional :class:`~hachi.core.routing.router.ModelRouter`.  When
                 provided, tools and future slices may call ``router.select(capability)``
                 for capability-aware routing.  When ``None`` (default), the loop behaves
-                exactly as today — ``llm_client`` is the only client used.
+                as if no router existed: ``llm_client`` is the only client used.
             routing_store: Optional :class:`~hachi.gateway.routing_store.RoutingConfigStore`.
                 When provided, the loop pulls a new :class:`RoutingSnapshot` from the
                 store at each turn boundary if the store's version is newer than the
@@ -444,11 +442,11 @@ class ExecutionLoop:
         self.on_event = on_event or (lambda *a, **kw: None)
         self.skill_engine = skill_engine
         self.cost_tracker = cost_tracker
-        # Optional ModelRouter — when None, loop uses llm_client directly (back-compat).
+        # Optional ModelRouter. When None, the loop uses llm_client directly (back-compat).
         self.router = router
-        # Phase 3: optional hot-reload store; None disables snapshot polling.
+        # Optional hot-reload store; None disables snapshot polling.
         self.routing_store = routing_store
-        # Phase 3: version of the last routing snapshot adopted; 0 = boot state.
+        # Version of the last routing snapshot adopted; 0 = boot state.
         self._applied_routing_version: int = 0
         # Per-turn LLM client: resolved at run() start via router.select() when a router
         # is present; falls back to llm_client for back-compat when router is None.
@@ -479,13 +477,13 @@ class ExecutionLoop:
         self._cancel_event: threading.Event = threading.Event()
         # Text accumulated across iterations (for partial output on cancel).
         self._partial_text: list[str] = []
-        # P4-03: thread pool for parallel tool execution within a batch.
+        # Thread pool for parallel tool execution within a batch.
         # max_workers=4 is conservative for I/O-bound tools; does not starve other
         # concurrent sessions since each session's loop uses its own pool.
         self._tool_pool = concurrent.futures.ThreadPoolExecutor(
             max_workers=4, thread_name_prefix="hachi-tool"
         )
-        # Emitted once per ExecutionLoop instance when no budget is configured (MR-6 nudge).
+        # Emitted once per ExecutionLoop instance when no budget is configured (budget nudge).
         self._nudge_emitted: bool = False
         # Per-run wall-clock deadline (monotonic); set at the top of run(), cleared at end.
         self._wall_deadline: float | None = None
@@ -506,7 +504,8 @@ class ExecutionLoop:
             tool_call:   The tool invocation to execute.
             _otel_ctx:   OTel context captured on the calling thread (before
                          submit) so ``tool.call`` spans nest UNDER ``agent.turn``
-                         across the thread boundary — the critical propagation fix.
+                         across the thread boundary. Without it, tool spans lose
+                         their parent.
             _trace_ctx:  :class:`~hachi.core.obs.trace.TraceContext` to re-bind
                          inside the worker so correlated logging and event-stamping
                          work even after the hand-off.
@@ -528,7 +527,7 @@ class ExecutionLoop:
                 except Exception as exc:
                     # Only the stringified message goes back to the model (it needs
                     # a compact error to reason about), but the original exception
-                    # + traceback must not vanish — log it with exc_info so the
+                    # + traceback must not vanish. Log it with exc_info so the
                     # chain survives for debugging.
                     logger.error(
                         "Tool %s raised during execution: %s",
@@ -572,7 +571,7 @@ class ExecutionLoop:
         Uses the frozen TurnContext's precomputed cache-aware split when present
         so the stable brain/.og prefix carries the cache breakpoint and the
         volatile time/recall tail stays after it. Falls back to the full prompt as
-        a single (cacheable) block when there is no split — same as before.
+        a single (cacheable) block when there is no split.
         """
         tc = self._current_turn_context
         if tc is not None and tc.cacheable_system:
@@ -584,7 +583,7 @@ class ExecutionLoop:
 
         Called at the start of each turn boundary (inside ``_resolve_turn_client``
         or directly from ``run()`` when ``router`` is ``None``).  Safe to call
-        from any single-session thread — no lock needed because each router is
+        from any single-session thread. No lock is needed because each router is
         per-session and is only accessed from that session's own turn thread.
 
         No-op when:
@@ -616,7 +615,7 @@ class ExecutionLoop:
         from hachi.core.routing.classifier import classify_turn_capability
         from hachi.core.routing.router import NoRouteError
 
-        # Phase 3: pull a newer routing snapshot before this turn's select() calls.
+        # Pull a newer routing snapshot before this turn's select() calls.
         self._maybe_apply_routing_snapshot()
 
         # Reset the sticky cache so this turn re-selects independently.
@@ -632,12 +631,11 @@ class ExecutionLoop:
                 resolved.descriptor.id,
             )
         except NoRouteError as exc:
-            # S3: a router falling back to the default client is operationally
-            # visible (the model actually used for this turn silently changed) —
-            # WARNING, not DEBUG, so it isn't invisible in normal operation.
+            # A router falling back to the default client changes which model
+            # serves this turn, so log at WARNING, not DEBUG, to keep it
+            # visible in normal operation.
             logger.warning(
-                "hot-path routing: no route for capability=%s — falling back to "
-                "llm_client (%s): %s",
+                "hot-path routing: no route for capability=%s; falling back to llm_client (%s): %s",
                 capability,
                 getattr(self.llm_client, "model", "unknown"),
                 exc,
@@ -645,7 +643,7 @@ class ExecutionLoop:
             self._turn_client = self.llm_client
         except Exception as exc:  # noqa: BLE001
             logger.warning(
-                "hot-path routing: unexpected error for capability=%s — falling back to "
+                "hot-path routing: unexpected error for capability=%s; falling back to "
                 "llm_client (%s): %s",
                 capability,
                 getattr(self.llm_client, "model", "unknown"),
@@ -711,7 +709,7 @@ class ExecutionLoop:
                 ):
                     raise
                 logger.warning(
-                    "LLM stream failed pre-output (attempt %d/%d): %s — retrying in %.1fs",
+                    "LLM stream failed pre-output (attempt %d/%d): %s; retrying in %.1fs",
                     attempt,
                     _MAX_LLM_RETRIES,
                     exc,
@@ -736,31 +734,33 @@ class ExecutionLoop:
         return None
 
     def _safety_ceiling_exceeded(self) -> str | None:
-        """Return a reason string if the hard token safety ceiling is hit — or would be
-        crossed by the upcoming LLM call — else None.
+        """Return a reason string if the hard token safety ceiling is hit, else None.
+
+        "Hit" includes a ceiling that the upcoming LLM call would cross.
 
         This ceiling is always checked when a cost_tracker is present, regardless of
         whether the user configured any opt-in budget.  It prevents true runaway
         token consumption when no other cap is active.
 
-        BB-116: cache-read tokens are excluded from the count — they are repeated
+        BB-116: cache-read tokens are excluded from the count. They are repeated
         reads of the same cached prefix, not new consumption, and including them
         permanently disabled normal long sessions.
 
-        S1: checked PRE-FLIGHT, not just post-hoc. A pure ``snapshot >= ceiling``
-        check only ever catches an overrun *after* a call has already happened —
-        a single generation can cross the ceiling by its own full token cost before
-        the next iteration's check notices. We instead add the upcoming call's
-        worst-case token cost (bounded by ``_turn_client.max_tokens``, the
-        provider's configured output-token cap) to the current snapshot, so a call
-        that *would* cross the ceiling is refused before it starts.
+        The check runs PRE-FLIGHT as well as after the fact. A pure
+        ``snapshot >= ceiling`` check only catches an overrun *after* a call has
+        already happened: a single generation can cross the ceiling by its own
+        full token cost before the next iteration's check notices. We instead
+        add the upcoming call's worst-case token cost (bounded by
+        ``_turn_client.max_tokens``, the provider's configured output-token cap)
+        to the current snapshot, so a call that *would* cross the ceiling is
+        refused before it starts.
         """
         if self.cost_tracker is None:
             return None
         snap = self.cost_tracker.snapshot()
         # Worst-case tokens the upcoming call could add: its bounded max output
-        # tokens (0 if the client doesn't expose one — no client-based estimate
-        # possible, falls back to the pure post-hoc check for that call).
+        # tokens (0 if the client doesn't expose one; with no client-based estimate,
+        # that call falls back to the pure post-hoc check).
         worst_case_next_call = getattr(self, "_turn_client", None)
         next_call_ceiling_tokens = getattr(worst_case_next_call, "max_tokens", 0) or 0
         # BB-116: cache reads re-read the same prefix every call; counting them
@@ -780,7 +780,7 @@ class ExecutionLoop:
         """Emit a one-time informational nudge when no spend budget is configured.
 
         The nudge fires at most once per ExecutionLoop instance so it is not
-        repeated every turn.  It is informational only — the loop continues.
+        repeated every turn.  It is informational only; the loop continues.
         """
         if self._nudge_emitted:
             return
@@ -807,7 +807,7 @@ class ExecutionLoop:
 
         Compares the current cumulative snapshot against the baseline recorded at
         the start of this ``run()`` call, so only the spend incurred by the current
-        user message is counted — not earlier turns in the same session.
+        user message is counted, not earlier turns in the same session.
         """
         if self.cost_tracker is None or (
             self.max_cost_per_turn <= 0 and self.max_tokens_per_turn <= 0
@@ -828,7 +828,7 @@ class ExecutionLoop:
     def last_tool_calls(self) -> list[str]:
         """Tool names invoked during the most recent ``run()``, in call order.
 
-        Powers the per-turn ``interaction_log`` (P0-2). Returns an empty list before the
+        Powers the per-turn ``interaction_log``. Returns an empty list before the
         first run. A copy, so callers can't mutate loop state.
         """
         return list(getattr(self, "_last_tool_calls", []))
@@ -837,7 +837,7 @@ class ExecutionLoop:
     def last_suspend(self) -> "SuspendWorkflow | None":
         """The ``SuspendWorkflow`` if the most recent ``run()`` ended by suspension, else None.
 
-        Lets the caller persist a durable WAITING run + arm the wait registry (P0-1).
+        Lets the caller persist a durable WAITING run + arm the wait registry.
         Reset at the start of every ``run()``.
         """
         return getattr(self, "_last_suspend", None)
@@ -848,7 +848,7 @@ class ExecutionLoop:
 
         Args:
             max_iterations: Safety threshold to prevent infinite tool-calling loops.
-            turn_context: Optional immutable context for this turn (Phase 1 feature).
+            turn_context: Optional immutable context for this turn.
                          If provided, uses the composed system_prompt from the context
                          instead of mutating base_system_prompt. Prevents shared state issues.
 
@@ -868,7 +868,8 @@ class ExecutionLoop:
         else:
             user_input_for_turn = getattr(self.memory, "_last_user_query", "")
 
-        # P1-2: Classify the turn and resolve a (possibly tiered) client via the router.
+        # Hot-path model tiering (see DECISIONS.md): classify the turn and resolve a
+        # (possibly tiered) client via the router.
         # Runs once per turn; sticky-per-turn caching inside ModelRouter means subsequent
         # select() calls for the same capability within this turn hit the cache.
         # When router is None, _turn_client stays as llm_client (byte-for-byte back-compat).
@@ -883,10 +884,10 @@ class ExecutionLoop:
         # Reset per-run state.
         self._cancel_event.clear()
         self._partial_text = []
-        # Per-turn tool-call record (names, in call order) for the interaction_log (P0-2).
+        # Per-turn tool-call record (names, in call order) for the interaction_log.
         self._last_tool_calls: list[str] = []
         # Set when this run() ends by suspension, so the caller (AgentSession) can persist
-        # a durable WAITING run + arm the wait registry (P0-1). None on a normal turn.
+        # a durable WAITING run + arm the wait registry. None on a normal turn.
         self._last_suspend: SuspendWorkflow | None = None
 
         # Wall-clock deadline for this run() call (None when disabled).
@@ -896,7 +897,7 @@ class ExecutionLoop:
         else:
             self._wall_deadline = None
 
-        # One-time nudge when no spend budget is configured (MR-6 / ADV-013).
+        # One-time nudge when no spend budget is configured.
         self._emit_budget_nudge()
 
         # Record the cost/token baseline at turn start so _turn_budget_exceeded()
@@ -906,7 +907,7 @@ class ExecutionLoop:
             self._turn_tokens_start = _snap.total_tokens
             self._turn_cost_start = _snap.estimated_cost_usd
 
-        # FIX H5: honour max_iterations declared on the TurnContext (overrides default)
+        # Honor max_iterations declared on the TurnContext (overrides the default).
         if turn_context is not None:
             tc_max = getattr(turn_context, "max_iterations", None)
             if tc_max is not None:
@@ -970,7 +971,7 @@ class ExecutionLoop:
                     self.memory.complete_task(user_input_for_turn, f"Stopped: {ceiling_reason}")
                     return f"[BUDGET LIMIT REACHED] {ceiling_reason}"
 
-                # Apply compaction, clearing, and repair — all behind the memory seam.
+                # Apply compaction, clearing, and repair, all behind the memory seam.
                 iter_state = self.memory.prepare_for_turn()
                 if iter_state.compacted:
                     self.on_event(
@@ -995,7 +996,7 @@ class ExecutionLoop:
                     if fixed:
                         self.on_event("history_repaired", {"orphaned_tool_uses": fixed})
 
-                # R9 — pre-generation context trim: if history is still large after the
+                # Pre-generation context trim: if history is still large after the
                 # standard housekeeping, do an extra tool-result sweep with aggressive
                 # settings (smaller keep window, lower min_chars) before the LLM call so
                 # fewer tokens are sent to the provider.  Guard with getattr: SubAgentMemory
@@ -1041,14 +1042,14 @@ class ExecutionLoop:
                     with span("llm.generate", model=_llm_model):
                         response = self._stream_generate(on_delta=_on_delta, **gen_kwargs)
                         if response is None:
-                            # Defence-in-depth: a resilient/streaming provider path can
+                            # Defense in depth: a resilient/streaming provider path can
                             # complete with a None value instead of raising when the
                             # upstream call fails (commonly: out of API credits, invalid
                             # key, or model unavailable). Surface a clear, logged error
                             # instead of crashing below on `response.usage` with an opaque
                             # AttributeError that masks the real cause.
                             raise RuntimeError(
-                                "LLM returned no response — the AI provider call failed "
+                                "LLM returned no response: the AI provider call failed "
                                 "(check API credits, key, and model configuration)."
                             )
                         # Enrich the span with token/cost telemetry while still inside
@@ -1104,8 +1105,8 @@ class ExecutionLoop:
                     self.cost_tracker.record(model_name, response.usage, feature="chat")
                     self.on_event("usage", self.cost_tracker.snapshot().to_dict())
                     # Per-call cache/cost breakdown (hit-rate + fresh/cached/no-cache
-                    # spread) so cache effectiveness is observable per request, not just
-                    # buried in the aggregate. Guarded — observability never breaks a turn.
+                    # spread) so cache effectiveness is observable per request as well
+                    # as in the aggregate. Guarded: observability never breaks a turn.
                     try:
                         self.on_event(
                             "cache_metrics",
@@ -1130,8 +1131,8 @@ class ExecutionLoop:
                     # produced no incremental deltas (a non-streaming client/fallback).
                     # Delta listeners (TUI transcript, gateway SSE) accumulate
                     # text.stream.delta events; emitting BOTH the per-chunk deltas and
-                    # the full chunk made them render the reply twice — the full chunk
-                    # appended on top of the text already built from the deltas.
+                    # the full chunk made them render the reply twice, with the full
+                    # chunk appended on top of the text already built from the deltas.
                     if not delta_parts:
                         self.on_event("text_chunk", {"text": response.content})
                     self._partial_text.append(response.content)
@@ -1166,7 +1167,7 @@ class ExecutionLoop:
                     return response.content
 
                 # 3. Execute requested tools and detect skill switches
-                # P4-03: Pre-pass — apply control-flow side-effects for all calls before
+                # Pre-pass: apply control-flow side effects for all calls before
                 # dispatching to the thread pool.  use_tools/load_skill mutate shared state
                 # (active_groups, active_skill) that downstream tools may rely on, so they
                 # must run before any tool is submitted.
@@ -1175,12 +1176,12 @@ class ExecutionLoop:
 
                 for tool_call in response.tool_calls:
                     self.on_event("tool_call", {"name": tool_call.name, "input": tool_call.input})
-                    # Record for the per-turn interaction_log (sequential pre-pass — safe
+                    # Record for the per-turn interaction_log (sequential pre-pass, safe
                     # before the thread-pool dispatch below).
                     self._last_tool_calls.append(tool_call.name)
 
                     # Lazy tool loading: the model unlocks an optional group for the
-                    # rest of this turn; the handler only confirms — state lives here.
+                    # rest of this turn. The handler only confirms; state lives here.
                     if tool_call.name == "use_tools":
                         group = tool_call.input.get("group", "")
                         if group:
@@ -1195,22 +1196,22 @@ class ExecutionLoop:
                             # registered under group == skill name) so the model rarely
                             # needs an explicit use_tools call after loading a skill.
                             self._active_groups.add(new_skill)
-                            # Phase 4: Track skill usage
+                            # Track skill usage.
                             if self.skill_engine:
                                 self.skill_engine.record_use(new_skill)
                             if new_skill != self.memory.active_skill:
                                 self.memory.signal_skill_switch(new_skill)
 
-                # P4-03: Submit all tool calls to the thread pool concurrently.
+                # Submit all tool calls to the thread pool concurrently.
                 # Results are collected in original order so the API receives a
                 # well-ordered tool_result block list (Anthropic requires it).
                 #
-                # OTel context propagation (the critical fix, 21-observability.md §3):
-                # The OTel context and TraceContext are captured HERE (on the turn
-                # thread, inside the agent.turn root span) and forwarded into each
-                # worker so tool.call spans are children of agent.turn across the
-                # thread boundary.  Without this capture the pool workers start with a
-                # fresh empty context and spans cannot be correlated.
+                # OTel context propagation: the OTel context and TraceContext are
+                # captured HERE (on the turn thread, inside the agent.turn root
+                # span) and forwarded into each worker so tool.call spans are
+                # children of agent.turn across the thread boundary.  Without this
+                # capture the pool workers start with a fresh empty context and
+                # spans cannot be correlated.
                 from hachi.core.obs.trace import current as _current_trace_ctx
 
                 _otel_ctx = copy_otel_context()
@@ -1283,7 +1284,7 @@ class ExecutionLoop:
                         "content": result_content,
                     }
                     if tool_error:
-                        tr["is_error"] = True  # FIX H6: signal failure to the Anthropic API
+                        tr["is_error"] = True  # Signal failure to the Anthropic API
                     tool_results.append(tr)
 
                 # Every tool_use block in the assistant message MUST have a matching
@@ -1308,7 +1309,7 @@ class ExecutionLoop:
                         user_input_for_turn, f"Suspended: {suspend_exc.reason}"
                     )
                     # Surface the structured wait condition to the caller so the gateway
-                    # can persist RunState(WAITING) + arm the registry (P0-1). Without this
+                    # can persist RunState(WAITING) + arm the registry. Without this
                     # the wait_kind/wait_key were lost inside the return string.
                     self._last_suspend = suspend_exc
                     return f"[WORKFLOW SUSPENDED] {suspend_exc.reason}"

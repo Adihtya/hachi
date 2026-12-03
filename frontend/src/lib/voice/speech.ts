@@ -1,11 +1,11 @@
 // ============================================================
-// Hachi Web App — speech helpers
+// Hachi Web App: speech helpers
 //
 // Two engines power the composer's voice features:
-//   1. Browser Web Speech API  — live dictation streamed into the
+//   1. Browser Web Speech API: live dictation streamed into the
 //      textarea + single-utterance capture for push-to-talk. Needs no
 //      backend; available in Chromium browsers.
-//   2. Gateway STT (/voice/transcribe) — MediaRecorder → server Whisper.
+//   2. Gateway STT (/voice/transcribe): MediaRecorder → server Whisper.
 //      Used as a fallback when Web Speech is unavailable, and as the
 //      preferred engine for continuous mode when configured.
 //
@@ -36,9 +36,9 @@ export function browserTtsSupported(): boolean {
 // ---- Web Speech recognition ----
 
 export interface RecognizerHandle {
-  /** Stop gracefully — onFinal fires with the accumulated transcript. */
+  /** Stop gracefully. onFinal fires with the accumulated transcript. */
   stop: () => void;
-  /** Abort immediately — no onFinal. */
+  /** Abort immediately, without onFinal. */
   abort: () => void;
 }
 

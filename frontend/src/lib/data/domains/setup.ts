@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — setup / onboarding domain
+// Hachi Web App: setup / onboarding domain
 //
 // Endpoints:
 //   GET  /setup        → { state: OnboardingState, needs_setup: boolean, environment: object }
@@ -96,7 +96,7 @@ function buildApplyPlan(answers: WizardAnswers): Record<string, unknown> {
   };
   // If the user typed a non-empty key, send the RAW secret as `api_key`. The
   // gateway persists it to the OS secret store + process env under
-  // ANTHROPIC_API_KEY and records only the env-var name in config — the raw key
+  // ANTHROPIC_API_KEY and records only the env-var name in config, so the raw key
   // never lands in a config file. (Sending it as `api_key_ref` was the old bug:
   // that field is a reference *name*, not a secret, so the key was dropped.)
   const rawKey = answers.key.trim();
@@ -105,8 +105,8 @@ function buildApplyPlan(answers: WizardAnswers): Record<string, unknown> {
   }
 
   // Integrations block: only include google if the user connected it.
-  // "channel" (Slack/WhatsApp) has no capability id in the gateway config —
-  // it's purely a UX toggle with no backend analog yet, so we omit it.
+  // "channel" (Slack/WhatsApp) has no capability id in the gateway config.
+  // It's purely a UX toggle with no backend analog yet, so we omit it.
   const integrations: Record<string, { enabled: boolean }> = {};
   if (answers.google) {
     integrations["gmail"] = { enabled: true };
@@ -137,7 +137,7 @@ let _hasEverSucceeded = false;
  * Load onboarding state from the gateway and hydrate the setup slice.
  *
  * Conservative approach: only sets field values the wizard doesn't already
- * derive from its own defaults. Does NOT force the modal open — only sets
+ * derive from its own defaults. Does NOT force the modal open; it only sets
  * a marker so consumers can check `needs_setup` if they choose to act on it.
  *
  * Safety level mapping (reverse of safetyToPermissionTier):
@@ -163,12 +163,12 @@ async function _loadSetupImpl(): Promise<void> {
     const currentSetup = store.setup;
 
     // The UI safety level (Guarded/Standard/Open) is owned SOLELY by the config
-    // domain, which reads it from permissions.tier — the authoritative device
+    // domain, which reads it from permissions.tier, the authoritative device
     // permission setting (loadConfig → adaptTier). This loader must NOT derive
     // safety from selected_tier: selected_tier is the *onboarding wizard* tier
     // (lightning/recommended/enhanced/power), a different axis entirely. Mapping
     // it to a safety level here (e.g. lightning→standard) clobbered the correct
-    // value hydrated by loadConfig on every boot — that is why picking "Open"
+    // value hydrated by loadConfig on every boot. That is why picking "Open"
     // reverted to "Standard". We only carry over the wizard tier (for the
     // Settings tier picker) and leave safety untouched.
     const WIZARD_TIERS = ["lightning", "recommended", "enhanced", "power"] as const;
@@ -190,7 +190,7 @@ async function _loadSetupImpl(): Promise<void> {
 
     _hasEverSucceeded = true;
   } catch {
-    // The setup slice has no data arrays to clear — it's a wizard form shape.
+    // The setup slice has no data arrays to clear; it's a wizard form shape.
     // On first-load failure we leave the slice at its structural defaults
     // (open: false, step: 0, key: "", safety: "standard", …) which were set
     // by domainDefaults() and are benign empty-form values, not misleading
@@ -217,10 +217,10 @@ registerLoader("setup", loadSetup);
 export function checkKeyFormat(key: string): string | null {
   const trimmed = key.trim();
   if (!trimmed.startsWith("sk-ant-")) {
-    return "Anthropic keys start with sk-ant- — check that you copied the full key.";
+    return "Anthropic keys start with sk-ant-. Check that you copied the full key.";
   }
   if (trimmed.length < 100) {
-    return `Key looks too short (${trimmed.length} chars) — Anthropic keys are ~108 characters.`;
+    return `Key looks too short (${trimmed.length} chars). Anthropic keys are ~108 characters.`;
   }
   return null; // format looks plausible
 }
@@ -243,7 +243,7 @@ export type KeyValidationResult =
  * It may return HTTP 503 if the validate_provider handler was not injected at gateway
  * startup, in which case we surface a network-error rather than claiming the key is valid.
  *
- * In mock mode: returns "valid" immediately (format check only, same behaviour as before).
+ * In mock mode: returns "valid" immediately (format check only, same behavior as before).
  *
  * The returned promise NEVER rejects; all error states are encoded in KeyValidationResult.
  */
@@ -259,7 +259,7 @@ export async function validateKey(key: string): Promise<KeyValidationResult> {
   }
 
   try {
-    // POST /config/provider/validate — body mirrors ProviderRequest schema.
+    // POST /config/provider/validate: body mirrors ProviderRequest schema.
     // We send only `api_key`; the gateway inspects it without persisting.
     await apiSend<unknown>("POST", "/config/provider/validate", {
       provider: {
@@ -279,7 +279,7 @@ export async function validateKey(key: string): Promise<KeyValidationResult> {
       lower.includes("invalid") ||
       lower.includes("forbidden")
     ) {
-      return { status: "invalid", message: "The gateway rejected this key — double-check it and try again." };
+      return { status: "invalid", message: "The gateway rejected this key. Double-check it and try again." };
     }
     // 503 means the validate handler wasn't wired at startup; still show the issue clearly.
     return { status: "network-error", message: "Could not reach the gateway to validate (format check passed)." };
@@ -289,7 +289,7 @@ export async function validateKey(key: string): Promise<KeyValidationResult> {
 // ---- mutation wrapper ----
 
 /**
- * POST /setup/apply — call on the final wizard step (Finish).
+ * POST /setup/apply: call on the final wizard step (Finish).
  *
  * In mock mode: short-circuits immediately (returns a mock-ok result).
  * In live mode: builds the plan from wizard answers and posts it.
@@ -320,7 +320,7 @@ export async function applySetup(answers: WizardAnswers): Promise<GatewayApplyRe
 /**
  * Persist a single provider API key (with optional name/model) via the
  * provider-only step of POST /setup/apply. Used by the Settings "edit provider"
- * flow, which only needs to store/rotate the key — not run the full wizard.
+ * flow, which only needs to store/rotate the key, not run the full wizard.
  *
  * Unlike applySetup, this PROPAGATES errors so the Settings screen can keep the
  * editor open and surface a save-failed toast. No-ops in mock mode.
@@ -370,7 +370,7 @@ const TIER_STEP_PLANS: Record<WizardTier, string[]> = {
  * Sends a minimal plan: only `tier` (+ its step plan) with an EMPTY `answers`
  * object. apply_setup mutates the provider, permission tier, memory flags, and
  * integrations only when the matching answer keys are present (see
- * onboarding.apply_setup), so this leaves all of them untouched and simply
+ * onboarding.apply_setup), so this leaves all of them untouched and only
  * records selected_tier = tier. The store is updated optimistically first so the
  * picker reflects the choice immediately even before the round-trip completes.
  */
@@ -395,8 +395,8 @@ export async function setTierLive(tier: WizardTier): Promise<void> {
     });
     store.showToast("Setup tier updated", "success");
   } catch {
-    // Roll back the optimistic tier change — a silently-failed apply must not look saved.
+    // Roll back the optimistic tier change, because a silently-failed apply must not look saved.
     store.hydrate({ setup: { ...store.setup, tier: previousTier } });
-    store.showToast("Could not update setup tier — is Hachi running?", "blocked");
+    store.showToast("Could not update setup tier. Check that Hachi is running.", "blocked");
   }
 }

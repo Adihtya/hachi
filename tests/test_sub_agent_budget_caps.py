@@ -1,7 +1,7 @@
-"""S2 — sub-agents must inherit the parent's cost/token budget caps by default.
+"""Sub-agents must inherit the parent's cost/token budget caps by default.
 
-Bug: SubAgentRuntime.run() constructs the sub-agent's ExecutionLoop with only
-llm_client/registry/memory/base_system_prompt/on_event/cost_tracker — never
+Bug: SubAgentRuntime.run() constructed the sub-agent's ExecutionLoop with only
+llm_client/registry/memory/base_system_prompt/on_event/cost_tracker, never
 max_cost_usd/max_tokens/max_cost_per_turn/max_tokens_per_turn. Even though the
 sub-agent shares the parent's CostTracker (so spend is recorded), the
 sub-agent's own ExecutionLoop budget checks (_budget_exceeded /
@@ -12,7 +12,7 @@ the sub-agent already finished draining the budget).
 
 These tests pin: SubAgentRuntime accepts the same 4 cap kwargs ExecutionLoop
 does, and threads them down so the sub-agent's own loop stops itself early
-when a shared CostTracker crosses the cap — not just recording it silently.
+when a shared CostTracker crosses the cap, instead of only recording it silently.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def test_sub_agent_inherits_parent_token_budget_and_stops_early() -> None:
         llm_client=llm,
         tool_registry=_tool_registry(),
         cost_tracker=tracker,
-        max_iterations=50,  # generous — the budget cap must bite first
+        max_iterations=50,  # generous: the budget cap must bite first
         max_tokens=2500,  # inherited "parent" cap: should stop after ~3 calls
     )
     report = runtime.run()

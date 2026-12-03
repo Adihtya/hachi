@@ -1,9 +1,9 @@
 """
 Operating System Tools
 
-This module provides Hachi with its physical hands—allowing it to read files, write files,
-and execute raw terminal commands. These functions are bound to Anthropic-compatible JSON schemas
-for seamless ingestion by the ToolRegistry.
+This module lets Hachi read files, write files, and execute raw terminal commands.
+These functions are bound to Anthropic-compatible JSON schemas so the ToolRegistry can
+register them directly.
 
 All tool functions are gated by the PermissionGate. If a gate is provided during registration,
 every call is checked against the user's device-permissions.og before execution.
@@ -119,7 +119,7 @@ def _raw_run_terminal_command(command: str, cwd: str = ".", timeout: int = 120) 
             return "Error: Empty command is not allowed."
 
         # Hard-block shell chaining/redirection operators since commands run without a shell.
-        # MED-008: also block ^ (cmd.exe escape/continuation) and % (variable expansion
+        # Also block ^ (cmd.exe escape/continuation) and % (variable expansion
         # in cmd.exe / PowerShell environment-variable injection e.g. %COMSPEC%).
         blocked_fragments = ("&&", "||", "|", ";", "`", "$(", ">", "<", "^", "%")
         for fragment in blocked_fragments:
@@ -368,7 +368,7 @@ def _raw_run_shell_script(script: str, cwd: str = ".", timeout: int = 120) -> st
 # Gated Tool Factories
 # ==========================================
 # Each factory takes the PermissionGate and returns a guarded version
-# of the raw tool. The gate checks happen BEFORE execution — if denied,
+# of the raw tool. The gate checks happen BEFORE execution. If denied,
 # the raw function is never called.
 
 
@@ -381,7 +381,7 @@ def _make_guarded_read_file(gate: Any):
         if not result.allowed:
             return f"Permission Denied: {result.reason}"
 
-        # UC-PERF-005: Fail CLOSED on the size check — if we cannot determine the
+        # Fail CLOSED on the size check. If we cannot determine the
         # file size (e.g. a broken stat), refuse the read rather than swallowing the
         # error and proceeding with an unbounded read.
         #
@@ -424,7 +424,7 @@ def _make_guarded_write_file(gate: Any, checkpoints: Any = None):
                 "Split the file or increase the limit in device-permissions.og."
             )
         # Snapshot the pre-write state so the user can rollback this change.
-        # ADV-026: A failed checkpoint must NOT be silently ignored — if we cannot
+        # A failed checkpoint must NOT be silently ignored. If we cannot
         # take a snapshot, we refuse the destructive write so that rollback remains
         # possible.  Only skip the snapshot when checkpoints is None (not registered).
         if checkpoints is not None:
@@ -495,7 +495,7 @@ def _make_guarded_run_terminal(gate: Any):
         if not cmd_result.allowed:
             return f"Permission Denied: {cmd_result.reason}"
 
-        # UC-PERM-003: check_command's _check_path_args skips bare filename tokens
+        # check_command's _check_path_args skips bare filename tokens
         # (those without any path separator, ~, or .) so "cat id_rsa" from a blocked
         # cwd passes the gate unchecked.  After the command-level check passes, we
         # resolve every non-flag argument for cat/type builtins against the actual cwd
@@ -525,11 +525,11 @@ def _make_guarded_run_terminal(gate: Any):
                     if not path_result.allowed:
                         return f"Permission Denied: {path_result.reason}"
 
-            # M3: check_command's blocked_paths scan now covers the arguments of
-            # every allowlisted command (P-01), but it still only tests them against
-            # blocked_paths — it never consults the full read/write/delete tier for
-            # paths outside that list. Mirror the _CAT_STEMS re-check above: resolve
-            # src/dst the same way _raw_run_terminal_command does and gate them
+            # check_command's blocked_paths scan covers the arguments of every
+            # allowlisted command, but it only tests them against blocked_paths;
+            # it never consults the full read/write/delete tier for paths outside
+            # that list. Mirror the _CAT_STEMS re-check above: resolve the source and
+            # destination the same way _raw_run_terminal_command does and gate them
             # explicitly.
             if executable_stem in _COPY_STEMS or executable_stem in _MOVE_STEMS:
                 non_flag = [t.strip("\"'") for t in argv[1:] if not t.startswith("-")]
@@ -565,7 +565,7 @@ def _make_guarded_run_shell_script(gate: Any):
     """Create a permission-gated run_shell_script tool."""
 
     def guarded_run_shell_script(script: str, cwd: str = ".") -> str:
-        # Gate on the shell interpreter name — if the user can run powershell/bash,
+        # Gate on the shell interpreter name: if the user can run powershell/bash,
         # they can run a script through it.
         shell = "powershell" if os.name == "nt" else "bash"
         cmd_result = gate.check_command(shell)
@@ -676,7 +676,7 @@ def register_os_tools(registry: ToolRegistry, gate: Any | None = None, checkpoin
     Mount all OS tools onto the provided ToolRegistry.
 
     If a PermissionGate is provided, all tools are wrapped with permission checks.
-    If not, raw (unrestricted) tools are registered — used only for internal testing.
+    If not, raw (unrestricted) tools are registered (used only for internal testing).
 
     Args:
         registry: The tool registry to register into.

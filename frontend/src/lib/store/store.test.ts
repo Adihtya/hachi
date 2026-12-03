@@ -1,15 +1,15 @@
-// Regression lock for audit finding L1/gap 2 investigation — the scripted demo
-// run queue (store.ts's _runQueue/runTick/finishRun, which produces the
-// hardcoded "Summarised 6 PRs — 2 need review. Posted to #eng." result) must
+// Regression lock for the scripted demo run queue (store.ts's
+// _runQueue/runTick/finishRun, which produces the hardcoded
+// "Summarized 6 PRs. 2 need review. Posted to #eng." result). It must
 // NEVER fire when dataMode === 'live'. It is confined to mock/demo mode.
 //
-// This was investigated as part of BB-36 (Work screen live-wiring audit) and
-// found to already be correctly gated — every entry point into the scripted
-// queue (openRun, runAllowLeash, runAlwaysAllow, runDenyLeash, stopRun) has an
-// explicit `dataMode === 'live'` early-return that fully replaces the mock
-// behaviour before the scripted queue could ever be seeded. No code change
-// was needed; this test pins the invariant so a future edit can't silently
-// reintroduce fake data into a real run.
+// BB-36 (Work screen live-wiring audit) found it already gated correctly:
+// every entry point into the scripted queue (openRun, runAllowLeash,
+// runAlwaysAllow, runDenyLeash, stopRun) has an explicit
+// `dataMode === 'live'` early return that fully replaces the mock behavior
+// before the scripted queue could ever be seeded. No code change was needed;
+// this test pins the invariant so a future edit can't quietly reintroduce
+// fake data into a real run.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval } from "../data/types";
@@ -36,7 +36,7 @@ vi.mock("../notifications", () => ({
 
 import { useStore } from "./store";
 
-const FAKE_RESULT = "Summarised 6 PRs — 2 need review. Posted to #eng.";
+const FAKE_RESULT = "Summarized 6 PRs. 2 need review. Posted to #eng.";
 
 beforeEach(() => {
   useStore.getState().hydrate({
@@ -55,7 +55,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("live run — scripted demo queue must never fire (BB-36 gap-2 investigation)", () => {
+describe("live run: scripted demo queue must never fire (BB-36)", () => {
   it("openRun() in live mode does not seed the mock queue or touch runView", () => {
     const before = useStore.getState().runView;
     useStore.getState().openRun(1, "work");
@@ -68,7 +68,7 @@ describe("live run — scripted demo queue must never fire (BB-36 gap-2 investig
     useStore.getState().runDenyLeash();
     const state = useStore.getState();
     expect(state.runDone).toBe(true);
-    // archiveRun() (which produces the fake result) must NOT have run in live mode —
+    // archiveRun() (which produces the fake result) must NOT have run in live mode:
     // the live branch does not push into `finished` at all.
     expect(state.finished.some((f) => f.result === FAKE_RESULT)).toBe(false);
   });
@@ -90,9 +90,9 @@ describe("live run — scripted demo queue must never fire (BB-36 gap-2 investig
   });
 });
 
-// ---- T5 / BB-81: authApplied must be per-target, not a global boolean ----
+// ---- BB-81: authApplied must be per-target, not a global boolean ----
 
-describe("applyPatch — per-target applied state (BB-81)", () => {
+describe("applyPatch: per-target applied state (BB-81)", () => {
   it("records the applied target name, not a bare boolean", () => {
     useStore.setState({ authSel: "brain.og", authAppliedTarget: null } as Parameters<typeof useStore.setState>[0]);
     useStore.getState().applyPatch();
@@ -114,7 +114,7 @@ describe("applyPatch — per-target applied state (BB-81)", () => {
   });
 });
 
-// ---- T1 / BB-77: tickApprovals must not auto-decline live approvals with expiresAt=0 ----
+// ---- BB-77: tickApprovals must not auto-decline live approvals with expiresAt=0 ----
 
 function approvalWith(overrides: Partial<Approval>): Approval {
   return {
@@ -134,7 +134,7 @@ function approvalWith(overrides: Partial<Approval>): Approval {
   };
 }
 
-describe("tickApprovals — live sentinel and mock expiry (BB-77)", () => {
+describe("tickApprovals: live sentinel and mock expiry (BB-77)", () => {
   it("live approval with expiresAt=0 survives ticking", () => {
     useStore.setState({
       dataMode: "live",
@@ -158,9 +158,9 @@ describe("tickApprovals — live sentinel and mock expiry (BB-77)", () => {
   });
 });
 
-// ---- T8a / BB-83: toast queue (append/cap/dismiss) ----
+// ---- BB-83: toast queue (append/cap/dismiss) ----
 
-describe('toast queue — append / cap / dismiss (BB-83)', () => {
+describe('toast queue: append / cap / dismiss (BB-83)', () => {
   beforeEach(() => {
     useStore.setState({ toasts: [] });
   });

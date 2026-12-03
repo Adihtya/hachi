@@ -1,4 +1,4 @@
-"""Regression tests for BB-72 — retention/prune sweep never wired.
+"""Regression tests for BB-72: the retention/prune sweep was never wired.
 
 ``cleanup_completed()`` was defined in three places and called by zero production
 code; ``session_store`` idempotency keys, interaction log, and daily-spend rows

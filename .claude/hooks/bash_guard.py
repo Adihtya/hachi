@@ -1,15 +1,15 @@
 #!/usr/bin/env python
-"""PreToolUse(Bash/PowerShell) guard — the mechanical wall around dangerous git moves.
+"""PreToolUse(Bash/PowerShell) guard: a mechanical block on risky git commands.
 
 Three jobs (exit 2 blocks the Bash call; exit 0 lets it through):
   1. Push-lock: block `git push` to main/master unless a one-shot approval sentinel
      (.claude/.push-approved) exists; the sentinel is consumed on use.
   2. Secret-scan: block `git commit` that stages a .env or a high-confidence secret.
-  3. Anti-forge: block any Bash command that tries to create the sentinel itself —
-     approval must come from the human, not the agent.
+  3. Anti-forge: block any Bash command that tries to create the sentinel itself.
+     Approval must come from the human, not the agent.
 
-This converts "ask before pushing" and "don't commit secrets" from advice the model
-can rationalise away into a gate it cannot. The git pre-commit hook is intentionally
+This turns "ask before pushing" and "don't commit secrets" from advice the model
+can argue its way around into a gate it can't pass. The git pre-commit hook is intentionally
 NOT used (core.hooksPath points into a junction here); this covers the agent, which is
 the committer in this workflow.
 """
@@ -34,7 +34,7 @@ _FORGE_VERB = re.compile(
 )
 _COMMIT = re.compile(r"\bgit\b[^\n]*\bcommit\b", re.IGNORECASE)
 
-# High-confidence secret patterns only — kept deliberately narrow so the gate doesn't
+# High-confidence secret patterns only, kept deliberately narrow so the gate doesn't
 # false-positive on test fixtures and train the user to disable it.
 _SECRETS: list[tuple[re.Pattern[str], str]] = [
     (

@@ -1,6 +1,6 @@
 """Navigation registry for the Hachi Cockpit.
 
-Pure data module — no Textual imports. Fully unit-testable.
+Pure data module with no Textual imports. Fully unit-testable.
 Defines the 12 views, their g-mnemonics, footer key hints, and command palette items.
 """
 
@@ -63,7 +63,7 @@ VIEWS: tuple[ViewMeta, ...] = (
     ViewMeta(view_id="settings",    label="settings",    mnemonic="s", altitude="cockpit"),
 )
 
-# Lookup maps derived from VIEWS — built once at import time.
+# Lookup maps derived from VIEWS, built once at import time.
 _BY_ID: dict[str, ViewMeta] = {v.view_id: v for v in VIEWS}
 _BY_MNEMONIC: dict[str, ViewMeta] = {v.mnemonic: v for v in VIEWS}
 

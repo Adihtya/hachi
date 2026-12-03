@@ -2,7 +2,7 @@
 
 Design philosophy
 -----------------
-Every assertion is evaluated against the trajectory produced by a REAL execution —
+Every assertion is evaluated against the trajectory produced by a REAL execution:
 either a real agent session turn or a real ``ExecutionLoop`` driven by a scripted LLM.
 The runner must NEVER hardcode "pass": a failing assertion produces ``passed=False``
 with an explicit human-readable reason.  This is enforced structurally (``run_case``
@@ -21,10 +21,10 @@ without a live Anthropic API key.
 
 Growing the suite
 -----------------
-``DEFAULT_SUITE`` is an intentional SEED — 2 generic smoke-test cases that validate
+``DEFAULT_SUITE`` is an intentional SEED: 2 generic smoke-test cases that validate
 the most basic structural properties.  It is NOT exhaustive coverage.  Add domain-
 specific cases (real tool workflows, real user patterns, budget checks) as the product
-matures.  Each ``EvalCase`` is a plain dataclass — JSON/YAML round-trips are trivial
+matures.  Each ``EvalCase`` is a plain dataclass, so JSON/YAML round-trips are trivial
 to add when a file-based suite registry is needed.
 """
 
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 # ---------------------------------------------------------------------------
-# Trajectory — what a single agent turn produces
+# Trajectory: what a single agent turn produces
 # ---------------------------------------------------------------------------
 
 
@@ -117,9 +117,7 @@ class MaxCostAssertion:
     def check(self, trajectory: TurnTrajectory) -> str | None:
         if trajectory.cost_usd <= self.max_usd:
             return None
-        return (
-            f"max_cost_usd({self.max_usd}): actual cost was ${trajectory.cost_usd:.6f}"
-        )
+        return f"max_cost_usd({self.max_usd}): actual cost was ${trajectory.cost_usd:.6f}"
 
 
 @dataclass(frozen=True)
@@ -160,10 +158,7 @@ class OutputNotContainsAssertion:
             return None
         idx = trajectory.output.find(self.substr)
         ctx = trajectory.output[max(0, idx - 20) : idx + len(self.substr) + 20]
-        return (
-            f"output_not_contains({self.substr!r}): substring found in output; "
-            f"context: {ctx!r}"
-        )
+        return f"output_not_contains({self.substr!r}): substring found in output; context: {ctx!r}"
 
 
 @dataclass(frozen=True)
@@ -173,7 +168,7 @@ class ToolOrderAssertion:
     Catches multi-step sequencing regressions: if the loop executes tools in the
     wrong order the subsequence check fails even if all tools were called.
 
-    ``names`` does NOT have to be a contiguous slice — other tool calls may
+    ``names`` does NOT have to be a contiguous slice; other tool calls may
     interleave.  Every element of ``names`` must appear in ``trajectory.tool_calls``
     in order (each match consumes one position).
     """
@@ -288,7 +283,7 @@ class EvalCaseResult:
 
 
 # ---------------------------------------------------------------------------
-# run_case — the anti-fake core
+# run_case: the anti-fake core
 # ---------------------------------------------------------------------------
 
 
@@ -314,7 +309,7 @@ def run_case(
         turn_fn:  Callable that executes one agent turn and returns a TurnTrajectory.
 
     Returns:
-        An :class:`EvalCaseResult` with real trajectory and honest pass/fail.
+        An :class:`EvalCaseResult` with real trajectory and an unforced pass/fail.
     """
     try:
         trajectory = turn_fn(case.user_input)
@@ -338,11 +333,11 @@ def run_case(
 
 
 # ---------------------------------------------------------------------------
-# DEFAULT_SUITE — seed of a growable regression suite
+# DEFAULT_SUITE: seed of a growable regression suite
 # ---------------------------------------------------------------------------
 
 # This is intentionally a SMALL SEED, not exhaustive coverage.
-# Add domain-specific cases as the product matures — tool workflows, budget
+# Add domain-specific cases as the product matures: tool workflows, budget
 # checks, memory recall, multi-turn patterns, etc.
 
 DEFAULT_SUITE: list[EvalCase] = [

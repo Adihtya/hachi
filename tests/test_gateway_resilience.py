@@ -1,4 +1,4 @@
-"""Regression tests for gateway resilience fixes (audit P0/P1)."""
+"""Regression tests for gateway resilience fixes."""
 
 from __future__ import annotations
 

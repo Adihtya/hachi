@@ -128,7 +128,7 @@ def test_locate_executable_falls_back_to_sys_executable(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# _build_argv — security guardrail: never shell=True in produced commands
+# _build_argv security guardrail: never shell=True in produced commands
 # ---------------------------------------------------------------------------
 
 
@@ -157,7 +157,7 @@ def test_build_argv_python_module_fallback():
 
 
 # ---------------------------------------------------------------------------
-# macOS (launchd) — mocked subprocess + file I/O
+# macOS (launchd): mocked subprocess + file I/O
 # ---------------------------------------------------------------------------
 
 
@@ -351,7 +351,7 @@ def test_no_shell_true_on_any_platform(tmp_path: Path):
             try:
                 installer.install()
             except Exception:
-                pass  # File not found / ctl failure — we only care about shell usage
+                pass  # File not found / ctl failure; we only care about shell usage
 
         assert not runner.any_with_shell_true(), f"shell=True detected on platform={platform}"
 

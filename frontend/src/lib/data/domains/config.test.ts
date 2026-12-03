@@ -1,4 +1,4 @@
-// Regression tests for BB-15 — the permission/safety tier must NOT revert to
+// Regression tests for BB-15: the permission/safety tier must NOT revert to
 // "standard" when the (slow, external) /models call fails. /config is the source
 // of truth for safety and is fetched independently of /models.
 
@@ -20,7 +20,7 @@ vi.mock("../client", () => ({
   ApiError: class ApiError extends Error {},
 }));
 
-// loadConfig calls loadDailySpend() — stub it so no real network happens.
+// loadConfig calls loadDailySpend(). Stub it so no real network happens.
 vi.mock("./spend", () => ({ loadDailySpend: vi.fn().mockResolvedValue(undefined) }));
 
 import { loadConfig, getAvailableModels, removeFolderLive, removeCommandLive, toggleOpToolLive } from "./config";
@@ -48,7 +48,7 @@ afterEach(() => {
 // NOTE: loadConfig keeps a module-level `_hasEverSucceeded` flag that gates the
 // first-load fallback. The "config fails" case must run BEFORE any success case,
 // so it is declared first (vitest preserves declaration order within a file).
-describe("loadConfig — safety tier resilience (BB-15)", () => {
+describe("loadConfig: safety tier resilience (BB-15)", () => {
   it("falls back to standard only when /config itself fails on first load", async () => {
     apiGetMock.mockImplementation(() => Promise.reject(new Error("gateway down")));
 
@@ -89,7 +89,7 @@ describe("loadConfig — safety tier resilience (BB-15)", () => {
 
 // ---- T2 / BB-78: permission removals must persist to the gateway (BB-78) ----
 
-describe("removeFolderLive — persist to gateway (BB-78)", () => {
+describe("removeFolderLive: persist to gateway (BB-78)", () => {
   beforeEach(() => {
     apiSendMock.mockReset();
     useStore.getState().hydrate({ allowedFolders: ["/home/user/projects", "/tmp"] });
@@ -108,7 +108,7 @@ describe("removeFolderLive — persist to gateway (BB-78)", () => {
   });
 });
 
-describe("removeCommandLive — persist to gateway (BB-78)", () => {
+describe("removeCommandLive: persist to gateway (BB-78)", () => {
   beforeEach(() => {
     apiSendMock.mockReset();
     useStore.getState().hydrate({ allowedCommands: ["npm", "git"] });
@@ -127,7 +127,7 @@ describe("removeCommandLive — persist to gateway (BB-78)", () => {
   });
 });
 
-describe("toggleOpToolLive — persist to gateway (BB-78)", () => {
+describe("toggleOpToolLive: persist to gateway (BB-78)", () => {
   beforeEach(() => {
     apiSendMock.mockReset();
     useStore.getState().hydrate({

@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Zustand store
+// Hachi web app: Zustand store
 // Single store; persist only operator + theme.
 // Actions mirror prototype logic methods (dc.html 1800–2160).
 // ============================================================
@@ -160,7 +160,7 @@ interface State {
   provider: Provider;
   /** True once loadConfig has received a real response (success or error-with-defaults). */
   configLoaded: boolean;
-  /** Per-domain settled flags — true once the first load completes (success or error). */
+  /** Per-domain settled flags: true once the first load completes (success or error). */
   loaded: { approvals: boolean; work: boolean; review: boolean; memory: boolean; integrations: boolean };
   reconnecting: boolean;
   // toast
@@ -312,7 +312,7 @@ interface Actions {
   setProvider: (p: Partial<Provider>) => void;
   // chat / streaming
   startTask: (text: string) => void;
-  /** Retry the last failed turn IN PLACE — re-sends the last prompt and reuses the
+  /** Retry the last failed turn IN PLACE: re-sends the last prompt and reuses the
    *  failed assistant bubble instead of appending a duplicate "you" message. */
   retryLastMessage: () => void;
   sendMessage: (text: string) => void;
@@ -344,7 +344,7 @@ interface Actions {
   addCommandWithText: (cmd: string) => void;
   setTaskCap: (v: number) => void;
   setDailyCap: (v: number) => void;
-  // session switching (M8 MED-020)
+  // session switching
   switchSession: (sessionId: string) => void;
   newSession: () => void;
   // reconnect
@@ -582,7 +582,7 @@ export const useStore = create<State & Actions>()(
           note: "Hachi is resting",
           when: "just now",
           cost: s.runSpent,
-          result: "Summarised 6 PRs — 2 need review. Posted to #eng.",
+          result: "Summarized 6 PRs. 2 need review. Posted to #eng.",
           steps: s.runSteps.map((st) => ({
             label: st.label,
             state: (st.state === "working" ? "done" : st.state) as "done" | "working" | "pending" | "failed",
@@ -612,12 +612,12 @@ export const useStore = create<State & Actions>()(
           runDone: true,
           runLines: [
             ...s.runLines,
-            { text: "done — Hachi is resting" + elStr, tone: "success" },
+            { text: "done. Hachi is resting" + elStr, tone: "success" },
           ],
           runSteps: s.runSteps.map((st) => ({ ...st, state: "done" })),
           runPack: s.runPack.map((p) => ({ ...p, status: "done" as const })),
         });
-        toast("Task complete — Hachi is resting", "success");
+        toast("Task complete. Hachi is resting", "success");
       };
 
       const runTick = () => {
@@ -743,7 +743,7 @@ export const useStore = create<State & Actions>()(
           // edit-provider mode: step 1 is the only step; Save closes the wizard.
           if (su.mode === 'edit-provider') {
             set((s) => ({ setup: { ...s.setup, open: false } }));
-            toast("Provider updated — Hachi will use it on next restart", "success");
+            toast("Provider updated. Hachi will use it on next restart", "success");
             return;
           }
           const step = su.step;
@@ -770,7 +770,7 @@ export const useStore = create<State & Actions>()(
                 routines: newRoutines,
               };
             });
-            toast("All set — Hachi is on watch", "success");
+            toast("All set. Hachi is on watch", "success");
           } else {
             set((s) => ({ setup: { ...s.setup, step: s.setup.step + 1 } }));
           }
@@ -779,29 +779,29 @@ export const useStore = create<State & Actions>()(
         // approvals
         allowApproval: (id) => {
           resolveApproval(id, "allowed once", "var(--hachi-success)");
-          toast("On it — Hachi is working", "working");
+          toast("On it. Hachi is working", "working");
         },
         alwaysApproval: (id) => {
           resolveApproval(id, "always allowed", "var(--hachi-success)");
-          toast("Saved — Hachi won't ask again for this", "success");
+          toast("Saved. Hachi won't ask again for this", "success");
         },
         declineApproval: (id) => {
           resolveApproval(id, "declined", "var(--hachi-danger)");
-          toast("Stayed put — Hachi is resting", "success");
+          toast("Stayed put. Hachi is resting", "success");
         },
         declineAll: () => {
           const ids = get().approvals.map((a) => a.id);
           ids.forEach((id) =>
             resolveApproval(id, "declined", "var(--hachi-danger)")
           );
-          toast("Stayed put — Hachi is resting", "success");
+          toast("Stayed put. Hachi is resting", "success");
         },
         tickApprovals: () => {
           // Live approvals have no server-sent expiry (expiresAt=0). Only mock
           // data uses countdowns, so skip the expiry pass entirely in live mode.
           if (get().dataMode === "live") return;
           const now = Date.now();
-          // expiresAt=0 is the sentinel for "no expiry" — never treat it as expired.
+          // expiresAt=0 is the sentinel for "no expiry"; never treat it as expired.
           const expired = get().approvals.filter(
             (a) => a.expiresAt > 0 && a.expiresAt <= now
           );
@@ -815,7 +815,7 @@ export const useStore = create<State & Actions>()(
                   id: a.id,
                   icon: "clock",
                   request: a.request,
-                  decision: "timed out — Hachi stayed put",
+                  decision: "timed out. Hachi stayed put",
                   when: "just now",
                   ts: Date.now(),
                   color: "var(--hachi-muted)",
@@ -835,7 +835,7 @@ export const useStore = create<State & Actions>()(
           })),
         runRoutineNow: () => {
           set({ selectedWork: null });
-          toast("Running now — Hachi is working", "working");
+          toast("Running now. Hachi is working", "working");
         },
         cancelRun: (id) =>
           set((s) => ({ runs: s.runs.filter((r) => r.id !== id) })),
@@ -866,7 +866,7 @@ export const useStore = create<State & Actions>()(
             selectedWork: null,
             workFilter: "active",
           }));
-          toast("Retrying — Hachi is working", "working");
+          toast("Retrying. Hachi is working", "working");
         },
         duplicateRoutine: (id) => {
           const r = get().routines.find((x) => x.id === id);
@@ -940,7 +940,7 @@ export const useStore = create<State & Actions>()(
                 : g
             ),
           }));
-          toast("Saved — Hachi remembers it", "success");
+          toast("Saved. Hachi remembers it", "success");
         },
         delFact: (groupId, factId) => {
           set((s) => ({
@@ -950,15 +950,15 @@ export const useStore = create<State & Actions>()(
                 : g
             ),
           }));
-          toast("Forgotten — Hachi removed that fact", "success");
+          toast("Forgotten. Hachi removed that fact", "success");
         },
         approveProposed: () => {
           set({ proposed: null });
-          toast("Updated — Hachi remembers the new version", "success");
+          toast("Updated. Hachi remembers the new version", "success");
         },
         rejectProposed: () => {
           set({ proposed: null });
-          toast("Kept as-is — Hachi won't change it", "success");
+          toast("Kept as-is. Hachi won't change it", "success");
         },
 
         // skills / kennel
@@ -996,13 +996,13 @@ export const useStore = create<State & Actions>()(
               },
             ],
           }));
-          toast("Added " + k.name + " — it's ready to use", "success");
+          toast("Added " + k.name + ". It's ready to use", "success");
         },
         cancelKennel: () => set({ kennelConsent: null, kennelBrowseOpen: false }),
         openKennelBrowse: () => set({ kennelBrowseOpen: true, kennelConsent: null }),
         removeSkill: (id) => {
           set((s) => ({ skills: s.skills.filter((k) => k.id !== id) }));
-          toast("Removed — one fewer thing on Hachi's plate", "success");
+          toast("Removed. One fewer thing on Hachi's plate", "success");
         },
 
         // OG explorer
@@ -1028,7 +1028,7 @@ export const useStore = create<State & Actions>()(
             reindexed_ms !== undefined
               ? `re-indexed in ${(reindexed_ms / 1000).toFixed(1)}s`
               : "re-indexed";
-          toast(`Patch applied — ${reindexStr}`, "success");
+          toast(`Patch applied and ${reindexStr}`, "success");
         },
         revertPatch: () => {
           const sel = get().authSel;
@@ -1040,7 +1040,7 @@ export const useStore = create<State & Actions>()(
           }));
         },
         rejectPatch: () => {
-          toast("Rejected — nothing was written", "success");
+          toast("Rejected. Nothing was written", "success");
         },
 
         // integrations
@@ -1054,7 +1054,7 @@ export const useStore = create<State & Actions>()(
                   ...i,
                   status: "connected" as const,
                   risky: false,
-                  can: i.can.replace(" — broad access", ""),
+                  can: i.can.replace(" · broad access", ""),
                 };
               return {
                 ...i,
@@ -1064,7 +1064,7 @@ export const useStore = create<State & Actions>()(
               };
             }),
           }));
-          toast("Connected — Hachi can reach it now", "success");
+          toast("Connected. Hachi can reach it now", "success");
         },
         disconnectIntegration: (id) => {
           set((s) => ({
@@ -1097,7 +1097,7 @@ export const useStore = create<State & Actions>()(
           // Legacy no-arg path: kept for back-compat with tests / other callers.
           // Settings UI now uses addFolderWithPath instead.
           set((s) => ({ allowedFolders: [...s.allowedFolders, "~/new-folder"] }));
-          toast("Added — edit the path in your config", "success");
+          toast("Added. Edit the path in your config", "success");
         },
         addFolderWithPath: (path) => {
           const trimmed = path.trim();
@@ -1209,11 +1209,11 @@ export const useStore = create<State & Actions>()(
                 streaming: false,
                 messages: s.messages.map((m) =>
                   m.id === hachiId
-                    ? { ...m, text: m.text || "Something went wrong — please try again.", error: true }
+                    ? { ...m, text: m.text || "Something went wrong. Please try again.", error: true }
                     : m
                 ),
               }));
-              toast("Send failed — please try again", "blocked");
+              toast("Send failed. Please try again", "blocked");
             });
             return;
           }
@@ -1227,7 +1227,7 @@ export const useStore = create<State & Actions>()(
             // routine script
             stream(
               hachiId,
-              "Here's what I'd set up. Take a look before it goes on watch — nothing runs until you say so.",
+              "Here's what I'd set up. Take a look before it goes on watch. Nothing runs until you say so.",
               () => {
                 setRoutine(hachiId, {
                   title: "Morning inbox triage",
@@ -1259,13 +1259,13 @@ export const useStore = create<State & Actions>()(
                   cost: 0.01,
                   tool: "gmail.search(query='is:unread', max=20)",
                   detail:
-                    "12 unread · 3 look urgent.\nTop: Priya — \"Q3 deck feedback?\" (2 days ago)",
+                    "12 unread · 3 look urgent.\nTop: Priya, \"Q3 deck feedback?\" (2 days ago)",
                   expanded: false,
                 });
                 setTimeout(() => {
                   stream(
                     hachiId,
-                    " Three look urgent — the clearest is Priya waiting on the Q3 deck. I can send her a short reply. Want me to?",
+                    " Three look urgent. The clearest is Priya waiting on the Q3 deck. I can send her a short reply. Want me to?",
                     () => {
                       set({
                         inContext: {
@@ -1298,7 +1298,7 @@ export const useStore = create<State & Actions>()(
           }
           if (!youText || hachiId === null) return;
           const retryHachiId = hachiId;
-          // Reset the failed assistant bubble IN PLACE — appending a new you/hachi pair
+          // Reset the failed assistant bubble IN PLACE. Appending a new you/hachi pair
           // was the source of the duplicated user message on retry.
           set((s) => ({
             streaming: true,
@@ -1313,14 +1313,14 @@ export const useStore = create<State & Actions>()(
                 streaming: false,
                 messages: s.messages.map((m) =>
                   m.id === retryHachiId
-                    ? { ...m, text: m.text || "Something went wrong — please try again.", error: true }
+                    ? { ...m, text: m.text || "Something went wrong. Please try again.", error: true }
                     : m
                 ),
               }));
-              toast("Send failed — please try again", "blocked");
+              toast("Send failed. Please try again", "blocked");
             });
           } else {
-            // Mock mode has no live gateway to resend against — just clear the error.
+            // Mock mode has no live gateway to resend against, so only clear the error.
             set({ streaming: false });
           }
         },
@@ -1332,7 +1332,7 @@ export const useStore = create<State & Actions>()(
           if (get().dataMode === "live") {
             stopStreamingLive();
             set({ streaming: false, inContext: null });
-            toast("Stopped — Hachi is resting", "success");
+            toast("Stopped. Hachi is resting", "success");
             return;
           }
 
@@ -1341,7 +1341,7 @@ export const useStore = create<State & Actions>()(
           const last = [...get().messages].reverse().find((m) => m.role === "hachi");
           set({ streaming: false, inContext: null });
           if (last) setText(last.id, getText(last.id) + " …stopped.");
-          toast("Stopped — Hachi is resting", "success");
+          toast("Stopped. Hachi is resting", "success");
         },
 
         icAllow: () => {
@@ -1364,14 +1364,14 @@ export const useStore = create<State & Actions>()(
             cost: 0.0,
             tool: "gmail.send(to='priya@studio.co')",
             detail:
-              "To: priya@studio.co\nRe: Q3 deck feedback\n\"Here's the latest — your notes are folded in. Happy to walk through it tomorrow.\"",
+              "To: priya@studio.co\nRe: Q3 deck feedback\n\"Here's the latest, with your notes folded in. Happy to walk through it tomorrow.\"",
             expanded: false,
           });
           setTimeout(() => {
             setCard(id, "send", { status: "done", title: "Sent email to Priya", cost: 0.02 });
             stream(
               id,
-              " Done — your reply is on its way. Anything else?",
+              " Done. Your reply is on its way. Anything else?",
               () => {
                 set((s) => ({
                   streaming: false,
@@ -1380,7 +1380,7 @@ export const useStore = create<State & Actions>()(
                   spent:
                     Math.round((s.spent + 0.02) * 100) / 100,
                 }));
-                toast("Sent — Hachi is resting", "success");
+                toast("Sent. Hachi is resting", "success");
               }
             );
           }, 1500);
@@ -1393,7 +1393,7 @@ export const useStore = create<State & Actions>()(
           if (!_ic) return;
 
           if (get().dataMode === "live") {
-            // Persist always-allow rule to the gateway; surface failure honestly.
+            // Persist always-allow rule to the gateway; report a failure to the user.
             void (async () => {
               try {
                 await apiSend("POST", `/sessions/current/permissions/always-allow`, {
@@ -1402,10 +1402,10 @@ export const useStore = create<State & Actions>()(
                 });
                 // On success, let the live stream continue as "allow once" would
                 void allowLeashLive();
-                toast("Always allowed — Hachi won't ask again for this", "success");
+                toast("Always allowed. Hachi won't ask again for this", "success");
               } catch {
-                // Endpoint returned an error — tell the user, don't silently proceed
-                toast("Could not save always-allow rule — please try again", "blocked");
+                // Endpoint returned an error: tell the user, don't silently proceed
+                toast("Could not save always-allow rule. Please try again", "blocked");
               }
             })();
             return;
@@ -1413,14 +1413,14 @@ export const useStore = create<State & Actions>()(
 
           // Mock mode: same visual path as icAllow + show a different toast
           get().icAllow();
-          toast("Always allowed — Hachi won't ask again for this", "success");
+          toast("Always allowed. Hachi won't ask again for this", "success");
         },
 
         icDeny: () => {
           // Live mode: abort stream (user declined permission)
           if (get().dataMode === "live") {
             void denyLeashLive();
-            toast("Stayed put — Hachi is resting", "success");
+            toast("Stayed put. Hachi is resting", "success");
             return;
           }
 
@@ -1431,10 +1431,10 @@ export const useStore = create<State & Actions>()(
           set({ inContext: null });
           stream(
             id,
-            " No problem — I'll leave it. What else can I do?",
+            " No problem. I'll leave it. What else can I do?",
             () => set({ streaming: false })
           );
-          toast("Stayed put — Hachi is resting", "success");
+          toast("Stayed put. Hachi is resting", "success");
         },
 
         toggleCard: (mid, key) => {
@@ -1458,7 +1458,7 @@ export const useStore = create<State & Actions>()(
           addCard(msgId, {
             key: "dry",
             icon: "play",
-            title: "Dry run — nothing sent",
+            title: "Dry run: nothing sent",
             status: "working",
             cost: 0.0,
             tool: "scheduler.dry_run(routine='inbox_triage')",
@@ -1471,7 +1471,7 @@ export const useStore = create<State & Actions>()(
             setRoutine(msgId, { dryRunDone: true });
             stream(
               msgId,
-              " Dry run looks good — it found 3 urgent emails and drafted the briefing. Ready to set it live?",
+              " Dry run looks good. It found 3 urgent emails and drafted the briefing. Ready to set it live?",
               () =>
                 set((s) => ({
                   streaming: false,
@@ -1514,10 +1514,10 @@ export const useStore = create<State & Actions>()(
           }));
           stream(
             msgId,
-            " Done — it's on watch under your routines. I'll run it tomorrow at 8:00.",
+            " Done. It's on watch under your routines. I'll run it tomorrow at 8:00.",
             () => set({ streaming: false })
           );
-          toast("Added — the routine is on watch", "success");
+          toast("Added. The routine is on watch", "success");
         },
 
         // live run
@@ -1528,9 +1528,9 @@ export const useStore = create<State & Actions>()(
           if (get().dataMode === "live") {
             const rv = get().runView;
             if (!rv) {
-              toast("Nothing live right now — start a task in the conversation", "success");
+              toast("Nothing live right now. Start a task in the conversation", "success");
             }
-            // If runView exists it was already seeded by startTaskLive — leave it.
+            // If runView exists it was already seeded by startTaskLive; leave it.
             return;
           }
 
@@ -1541,7 +1541,7 @@ export const useStore = create<State & Actions>()(
             (runId != null && s.runs.find((x) => x.id === runId)) ||
             s.runs[0];
           if (!r) {
-            toast("Nothing live right now — Hachi is on watch", "success");
+            toast("Nothing live right now. Hachi is on watch", "success");
             return;
           }
           set({
@@ -1574,10 +1574,10 @@ export const useStore = create<State & Actions>()(
             { line: { text: "→ spawning the pack · 3 sub-agents", tone: "muted" }, steps: [{ i: 1, state: "working" }] },
             { line: { text: "· reader-1 → PR #482 auth refactor", tone: "muted" } },
             { line: { text: "· reader-2 → PR #485 vitest migration", tone: "muted" } },
-            { line: { text: "✓ reader-1 done — 2 risks noted", tone: "success" }, pack: { id: "p1", status: "done", task: "PR #482 · 2 risks noted" }, spend: 0.01 },
-            { line: { text: "✓ reader-2 done — looks clean", tone: "success" }, pack: { id: "p2", status: "done", task: "PR #485 · looks clean" }, spend: 0.01 },
+            { line: { text: "✓ reader-1 done: 2 risks noted", tone: "success" }, pack: { id: "p1", status: "done", task: "PR #482 · 2 risks noted" }, spend: 0.01 },
+            { line: { text: "✓ reader-2 done: looks clean", tone: "success" }, pack: { id: "p2", status: "done", task: "PR #485 · looks clean" }, spend: 0.01 },
             { line: { text: "→ writer drafting the summary", tone: "muted" }, pack: { id: "p3", status: "working", task: "drafting the summary" }, steps: [{ i: 1, state: "done" }, { i: 2, state: "working" }] },
-            { line: { text: "✓ summary ready — 6 PRs · 2 need review", tone: "success" }, pack: { id: "p3", status: "done", task: "summary drafted" }, steps: [{ i: 2, state: "done" }], spend: 0.01 },
+            { line: { text: "✓ summary ready: 6 PRs · 2 need review", tone: "success" }, pack: { id: "p3", status: "done", task: "summary drafted" }, steps: [{ i: 2, state: "done" }], spend: 0.01 },
             { leash: { request: "Hachi wants to post the summary", action: "slack.post #eng · \"This week: 6 PRs, 2 need review\"", why: "share the weekly PR summary with your team" }, steps: [{ i: 3, state: "working" }] },
             { line: { text: "✓ posted to #eng", tone: "success" } },
           ];
@@ -1599,10 +1599,10 @@ export const useStore = create<State & Actions>()(
             set((s) => ({
               runLeash: null,
               runStreaming: true,
-              runLines: [...s.runLines, { text: "✓ allowed — continuing", tone: "success" }],
+              runLines: [...s.runLines, { text: "✓ allowed, continuing", tone: "success" }],
             }));
             void allowLeashLive();
-            toast("On it — Hachi is working", "working");
+            toast("On it. Hachi is working", "working");
             return;
           }
 
@@ -1610,18 +1610,18 @@ export const useStore = create<State & Actions>()(
           set((s) => ({
             runLeash: null,
             runStreaming: true,
-            runLines: [...s.runLines, { text: "✓ allowed — posting now", tone: "success" }],
+            runLines: [...s.runLines, { text: "✓ allowed, posting now", tone: "success" }],
           }));
           clearRunIv();
           _runIv = setInterval(() => runTick(), 1100);
-          toast("On it — Hachi is working", "working");
+          toast("On it. Hachi is working", "working");
         },
 
         runAlwaysAllow: () => {
           const rl = get().runLeash;
           if (get().dataMode === "live") {
             if (rl) {
-              // Persist the always-allow rule; surface failure honestly
+              // Persist the always-allow rule; report a failure to the user
               void (async () => {
                 try {
                   await apiSend("POST", `/sessions/current/permissions/always-allow`, {
@@ -1631,24 +1631,24 @@ export const useStore = create<State & Actions>()(
                   set((s) => ({
                     runLeash: null,
                     runStreaming: true,
-                    runLines: [...s.runLines, { text: "✓ always allowed — continuing", tone: "success" }],
+                    runLines: [...s.runLines, { text: "✓ always allowed, continuing", tone: "success" }],
                   }));
                     void allowLeashLive();
-                  toast("Saved — Hachi won't ask again for this", "success");
+                  toast("Saved. Hachi won't ask again for this", "success");
                 } catch {
-                  // Endpoint returned an error — tell the user
-                  toast("Could not save always-allow rule — please try again", "blocked");
+                  // Endpoint returned an error: tell the user
+                  toast("Could not save always-allow rule. Please try again", "blocked");
                 }
               })();
             } else {
-              // No leash context — just allow
+              // No leash context: allow without saving a rule
               set((s) => ({
                 runLeash: null,
                 runStreaming: true,
-                runLines: [...s.runLines, { text: "✓ always allowed — continuing", tone: "success" }],
+                runLines: [...s.runLines, { text: "✓ always allowed, continuing", tone: "success" }],
               }));
               void allowLeashLive();
-              toast("Saved — Hachi won't ask again for this", "success");
+              toast("Saved. Hachi won't ask again for this", "success");
             }
             return;
           }
@@ -1658,11 +1658,11 @@ export const useStore = create<State & Actions>()(
           set((s) => ({
             runLeash: null,
             runStreaming: true,
-            runLines: [...s.runLines, { text: "✓ always allowed — posting now", tone: "success" }],
+            runLines: [...s.runLines, { text: "✓ always allowed, posting now", tone: "success" }],
           }));
           clearRunIv();
           _runIv = setInterval(() => runTick(), 1100);
-          toast("Saved — Hachi won't ask again for this", "success");
+          toast("Saved. Hachi won't ask again for this", "success");
         },
 
         runDenyLeash: () => {
@@ -1675,7 +1675,7 @@ export const useStore = create<State & Actions>()(
               runDone: true,
               runLines: [
                 ...s.runLines,
-                { text: "✗ denied — Hachi is resting", tone: "danger" },
+                { text: "✗ denied. Hachi is resting", tone: "danger" },
               ],
               runPack: s.runPack.map((p) => ({
                 ...p,
@@ -1683,7 +1683,7 @@ export const useStore = create<State & Actions>()(
               })),
             });
               void denyLeashLive();
-            toast("Stayed put — Hachi is resting", "success");
+            toast("Stayed put. Hachi is resting", "success");
             return;
           }
 
@@ -1698,14 +1698,14 @@ export const useStore = create<State & Actions>()(
             runDone: true,
             runLines: [
               ...s.runLines,
-              { text: "✗ denied — Hachi is resting", tone: "danger" },
+              { text: "✗ denied. Hachi is resting", tone: "danger" },
             ],
             runPack: s.runPack.map((p) => ({
               ...p,
               status: p.status === "working" ? "done" as const : p.status,
             })),
           });
-          toast("Stayed put — Hachi is resting", "success");
+          toast("Stayed put. Hachi is resting", "success");
         },
 
         stopRun: () => {
@@ -1718,7 +1718,7 @@ export const useStore = create<State & Actions>()(
               runLeash: null,
               runLines: [
                 ...s.runLines,
-                { text: "■ stopped — Hachi is resting", tone: "muted" },
+                { text: "■ stopped. Hachi is resting", tone: "muted" },
               ],
               runPack: s.runPack.map((p) => ({
                 ...p,
@@ -1726,7 +1726,7 @@ export const useStore = create<State & Actions>()(
               })),
             });
               stopStreamingLive();
-            toast("Stopped — Hachi is resting", "success");
+            toast("Stopped. Hachi is resting", "success");
             return;
           }
 
@@ -1741,17 +1741,17 @@ export const useStore = create<State & Actions>()(
             runLeash: null,
             runLines: [
               ...s.runLines,
-              { text: "■ stopped — Hachi is resting", tone: "muted" },
+              { text: "■ stopped. Hachi is resting", tone: "muted" },
             ],
             runPack: s.runPack.map((p) => ({
               ...p,
               status: p.status === "working" ? "done" as const : p.status,
             })),
           });
-          toast("Stopped — Hachi is resting", "success");
+          toast("Stopped. Hachi is resting", "success");
         },
 
-        // session switching (M8 MED-020)
+        // session switching
         switchSession: (sessionId) => {
           if (get().dataMode === "live") {
             void switchSessionLive(sessionId);
@@ -1785,7 +1785,7 @@ export const useStore = create<State & Actions>()(
           if (_rc) clearTimeout(_rc);
           _rc = setTimeout(() => {
             set({ reconnecting: false });
-            toast("Reconnected — Hachi is back", "success");
+            toast("Reconnected. Hachi is back", "success");
           }, 3800);
         },
       };

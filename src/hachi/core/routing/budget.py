@@ -1,4 +1,4 @@
-"""Budget-aware routing helper — Slice 2.5 (Initiative I).
+"""Budget-aware routing helper.
 
 Design doc 15 §9: automatic budget-aware downgrade is **deferred**.
 This module provides the OPT-IN hook that consumers (e.g. the loop, a cost-cap tool)
@@ -12,7 +12,7 @@ Usage example (in the execution loop or a tool)::
     # Pull the current cost snapshot from the tracker.
     snapshot = cost_tracker.snapshot()
 
-    # Derive constraints (returns None below the soft cap — no change).
+    # Derive constraints (returns None below the soft cap: no change).
     constraints = budget_constraints(
         snapshot,
         soft_cap_usd=config.limits.max_session_cost_usd,
@@ -23,8 +23,8 @@ Usage example (in the execution loop or a tool)::
     else:
         resolved = router.select(Capability.REASONING)
 
-**Seam** (doc 15 §9): fully automatic downgrade — where the loop itself injects
-``budget_constraints`` on every turn without the caller opting in — is intentionally
+**Seam** (doc 15 §9): fully automatic downgrade, where the loop itself injects
+``budget_constraints`` on every turn without the caller opting in, is intentionally
 deferred. The trigger condition is: per-turn cost spikes become a UX problem at scale
 *and* the latency/quality-aware ordering (also deferred) gives the auto-policy
 meaningful model variety to choose from. Until then, callers opt in explicitly.
@@ -45,7 +45,7 @@ def budget_constraints(
     """Derive :class:`RouteConstraints` from the current spend state.
 
     Returns ``None`` when spend is comfortably below the soft cap (no constraints
-    needed — default routing applies).  Returns a :class:`RouteConstraints` with
+    needed; default routing applies).  Returns a :class:`RouteConstraints` with
     ``prefer="cost"`` (and optionally a ``max_input_cost_per_mtok`` ceiling) once
     spend reaches the soft-cap threshold.
 
@@ -59,7 +59,7 @@ def budget_constraints(
         soft_cap_usd: The session spend cap in USD.  When ``None``, no budget
             constraints are applied (returns ``None``).
         hard_cap_usd: Optional tighter ceiling applied as
-            ``max_input_cost_per_mtok`` — limits routing to only the cheapest
+            ``max_input_cost_per_mtok``; limits routing to only the cheapest
             model tier.  When ``None``, no cost-per-token ceiling is set (prefer
             ordering alone handles it).
         soft_cap_fraction: Fraction of ``soft_cap_usd`` at which the soft cap
@@ -88,10 +88,10 @@ def budget_constraints(
     if spend < threshold:
         return None
 
-    # Spend is at or above the soft-cap threshold: request cost-minimising routing.
+    # Spend is at or above the soft-cap threshold: request cost-minimizing routing.
     max_input: float | None = None
     if hard_cap_usd is not None and hard_cap_usd > 0:
-        # hard_cap_usd is expressed as USD/Mtoken — passed directly as the per-token
+        # hard_cap_usd is expressed as USD/Mtoken and passed directly as the per-token
         # ceiling.  Callers may derive this from their remaining budget as they see fit.
         # Express as "input cost per Mtoken should not exceed hard_cap_usd per Mtoken"
         max_input = hard_cap_usd

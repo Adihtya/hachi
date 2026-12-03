@@ -1,7 +1,7 @@
 """Tests for the untrusted-content prompt-injection guard and its use in browse_web.
 
-SEC-002: the data envelope must be applied to ALL untrusted external content,
-not only when the scanner detects an injection — otherwise a scanner-evading
+The data envelope must be applied to ALL untrusted external content,
+not only when the scanner detects an injection. Otherwise a scanner-evading
 injection reaches the model unframed. Detection only escalates the banner.
 """
 
@@ -20,7 +20,7 @@ _DETECTED_PHRASE = "was detected"  # only present in the escalated (injection) b
 # guard_untrusted
 # --------------------------------------------------------------------------- #
 def test_clean_content_is_still_framed_as_data() -> None:
-    # SEC-002: even content the scanner passes must be wrapped as data.
+    # Even content the scanner passes must be wrapped as data.
     out, flagged = guard_untrusted(_CLEAN, source="https://example.com")
     assert flagged is False  # no injection detected → not escalated
     assert "UNTRUSTED EXTERNAL CONTENT" in out  # but still framed
@@ -80,7 +80,7 @@ def test_browse_web_wraps_injection(monkeypatch) -> None:
 
 
 def test_browse_web_clean_page_is_framed_as_data(monkeypatch) -> None:
-    # SEC-002: a clean page is still framed as untrusted data (no escalation).
+    # A clean page is still framed as untrusted data (no escalation).
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
     browse = _make_browse_web(_FakeController(_CLEAN), _Gate("guided"))
     out = browse("https://example.com/page")

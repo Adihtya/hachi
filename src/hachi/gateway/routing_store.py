@@ -1,4 +1,4 @@
-"""RoutingConfigStore — process-level hot-reload store for routing config.
+"""RoutingConfigStore: process-level hot-reload store for routing config.
 
 Holds the *current* RoutingSnapshot (immutable routing config bundle) and a
 monotonic version counter.  Each session's ExecutionLoop checks the version at
@@ -8,7 +8,7 @@ version.
 Read path: lock-free (cheap int + immutable reference read).
 Write path (apply/rollback): guarded by _ROUTING_LOCK.
 
-The store intentionally knows nothing about how to *build* a snapshot — that
+The store intentionally knows nothing about how to *build* a snapshot; that
 lives in the gateway orchestration layer.  The store only stores, versions, and
 audits.
 """
@@ -37,7 +37,7 @@ class RoutingConfigStore:
       - ``apply`` and ``rollback`` take ``_ROUTING_LOCK`` to keep the
         version counter and snapshot reference consistent with each other.
       - The audit file append is inside the lock; a missed flush only loses
-        the record for a crash-concurrent write — the session state is not
+        the record for a crash-concurrent write; the session state is not
         affected.
     """
 
@@ -69,7 +69,7 @@ class RoutingConfigStore:
         """Set the initial snapshot at process boot WITHOUT bumping the version.
 
         All sessions start with ``_applied_routing_version = 0``, so a version
-        of 0 after ``init`` means every session is already current — no spurious
+        of 0 after ``init`` means every session is already current and there is no spurious
         swap at the first turn.
 
         Args:

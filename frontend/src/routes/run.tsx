@@ -1,14 +1,14 @@
 ﻿// ============================================================
-// Live run — /run
+// Live run: /run
 // Prototype markup: Hachi Web App.dc.html lines 1239–1310
 // Logic: lines 1927–2012, 2452–2471 (openRun, runTick, runAllowLeash,
 //         runDenyLeash, stopRun, closeRun, _finishRun, renderVals run block)
 //
-// HIGH-007: live-run streaming wired.
+// Live-run streaming is wired.
 // RunSurface is the shared presentational layer, driven from the store run
 // slice in both mock and live modes.  MockRunSimulation keeps its mock-only
 // bootstrapping useEffects.  LiveRun renders RunSurface when runView is set
-// (populated by startTaskLive → driveRunSlice in chat.ts), or an honest
+// (populated by startTaskLive → driveRunSlice in chat.ts), or a plain
 // empty-state card otherwise.
 // ============================================================
 
@@ -23,7 +23,7 @@ import { useFocusTrap } from "../lib/hooks/useFocusTrap";
 import { statusMeta } from "../lib/ui/status";
 import { fmtUSD } from "../lib/ui/format";
 
-// Mirror prototype stepMeta — icon + color per step state.
+// Mirror prototype stepMeta: icon + color per step state.
 function stepMeta(state: string): { icon: string; color: string } {
   const map: Record<string, { icon: string; color: string }> = {
     done: { icon: "circle-check", color: "var(--hachi-success)" },
@@ -34,7 +34,7 @@ function stepMeta(state: string): { icon: string; color: string } {
   return map[state] ?? map.pending;
 }
 
-// Mirror prototype packMeta — dot/text/fg per pack member status.
+// Mirror prototype packMeta: dot/text/fg per pack member status.
 function packMeta(status: string): { dot: string; text: string; fg: string } {
   if (status === "done") {
     return { dot: "var(--hachi-success)", text: "done", fg: "var(--hachi-success-fg)" };
@@ -46,7 +46,7 @@ function packMeta(status: string): { dot: string; text: string; fg: string } {
 }
 
 // ============================================================
-// Shared presentational surface — reads from the store run slice.
+// Shared presentational surface: reads from the store run slice.
 // Used by both MockRunSimulation and the live RunSurface.
 // ============================================================
 
@@ -82,7 +82,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
   const statusText = runDone
     ? "Hachi is resting"
     : runLeash
-    ? "Hachi is blocked — needs you"
+    ? "Hachi is blocked and needs you"
     : "Hachi is working";
 
   const spentStr = fmtUSD(runSpent);
@@ -291,7 +291,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
       <div className="hachi-run-body" style={{ flex: 1, minHeight: 0, display: "flex" }}>
         {/* ==== left panel: plan + the pack ==== */}
         <div className="hachi-scroll hachi-run-left" style={leftPanelStyle}>
-          {/* Plan section — hidden in live mode when no steps are emitted */}
+          {/* Plan section: hidden in live mode when no steps are emitted */}
           {hasPlan && (
             <div>
               <div style={sectionLabelStyle}>Plan</div>
@@ -436,7 +436,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
             >
               <Icon name="shield" size={13} />
               <span>
-                Sub-agents share your leash — they ask before anything risky
+                Sub-agents share your leash. They ask before anything risky
                 too.
               </span>
             </div>
@@ -476,7 +476,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
             </span>
           </div>
 
-          {/* scrollable terminal wrapper — no overflow here; Terminal manages its own scroll */}
+          {/* scrollable terminal wrapper: no overflow here; Terminal manages its own scroll */}
           <div
             className="hachi-run-output"
             style={{
@@ -546,7 +546,7 @@ function MockRunSimulation() {
   const closeRun = useStore((s) => s.closeRun);
 
   // If there is no active run, boot one from the first available run in the
-  // store (mirrors prototype behaviour when navigating to /run directly).
+  // store (mirrors prototype behavior when navigating to /run directly).
   useEffect(() => {
     if (!runView) {
       openRun(undefined, "run");
@@ -596,7 +596,7 @@ function LiveRun() {
     return <RunSurface onBack={handleBack} />;
   }
 
-  // Honest empty state — no mock bootstrapping
+  // Real empty state, with no mock bootstrapping
   const containerStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -667,7 +667,7 @@ function LiveRun() {
         </div>
 
         <p style={bodyStyle}>
-          Start a task in the conversation and watch Hachi work here — live
+          Start a task in the conversation and watch Hachi work here: live
           sub-agent output, the pack, and budget as it happens.
         </p>
 

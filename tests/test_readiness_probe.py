@@ -1,4 +1,4 @@
-"""Tests for the deep readiness probe (P2-11).
+"""Tests for the deep readiness probe.
 
 Covers:
 - Probe returns not-ready when a critical dependency is missing.

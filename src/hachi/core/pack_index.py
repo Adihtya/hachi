@@ -32,9 +32,7 @@ from typing import Any
 
 from hachi.core.net_guard import validate_outbound_url
 
-DEFAULT_INDEX_URL = (
-    "https://raw.githubusercontent.com/hachi-community/hachi-packs/main/index.toml"
-)
+DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/hachi-community/hachi-packs/main/index.toml"
 INDEX_CACHE_FILENAME = "pack_index.toml"
 INDEX_TTL_SECONDS = 86_400  # 24 hours
 
@@ -164,7 +162,7 @@ def fetch_pack_index(
 
 
 def _download(url: str) -> bytes:
-    """Fetch raw bytes from a pack-index URL with SSRF protection (ADV-005).
+    """Fetch raw bytes from a pack-index URL with SSRF protection.
 
     Validates the host (blocks private/loopback/link-local addresses) and refuses
     HTTP redirects so an attacker-controlled open redirect cannot pivot to an

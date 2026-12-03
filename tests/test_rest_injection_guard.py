@@ -43,7 +43,7 @@ def _register(monkeypatch, *, payload=None, text=None, raise_json=False) -> Tool
 
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
     monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
-    # BB-53: an empty allowlist now fails closed — this test is about injection
+    # BB-53: an empty allowlist fails closed. This test is about injection
     # framing, not the allowlist, so allowlist the host under test explicitly.
     adapter = UniversalRestAdapter(registry, allowed_hosts=["127.0.0.1"])
     api_def = {
@@ -64,7 +64,7 @@ def test_json_response_with_injection_is_wrapped(monkeypatch) -> None:
 
 
 def test_clean_json_response_framed_as_data(monkeypatch) -> None:
-    # SEC-002: third-party API responses are framed as untrusted data even when
+    # Third-party API responses are framed as untrusted data even when
     # the scanner passes them (not escalated); the payload is preserved verbatim.
     payload = {"title": "Sunflower", "extract": "A tall plant."}
     registry = _register(monkeypatch, payload=payload)

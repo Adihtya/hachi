@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — initial state fixtures
+// Hachi web app: initial state fixtures
 // Copied verbatim from logic class (lines 1476–1722)
 // expiresAt is computed at init time so countdowns are live.
 // ============================================================
@@ -80,14 +80,14 @@ export function initApprovals(): Approval[] {
 export const history: HistoryItem[] = [
   { id: 90, icon: "circle-check", request: "Ran npm install", decision: "allowed once", when: "12 min ago", color: "var(--hachi-success)" },
   { id: 91, icon: "circle-check", request: "Read your project folder", decision: "always allowed", when: "1 hr ago", color: "var(--hachi-success)" },
-  { id: 92, icon: "clock", request: "Post to #deploys", decision: "timed out — Hachi stayed put", when: "2 hrs ago", color: "var(--hachi-muted)" },
+  { id: 92, icon: "clock", request: "Post to #deploys", decision: "timed out. Hachi stayed put", when: "2 hrs ago", color: "var(--hachi-muted)" },
   { id: 93, icon: "x", request: "Push to main", decision: "declined", when: "yesterday", color: "var(--hachi-danger)" },
 ];
 
 export const runs: Run[] = [
   {
     id: 10,
-    title: "Summarise this week's pull requests",
+    title: "Summarize this week's pull requests",
     status: "working",
     progress: 0.42,
     spent: 0.03,
@@ -115,7 +115,7 @@ export const routines: Routine[] = [
     steps: [
       { label: "Read your inbox", state: "done" },
       { label: "Read your calendar", state: "done" },
-      { label: "Summarise and flag what's urgent", state: "done" },
+      { label: "Summarize and flag what's urgent", state: "done" },
       { label: "Message you the briefing", state: "done" },
     ],
     runHistory: [
@@ -188,8 +188,8 @@ export const failed: FailedTask[] = [
     owner: "a routine",
     when: "failed 30 min ago",
     cost: 0.05,
-    error: "exit 1: missing env var STRIPE_KEY\n  at deploy.sh:12 → vercel deploy --prebuilt",
-    waitingOn: "the STRIPE_KEY secret — add it in Integrations, then retry",
+    error: "exit 1: missing env var STRIPE_KEY\n  at deploy.sh:12 → vercel deploy --prebuilt", // prose: ignore[line-ref] (sample stack trace)
+    waitingOn: "the STRIPE_KEY secret. Add it in Integrations, then retry",
     steps: [
       { label: "Built the preview bundle", state: "done" },
       { label: "Uploaded assets", state: "done" },
@@ -211,7 +211,7 @@ export const memGroups: MemGroup[] = [
     id: "work",
     title: "Your work",
     facts: [
-      { id: "f3", text: "You're shipping Hachi v1 — desktop, local-first.", source: "from a conversation" },
+      { id: "f3", text: "You're shipping Hachi v1: desktop, local-first.", source: "from a conversation" },
       { id: "f4", text: "Priya is your design lead. Reply to her quickly.", source: "from a conversation" },
     ],
   },
@@ -225,8 +225,8 @@ export const memGroups: MemGroup[] = [
 ];
 
 export const blocked: BlockedItem[] = [
-  { id: "b1", text: "A password that appeared in a pasted log", reason: "looked like a secret — quarantined, not stored" },
-  { id: "b2", text: "A credit card number from an email", reason: "looked like a secret — quarantined, not stored" },
+  { id: "b1", text: "A password that appeared in a pasted log", reason: "looked like a secret: quarantined, not stored" },
+  { id: "b2", text: "A credit card number from an email", reason: "looked like a secret: quarantined, not stored" },
 ];
 
 export const proposed: ProposedChange = {
@@ -242,7 +242,7 @@ export const skills: Skill[] = [
 ];
 
 export const kennel: KennelItem[] = [
-  { id: "k1", icon: "git-branch", name: "GitHub", desc: "Triage issues, open PRs, summarise diffs." },
+  { id: "k1", icon: "git-branch", name: "GitHub", desc: "Triage issues, open PRs, summarize diffs." },
   { id: "k2", icon: "file", name: "Notion", desc: "Read and update your workspace pages." },
   { id: "k3", icon: "hash", name: "Slack", desc: "Watch channels and post on your behalf." },
 ];
@@ -251,15 +251,15 @@ export const integrations: Integration[] = [
   { id: "i1", icon: "mail", name: "Google", can: "Gmail · Calendar · Drive", status: "connected", risky: false },
   { id: "i2", icon: "hash", name: "Slack", can: "read & post in 3 channels", status: "connected", risky: false },
   { id: "i3", icon: "file", name: "Notion", can: "not connected", status: "none", risky: false },
-  { id: "i4", icon: "terminal", name: "Local MCP tools", can: "filesystem · shell — broad access", status: "degraded", risky: true },
+  { id: "i4", icon: "terminal", name: "Local MCP tools", can: "filesystem · shell · broad access", status: "degraded", risky: true },
 ];
 
 export const mcpServers: McpServer[] = [
   { name: "filesystem", status: "connected", tools: 11, transport: "stdio", uptime: "2h 14m" },
   { name: "git", status: "connected", tools: 9, transport: "stdio", uptime: "2h 14m" },
   { name: "search", status: "connected", tools: 7, transport: "sse", uptime: "1h 02m" },
-  { name: "browser", status: "starting", tools: 0, transport: "stdio", uptime: "—" },
-  { name: "postgres", status: "blocked", tools: 0, transport: "stdio", uptime: "—", err: "can't reach 127.0.0.1:5432" },
+  { name: "browser", status: "starting", tools: 0, transport: "stdio", uptime: "—" }, // prose: ignore[em-dash] (placeholder glyph for a missing value)
+  { name: "postgres", status: "blocked", tools: 0, transport: "stdio", uptime: "—", err: "can't reach 127.0.0.1:5432" }, // prose: ignore[em-dash] (placeholder glyph)
 ];
 
 export const mcpTools: McpTool[] = [
@@ -328,7 +328,7 @@ export const spendModels: SpendModel[] = [
 ];
 
 export const packRoster: PackMember[] = [
-  { role: "researcher", task: "survey this week's pull requests", status: "working", outcome: "—", tokens: 12480 },
+  { role: "researcher", task: "survey this week's pull requests", status: "working", outcome: "—", tokens: 12480 }, // prose: ignore[em-dash] (placeholder glyph)
   { role: "planner", task: "decompose the summary into steps", status: "done", outcome: "3-step plan", tokens: 2140 },
   { role: "critic", task: "check the draft reads clearly", status: "done", outcome: "clear · approved", tokens: 1860 },
 ];
@@ -339,7 +339,7 @@ export const events: ActivityEvent[] = [
   { t: "14:22:04", type: "wrote to you", d: "+128 words", lvl: "muted" },
   { t: "14:21:40", type: "you allowed", d: "write notes.md", lvl: "ok" },
   { t: "14:21:38", type: "asked you", d: "write notes.md", lvl: "warn" },
-  { t: "14:20:11", type: "a job failed", d: "fetch — rate limited", lvl: "error" },
+  { t: "14:20:11", type: "a job failed", d: "fetch: rate limited", lvl: "error" },
   { t: "14:19:02", type: "a server came online", d: "filesystem · 11 tools", lvl: "ok" },
 ];
 
@@ -364,7 +364,7 @@ export const recall: RecallHit[] = [
 ];
 
 export const sessions: Session[] = [
-  { id: "now", title: "Summarise this week's PRs", turns: 7, model: "sonnet", date: "today · 14:22", active: true },
+  { id: "now", title: "Summarize this week's PRs", turns: 7, model: "sonnet", date: "today · 14:22", active: true },
   { id: "s2", title: "Reply to Priya about Q3", turns: 22, model: "opus", date: "yesterday", active: false },
   { id: "s3", title: "Tidy up the Downloads folder", turns: 14, model: "sonnet", date: "Jun 12", active: false },
   { id: "s4", title: "Set up the morning briefing", turns: 9, model: "llama", date: "Jun 11", active: false },

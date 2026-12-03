@@ -25,7 +25,7 @@ def test_substring_path_is_not_falsely_deduped(tmp_path: Path, monkeypatch) -> N
     ab.mkdir()
     pfile = _write_perms(tmp_path, str(abc.resolve()))
 
-    # 'ab' is a path-prefix substring of 'abc' — must still be added.
+    # 'ab' is a path-prefix substring of 'abc' but must still be added.
     cli_main._modify_permissions_path(pfile, "allowed_paths", str(ab), "add", Console())
 
     tokens = [
@@ -61,8 +61,8 @@ def test_permissions_hint_names_the_file_the_gate_actually_reads(
 ) -> None:
     """The hint used to hard-code ``~/.hachi/device-permissions.og``.
 
-    The gate reads the platformdirs location instead — ``~/Library/Application
-    Support/hachi`` on macOS, ``~/.config/hachi`` on Linux — so the old hint
+    The gate reads the platformdirs location instead (``~/Library/Application
+    Support/hachi`` on macOS, ``~/.config/hachi`` on Linux), so the old hint
     pointed users at a file that does not exist and told them to edit it.
     """
     fake_home = tmp_path / "home"

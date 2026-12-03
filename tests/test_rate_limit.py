@@ -1,4 +1,4 @@
-"""Tests for the sliding-window rate limiter (injected clock — no sleeping)."""
+"""Tests for the sliding-window rate limiter (injected clock, no sleeping)."""
 
 from __future__ import annotations
 

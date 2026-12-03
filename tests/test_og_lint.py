@@ -108,7 +108,7 @@ def test_flawed_file_surfaces_all_codes(tmp_path):
     report = lint_og_file(path)
 
     codes = _codes(report)
-    # Warnings (advisory) for non-skill roles — file still "ok" because none are errors.
+    # Warnings (advisory) for non-skill roles; file still "ok" because none are errors.
     assert "dangling-index" in codes  # ghost has no matching node
     assert "dense-over-budget" in codes  # good_node dense is too long
     assert "missing-index" in codes  # bare_node not in ::index

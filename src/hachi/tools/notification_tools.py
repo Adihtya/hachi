@@ -1,10 +1,10 @@
 """LLM-callable notification tools (desktop pop-up + SMTP email digest + batched digest).
 
 Lets the agent proactively alert the user outside the chat window:
-- ``notify_user``         — OS-native desktop notification (macOS / Linux / Windows).
-- ``send_email_digest``   — SMTP email notification / digest.
-- ``buffer_notification`` — Add a message to an in-process digest buffer.
-- ``flush_notification_digest`` — Flush the buffer as a batched email + desktop toast.
+- ``notify_user``: OS-native desktop notification (macOS / Linux / Windows).
+- ``send_email_digest``: SMTP email notification / digest.
+- ``buffer_notification``: add a message to an in-process digest buffer.
+- ``flush_notification_digest``: flush the buffer as a batched email + desktop toast.
 
 Both one-shot tools degrade gracefully:
 - Desktop: returns a friendly "not available" string if OS tools are absent.
@@ -39,7 +39,9 @@ NOTIFY_USER_SCHEMA = {
     "description": (
         "Send a desktop OS notification (pop-up/toast) to the user's screen. "
         "Use this to proactively alert the user about completed tasks, reminders, "
+        # prose: off
         "or time-sensitive events — even when they're not looking at the chat window. "
+        # prose: on
         "Works on macOS (osascript), Linux (notify-send), and Windows (PowerShell)."
     ),
     "input_schema": {
@@ -198,7 +200,7 @@ def _make_flush_notification_digest(
     def flush_notification_digest(subject: str = "Hachi digest", to: str = "") -> str:
         active = buf or _get_shared_buffer()
         if active.pending_count() == 0:
-            return "Digest buffer is empty — nothing to send."
+            return "Digest buffer is empty — nothing to send."  # prose: ignore
         result: dict[str, Any] = active.flush(subject=subject, to=to)
         parts: list[str] = []
         if result.get("sent_email"):

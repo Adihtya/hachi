@@ -1,4 +1,4 @@
-// RoutineCard — the "create a recurring routine" proposal card rendered
+// RoutineCard: the "create a recurring routine" proposal card rendered
 // under a Hachi message.
 
 import React from 'react'
@@ -200,7 +200,7 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
           }}
         >
           <Icon name="check" size={15} />
-          On watch — runs weekdays at 8:00
+          On watch. Runs weekdays at 8:00
         </div>
       )}
     </div>

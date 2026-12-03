@@ -1,13 +1,14 @@
-"""Tests for the real authoring generate/apply/revert backend (G1-T2 / CRIT-002).
+"""Tests for the real authoring generate/apply/revert backend.
 
 Strategy
 --------
 - All LLM calls are mocked via monkeypatch so no real API calls are made.
 - File I/O is performed against actual temp directories (not mocked) to verify
-  atomic-write and content-correctness behaviour.
+  atomic-write and content-correctness behavior.
 - FastAPI routes are tested via ``TestClient`` following the same pattern as
   ``tests/test_gateway_web_endpoints.py``.
 """
+
 from __future__ import annotations
 
 import threading
@@ -41,7 +42,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
     from hachi.cli.main import _InProcessGatewayRuntime
 
     rt = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
-    # Manually initialise the instance state we depend on.
+    # Manually initialize the instance state we depend on.
     rt._agents = {}
     rt._agents_lock = threading.Lock()
     rt._pending_resume_session_id = None
@@ -104,9 +105,7 @@ class TestAuthoringGenerate:
                 )
             ),
         )
-        monkeypatch.setattr(
-            "hachi.cli.main.create_default_secret_store", lambda: MagicMock()
-        )
+        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: MagicMock())
 
         result = rt.authoring_generate("test-skill.og", "change greeting")
         diff = result["diff"]
@@ -148,9 +147,7 @@ class TestAuthoringGenerate:
                 )
             ),
         )
-        monkeypatch.setattr(
-            "hachi.cli.main.create_default_secret_store", lambda: MagicMock()
-        )
+        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: MagicMock())
 
         with pytest.raises(GatewayUnavailableError, match="LLM client unavailable"):
             rt.authoring_generate("test-skill.og", "change something")

@@ -1,7 +1,7 @@
 """Tests for `hachi session delete` and `hachi session export` CLI commands.
 
 All tests use a patched SessionStore (injected at the source module so lazy
-imports inside the command functions resolve correctly) — no real SQLite or
+imports inside the command functions resolve correctly), with no real SQLite or
 filesystem I/O.
 """
 
@@ -64,7 +64,7 @@ def _mock_store(
 
 
 # ---------------------------------------------------------------------------
-# session delete — happy path
+# session delete: happy path
 # ---------------------------------------------------------------------------
 
 
@@ -134,7 +134,7 @@ def test_session_delete_no_match_exits_1() -> None:
 
 
 # ---------------------------------------------------------------------------
-# session export — stdout Markdown
+# session export: stdout Markdown
 # ---------------------------------------------------------------------------
 
 

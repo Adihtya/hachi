@@ -1,6 +1,6 @@
-"""Unit tests for the three new EvalAssertion kinds added in E6.
+"""Unit tests for three newer EvalAssertion kinds.
 
-Tests each new assertion BOTH ways — passing trajectory returns None, failing
+Tests each new assertion BOTH ways: a passing trajectory returns None, and a failing
 trajectory returns a non-empty reason that names the expectation (anti-fake).
 
 New assertion kinds tested here:
@@ -130,7 +130,7 @@ def test_output_not_contains_fails_partial_match() -> None:
 def test_output_not_contains_case_sensitive() -> None:
     """Substring check is case-sensitive."""
     t = TurnTrajectory(output="[ERROR]")
-    # "[error]" lowercase is NOT in "[ERROR]" uppercase — should pass.
+    # "[error]" lowercase is NOT in "[ERROR]" uppercase, so this should pass.
     assert OutputNotContainsAssertion(substr="[error]").check(t) is None
 
 
@@ -181,7 +181,7 @@ def test_tool_order_passes_single_element() -> None:
 def test_tool_order_fails_wrong_order() -> None:
     """Fails when the tools appear in the wrong order."""
     t = TurnTrajectory(tool_calls=["b", "a", "c"])
-    # Requires a then b — but b comes before a.
+    # Requires a then b, but b comes before a.
     reason = ToolOrderAssertion(names=("a", "b")).check(t)
     assert reason is not None
     assert "a" in reason or "b" in reason
@@ -239,7 +239,7 @@ def test_tool_order_convenience_constructor_fail() -> None:
 
 
 # ---------------------------------------------------------------------------
-# EvalAssertion union coverage — confirm new kinds are members
+# EvalAssertion union coverage: confirm new kinds are members
 # ---------------------------------------------------------------------------
 
 

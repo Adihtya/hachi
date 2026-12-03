@@ -1,6 +1,6 @@
-"""Tests for the pluggable sandbox backend (S1).
+"""Tests for the pluggable sandbox backend.
 
-All tests are unit-level — no live Docker required.
+All tests are unit-level; no live Docker required.
 ``subprocess.run`` and ``shutil.which`` are mocked throughout.
 """
 
@@ -89,7 +89,7 @@ class TestCreateSandboxBackend:
 
 
 # ---------------------------------------------------------------------------
-# ContainerSandboxExecutor — attributes and command construction
+# ContainerSandboxExecutor: attributes and command construction
 # ---------------------------------------------------------------------------
 
 
@@ -121,9 +121,7 @@ class TestContainerSandboxExecutor:
 
         captured: list[list[str]] = []
 
-        def fake_run(
-            cmd: list[str], *args: Any, **kwargs: Any
-        ) -> MagicMock:
+        def fake_run(cmd: list[str], *args: Any, **kwargs: Any) -> MagicMock:
             captured.append(cmd)
             result = MagicMock()
             result.stdout = "hello"
@@ -236,7 +234,7 @@ class TestContainerSandboxExecutor:
         assert not docker_run_called
 
     def test_no_deps_runs_successfully(self, tmp_path: Path) -> None:
-        """No deps + network=none is valid — docker run should be called."""
+        """No deps + network=none is valid, so docker run should be called."""
         executor = self._make_executor(tmp_path)
 
         docker_run_called: list[bool] = []

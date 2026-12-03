@@ -1,12 +1,12 @@
 """
-Memory Importer — portable conversation history ingestion
+Memory Importer: ingest portable conversation history.
 
 Parses exported conversation files from ChatGPT, Gemini, and Hermes (and
 generic JSON chat logs) and loads them into Hachi as:
 
-  1. SessionStore transcript rows — so imported conversations are searchable
+  1. SessionStore transcript rows, so imported conversations are searchable
      via ``hachi session search`` and resumable.
-  2. MemoryVault core_memory facts — each conversation produces a compact
+  2. MemoryVault core_memory facts. Each conversation produces a compact
      summary fact indexed for semantic retrieval.
 
 The importer never writes directly to the DB; it goes through the normal
@@ -134,11 +134,11 @@ def _parse_gemini(data: Any) -> list[Conversation]:
 
     Google Takeout produces two possible structures:
 
-    1. ``conversations.json`` — ``[{title, conversations: [{role, text}]}]``
-    2. ``myactivity.json``   — ``[{title, subtitles: [{text}], details: [{activityControls}]}]``
-       (activity log, very limited — we treat each activity as a one-turn conversation)
+    1. ``conversations.json``: ``[{title, conversations: [{role, text}]}]``
+    2. ``myactivity.json``: ``[{title, subtitles: [{text}], details: [{activityControls}]}]``
+       (an activity log with little content; each activity becomes a one-turn conversation)
 
-    We handle both gracefully.
+    Both are handled.
     """
     if not isinstance(data, list):
         raise ValueError("Gemini export must be a JSON array.")
@@ -292,7 +292,7 @@ def parse_file(path: Path, format: str = "auto") -> tuple[list[Conversation], st
 
 
 def _make_summary_fact(convo: Conversation) -> str:
-    """Build a short core_memory fact summarising the imported conversation."""
+    """Build a short core_memory fact summarizing the imported conversation."""
     first_user = next((t.content for t in convo.turns if t.role == "user"), "")
     snippet = first_user[:_SUMMARY_SNIPPET_CHARS]
     return f"[imported:{convo.source}] Conversation titled '{convo.title}'. Opening: {snippet}"

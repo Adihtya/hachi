@@ -1,4 +1,4 @@
-// OgExplainer — canonical .og explainer banner.
+// OgExplainer: canonical .og explainer banner.
 // Single localStorage key across all screens so "dismiss once, gone everywhere".
 
 import { useState, useRef, useCallback, type ReactNode } from 'react'

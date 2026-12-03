@@ -1,1 +1,1 @@
-"""Hachi ObjectGraph Engine — The native .og file parser and skill resolver."""
+"""Hachi ObjectGraph engine: the native .og file parser and skill resolver."""

@@ -1,5 +1,5 @@
 // ============================================================
-// Skills screen — "The library"   route /skills
+// Skills screen: "The library"   route /skills
 // Source: prototype lines 800–844 (markup), 2106–2107 (handlers),
 //         2320–2325 (renderVals)
 // ============================================================
@@ -65,7 +65,7 @@ function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
               borderRadius: 6,
               transition: 'background var(--dur-fast) var(--ease)',
             }}
-            aria-label={`Edit ${sk.name} — coming soon`}
+            aria-label={`Edit ${sk.name} (coming soon)`}
           >
             <Icon name="pencil" size={15} />
           </button>
@@ -116,7 +116,7 @@ function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
               transition: 'text-decoration var(--dur-fast) var(--ease)',
             }}
           >
-            {confirmRemove ? 'Click again to confirm removal' : 'not used in 90 days — remove?'}
+            {confirmRemove ? 'Click again to confirm removal' : 'not used in 90 days. Remove?'}
           </button>
         )}
       </div>
@@ -217,7 +217,7 @@ function Skills() {
           what Hachi can do
         </span>
         <div style={{ flex: 1 }} />
-        {/* CRIT-003: Browse the kennel — wired to openKennelBrowse */}
+        {/* Browse the kennel: wired to openKennelBrowse */}
         <button
           className="hachi-browse-kennel-btn"
           onClick={openKennelBrowse}
@@ -258,7 +258,7 @@ function Skills() {
           {/* E6-T1: .og explainer panel (dismissible, localStorage) */}
           <OgExplainer
             headline="What is a .og skill file?"
-            body={<>Skills are stored as <code style={{ fontFamily: 'var(--font-mono)', background: 'var(--hachi-cream)', padding: '1px 5px', borderRadius: 4 }}>.og</code> (ObjectGraph) files. Hachi reads them in three passes — first a short routing index, then summaries, then full content only when needed — so it uses far fewer tokens than loading a whole document. You can browse, add, and remove skills from the kennel below.</>}
+            body={<>Skills are stored as <code style={{ fontFamily: 'var(--font-mono)', background: 'var(--hachi-cream)', padding: '1px 5px', borderRadius: 4 }}>.og</code> (ObjectGraph) files. Hachi reads them in three passes (first a short routing index, then summaries, then full content only when needed), so it uses far fewer tokens than loading a whole document. You can browse, add, and remove skills from the kennel below.</>}
           />
 
           {/* ---- Installed section ---- */}
@@ -324,7 +324,7 @@ function Skills() {
             )}
           </section>
 
-          {/* LOW-007: Only render "From the kennel" section when there are items */}
+          {/* Only render "From the kennel" section when there are items */}
           {kennel.length > 0 && (
             <section>
               <h2

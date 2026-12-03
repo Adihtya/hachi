@@ -1,4 +1,4 @@
-"""Tests for the `hachi models` CLI command — lists provider-exposed models
+"""Tests for the `hachi models` CLI command, which lists provider-exposed models
 (live), narrowed by the allowed_models guardrail, marking the active model."""
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def test_models_human_readable_marks_current(monkeypatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# P-06 — a missing API key is the expected first-run state, not a crash.
+# A missing API key is the expected first-run state, not a crash.
 #
 # `models` built the LLM client OUTSIDE its try/except, so
 # AnthropicClient.__init__ raising ValueError escaped as a Rich traceback and
@@ -131,7 +131,7 @@ def test_models_missing_key_shows_the_reason_not_a_traceback(monkeypatch) -> Non
 
     `assert "Traceback" not in result.output` was vacuous: CliRunner catches the
     exception, so pre-fix output was "" and the assertion passed trivially. The
-    load-bearing check is `result.exception is None`.
+    check that matters is `result.exception is None`.
     """
     _patch_client_build_failure(monkeypatch)
 
@@ -147,7 +147,7 @@ def test_models_misconfiguration_is_not_reported_as_a_missing_key(monkeypatch) -
     """A typo'd provider config must not masquerade as "no API key yet".
 
     Both states end at source == "configured", so the reason has to survive to
-    the caller — otherwise a user with a broken `kind` or `base_url` is told to
+    the caller. Otherwise a user with a broken `kind` or `base_url` is told to
     do the one thing that will not fix it.
     """
     _patch_client_build_failure(monkeypatch, message="Unknown provider kind: bogus")

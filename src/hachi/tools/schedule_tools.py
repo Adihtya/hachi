@@ -1,4 +1,4 @@
-"""Scheduling tools — let the agent set up proactive, recurring tasks.
+"""Scheduling tools: let the agent set up proactive, recurring tasks.
 
 These expose the :class:`~hachi.jobs.scheduler.Scheduler` to the LLM so it can
 schedule work to run later or on a recurring basis (cron / interval / one-shot),
@@ -86,7 +86,9 @@ def _make_cancel_schedule(scheduler: Scheduler) -> Callable[[str], str]:
 SCHEDULE_TASK_SCHEMA = {
     "name": "create_schedule",
     "description": (
+        # prose: off
         "Create a proactive schedule — run a task later or on a recurring basis without the user "
+        # prose: on
         "having to ask each time. Use for reminders, daily briefings, periodic checks, etc. "
         "Choose kind='cron' with a 5-field cron expression (e.g. '0 9 * * 1-5' = weekdays 9am), "
         "kind='interval' with interval_seconds, or kind='once' with run_at (ISO datetime). The "
@@ -153,7 +155,9 @@ CANCEL_SCHEDULE_SCHEMA = {
 _CANCEL_ALIAS_SCHEMA = {
     **CANCEL_SCHEDULE_SCHEMA,
     "name": "cancel_schedule",
+    # prose: off
     "description": "Alias for delete_schedule — cancel a proactive schedule by its schedule_id.",
+    # prose: on
 }
 
 

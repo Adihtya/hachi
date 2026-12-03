@@ -2,9 +2,8 @@
 ObjectGraph Skill Tools
 
 This module exposes the SkillEngine to the LLM as callable tools.
-These are the tools that make Hachi fundamentally different from every other agent —
-instead of dumping all skills into the system prompt, the agent surgically queries
-for exactly the knowledge it needs via these tools.
+Instead of putting every skill into the system prompt, the agent uses these tools to
+query for the knowledge it needs.
 
 The flow is the 3-pass ObjectGraph reading model:
     1. User asks "deploy my app to production"
@@ -39,8 +38,7 @@ def _make_search_skills(engine: SkillEngine):
         results = engine.search(query)
         if not results:
             return (
-                "No matching skills found. The user may need to add a .og file to "
-                "~/.hachi/skills/"
+                "No matching skills found. The user may need to add a .og file to ~/.hachi/skills/"
             )
         return json.dumps(results, indent=2)
 
@@ -182,6 +180,7 @@ def _make_save_skill(engine: SkillEngine):
 # JSON Schemas (Anthropic Tool Format)
 # ==========================================
 
+# prose: off
 SEARCH_SKILLS_SCHEMA = {
     "name": "search_skills",
     "description": (
@@ -429,12 +428,14 @@ SAVE_SKILL_SCHEMA = {
         "required": ["name", "keywords", "dense"],
     },
 }
+# prose: on
 
 
 # ==========================================
 # Lazy tool-loading meta-tool
 # ==========================================
 
+# prose: off
 USE_TOOLS_SCHEMA = {
     "name": "use_tools",
     "description": (
@@ -456,10 +457,11 @@ USE_TOOLS_SCHEMA = {
         "required": ["group"],
     },
 }
+# prose: on
 
 
 def _make_use_tools(registry: ToolRegistry):
-    """Build the use_tools handler. It only confirms — the ExecutionLoop performs the
+    """Build the use_tools handler. It only confirms; the ExecutionLoop performs the
     actual per-turn activation by intercepting the call (mirrors load_skill)."""
 
     def use_tools(group: str) -> str:

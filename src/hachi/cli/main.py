@@ -1,13 +1,13 @@
 """
-Hachi CLI Entry Point
+Hachi CLI entry point.
 
-Provides the interactive terminal interface for users to communicate with the Hachi agent.
-Uses rich to render a premium, step-by-step visual experience showing every tool call and result.
+Provides the terminal interface for talking to the Hachi agent.
+Uses Rich to render each step of a turn, including every tool call and its result.
 
 Commands:
-    hachi run          — Start the interactive agent session
-    hachi onboard      — Initialize the workspace
-    hachi permissions  — View or reconfigure device permissions
+    hachi run          Start the interactive agent session.
+    hachi onboard      Initialize the workspace.
+    hachi permissions  View or reconfigure device permissions.
 """
 
 import json
@@ -84,7 +84,7 @@ app.add_typer(ogpack_app, name="pack")
 app.add_typer(jobs_app, name="jobs")
 app.add_typer(eval_app, name="eval")
 
-# Sub-apps defined later in this file — registered here so they appear in --help
+# Sub-apps defined later in this file. They are registered here so they appear in --help.
 keys_app = typer.Typer(help="Manage named API keys and credentials in the secure vault.")
 og_app = typer.Typer(help="Manage ObjectGraph (.og) skill version history.")
 app.add_typer(keys_app, name="keys")
@@ -107,13 +107,13 @@ if sys.platform == "win32":
 def _load_dotenv_into_environ(dotenv_path: Path) -> None:
     """Merge a .env file into os.environ (existing vars are NOT overwritten).
 
-    This ensures SMTP / Telegram / Slack credentials set in .env are visible to
-    all tools that read os.environ directly — not just the provider API-key path
-    in core/llm.py which has its own .env fallback.
+    This makes SMTP, Telegram, and Slack credentials set in .env visible to
+    every tool that reads os.environ directly, in addition to the provider API-key
+    path in core/llm.py, which has its own .env fallback.
 
     Set ``HACHI_DISABLE_DOTENV_AUTOLOAD=1`` to skip the merge entirely. The pytest
     harness sets this in ``tests/conftest.py`` so the suite never pulls the
-    developer's real provider keys into the process — that previously flipped
+    developer's real provider keys into the process. Loading them flipped
     import-time skipif guards on live-gateway tests (flaky, order-dependent) and
     leaked real secrets into the test process.
     """
@@ -136,7 +136,7 @@ def _load_dotenv_into_environ(dotenv_path: Path) -> None:
 
 
 _load_dotenv_into_environ(Path.cwd() / ".env")
-# Also merge the user config-dir .env — that is where `hachi setup` persists API keys and
+# Also merge the user config-dir .env. That is where `hachi setup` persists API keys and
 # OAuth client ids. Without this, a credential configured via the wizard was written to disk
 # but never loaded on the next run (the loader only read cwd/.env), so Google and other
 # integrations reported "not configured" despite being set. cwd/.env above wins on conflicts.
@@ -148,7 +148,7 @@ except Exception:
     pass  # path resolution must never abort the CLI
 
 # ---------------------------------------------------------------------------
-# Task 6d — TOKOBOROS_ → HACHI_ back-compat shim
+# Copy deprecated TOKOBOROS_ environment variables to their HACHI_ names
 # ---------------------------------------------------------------------------
 
 _logger = logging.getLogger(__name__)
@@ -175,7 +175,7 @@ def _apply_tokoboros_shim() -> None:
         if old in os.environ and new not in os.environ:
             os.environ[new] = os.environ[old]
             _logger.warning(
-                "Deprecated env var %r — rename to %r in your .env or environment.",
+                "Deprecated env var %r. Rename it to %r in your .env or environment.",
                 old,
                 new,
             )
@@ -231,7 +231,7 @@ def _main(
         help="Launch the legacy Rich REPL instead of the Textual TUI.",
     ),
 ) -> None:
-    """Hachi — your autonomous personal assistant.
+    """Hachi, your autonomous personal assistant.
 
     Run `hachi` with no command to start the assistant. Use a subcommand
     (run, setup, doctor, skill, ...) for everything else; `hachi -h` lists them.
@@ -247,15 +247,15 @@ class _InProcessGatewayRuntime:
     def __init__(self) -> None:
         self._agents: dict[str, AgentSession] = {}
         self._agents_lock = threading.Lock()
-        # G3-T3 / REL-01 / HIGH-003: per-session chat serialization.
+        # Per-session chat serialization.
         # Concurrent chat() calls for the SAME session race on shared agent state
         # and ChromaDB writes.  A per-session lock serializes them while leaving
         # DIFFERENT sessions fully concurrent.
         # _chat_locks is guarded by _agents_lock for creation/deletion.
         self._chat_locks: dict[str, threading.Lock] = {}
-        # G1-T7: set by _start_gateway_server so the first session boot resumes it.
+        # Set by _start_gateway_server so the first session boot resumes it.
         self._pending_resume_session_id: str | None = None
-        # G1-T2 / CRIT-002: authoring pending-patch state (per-instance).
+        # Authoring state: pending patches and revert snapshots, per instance.
         self._pending_proposals: dict[str, str] = {}
         self._revert_snapshots: dict[str, str] = {}
         self._authoring_lock = threading.Lock()
@@ -301,9 +301,9 @@ class _InProcessGatewayRuntime:
             session_id: The new gateway session id.
             _req: The connect request envelope (unused beyond compat).
             resume_session_id: When set, replay this prior session's transcript into
-                the new agent's memory so context carries over (G1-T7).
+                the new agent's memory so context carries over.
         """
-        # G1-T7: consume the pending resume id on the first connection (one-shot).
+        # Consume the pending resume id on the first connection (one-shot).
         if resume_session_id is None:
             with self._agents_lock:
                 pending = self._pending_resume_session_id
@@ -343,7 +343,7 @@ class _InProcessGatewayRuntime:
         map has no entry for *session_id* (gateway restarted).  Boots a fresh
         :class:`AgentSession` with ``resume_session_id=session_id`` so the prior
         SQLite transcript is replayed into the new agent's memory before the first
-        turn — exactly the same path taken by a normal session-resume at connect time.
+        turn. This is the same path a normal session resume takes at connect time.
 
         The new session is registered under the SAME *session_id* so that subsequent
         resume_run calls (and any concurrent gateway requests) find it in the map.
@@ -375,7 +375,7 @@ class _InProcessGatewayRuntime:
         Provider config (model, base URL) and the resolved API key are baked into
         the LLM client at agent boot, so a running session keeps using whatever it
         started with. After a config mutation we rebuild each cached agent in
-        place — re-reading the freshly written config + process env — and retire
+        place (re-reading the freshly written config and process env) and retire
         the old one. No-op when no sessions are connected (e.g. the standalone
         gateway started without ``--runtime``).
         """
@@ -406,9 +406,9 @@ class _InProcessGatewayRuntime:
         with self._agents_lock:
             session_lock = self._chat_locks.get(session_id)
         if session_lock is None:
-            # Defensive: lock was never created (e.g. agent registered via a code
-            # path that predates this change).  Fall through without serialization
-            # rather than raising — behaviour is unchanged from before this fix.
+            # Defensive: the lock was never created (e.g. the agent was registered
+            # through a path that doesn't create one). Run without serialization
+            # rather than raising.
             return agent.chat(prompt)
         with session_lock:
             return agent.chat(prompt)
@@ -416,7 +416,7 @@ class _InProcessGatewayRuntime:
     def interrupt_session(self, session_id: str) -> dict:
         """Signal the live session's execution loop to stop at its next iteration.
 
-        P1-4: sets the ``threading.Event`` inside ``ExecutionLoop`` so the loop exits
+        Sets the ``threading.Event`` inside ``ExecutionLoop`` so the loop exits
         cleanly at the top of the next iteration (after the current LLM chunk / tool call
         finishes).  Thread-safe; safe to call even when no turn is in progress.
 
@@ -459,10 +459,10 @@ class _InProcessGatewayRuntime:
             return [dict(item) for item in agent.query_recent_sessions(limit=limit)]
         # BB-13: no agent has booted yet (e.g. a fresh server start, before the
         # first message). Read persisted sessions straight from the SessionStore
-        # so the conversation dropdown isn't empty on boot — the agent path and
+        # so the conversation dropdown isn't empty on boot. The agent path and
         # this path both delegate to SessionStore.get_recent_sessions, so the
-        # returned shape is identical. (Previously this returned [] when
-        # _agents was empty, hiding every prior conversation until a turn ran.)
+        # returned shape is identical. Returning [] here would hide every prior
+        # conversation until a turn ran.
         store = SessionStore(db_path=str(get_hachi_paths().sessions_db))
         try:
             return [dict(item) for item in store.get_recent_sessions(limit=limit)]
@@ -470,7 +470,7 @@ class _InProcessGatewayRuntime:
             store.shutdown()
 
     def session_messages(self, session_id: str, limit: int = 500) -> list[dict]:
-        """Stored transcript for a (possibly historical) session — powers resume."""
+        """Return the stored transcript for a session, live or past. Used by resume."""
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
         if agent is not None:
@@ -547,7 +547,7 @@ class _InProcessGatewayRuntime:
             agent = next(iter(self._agents.values()), None)
         if agent is not None:
             return agent.snapshot_schedules()
-        # No active session — read from disk so GET /schedules works before
+        # No active session: read from disk so GET /schedules works before
         # the user opens the chat (or after a gateway restart with no live session).
         return [s.to_dict() for s in ScheduleStore(get_hachi_paths().schedules_file).load()]
 
@@ -592,7 +592,7 @@ class _InProcessGatewayRuntime:
                 "enabled": bool(state.enabled),
                 "configured": bool(state.configured),
                 "secret_ref": state.secret_ref,
-                # OAuth status fields — present when the connector is in the registry
+                # OAuth status fields, present when the connector is in the registry
                 "auth_type": "none",
                 "connected": False,
                 "status": "disconnected",
@@ -613,11 +613,11 @@ class _InProcessGatewayRuntime:
         return items
 
     def get_config(self) -> dict:
-        # BB-57: GET /config must never echo secret-shaped fields — mirror the
+        # BB-57: GET /config must never echo secret-shaped fields. Mirror the
         # masking GET /config/providers already applies via provider_admin._mask_provider
-        # (drops api_key_ref/api_key_env/base_url, masks header values) instead of
-        # dumping the raw ResolvedConfig, which leaked env-var names, base URLs, and
-        # raw header values (e.g. Authorization bearer tokens) verbatim.
+        # (drops api_key_ref/api_key_env/base_url, masks header values). The raw
+        # ResolvedConfig would leak env-var names, base URLs, and raw header values
+        # (e.g. Authorization bearer tokens) verbatim.
         from hachi.gateway.provider_admin import _mask_provider
 
         config = load_effective_config()
@@ -696,7 +696,7 @@ class _InProcessGatewayRuntime:
         if base_url is not None:
             config.provider.base_url = str(base_url).strip() or None
 
-        # API key handling — persist raw secrets to the secret store + process
+        # API key handling: persist raw secrets to the secret store + process
         # env (never the config file); record only the env-var NAME. A raw key may
         # arrive via `api_key` (preferred) or, for backward compatibility, as a
         # non-env-name `api_key_ref`.
@@ -774,14 +774,14 @@ class _InProcessGatewayRuntime:
         if tier:
             config.permissions.tier = tier  # type: ignore[assignment]
         if isinstance(ask_before, dict):
-            # Only the recognised "Ask before…" rule keys may be set; each value
+            # Only the recognized "Ask before…" rule keys may be set; each value
             # must be a boolean. This persists the Settings panel toggles so they
             # survive a reload (the rule labels live in the frontend).
             valid_keys = set(config.permissions.ask_before.model_dump().keys())
             for key, value in ask_before.items():
                 if key not in valid_keys:
                     raise GatewayProtocolError(
-                        f"permissions.ask_before.{key} is not a recognised rule"
+                        f"permissions.ask_before.{key} is not a recognized rule"
                     )
                 if not isinstance(value, bool):
                     raise GatewayProtocolError(f"permissions.ask_before.{key} must be a boolean")
@@ -789,7 +789,7 @@ class _InProcessGatewayRuntime:
 
         write_global_config(config)
 
-        # Bug 7: write_global_config persists the tier to settings.toml, but
+        # write_global_config persists the tier to settings.toml, but
         # PermissionGate reads device-permissions.og (not settings.toml).  A tier
         # change must therefore regenerate the .og so that (a) fresh boots pick it up
         # and (b) boot_agent's reconcile step can detect the drift.
@@ -847,8 +847,8 @@ class _InProcessGatewayRuntime:
         Falls back to a current static list when the provider API is unreachable or
         no API key is configured.  The configured default model is always present.
 
-        HIGH-008: static fallback list is kept current (includes claude-opus-4-8,
-        claude-sonnet-4-6, claude-haiku-4-5).
+        Keep the static fallback list current. It includes claude-opus-4-8,
+        claude-sonnet-4-6, and claude-haiku-4-5.
         """
         # Current static fallback lists per provider kind.
         _STATIC_FALLBACK: dict[str, list[str]] = {
@@ -865,7 +865,7 @@ class _InProcessGatewayRuntime:
         current = config.provider.model
         allowed = list(getattr(config.provider, "allowed_models", []) or [])
 
-        # Attempt live discovery — same path as the ``hachi models`` CLI command.
+        # Attempt live discovery, the same path as the ``hachi models`` CLI command.
         discovered: list[str] = []
         try:
             from hachi.core.llm import create_llm_client, resolve_available_models
@@ -885,7 +885,7 @@ class _InProcessGatewayRuntime:
                 if callable(close):
                     close()
         except Exception:
-            # Offline, missing API key, or import error — fall through to static list.
+            # Offline, missing API key, or import error: fall through to the static list.
             pass
 
         if discovered:
@@ -947,7 +947,7 @@ class _InProcessGatewayRuntime:
                 pass
 
     # ==========================================
-    # Web endpoint handlers — added for web UI (#1–#6)
+    # Web endpoint handlers used by the web UI
     # ==========================================
 
     def get_skills(self) -> list[dict]:
@@ -983,10 +983,10 @@ class _InProcessGatewayRuntime:
         results: list[dict] = []
         for row in rows:
             fact = row.get("raw_content") or row.get("content", "")
-            # G4-T2 (SEC-03): redact secrets at the API boundary before returning to the
+            # Redact secrets at the API boundary before returning to the
             # client.  _redact_results() inside semantic_search() already applies the
             # vault-local patterns; redact_secrets() adds the full secret_scanner pattern
-            # set (GitHub, Stripe, npm, JWT, …) as a defence-in-depth layer.
+            # set (GitHub, Stripe, npm, JWT, …) as a second layer of defense.
             fact, _ = redact_secrets(str(fact))
             src = row.get("category", "")
             # The row uses key "score" (from RRF merge) or "distance" (from Chroma).
@@ -1000,10 +1000,10 @@ class _InProcessGatewayRuntime:
         """Return the ObjectGraph node graph (route: GET /og/graph).
 
         When an active agent session exists, its skill engine (which includes
-        workspace skills) is used.  Before any session is started, falls back to
-        the process-shared skill engine populated by
-        :class:`~hachi.gateway.shared_services.ProcessSharedServices`, which
-        loads the bundled default skills at gateway boot time.  This ensures the
+        workspace skills) is used.  Otherwise it falls back to the process-shared
+        skill engine from
+        :class:`~hachi.gateway.shared_services.ProcessSharedServices`, or to a
+        standalone engine built from the bundled default skills.  This way the
         OG Explorer shows data even before the first conversation is opened.
         """
         from hachi.gateway.orchestrator import og_graph_from_engine
@@ -1014,7 +1014,7 @@ class _InProcessGatewayRuntime:
             return agent.snapshot_og_graph()
 
         # No active session yet. Prefer the process-shared engine if a prior
-        # session already initialised it; otherwise build a standalone engine
+        # session already initialized it; otherwise build a standalone engine
         # from the bundled default skills so the OG Explorer is populated before
         # the first conversation is opened (the shared services are created
         # lazily on first session boot, not at gateway startup).
@@ -1034,7 +1034,7 @@ class _InProcessGatewayRuntime:
     def _standalone_og_engine(self) -> object | None:
         """Build (once, cached) a SkillEngine from the bundled default skills.
 
-        The process-shared services are initialised lazily on first session
+        The process-shared services are initialized lazily on first session
         boot, so before any conversation exists ``ProcessSharedServices.instance``
         is ``None``. This standalone engine lets the OG Explorer show the skill
         graph immediately after gateway startup.
@@ -1147,12 +1147,12 @@ class _InProcessGatewayRuntime:
         source = file_path.read_text(encoding="utf-8")
         return {"name": name, "source": source}
 
-    # ---- Authoring generate/apply/revert (G1-T2 / CRIT-002) ----
+    # ---- Authoring generate/apply/revert ----
     # Pending proposed content is keyed by target name and stored in two dicts:
     #   _pending_proposals : name -> proposed text (set by generate; consumed by apply)
     #   _revert_snapshots  : name -> prior text    (set by apply;    consumed by revert)
-    # Both are protected by _authoring_lock so concurrent requests are serialised.
-    # (Instance variables initialised in __init__.)
+    # Both are protected by _authoring_lock so concurrent requests are serialized.
+    # (Instance variables initialized in __init__.)
 
     def authoring_generate(self, name: str, prompt: str) -> dict:
         """Generate a proposed patch for the named target via the configured LLM.
@@ -1199,10 +1199,11 @@ class _InProcessGatewayRuntime:
             client = create_llm_client(provider_config, secret_store=create_default_secret_store())
         except ValueError as exc:
             raise GatewayUnavailableError(
-                f"Cannot generate patch: LLM client unavailable — {exc}. "
+                f"Cannot generate patch: LLM client unavailable ({exc}). "
                 "Check your API key configuration."
             ) from exc
 
+        # prose: off
         system = (
             "You are a precise code editor for Hachi .og skill files. "
             "The user will give you the current file content and a description of the change "
@@ -1216,6 +1217,7 @@ class _InProcessGatewayRuntime:
             f"Requested change: {prompt}\n\n"
             "Output the complete revised file content only."
         )
+        # prose: on
 
         try:
             response = client.generate(
@@ -1504,10 +1506,10 @@ class _InProcessGatewayRuntime:
                     }
                 )
 
-        # Issue 9: real per-model breakdown from the cost tracker (a session that
-        # routed to e.g. opus + haiku now shows BOTH, instead of one collapsed entry).
-        # Each row carries both the legacy keys (name/tokens/cost — read by the work
-        # tab) and the C-SPEND keys (model/cost_usd/input_tokens/output_tokens — read
+        # Real per-model breakdown from the cost tracker (a session that routed to
+        # e.g. opus + haiku shows BOTH, instead of one collapsed entry).
+        # Each row carries both the legacy keys (name/tokens/cost, read by the work
+        # tab) and the spend keys (model/cost_usd/input_tokens/output_tokens, read
         # by the Spend settings breakdown), so both consumers are satisfied.
         config = load_effective_config()
         usage = agent.snapshot_usage()
@@ -1547,10 +1549,10 @@ class _InProcessGatewayRuntime:
                 }
             )
 
-        # C-SPEND: per-modality / per-session / cumulative breakdown for the Spend UI.
+        # Per-modality, per-session, and cumulative breakdown for the Spend UI.
         # Text cost = sum of per-model LLM costs. Voice cost is recorded into the daily
         # ledger (cost.record_voice_usage) but is not yet attributed per-session, so the
-        # per-session modality split lists text only. TODO(issue9): modality-tagged ledger.
+        # per-session modality split lists text only. TODO: tag the ledger by modality.
         text_cost = round(sum(float(m["cost_usd"]) for m in models), 6)
         session_total = (
             round(float(usage.get("estimated_cost_usd", 0) or 0), 6) if usage else text_cost
@@ -1562,7 +1564,7 @@ class _InProcessGatewayRuntime:
         except Exception:
             pass
 
-        # R10: per-feature cost attribution.
+        # Per-feature cost attribution.
         by_feature: dict[str, object] = {}
         if tracker is not None and hasattr(tracker, "per_feature_snapshot"):
             try:
@@ -1587,15 +1589,15 @@ class _InProcessGatewayRuntime:
     def get_spend_daily(self) -> dict:
         """Return today's accumulated spend plus configured caps (GET /spend/daily).
 
-        Reads the daily_spend ledger from SQLite directly — no live agent needed.
+        Reads the daily_spend ledger from SQLite directly, so no live agent is needed.
         Works immediately after a restart so the frontend can hydrate ``spent`` on load.
 
         Returns:
             Dict with:
-                ``spent_usd``     — cumulative spend for today (local calendar date).
-                ``daily_cap_usd`` — configured daily cap or ``None`` if unlimited.
-                ``task_cap_usd``  — configured per-task (turn) cap or ``None`` if unlimited.
-                ``date``          — today's ISO date string (e.g. ``"2026-06-22"``).
+                ``spent_usd``: cumulative spend for today (local calendar date).
+                ``daily_cap_usd``: configured daily cap, or ``None`` if unlimited.
+                ``task_cap_usd``: configured per-task (turn) cap, or ``None`` if unlimited.
+                ``date``: today's ISO date string (e.g. ``"2026-06-22"``).
         """
         today = _date.today().isoformat()
         store = SessionStore()
@@ -1644,7 +1646,7 @@ class _InProcessGatewayRuntime:
           - ``agent_profile`` → vault.upsert_agent_fact
 
         Args:
-            group: Collection name — one of core_memory, user_profile, agent_profile.
+            group: Collection name, one of core_memory, user_profile, agent_profile.
             text:  Plain-text fact to persist.
 
         Returns:
@@ -1672,7 +1674,7 @@ class _InProcessGatewayRuntime:
         return {"id": fact_id}
 
     # ==========================================
-    # G1 — new handler implementations
+    # Settings handlers: limits, permissions, MCP, skills, secrets, providers, routing
     # ==========================================
 
     def update_limits(self, payload: dict) -> dict:
@@ -1730,7 +1732,7 @@ class _InProcessGatewayRuntime:
 
         permissions_file = get_permissions_file()
         if not permissions_file.exists():
-            raise GatewayProtocolError("device-permissions.og not found — run `hachi setup` first")
+            raise GatewayProtocolError("device-permissions.og not found. Run `hachi setup` first.")
 
         resolved = str(_Path(path).expanduser().resolve())
         content = permissions_file.read_text(encoding="utf-8")
@@ -1768,7 +1770,7 @@ class _InProcessGatewayRuntime:
 
         permissions_file = get_permissions_file()
         if not permissions_file.exists():
-            raise GatewayProtocolError("device-permissions.og not found — run `hachi setup` first")
+            raise GatewayProtocolError("device-permissions.og not found. Run `hachi setup` first.")
 
         content = permissions_file.read_text(encoding="utf-8")
         lines = content.splitlines()
@@ -1798,7 +1800,7 @@ class _InProcessGatewayRuntime:
 
         permissions_file = get_permissions_file()
         if not permissions_file.exists():
-            raise GatewayProtocolError("device-permissions.og not found — run `hachi setup` first")
+            raise GatewayProtocolError("device-permissions.og not found. Run `hachi setup` first.")
 
         resolved = str(_Path(path).expanduser().resolve())
         content = permissions_file.read_text(encoding="utf-8")
@@ -1828,7 +1830,7 @@ class _InProcessGatewayRuntime:
 
         permissions_file = get_permissions_file()
         if not permissions_file.exists():
-            raise GatewayProtocolError("device-permissions.og not found — run `hachi setup` first")
+            raise GatewayProtocolError("device-permissions.og not found. Run `hachi setup` first.")
 
         content = permissions_file.read_text(encoding="utf-8")
         lines = content.splitlines()
@@ -2009,7 +2011,7 @@ class _InProcessGatewayRuntime:
 
         base_msg = f"MCP server '{name}' registered (transport={transport})."
         if live_status == "ready":
-            msg = f"{base_msg} Connected live — {live_tool_count} tool(s) available immediately."
+            msg = f"{base_msg} Connected live: {live_tool_count} tool(s) available immediately."
         elif live_status == "failed":
             msg = (
                 f"{base_msg} Live connect failed ({live_error}); "
@@ -2057,7 +2059,7 @@ class _InProcessGatewayRuntime:
         """Enable/disable an MCP server: persist the flag and apply it live.
 
         Persists ``enabled`` under ``[mcp_servers.NAME]`` in settings.toml
-        (creating the entry for .og-declared servers so the boot path can honour
+        (creating the entry for .og-declared servers so the boot path can honor
         it) and applies the change to every live agent's tool registry without a
         gateway restart.  Raises ``HTTPException(404)`` only when the server is
         unknown across all sources (live connection, settings.toml, .og nodes).
@@ -2094,7 +2096,7 @@ class _InProcessGatewayRuntime:
             raise _HTTPException(status_code=404, detail=f"MCP server {name!r} not found")
 
         # Persist the flag (create a minimal entry for .og-only servers so boot
-        # can honour it).
+        # can honor it).
         if name in mcp_section:
             mcp_section[name]["enabled"] = enabled
         else:
@@ -2175,7 +2177,7 @@ class _InProcessGatewayRuntime:
                 entry.get("enabled") is False and not entry.get("command") and not entry.get("url")
             )
             if is_tombstone:
-                was_tombstone = True  # already deleted earlier — keep the tombstone
+                was_tombstone = True  # already deleted earlier; keep the tombstone
             else:
                 del mcp_section[name]
                 removed_toml = True
@@ -2223,7 +2225,7 @@ class _InProcessGatewayRuntime:
         }
 
     def get_kennel(self) -> list[dict]:
-        """Return the skill kennel catalogue (GET /skills/kennel).
+        """Return the skill kennel catalog (GET /skills/kennel).
 
         Returns bundled community packs when available, otherwise falls back to
         the agent's installed skill index so the browse panel is never empty.
@@ -2309,7 +2311,7 @@ class _InProcessGatewayRuntime:
         if agent is None or agent.vault is None:
             return {"ok": False, "error": "no active session or vault unavailable"}
         vault = agent.vault
-        # Try all three writable collections — each delete is idempotent on absent ids.
+        # Try all three writable collections; each delete is idempotent on absent ids.
         results: list[bool] = []
         for fn_name in ("delete_fact", "delete_user_fact", "delete_agent_fact"):
             delete_fn = getattr(vault, fn_name, None)
@@ -2345,7 +2347,7 @@ class _InProcessGatewayRuntime:
         return {"ok": True, "name": name}
 
     def list_secret_names(self) -> dict:
-        """Return ``{names: [...]}`` — only ``cred:`` prefixed entries, prefix stripped."""
+        """Return ``{names: [...]}`` for ``cred:`` prefixed entries only, prefix stripped."""
         from hachi.core.secret_store import create_default_secret_store
 
         rows = create_default_secret_store().list_metadata()
@@ -2441,11 +2443,11 @@ class _InProcessGatewayRuntime:
     def set_routing(self, default_model: str, capabilities: dict) -> dict:
         """Persist the routing matrix (PUT /config/routing).
 
-        Phase 3 hot-reload: instead of rebooting sessions (_reload_agents), this
+        Hot-reloads routing: instead of rebooting sessions (_reload_agents), this
         builds a new RoutingSnapshot from the freshly-written config and publishes
         it to the process-level RoutingConfigStore.  Each session's ExecutionLoop
-        will notice the bumped version at its own next turn boundary and call
-        router.apply_snapshot() — no restart, no killed in-flight turns.
+        notices the bumped version at its own next turn boundary and calls
+        router.apply_snapshot(), with no restart and no killed in-flight turns.
 
         _reload_agents() is still called for provider/credential changes (those bake
         the API key and base URL into the client at boot; a snapshot swap can't
@@ -2489,18 +2491,18 @@ class _InProcessGatewayRuntime:
                 )
                 store.apply(snap)
                 _logger.info(
-                    "set_routing: published snapshot v%d (default=%s) — "
+                    "set_routing: published snapshot v%d (default=%s); "
                     "sessions will adopt at next turn boundary",
                     store.version,
                     default_model,
                 )
             else:
-                # No store yet (gateway started without routing_store initialised).
-                # Fall back to the old behaviour so a routing change still takes effect.
+                # No store yet (gateway started without routing_store initialized).
+                # Reboot the agents instead so a routing change still takes effect.
                 self._reload_agents()
         except Exception:
             _logger.warning(
-                "set_routing: snapshot publish failed — falling back to _reload_agents()",
+                "set_routing: snapshot publish failed; falling back to _reload_agents()",
                 exc_info=True,
             )
             self._reload_agents()
@@ -2603,13 +2605,13 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
     """Derive readiness blockers for the gateway with per-check detail.
 
     Checks performed (all fast + side-effect-free; no paid API calls):
-    - ``config_file`` — global settings TOML is present.
-    - ``permissions_file`` — device-permissions .og file is present.
-    - ``provider_configured`` — an LLM provider API key is resolvable from
+    - ``config_file``: global settings TOML is present.
+    - ``permissions_file``: device-permissions .og file is present.
+    - ``provider_configured``: an LLM provider API key is resolvable from
       env / keyring (skipped for keyless providers such as Ollama).
-    - ``session_store_writable`` — the parent directory for the SQLite
+    - ``session_store_writable``: the parent directory for the SQLite
       sessions DB is writable (create + unlink a sentinel file).
-    - ``job_worker`` — if a ResidentWorkerThread has been registered with the
+    - ``job_worker``: if a ResidentWorkerThread has been registered with the
       ``_GATEWAY_RESIDENT_WORKER`` module-level slot, it must be alive.
 
     Returns:
@@ -2692,7 +2694,7 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
             checks["job_worker"] = "resident worker thread is not alive"
             blockers.append("job_worker")
     else:
-        checks["job_worker"] = "not started"  # not a blocker — pre-session startup
+        checks["job_worker"] = "not started"  # not a blocker during pre-session startup
 
     return (len(blockers) == 0, blockers, checks)
 
@@ -2757,20 +2759,20 @@ def _load_or_generate_gateway_token() -> tuple[str, bool]:
     try:
         token_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     except NotImplementedError:
-        pass  # Windows — chmod is a no-op here; OS-level ACLs protect the file.
+        pass  # Windows: chmod is a no-op here; OS-level ACLs protect the file.
     return token, True
 
 
 def _resolve_gateway_auth_token(host: str) -> str:
     """Resolve (or generate) the bearer token for the gateway HTTP server.
 
-    Resolution order (UC-AUTH-001):
+    Resolution order:
     1. ``HACHI_GATEWAY_API_TOKEN`` env var (explicit, takes precedence).
     2. ``HACHI_GATEWAY_API_TOKEN_FILE`` env var → read the file.
     3. Persisted token file (``~/.hachi/gateway-token``).
     4. Generate a new ``secrets.token_urlsafe(32)``, persist it, print once.
 
-    Loopback binding no longer exempts authentication (MR-2 / ADV-014).
+    Loopback binding does not skip authentication; it gets a generated token.
     Non-loopback binding still REQUIRES an explicit token (options 1 or 2 above)
     because the auto-generated token path is only safe for a single machine.
 
@@ -2815,7 +2817,7 @@ def _resolve_gateway_auth_token(host: str) -> str:
 
 def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None:
     """Run typed gateway endpoints for web and TUI consumers."""
-    # P3-07: enable rotating log when running as daemon (log path from env or default).
+    # Enable the rotating log when running as a daemon (log path from env or default).
     import os as _os
 
     # Mark this (headless server) process non-interactive so a first-time Google OAuth call
@@ -2902,14 +2904,14 @@ def _start_gateway_server(
 ) -> tuple[GatewayHTTPServer, str, _InProcessGatewayRuntime | None]:
     """Start local gateway server and return ``(server, base_url, runtime_bridge)``.
 
-    Startup guards (E8/T8.2):
+    Startup guards:
     - ``HACHI_GATEWAY_NO_AUTH=1`` is rejected when binding a non-loopback host.
     - A non-loopback bind without a resolvable auth token raises :class:`OSError`.
 
     Both checks run before the server thread is created so failures are surfaced
     immediately at call time, not asynchronously inside the server thread.
     """
-    # E8/T8.2 — Guard 1: NO_AUTH is only permissible on loopback.
+    # Guard 1: NO_AUTH is only permissible on loopback.
     _no_auth_env = os.environ.get("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
     if _no_auth_env and not _is_loopback_host(host):
         raise OSError(
@@ -2917,7 +2919,7 @@ def _start_gateway_server(
             f"host ('{host}'). Remove the env var or bind to 127.0.0.1/::1/localhost."
         )
 
-    # E8/T8.2 — Guard 2: non-loopback bind requires an explicit auth token.
+    # Guard 2: non-loopback bind requires an explicit auth token.
     # _resolve_gateway_auth_token already raises OSError for non-loopback without a token,
     # but we call it here unconditionally so the error is clear and happens pre-server-start.
     auth_token = _resolve_gateway_auth_token(host)
@@ -2989,7 +2991,7 @@ def _build_gateway_control_plane(
         cancel_schedule=runtime.cancel_schedule if runtime else None,
         toggle_schedule=runtime.toggle_schedule if runtime else None,
         run_schedule_now=runtime.run_schedule_now if runtime else None,
-        # Web UI endpoints (#1–#6):
+        # Web UI endpoints:
         get_skills=runtime.get_skills if runtime else None,
         get_memory=runtime.get_memory if runtime else None,
         get_memory_recall=runtime.get_memory_recall if runtime else None,
@@ -3006,7 +3008,7 @@ def _build_gateway_control_plane(
         # Memory CRUD:
         add_memory_fact=runtime.add_memory_fact if runtime else None,
         delete_memory_fact=runtime.delete_memory_fact if runtime else None,
-        # G1 — new handlers:
+        # Settings handlers:
         update_limits=support.update_limits,
         add_allowed_folder=support.add_allowed_folder,
         add_allowed_command=support.add_allowed_command,
@@ -3030,7 +3032,7 @@ def _build_gateway_control_plane(
         test_provider_connection=support.test_provider_connection,
         list_all_models=support.list_all_models,
         probe_provider=support.probe_provider,
-        # P1-4 — server-side turn interrupt
+        # Server-side turn interrupt
         on_interrupt=runtime.interrupt_session if runtime else None,
         # Credential manager (BB-9)
         store_secret=support.store_secret,
@@ -3048,7 +3050,7 @@ def _apply_quick_setup_if_needed() -> None:
 
     Uses :meth:`~hachi.core.onboarding.OnboardingService.best_provider_from_env`
     to pick the highest-priority provider whose credentials are present. Falls
-    back to anthropic (key may be missing — ``_pre_flight_check`` surfaces that).
+    back to anthropic (the key may be missing; ``_pre_flight_check`` surfaces that).
     """
     service = OnboardingService()
     if not service.needs_setup():
@@ -3076,10 +3078,10 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
     Called by ``_pre_flight_check`` when a key is missing and stdin is a TTY.
     Offers three paths in priority order:
 
-    1. Type the key right now — written to ``os.environ`` for this session and
+    1. Type the key now. It is written to ``os.environ`` for this session and
        appended to ``~/.config/hachi/.env`` for future sessions.
     2. Switch to a free alternative (Gemini free tier or local Ollama).
-    3. Skip — return *False* and let ``_pre_flight_check`` abort the boot.
+    3. Skip: return *False* and let ``_pre_flight_check`` abort the boot.
 
     Returns *True* if a key was accepted or a free provider was configured.
     """
@@ -3089,12 +3091,12 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
     # Build a menu of free alternatives available right now.
     free_opts: list[tuple[str, str]] = []
     if detected.get("ollama_cli"):
-        free_opts.append(("ollama", "Ollama (free, runs locally — already detected)"))
+        free_opts.append(("ollama", "Ollama (free, runs locally, already detected)"))
     # Gemini free tier is always an option (user may have a key or can get one).
     free_opts.append(("gemini", "Gemini free tier (get a key at https://aistudio.google.com/)"))
 
     console.print(
-        "\n[bold yellow]You can still start right now — choose an option:[/bold yellow]\n"
+        "\n[bold yellow]You can still start now. Choose an option:[/bold yellow]\n"
         f"  [cyan]1[/cyan] Enter my [bold]{provider_kind}[/bold] API key now"
     )
     for i, (_, label) in enumerate(free_opts, start=2):
@@ -3115,7 +3117,7 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
             return False
         key_value = (key_value or "").strip()
         if not key_value:
-            console.print("[red]No key entered — aborting.[/red]")
+            console.print("[red]No key entered. Setup stopped.[/red]")
             return False
         # Inject into this process immediately.
         os.environ[env_name] = key_value
@@ -3141,7 +3143,7 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
                 return False
             key_value = (key_value or "").strip()
             if not key_value:
-                console.print("[red]No key entered — aborting.[/red]")
+                console.print("[red]No key entered. Setup stopped.[/red]")
                 return False
             os.environ["GEMINI_API_KEY"] = key_value
             paths = get_hachi_paths()
@@ -3198,7 +3200,7 @@ def _pre_flight_check() -> bool:
     link = provider_links.get(cfg.provider.kind, "")
     link_line = f"Get a key: [link]{link}[/link]\n" if link else ""
 
-    # UC-CORE-001: The onboarding panel must work in non-interactive/piped
+    # The onboarding panel must work in non-interactive/piped
     # contexts (CI, Docker, subprocess).  Use ``hachi secrets --set``
     # (cross-platform) instead of Unix-only ``export VAR=...`` so the guidance
     # is actionable on Windows where ``export`` does not exist.
@@ -3209,26 +3211,26 @@ def _pre_flight_check() -> bool:
             f"  [dim]or set the env var:[/dim] [green]{env_name}=<your-key>[/green]"
         )
     else:
-        # Non-TTY/piped: skip the shell env-var hint — it may not be applicable
+        # Non-TTY/piped: skip the shell env-var hint, which may not be applicable,
         # and we must not hang waiting for input.  Give the CLI command only.
         fix_cmd = f"  hachi secrets --set {env_name}=<your-key>"
 
     console.print(
         Panel(
-            f"[bold red]API key missing — cannot start.[/bold red]\n\n"
+            f"[bold red]API key missing. Hachi cannot start yet.[/bold red]\n\n"
             f"{msg}\n\n"
             f"[bold]Fix (one command):[/bold]\n"
             f"{fix_cmd}\n\n"
             f"{link_line}"
             f"Then run [bold]hachi run[/bold] again.\n"
             f"Or run [bold]hachi quickstart[/bold] to choose a different provider.",
-            title="[bold red]Not Ready[/bold red]",
+            title="[bold red]Not ready[/bold red]",
             border_style="red",
         )
     )
 
     # Interactive recovery: offer to collect the key right now when in a TTY.
-    # In non-TTY contexts we return False immediately — never hang on input.
+    # In non-TTY contexts return False immediately; never hang on input.
     if sys.stdin.isatty():
         fixed = _interactive_first_run_setup(env_name, cfg.provider.kind)
         if fixed:
@@ -3243,7 +3245,7 @@ def _pre_flight_check() -> bool:
 def _render_event(event_type: str, data: dict):
     """
     Callback invoked by the ExecutionLoop on every significant action.
-    Renders a beautiful, real-time visual log in the terminal.
+    Renders a real-time log of the turn in the terminal.
     """
     if event_type in ("thinking", "thinking.step"):
         iteration = data.get("iteration", "?")
@@ -3375,7 +3377,7 @@ def _run_quickstart_wizard(
         )
     except KeyboardInterrupt:
         console.print(
-            "\n[yellow]Setup cancelled — nothing was saved.[/yellow] Run "
+            "\n[yellow]Setup cancelled. Nothing was saved.[/yellow] Run "
             "[bold]hachi quickstart[/bold] to start over."
         )
         raise typer.Exit(130) from None
@@ -3425,7 +3427,7 @@ def quickstart(
         False, "--skip-verify", help="Skip live provider connectivity verification."
     ),
 ):
-    """Interactive inline setup guide — pick a provider, verify credentials live, set guardrails."""
+    """Set up Hachi interactively: pick a provider, verify credentials live, and set guardrails."""
     _run_quickstart_wizard(
         provider=provider,
         model=model,
@@ -3737,8 +3739,8 @@ def _launch_assistant(*, repl: bool, resume: bool, continue_latest: bool) -> Non
     """Shared entry point for `hachi` and `hachi run`.
 
     REST-only: boots an in-process gateway HTTP server on loopback and launches
-    the Hachi Cockpit (Textual TUI) against it over the typed REST/SSE API — the
-    same gateway that serves the web UI. Pass ``--repl`` for the legacy Rich REPL.
+    the Hachi Cockpit (Textual TUI) against it over the typed REST/SSE API. This is
+    the same gateway that serves the web UI. Pass ``--repl`` for the legacy Rich REPL.
     """
     ensure_workspace()
     _apply_quick_setup_if_needed()
@@ -3767,7 +3769,7 @@ def _launch_cockpit(resume_session_id: str | None = None) -> None:
 
     Args:
         resume_session_id: When set, the first session booted by the runtime will
-            replay this prior session's transcript so context carries over (G1-T7).
+            replay this prior session's transcript so context carries over.
     """
     from hachi.daemon import _default_log_path, setup_rotating_log
     from hachi.tui.cockpit.app import CockpitApp
@@ -3839,7 +3841,7 @@ def run(
     prompt: str | None = typer.Argument(
         None,
         help="One-shot task text. With this (or --once) Hachi runs a single turn, "
-        "prints the reply, and exits — no TUI. Quote multi-word prompts.",
+        "prints the reply, and exits without opening the TUI. Quote multi-word prompts.",
     ),
     once: bool = typer.Option(
         False,
@@ -3870,7 +3872,7 @@ def run(
 
     Default: Textual TUI.
     One-shot: ``hachi run --once "your task"`` (or pipe a prompt via stdin) runs a
-    single turn, prints the reply, and exits — no TUI. Handy in scripts and CI.
+    single turn, prints the reply, and exits without the TUI. Useful in scripts and CI.
     Fallback: pass --repl for the legacy terminal REPL.
     """
     # --resume / --continue are no-argument session pickers; a stray token after
@@ -3892,7 +3894,7 @@ def run(
             text = sys.stdin.read().strip()
         if not text:
             console.print(
-                "[bold red]Error:[/] one-shot mode needs a prompt — pass it as an "
+                "[bold red]Error:[/] one-shot mode needs a prompt. Pass it as an "
                 'argument (hachi run --once "your task") or pipe it via stdin.'
             )
             raise typer.Exit(2)
@@ -3918,7 +3920,7 @@ def cockpit(
         help="Bearer token for the gateway. Falls back to $HACHI_GATEWAY_TOKEN.",
     ),
 ):
-    """Launch the Hachi Cockpit — the REST-only terminal cockpit UI.
+    """Launch the Hachi Cockpit, the REST-only terminal UI.
 
     Talks to a running ``hachi gateway`` over HTTP when ``--base-url`` (or
     ``$HACHI_GATEWAY_URL``) is set; otherwise renders representative placeholder
@@ -3955,7 +3957,7 @@ def gateway(
 #: Defaults for ``hachi serve``.
 #:
 #: ``serve`` is a Typer command, so the values inside ``typer.Option(...)`` are only
-#: defaults for the *CLI parser* — the Python-level defaults are ``OptionInfo``
+#: defaults for the *CLI parser*. The Python-level defaults are ``OptionInfo``
 #: sentinels. Any in-process caller (e.g. the quickstart hand-off) must pass real
 #: values explicitly or the sentinel travels onward and dies on ``host.strip()``
 #: (BB-109 / #184). These constants are shared by the options and the in-process
@@ -4006,8 +4008,8 @@ def serve(
                 break
         if _frontend_dist is None:
             console.print(
-                "[yellow]Warning: frontend/dist not found — "
-                "run [bold]npm run build --prefix frontend[/bold] first "
+                "[yellow]Warning: frontend/dist not found. "
+                "Run [bold]npm run build --prefix frontend[/bold] first "
                 "to serve the web UI. Starting gateway-only.[/yellow]"
             )
 
@@ -4101,7 +4103,7 @@ def gateway_status(
     ok = result.get("status") == "reachable"
     icon = "[green]●[/green]" if ok else "[red]●[/red]"
     state = "reachable" if ok else result.get("status", "unknown")
-    console.print(f"{icon} {host}:{port} — {state}")
+    console.print(f"{icon} {host}:{port}: {state}")
     if not ok:
         console.print(f"  [dim]{result.get('error', '')}[/dim]")
         console.print(
@@ -4177,7 +4179,7 @@ def setup(
     )
     service.apply_setup(plan)
 
-    # Validate the API key immediately after saving — surface missing keys now,
+    # Validate the API key immediately after saving. Surface missing keys now,
     # not cryptically at boot time.
     key_ok, key_msg = service.validate_provider(
         kind=provider["kind"], api_key_env=provider.get("api_key_env")
@@ -4196,12 +4198,12 @@ def setup(
         )
     )
 
-    # Post-setup suggestion chips — first-magic prompts.
+    # Post-setup suggestion chips: starter prompts for the first session.
     try:
         from hachi.core.suggestion_chips import chips_for_context, render_chips_text
 
         chips = chips_for_context(max_chips=4, prioritise_composer=True)
-        header = "Start here — paste any prompt into the agent:"
+        header = "Start here. Paste any prompt into the agent:"
         chips_text = render_chips_text(chips, header=header)
         console.print(f"\n[dim]{chips_text}[/dim]")
         console.print("\n[dim]Run [bold]hachi run[/bold] to open the agent.[/dim]")
@@ -4296,7 +4298,7 @@ def config_validate(
 
 
 # Documented short config keys → their canonical nested path on ResolvedConfig.
-# Keeping the friendly names as aliases avoids breaking existing docs/scripts
+# Keeping the friendly names as aliases avoids breaking existing docs and scripts
 # while the canonical dotted keys remove the CLI/web/env tier-name drift.
 _CONFIG_KEY_ALIASES = {
     "safety_tier": "permissions.tier",
@@ -4313,7 +4315,7 @@ def config_get(
     """Show one or all effective configuration values.
 
     Pass a key (dot-separated) to show a single value, or omit to show all
-    top-level settings.  Read-only — use config-set to change values.
+    top-level settings.  Read-only: use config-set to change values.
     """
     cfg = load_effective_config()
     flat: dict[str, object] = {
@@ -4477,7 +4479,7 @@ def google_auth(
     if ok:
         console.print("[green]✓[/green] Google Workspace authenticated successfully.")
         console.print(
-            f"  [dim]{len(all_scopes)} scope(s) granted — "
+            f"  [dim]{len(all_scopes)} scope(s) granted. "
             "Gmail, Calendar, Drive and more are now available.[/dim]"
         )
     else:
@@ -4506,12 +4508,12 @@ def models(
         "api_key_env": getattr(provider, "api_key_env", None),
         "base_url": getattr(provider, "base_url", None),
     }
-    # P-06: a missing provider credential makes create_llm_client raise
+    # A missing provider credential makes create_llm_client raise
     # (AnthropicClient.__init__ -> "ANTHROPIC_API_KEY must be provided…").
     # "No API key yet" is the expected first-run state, not an error, so degrade
     # to the configured model list rather than letting the traceback escape with
     # exit 1. Without this the "live discovery unavailable (offline or no API
-    # key)" hint below was unreachable — construction blew up before it.
+    # key)" hint below would be unreachable, because construction fails first.
     # Mirrors the TUI/memory list path, which already wraps construction.
     discovered: list[str] = []
     client = None
@@ -4522,17 +4524,17 @@ def models(
             discovered = client.list_models()
         finally:
             # Nested INSIDE the outer try so a failing close() is swallowed by the
-            # same handler. The close used to sit in a sibling `finally`, where a
-            # failure (dead HTTP session on a flaky network) escaped as exactly the
-            # traceback this change exists to remove. This is the shape the
-            # TUI/memory list path already uses.
+            # same handler. In a sibling `finally`, a close failure (dead HTTP
+            # session on a flaky network) would escape as the traceback this
+            # handler exists to prevent. This is the shape the TUI/memory list
+            # path already uses.
             close = getattr(client, "close", None)
             if callable(close):
                 close()
-    except Exception as exc:  # noqa: BLE001 — degrade, never crash on discovery
+    except Exception as exc:  # noqa: BLE001 - degrade, never crash on discovery
         # Offline, missing API key, *or a broken provider config*. The reason is
         # kept and surfaced below: a typo'd `kind`, a bad `base_url` or a bad
-        # `api_key_ref` must not masquerade as "no API key yet" — that is the one
+        # `api_key_ref` must not masquerade as "no API key yet". That is the one
         # case the user need not act on, and the bug this could otherwise hide.
         discovery_error = str(exc) or exc.__class__.__name__
 
@@ -4603,7 +4605,7 @@ def secrets(
 
     if check:
         console.print(
-            Panel(json.dumps(store.healthcheck(), indent=2), title="Secret Backend Health")
+            Panel(json.dumps(store.healthcheck(), indent=2), title="Secret backend health")
         )
         return
 
@@ -4620,7 +4622,7 @@ def secrets(
             raise typer.Exit(1)
         value = typer.prompt(f"Value for '{set_key}'", hide_input=True, confirmation_prompt=True)
         if not value:
-            console.print("[red]No value provided — secret not saved.[/red]")
+            console.print("[red]No value provided. The secret was not saved.[/red]")
             raise typer.Exit(1)
         store.set(set_key, value, metadata={"name": set_key, "labels": {"source": "cli"}})
         console.print(f"[green]Saved[/green] secret: [cyan]{set_key}[/cyan]")
@@ -4759,13 +4761,11 @@ def doctor(
     # Concise status checklist above the structured detail so humans spot failures
     # immediately while existing diagnostic keys remain visible.
     needs_attention = (
-        (not provider_ok)
-        or bool(checks["onboarding_needs_setup"])
-        or (live_probe_ok is False)
+        (not provider_ok) or bool(checks["onboarding_needs_setup"]) or (live_probe_ok is False)
     )
     summary_lines = [
         f"{'[green]✓[/green]' if provider_ok else '[red]✗[/red]'} Provider: "
-        f"[bold]{cfg.provider.kind}[/bold] ({cfg.provider.model}) — "
+        f"[bold]{cfg.provider.kind}[/bold] ({cfg.provider.model}): "
         f"{'key ready' if provider_ok else provider_msg}",
         f"{'[green]✓[/green]' if paths.global_config_toml.exists() else '[yellow]![/yellow]'} "
         f"Config: {paths.global_config_toml}",
@@ -4785,7 +4785,7 @@ def doctor(
     console.print(
         Panel(
             "\n".join(summary_lines),
-            title="Hachi Doctor Summary",
+            title="Hachi doctor summary",
             border_style="yellow" if needs_attention else "green",
         )
     )
@@ -4821,8 +4821,8 @@ def security_audit(
         "--scan-tree",
         help=(
             "Also scan the tracked files of the source tree at --tree-root for "
-            "credentials committed to the tree (check id tree.committed_secret, "
-            "PRODUCT-AUDIT P-30). Off by default: a deployment audit describes the "
+            "credentials committed to the tree (check id tree.committed_secret). "
+            "Off by default: a deployment audit describes the "
             "running installation, not a checkout. CI passes this flag."
         ),
     ),
@@ -4836,9 +4836,9 @@ def security_audit(
     ),
 ):
     """
-    Run a focused security posture audit for local Hachi deployments.
+    Run a security posture audit for a local Hachi deployment.
 
-    Phase 1 Enhancement (CI-ready):
+    Options for CI:
         - --json: Output machine-readable JSON to stdout for CI/automation integration.
         - --fail-on-high: Exit code 2 if any high-severity findings exist.
         - --fail-on-medium: Exit code 2 if any high or medium-severity findings exist.
@@ -4848,7 +4848,7 @@ def security_audit(
           credentials (the checks above inspect the environment and resolved
           config only; they never open a file).
 
-    Default behavior: Pretty-print findings with human-friendly formatting.
+    By default, findings are printed in a readable format.
     """
     cfg = load_effective_config()
     permissions_file = get_permissions_file()
@@ -4936,19 +4936,19 @@ def security_audit(
                 "Bind the capability to a secret reference managed by the secret backend.",
             )
 
-    # Tracked-tree secret scan (PRODUCT-AUDIT P-30). Every check above inspects
-    # the process environment or the resolved config — none of them opens a
-    # file, so a credential committed to the tree passed this gate untouched.
+    # Tracked-tree secret scan. Every check above inspects the process
+    # environment or the resolved config, and none of them opens a file, so
+    # without this scan a credential committed to the tree passes the gate.
     # Opt-in via --scan-tree because a deployment audit describes the running
     # installation, not a checkout; CI passes the flag from the repo root.
     # Findings are grouped one per file so the report stays readable, and the
-    # matched text is never echoed — kind + line locates the credential
+    # matched text is never echoed. Kind + line locates the credential
     # without republishing it into CI logs.
     #
     # The scan fails closed: an invalid --tree-root or an untrustworthy scan
     # (broken git enumeration, malformed allowlist) aborts the audit with a
     # non-zero exit, and files the scan could not check surface as a
-    # tree.scan_incomplete high finding — an incomplete scan is never
+    # tree.scan_incomplete high finding. An incomplete scan is never
     # reported as a clean one.
     tree_scan_stats: dict[str, object] | None = None
     if scan_tree:
@@ -4988,7 +4988,7 @@ def security_audit(
                 "tree.committed_secret",
                 f"Tracked file {_path} contains {len(_hits)} credential-shaped "
                 f"string(s) ({_kinds}) at line(s) {_lines}.",
-                "Remove the credential from the tree and rotate it — a committed "
+                "Remove the credential from the tree and rotate it. A committed "
                 "secret stays in git history. If this is a deliberate test fixture, "
                 "add a justified path:kind:fingerprint entry to "
                 f"{secret_scanner.ALLOWLIST_FILENAME} (fingerprint: "
@@ -5004,7 +5004,7 @@ def security_audit(
                 f"Tracked-tree scan incomplete: {len(_scan.errors)} tracked "
                 f"file(s) could not be scanned: {_error_summary}.",
                 "Make every tracked file readable and within the scan size "
-                "limit, then re-run — a partial scan cannot pass this gate.",
+                "limit, then re-run. A partial scan cannot pass this gate.",
             )
 
     # --ignore-checks: drop named check ids before counting, so they are excluded
@@ -5013,10 +5013,10 @@ def security_audit(
     # active sandbox backend is process-isolation, which is the documented default
     # and not something a pull request can change). Without an escape hatch, a
     # PR-level --fail-on-medium gate is red for every contributor regardless of
-    # their diff — which teaches contributors to ignore the gate.
+    # their diff, which teaches contributors to ignore the gate.
     #
-    # Filter in place (`[:]`) rather than rebinding `findings`. (Both work —
-    # `add_finding` closes over the *cell*, not the object — but in-place keeps
+    # Filter in place (`[:]`) rather than rebinding `findings`. (Both work, since
+    # `add_finding` closes over the *cell*, not the object, but in-place keeps
     # the list identity stable for anything else holding a reference.)
     #
     # A requested id that matches nothing is reported separately. Without that, a
@@ -5044,7 +5044,7 @@ def security_audit(
         "total": total_count,
         "findings": findings,
         # Echo the ignore set so a CI consumer can tell "no finding" apart from
-        # "that finding was deliberately excluded" — and can see when a requested
+        # "that finding was deliberately excluded", and can see when a requested
         # id matched nothing (a typo or a renamed check).
         "ignored_checks": ignored_checks,
         "ignored_checks_unmatched": ignored_checks_unmatched,
@@ -5082,7 +5082,7 @@ def security_audit(
     # Output format selection
     if json_output:
         # Plain print (not console.print) so Rich never soft-wraps the JSON
-        # payload to the terminal width — that would inject newlines mid-token
+        # payload to the terminal width. That would inject newlines mid-token
         # and break `json.loads` for CI consumers.
         print(json.dumps(result, indent=2))
     else:
@@ -5120,7 +5120,7 @@ def security_audit(
 @app.command("memoir")
 def memoir(
     year: int = typer.Option(
-        None, "--year", "-y", help="Year to summarise (default: current year)."
+        None, "--year", "-y", help="Year to summarize (default: current year)."
     ),
     output: Path = typer.Option(  # noqa: B008
         None, "--output", "-o", help="Write output to file."
@@ -5234,7 +5234,7 @@ def memoir(
 
 
 # ---------------------------------------------------------------------------
-# Task 6c — Credential management commands
+# Credential management commands
 # ---------------------------------------------------------------------------
 
 KNOWN_CREDENTIAL_KEYS: dict[str, str] = {
@@ -5308,8 +5308,8 @@ def cred_set(
     for pair in pairs:
         if "=" not in pair:
             console.print(
-                f"[red]Error:[/red] {pair!r} is not a KEY=value pair — "
-                "each argument must contain '='."
+                f"[red]Error:[/red] {pair!r} is not a KEY=value pair. "
+                "Each argument must contain '='."
             )
             raise typer.Exit(1)
 
@@ -5318,11 +5318,11 @@ def cred_set(
         value = value.strip()
 
         if not key:
-            console.print("[red]Error:[/red] Empty key in argument — provide KEY=value.")
+            console.print("[red]Error:[/red] Empty key in argument. Provide KEY=value.")
             raise typer.Exit(1)
 
         if key not in KNOWN_CREDENTIAL_KEYS:
-            console.print(f"[yellow]Warning:[/yellow] unknown key {key!r} — storing anyway.")
+            console.print(f"[yellow]Warning:[/yellow] unknown key {key!r}. Storing it anyway.")
 
         vault.set_token(key, value)
         table.add_row("[green]Saved:[/green]", f"[cyan]{key}[/cyan]")
@@ -5472,7 +5472,7 @@ def keys_unset(
 
 
 # ---------------------------------------------------------------------------
-# Task 8c — ObjectGraph version history and rollback
+# ObjectGraph version history and rollback
 # ---------------------------------------------------------------------------
 
 
@@ -5555,7 +5555,7 @@ def og_rollback_cmd(
             break
 
     if target is None:
-        # Skill file doesn't exist yet — write to top-level skills dir
+        # Skill file doesn't exist yet; write to the top-level skills dir
         skills_dir.mkdir(parents=True, exist_ok=True)
         target = skills_dir / f"{name}.og"
 
@@ -5645,7 +5645,7 @@ def backup(
     manifest: list[str] = []
     errors: list[str] = []
 
-    # 1. Sessions database (online hot-backup — safe while gateway is running).
+    # 1. Sessions database (online hot backup, safe while the gateway is running).
     sessions_src = paths.sessions_db
     sessions_dest = backup_dir / "sessions.db"
     if sessions_src.exists():
@@ -5659,9 +5659,9 @@ def backup(
         except Exception as exc:
             errors.append(f"sessions.db: {exc}")
     else:
-        manifest.append("  sessions.db  (skipped — not yet created)")
+        manifest.append("  sessions.db  (skipped: not yet created)")
 
-    # 2. ChromaDB memory vault (directory copy — stop-the-world snapshot).
+    # 2. ChromaDB memory vault (directory copy, a stop-the-world snapshot).
     chroma_src = paths.chroma_dir
     chroma_dest = backup_dir / "chroma_vault"
     if chroma_src.exists():
@@ -5671,7 +5671,7 @@ def backup(
         except Exception as exc:
             errors.append(f"chroma_vault: {exc}")
     else:
-        manifest.append("  chroma_vault/ (skipped — not yet created)")
+        manifest.append("  chroma_vault/ (skipped: not yet created)")
 
     # 3. Config files (non-secret): settings.toml + device-permissions.og
     for config_file in (paths.global_config_toml, paths.permissions_file):
@@ -5682,8 +5682,8 @@ def backup(
             except Exception as exc:
                 errors.append(f"{config_file.name}: {exc}")
 
-    # Secrets are explicitly excluded — note it in the output.
-    manifest.append("  .env files   (excluded — contain secrets; manage separately)")
+    # Secrets are explicitly excluded; note it in the output.
+    manifest.append("  .env files   (excluded: they contain secrets; manage separately)")
 
     if errors:
         console.print(f"[yellow]Incomplete backup:[/yellow] {backup_dir}")
@@ -5712,7 +5712,7 @@ def _restore_file(source: Path, destination: Path) -> None:
 
     ``shutil.copy2`` writes straight onto the destination, so a copy that fails part
     way through truncates whatever was there. For ``sessions.db`` that leaves a
-    corrupt SQLite database — the restore destroys the very history it was meant to
+    corrupt SQLite database, so the restore destroys the history it was meant to
     protect (BB-112 / #190).
 
     Write beside the destination and rename instead: ``os.replace`` is atomic on both
@@ -5840,7 +5840,7 @@ def restore(
         except Exception as exc:
             errors.append(f"sessions.db: {exc}")
     else:
-        restored.append("  sessions.db  (not in backup — skipped)")
+        restored.append("  sessions.db  (skipped: not in backup)")
 
     # 2. ChromaDB memory vault.
     chroma_src = src / "chroma_vault"
@@ -5852,7 +5852,7 @@ def restore(
         except Exception as exc:
             errors.append(f"chroma_vault: {exc}")
     else:
-        restored.append("  chroma_vault/ (not in backup — skipped)")
+        restored.append("  chroma_vault/ (skipped: not in backup)")
 
     # 3. Config files (non-secret).
     for config_name in ("settings.toml", "device-permissions.og"):

@@ -18,7 +18,7 @@ def _make_schedule(name: str = "inbox-summary") -> Schedule:
     return Schedule(
         schedule_id="sched-test-1",
         name=name,
-        task="Summarise my inbox",
+        task="Summarise my inbox",  # prose: ignore[spelling]
         kind=ScheduleKind.CRON,
         cron="0 8 * * 1-5",
         timezone="local",
@@ -154,7 +154,7 @@ class TestListSchedulesColdBoot:
         s = Schedule(
             schedule_id="test-sched-1",
             name="Morning Briefing",
-            task="Summarise my inbox",
+            task="Summarise my inbox",  # prose: ignore[spelling]
             kind=ScheduleKind.CRON,
             cron="0 8 * * 1-5",
             timezone="utc",
@@ -171,7 +171,7 @@ class TestListSchedulesColdBoot:
 
     def test_list_schedules_returns_empty_when_no_schedules_on_disk(self, tmp_path: Path) -> None:
         schedules_file = tmp_path / "schedules.json"
-        # File doesn't exist yet — should return [] not raise.
+        # File doesn't exist yet, so it should return [] and not raise.
         result = [item.to_dict() for item in ScheduleStore(schedules_file).load()]
         assert result == []
 

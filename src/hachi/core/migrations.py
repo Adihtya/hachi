@@ -1,8 +1,8 @@
 """Shared SQLite migration helper.
 
-Provides ``apply_migrations`` — a safe, additive, idempotent helper for adding
-new columns to existing tables.  Used by all SQLite stores in Hachi to close
-debt D9 (each store had its own ad-hoc migration logic).
+Provides ``apply_migrations``, a safe, additive, idempotent helper for adding
+new columns to existing tables.  All SQLite stores in Hachi use it, so no store
+carries its own ad-hoc migration logic.
 
 Usage::
 

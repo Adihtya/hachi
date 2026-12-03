@@ -1,10 +1,10 @@
 // ============================================================
-// Hachi Web App — Spend analytics domain loader
-// NO dedicated route — just hydrates the store. Existing components
+// Hachi Web App: Spend analytics domain loader
+// NO dedicated route; it only hydrates the store. Existing components
 // (computeSpend / spend panel in work.tsx) auto-render from the slices.
 //
 // Endpoint:
-//   GET /spend?session_id=<id>  (session_id optional — omit for current session)
+//   GET /spend?session_id=<id>  (session_id optional; omit for current session)
 //   → { turns:[{n,inT,out,cost}], tidies:[{ts,before,after}], models:[{name,tokens,cost,color}] }
 // ============================================================
 
@@ -117,14 +117,14 @@ async function _loadSpendImpl(): Promise<void> {
       useStore.getState().hydrate({ spendTurns: [], spendTidies: [], spendModels: [] });
     }
     // Reconnecting flag is now managed centrally by client.ts via the
-    // registered callback — no per-domain setReconnecting calls needed here.
+    // registered callback, so no per-domain setReconnecting calls needed here.
   }
 }
 
 registerLoader("spend", loadSpend);
 
 // ============================================================
-// Daily spend ledger — GET /spend/daily
+// Daily spend ledger: GET /spend/daily
 // ============================================================
 
 interface GatewayDailySpend {
@@ -143,7 +143,7 @@ interface GatewayDailySpend {
  * ``spent`` in real time during an active session; this is the persistent
  * restore path for between-session and post-reload state.
  *
- * Never throws — a network failure leaves the store at its prior value.
+ * Never throws. A network failure leaves the store at its prior value.
  */
 export async function loadDailySpend(): Promise<void> {
   if (USE_MOCKS) return; // mock mode: fixtures are already seeded

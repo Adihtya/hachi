@@ -1,11 +1,11 @@
-"""GATE-COMPAT tests for Slice 2.1.
+"""Compatibility tests for model routing with no routing config.
 
 With NO [routing] config:
-  - RoutingPolicy synthesises single-model-for-every-capability.
-  - ExecutionLoop without router= behaves identically to today.
-  - Sub-agent behaviour preserved for Anthropic sessions.
+  - RoutingPolicy synthesizes single-model-for-every-capability.
+  - ExecutionLoop without router= behaves the same as with no routing at all.
+  - Sub-agent behavior preserved for Anthropic sessions.
 
-These tests must NOT hit any network — all providers/clients are mocked.
+These tests must NOT hit any network; all providers/clients are mocked.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ class TestSubAgentD2Regression:
     """D2 fix: OpenAI-session delegation builds an OpenAI-shaped client, not Anthropic."""
 
     def test_anthropic_session_builds_anthropic_client(self, monkeypatch) -> None:
-        """Anthropic session preserved — _create_client returns AnthropicClient."""
+        """Anthropic session preserved: _create_client returns AnthropicClient."""
         from hachi.core.sub_agent import SubAgentRuntime
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-test-key")
@@ -133,7 +133,7 @@ class TestSubAgentD2Regression:
 
         # Ensure no API key so the AnthropicClient constructor raises ValueError.
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        # This will raise ValueError for missing API key — that's expected; we just
+        # This raises ValueError for the missing API key, which is expected; we just
         # check the type of exception, NOT a network call.
         with pytest.raises((ValueError, Exception)):
             SubAgentRuntime._create_client("claude-haiku-4-5", session_client=None)
@@ -197,7 +197,7 @@ class TestCostTrackerBackCompat:
         from hachi.core.cost import CostTracker, pricing_for
         from hachi.core.routing.registry import ModelRegistry
 
-        reg = ModelRegistry()  # empty — no registered models
+        reg = ModelRegistry()  # empty: no registered models
         tracker = CostTracker(registry=reg)
         # claude-haiku-4-5 is in the old pricing table but not in empty registry.
         tracker.record("claude-haiku-4-5", TokenUsage(input_tokens=1_000_000))

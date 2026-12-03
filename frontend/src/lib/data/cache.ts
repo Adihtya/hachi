@@ -1,8 +1,8 @@
 // ============================================================
-// Hachi Web App — stale-while-revalidate query cache
+// Hachi web app: stale-while-revalidate query cache
 //
 // A thin TTL cache that governs WHEN domain loaders run.
-// It does NOT store fetched data — that lives in the zustand store.
+// It does NOT store fetched data; that lives in the zustand store.
 // The store keeps showing the previous slice while a background
 // refetch is in flight (that IS stale-while-revalidate).
 //
@@ -43,7 +43,7 @@ let _now: () => number = Date.now;
 
 /**
  * Override the clock used by the cache.
- * Intended for tests only — call with `() => Date.now` to restore.
+ * Intended for tests only. Call with `() => Date.now` to restore.
  *
  * @internal
  */
@@ -67,7 +67,7 @@ const _entries = new Map<string, CacheEntry>();
  *   `loadedAt`. On rejection, do NOT stamp (next call will retry).
  *
  * The store keeps showing whatever data it currently holds while the
- * refetch runs — this is the "stale-while-revalidate" part.
+ * refetch runs. This is the "stale-while-revalidate" part.
  *
  * @param key    Stable identifier for the domain (e.g. `"memory"`).
  * @param loader The `load<Domain>()` function to call. Must not throw

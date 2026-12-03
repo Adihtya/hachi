@@ -1,11 +1,11 @@
-"""Google Workspace tools — wire the GoogleIntegrationHub into the ToolRegistry.
+"""Google Workspace tools: wire the GoogleIntegrationHub into the ToolRegistry.
 
 All 44 google_* tools (Gmail, Calendar, Drive, Docs, Sheets, Contacts, Meet,
 Tasks, Planning) are registered as a lazy ``google`` tool group so they do not
 bloat every turn's context.
 
 Registration is **conditional**: if ``GOOGLE_CLIENT_ID`` is not set in the
-environment, a single friendly stub is registered instead — it tells the agent
+environment, a single friendly stub is registered instead. It tells the agent
 how to configure the integration rather than crashing silently.
 
 Each tool authenticates lazily via the OAuth manager; the first call triggers
@@ -21,7 +21,7 @@ from hachi.core.loop import ToolRegistry
 if TYPE_CHECKING:
     from hachi.core.approvals import ActionApprover
 
-# The full set of tool names the hub registers — used to populate
+# The full set of tool names the hub registers, used to populate
 # _GROUP_BY_TOOL_NAME in the orchestrator without hard-coding them twice.
 GOOGLE_TOOL_NAMES: frozenset[str] = frozenset(
     {
@@ -95,12 +95,12 @@ def register_google_tools(registry: ToolRegistry, approver: ActionApprover | Non
     Args:
         registry: The agent's :class:`~hachi.core.loop.ToolRegistry`.
         approver: Optional :class:`~hachi.core.approvals.ActionApprover` to wire
-                  into the hub so leaf tools can gate destructive actions.  ``None``
-                  keeps backward compatibility — the client will fail-safe (deny) when
-                  a destructive action is requested without an approver.
+                  into the hub so leaf tools can gate destructive actions.  With
+                  ``None``, the client fails safe (denies) when a destructive action
+                  is requested without an approver.
     """
-    # Resolve GOOGLE_CLIENT_ID the same lazy way the OAuth flow does — from the process
-    # environment OR a project / config-dir .env — so a value configured anywhere (incl. via
+    # Resolve GOOGLE_CLIENT_ID the same lazy way the OAuth flow does (from the process
+    # environment OR a project / config-dir .env), so a value configured anywhere (incl. via
     # `hachi setup`, which writes config_dir/.env) mounts the real hub, not the stub.
     from hachi.core.oauth import _google_client_id
 

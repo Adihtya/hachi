@@ -1,33 +1,33 @@
 """
-UserProfileStore — structured facade over the MemoryVault user_profile collection.
+UserProfileStore: structured facade over the MemoryVault user_profile collection.
 
-Provides a typed, categorised API for reading, writing, and non-destructively
+Provides a typed, categorized API for reading, writing, and non-destructively
 correcting user profile facts, backed by:
-  - MemoryVault.user_collection  (ChromaDB) — the canonical fact store.
-  - CorrectionLog (SQLite table in sessions.db) — append-only audit trail.
+  - MemoryVault.user_collection  (ChromaDB): the canonical fact store.
+  - CorrectionLog (SQLite table in sessions.db): append-only audit trail.
 
-The four public fact categories align with the P1-7 schema:
+The four public profile categories (``PROFILE_CATEGORIES``) are:
 
-    identity    — who the user is (name, role, age, location …)
-    preferences — explicit preferences (dark mode, language, tools …)
-    routines    — habitual patterns (morning standup, weekly review …)
-    knowledge   — domain expertise the user has declared
+    identity:    who the user is (name, role, age, location …)
+    preferences: explicit preferences (dark mode, language, tools …)
+    routines:    habitual patterns (morning standup, weekly review …)
+    knowledge:   domain expertise the user has declared
 
 Backward compatibility
 ----------------------
 Existing entries written by memory.py / memory_tools.py carry the *old*
 USER_PROFILE_CATEGORIES from memory_vault.py: name, role, preference, habit,
 relationship, timezone, style, identity.  ``get()`` treats any entry whose
-``category`` metadata is not in the four P1-7 categories as ``knowledge`` so old
+``category`` metadata is not in the four profile categories as ``knowledge`` so old
 data surfaces rather than silently vanishing.  ``set()`` and ``correct()`` only
-accept the four P1-7 categories.
+accept the four profile categories.
 
 CorrectionLog backing choice
 -----------------------------
 A dedicated SQLite table ``profile_corrections`` in the existing sessions.db file
 (accessed via a bare ``sqlite3.Connection``).  Rationale:
 
-1. Simplest durable option — the file already exists on every install.
+1. Simplest durable option: the file already exists on every install.
 2. SQLite is already the house pattern for append-heavy audit data (interaction_log,
    idempotency_keys).
 3. Keeps ChromaDB for semantic search only; corrections are a structured log, not a
@@ -57,10 +57,10 @@ logger = logging.getLogger(__name__)
 # Schema constants
 # ---------------------------------------------------------------------------
 
-# The four P1-7 categories exposed by UserProfileStore.
+# The four profile categories exposed by UserProfileStore.
 PROFILE_CATEGORIES: frozenset[str] = frozenset({"identity", "preferences", "routines", "knowledge"})
 
-# Old vault categories that pre-date P1-7.  Any entry whose vault ``category``
+# Old vault categories that pre-date the profile categories.  Any entry whose vault ``category``
 # metadata is in this set (and NOT in PROFILE_CATEGORIES) is remapped to
 # ``knowledge`` when reading back so existing data surfaces correctly.
 _LEGACY_CATEGORIES: frozenset[str] = frozenset(
@@ -69,10 +69,10 @@ _LEGACY_CATEGORIES: frozenset[str] = frozenset(
 
 
 def _resolve_read_category(vault_category: str) -> str:
-    """Map a raw vault category string to one of the four P1-7 categories.
+    """Map a raw vault category string to one of the four profile categories.
 
     Rules (additive / backward-compat):
-    - Already a P1-7 category → return as-is.
+    - Already a profile category → return as-is.
     - "name" / "role" / "identity" → "identity"
     - "preference" / "style" / "timezone" → "preferences"
     - "habit" → "routines"
@@ -108,7 +108,7 @@ class CorrectionLog:
     Backed by a ``profile_corrections`` SQLite table in the existing sessions.db file.
     The table is created on first access via ``_ensure_table()``.
 
-    Thread safety: a reentrant lock serialises all writes.  Reads use a separate
+    Thread safety: a reentrant lock serializes all writes.  Reads use a separate
     connection handle created inside the lock so WAL allows concurrent readers.
 
     Append-only contract: there is NO UPDATE or DELETE path on the table; rows are
@@ -136,7 +136,7 @@ class CorrectionLog:
         """Create the profile_corrections table if it does not exist.
 
         The table is append-only: there is no UPDATE or DELETE route.
-        The schema is intentionally simple — no FK to the sessions table so
+        The schema is intentionally simple, with no FK to the sessions table, so
         corrections survive even if sessions are purged.
         """
         with self._lock:
@@ -226,8 +226,8 @@ class CorrectionLog:
 class UserProfileStore:
     """Structured facade over the MemoryVault user_profile collection.
 
-    All reads and writes go through the existing ``MemoryVault`` primitives —
-    no parallel store is created.  The four P1-7 categories (identity, preferences,
+    All reads and writes go through the existing ``MemoryVault`` primitives;
+    no parallel store is created.  The four profile categories (identity, preferences,
     routines, knowledge) are stamped as the ``category`` metadata field on every new
     fact written through this class.  Existing facts written with the old vault
     categories are remapped on read via ``_resolve_read_category``.
@@ -254,7 +254,7 @@ class UserProfileStore:
     # ------------------------------------------------------------------
 
     def get(self) -> dict[str, list[dict[str, Any]]]:
-        """Return all user profile facts grouped by the four P1-7 categories.
+        """Return all user profile facts grouped by the four profile categories.
 
         Reads the entire user_collection from the vault and groups the results.
         Old vault categories are remapped via ``_resolve_read_category``.
@@ -290,7 +290,7 @@ class UserProfileStore:
         *,
         key: str | None = None,
     ) -> str:
-        """Store a profile fact under one of the four P1-7 categories.
+        """Store a profile fact under one of the four profile categories.
 
         Writes through to ``MemoryVault.upsert_user_fact`` stamping ``category``
         in metadata.  The vault enforces the 25-entry cap and MemoryGuard scanning.
@@ -300,7 +300,7 @@ class UserProfileStore:
                 routines, knowledge).
             value: The fact text.
             key: Optional logical key for the fact (unused in storage, reserved
-                for future indexing — passed for API symmetry).
+                for future indexing; passed for API symmetry).
 
         Returns:
             The fact ID returned by the vault, or "BLOCKED:<threat>" / "LIMIT_REACHED".
@@ -310,7 +310,7 @@ class UserProfileStore:
         """
         _validate_category(category)
         # Write directly via _vault_set rather than upsert_user_fact so the
-        # P1-7 category string is stamped in metadata without being normalised
+        # profile category string is stamped in metadata without being normalized
         # to "preference" by the vault's legacy category guard.
         result = self._vault_set(category=category, content=value)
         logger.debug("UserProfileStore.set: category=%s result=%s", category, result[:20])
@@ -330,7 +330,7 @@ class UserProfileStore:
         2. Determine its category (falls back to "knowledge" when not found).
         3. Append a CorrectionLog entry recording the change.
         4. Supersede the old fact: if found by ID → delete it and write the
-           new value in its place.  The old value is NEVER silently lost —
+           new value in its place.  The old value is NEVER silently lost;
            it is preserved in the CorrectionLog.
 
         Args:
@@ -347,7 +347,7 @@ class UserProfileStore:
               - category (str): Category used.
               - logged (bool): Whether the CorrectionLog entry was written.
         """
-        # Step 1 — resolve the old fact in the vault.
+        # Step 1: resolve the old fact in the vault.
         old_fact = self._find_user_fact(old_value_or_id)
         if old_fact is not None:
             old_id: str | None = old_fact["id"]
@@ -355,12 +355,12 @@ class UserProfileStore:
             raw_category: str = old_fact.get("category", "knowledge")
             category = _resolve_read_category(raw_category)
         else:
-            # Fact not found — treat the argument as the raw text, category unknown.
+            # Fact not found: treat the argument as the raw text, category unknown.
             old_id = None
             old_content = old_value_or_id
             category = "knowledge"
 
-        # Step 2 — write the CorrectionLog entry (always; even if old not found).
+        # Step 2: write the CorrectionLog entry (always; even if old not found).
         try:
             correction_id = self._log.append(
                 category=category,
@@ -374,7 +374,7 @@ class UserProfileStore:
             correction_id = ""
             logged = False
 
-        # Step 3 — supersede the old fact in the vault.
+        # Step 3: supersede the old fact in the vault.
         if old_id is not None:
             try:
                 self._vault.delete_user_fact(old_id)
@@ -383,7 +383,7 @@ class UserProfileStore:
                     "UserProfileStore.correct: could not delete old fact %s: %s", old_id, exc
                 )
 
-        # Step 4 — write the replacement.
+        # Step 4: write the replacement.
         new_fact_id = self._vault_set(category=category, content=new_value)
 
         return {
@@ -447,9 +447,9 @@ class UserProfileStore:
         return result
 
     def _vault_set(self, *, category: str, content: str) -> str:
-        """Write a fact into the vault with the P1-7 category stamped in metadata.
+        """Write a fact into the vault with the profile category stamped in metadata.
 
-        Bypasses ``upsert_user_fact``'s category normalisation (which would remap
+        Bypasses ``upsert_user_fact``'s category normalization (which would remap
         unknown categories to "preference") by calling ``_guarded_write`` directly
         after performing the capacity check ourselves.
 

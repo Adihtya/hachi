@@ -1,14 +1,14 @@
 """Tests for the apikey connector credential storage and gateway endpoints.
 
 Covers:
-  1. ConnectorDef.credential_fields — Telegram has a bot_token field, WhatsApp has Meta + Twilio.
+  1. ConnectorDef.credential_fields:Telegram has a bot_token field, WhatsApp has Meta + Twilio.
   2. store_apikey_credential / get_apikey_credential / clear_apikey_credentials.
-  3. is_apikey_connector_configured — vault path and env var fallback.
-  4. connector_status — apikey connector configured/connected mirrors credential presence.
-  5. all_connector_statuses — Telegram appears + credential_fields included.
-  6. GET /integrations endpoint — Telegram visible, credential_fields schema returned.
-  7. POST /integrations/{id}/credentials — stores fields, returns updated status.
-  8. DELETE /integrations/{id}/credentials — clears fields, returns status.
+  3. is_apikey_connector_configured:vault path and env var fallback.
+  4. connector_status:apikey connector configured/connected mirrors credential presence.
+  5. all_connector_statuses:Telegram appears + credential_fields included.
+  6. GET /integrations endpoint:Telegram visible, credential_fields schema returned.
+  7. POST /integrations/{id}/credentials:stores fields, returns updated status.
+  8. DELETE /integrations/{id}/credentials:clears fields, returns status.
 """
 
 from __future__ import annotations
@@ -431,7 +431,7 @@ class TestPostCredentials:
                 "/integrations/../credentials",
                 json={"fields": {}},
             )
-        # The router won't match a path with .. — we get 404 or 400.
+        # The router won't match a path with .., so we get 404 or 400.
         assert resp.status_code in (400, 404, 422)
 
     def test_oauth_connector_returns_422(self) -> None:

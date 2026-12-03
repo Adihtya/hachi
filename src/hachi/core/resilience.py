@@ -74,7 +74,7 @@ def _is_transient(exc: BaseException) -> bool:
 
 
 class RetryPolicy(BaseModel):
-    """Configures retry and circuit-breaker behaviour.
+    """Configures retry and circuit-breaker behavior.
 
     Args:
         max_attempts: Total number of attempts (1 = no retry).
@@ -212,14 +212,14 @@ class HealthRecorder:
                     self._consecutive_failures,
                 )
             elif self._breaker == "half_open":
-                # H7: a failed probe during the half-open trial must reopen the
-                # breaker immediately — previously only closed->open existed, so
-                # a still-flapping provider stuck in half-open let every probe
+                # A failed probe during the half-open trial must reopen the
+                # breaker immediately. Without the half_open->open transition, a
+                # still-flapping provider stuck in half-open would let every probe
                 # through instead of backing off again.
                 self._breaker = "open"
                 self._breaker_opened_at = time.monotonic()
                 logger.warning(
-                    "HealthRecorder[%s]: half-open probe failed — circuit breaker REOPENED",
+                    "HealthRecorder[%s]: half-open probe failed; circuit breaker REOPENED",
                     self._provider,
                 )
         self._notify()
@@ -362,9 +362,9 @@ class ResilientClient(BaseLLMClient):  # type: ignore[misc]
         Args:
             fn_builder: Given a client, returns the zero-arg callable to try.
             include_primary: When ``False``, skip ``self._inner`` and start the
-                chain at the first fallback. H7: a mid-stream primary failure in
+                chain at the first fallback. A mid-stream primary failure in
                 ``generate_stream`` must not re-invoke the same primary that just
-                failed — that risks a double-print/double-bill of a stream that
+                failed; that risks a double-print/double-bill of a stream that
                 already emitted partial output before it broke.
         """
         chain = [(self._inner, self._recorder)] + self._fallbacks

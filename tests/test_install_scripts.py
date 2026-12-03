@@ -1,6 +1,6 @@
 """Structural guards for the installer scripts and the root launcher shims.
 
-These are not behaviour tests — a real end-to-end install needs the repository to
+These are not behavior tests: a real end-to-end install needs the repository to
 be reachable and public. They lock the specific properties whose absence caused
 real, reproduced defects (see docs/bug-bank.md BB-93) so they cannot silently
 regress:
@@ -102,7 +102,7 @@ def test_shell_installer_has_valid_bash_syntax() -> None:
     assert res.returncode == 0, f"install.sh syntax error: {res.stderr}"
 
 
-# ── install.sh behaviour: PATH wiring ───────────────────────────────────────
+# ── install.sh behavior: PATH wiring ───────────────────────────────────────
 
 _UV_STUB = """#!/usr/bin/env bash
 # Minimal stand-in for `uv`: enough for install.sh's PyPI path to succeed and
@@ -128,7 +128,7 @@ def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
 
     ``install_from_pypi`` prepends ``$BIN_DIR`` to ``PATH`` for the rest of the
     script. Step 4 then tested that same ``$PATH``, concluded "already on PATH",
-    and skipped the shell-profile write — so on a fresh machine `hachi` was
+    and skipped the shell-profile write, so on a fresh machine `hachi` was
     reported as configured while every *new* terminal still lacked it.
     """
     stub_dir = tmp_path / "stub"
@@ -267,8 +267,8 @@ def test_powershell_installer_installs_global_shim_and_supports_pypi() -> None:
 def test_posix_launcher_actually_runs() -> None:
     """Execute the shim, rather than merely re-asserting the mode bit.
 
-    The previous version of this test only checked os.access(..., X_OK) — the
-    same thing the preceding test asserts — and so never executed anything.
+    Checking only os.access(..., X_OK) would repeat what the preceding test
+    asserts and never execute anything.
 
     Windows is excluded deliberately: `hachi` is a bash script, and the filesystem
     has no POSIX execute bit. The Windows launcher is `hachi.bat`, covered

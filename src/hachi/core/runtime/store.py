@@ -1,4 +1,4 @@
-"""RunStateStore — SQLite persistence for durable run state.
+"""RunStateStore: SQLite persistence for durable run state.
 
 Mirrors SessionStore WAL/backup patterns:
 - Single persistent connection with RLock

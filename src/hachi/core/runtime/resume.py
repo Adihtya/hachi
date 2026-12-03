@@ -1,4 +1,4 @@
-"""Resume logic for durable runs (Initiative D — A2 turn-granular resume).
+"""Resume logic for durable runs (A2 turn-granular resume).
 
 resume_run() implements the A2 design:
 1. Load RunState; guard WAITING→RUNNING (idempotent).
@@ -9,7 +9,7 @@ resume_run() implements the A2 design:
 
 If the infrastructure for full resume (session lookup, LLM client) is not
 available in the current process context (e.g., CLI without gateway boot),
-resume_run raises HonestResumeError so callers get a clear, honest failure.
+resume_run raises HonestResumeError so callers get a clear, explicit failure.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 class HonestResumeError(Exception):
     """Raised when resume cannot be wired end-to-end in the current context.
 
-    This is the honest-fail path: callers should surface this message to the
+    This is the explicit-failure path: callers should surface this message to the
     operator rather than silently swallowing it.
     """
 
@@ -34,7 +34,7 @@ def resume_run(run_id: str, result: dict[str, Any]) -> str:
     Implements A2 turn-granular resume:
     - Replays durable transcript into a fresh MemoryManager (reuses proven
       session.resume_from_session machinery where available).
-    - Starts a NEW turn — no mid-loop checkpoint.
+    - Starts a NEW turn; no mid-loop checkpoint.
     - Idempotent: only WAITING→RUNNING transitions succeed (status guard).
 
     Args:
@@ -61,7 +61,7 @@ def resume_run(run_id: str, result: dict[str, Any]) -> str:
     # Idempotency guard: only WAITING→RUNNING is allowed.
     if run.status != RunStatus.WAITING:
         logger.info(
-            "resume_run: run %r is %r (not WAITING) — skipping (idempotent)",
+            "resume_run: run %r is %r (not WAITING); skipping (idempotent)",
             run_id,
             run.status.value,
         )
@@ -86,12 +86,12 @@ def resume_run(run_id: str, result: dict[str, Any]) -> str:
 
         return response
     except HonestResumeError:
-        # Re-raise without marking FAILED — the run is still WAITING conceptually
+        # Re-raise without marking FAILED: the run is still WAITING conceptually
         run = run.model_copy(update={"status": RunStatus.WAITING, "updated_at": now_iso()})
         store.upsert(run)
         raise
     except Exception as exc:
-        logger.error("resume_run: failed for run %r — %s", run_id, exc)
+        logger.error("resume_run: failed for run %r: %s", run_id, exc)
         from hachi.core.runtime.state import RunStatus
 
         run = run.model_copy(
@@ -116,7 +116,7 @@ def _do_resume(session_id: str, context: dict[str, Any], cursor: int) -> str:
     resume so the transcript replay is REAL, not faked.
 
     No-runtime path: no active runtime is attached (standalone CLI) →
-    ``HonestResumeError`` so callers get a clear, honest failure.
+    ``HonestResumeError`` so callers get a clear, explicit failure.
     """
     # Resolve the active in-process runtime (set by _start_gateway_server / gateway command).
     # Read via the module object so monkeypatching and late writes are visible at call time.
@@ -146,13 +146,13 @@ def _do_resume(session_id: str, context: dict[str, Any], cursor: int) -> str:
         agent_session = runtime._agents.get(session_id)
 
     if agent_session is not None:
-        logger.info("_do_resume: hot path — session %r is live, injecting turn", session_id)
+        logger.info("_do_resume: hot path; session %r is live, injecting turn", session_id)
         response: str = agent_session.chat(inject_text)
         return response
 
     # --- Cold path: session not live (gateway restarted) → rehydrate ---
     logger.info(
-        "_do_resume: cold path — session %r not in live map; rehydrating from transcript",
+        "_do_resume: cold path; session %r not in live map, rehydrating from transcript",
         session_id,
     )
     rehydrated = runtime.rehydrate_session(session_id)
@@ -172,7 +172,7 @@ def _do_resume(session_id: str, context: dict[str, Any], cursor: int) -> str:
 
 
 def _try_emit(event_name: str, payload: dict[str, Any]) -> None:
-    """Best-effort event emission — never raises."""
+    """Best-effort event emission; never raises."""
     try:
         bus = _get_process_bus()
         if bus is not None:
@@ -180,7 +180,7 @@ def _try_emit(event_name: str, payload: dict[str, Any]) -> None:
 
             bus.publish(RuntimeEvent(name=event_name, payload=payload, timestamp=now_iso()))
     except Exception:
-        logger.debug("_try_emit: failed to emit %r — skipping", event_name, exc_info=True)
+        logger.debug("_try_emit: failed to emit %r; skipping", event_name, exc_info=True)
 
 
 def _get_process_bus() -> Any:

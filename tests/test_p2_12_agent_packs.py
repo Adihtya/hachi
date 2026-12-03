@@ -1,4 +1,4 @@
-"""P2-12: Email + Meeting agents as packs.
+"""Tests for the Email and Meeting agents shipped as packs.
 
 Tests:
 - inbox-sentinel/pack.toml: parses cleanly; declares gmail.read, gmail.write, slack.send

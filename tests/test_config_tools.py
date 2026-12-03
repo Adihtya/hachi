@@ -2,32 +2,32 @@
 
 Covers:
 MCP management
-  1.  add_mcp_server — happy path (npx package)
-  2.  add_mcp_server — validates command (blocked executable)
-  3.  add_mcp_server — validates name (non-slug)
-  4.  add_mcp_server — validates args (shell metacharacter)
-  5.  add_mcp_server — validates env_vars (secret key rejected)
-  6.  add_mcp_server — rejects overwrite of existing server
-  7.  add_mcp_server — sandbox tier blocked
-  8.  add_mcp_server — with env_vars writes them to .og
-  9.  remove_mcp_server — removes existing user-created server
-  10. remove_mcp_server — not-found returns helpful message
-  11. remove_mcp_server — sandbox tier blocked
-  12. list_mcp_servers — returns JSON with count
+  1.  add_mcp_server:happy path (npx package)
+  2.  add_mcp_server:validates command (blocked executable)
+  3.  add_mcp_server:validates name (non-slug)
+  4.  add_mcp_server:validates args (shell metacharacter)
+  5.  add_mcp_server:validates env_vars (secret key rejected)
+  6.  add_mcp_server:rejects overwrite of existing server
+  7.  add_mcp_server:sandbox tier blocked
+  8.  add_mcp_server:with env_vars writes them to .og
+  9.  remove_mcp_server:removes existing user-created server
+  10. remove_mcp_server:not-found returns helpful message
+  11. remove_mcp_server:sandbox tier blocked
+  12. list_mcp_servers:returns JSON with count
 
 Config management
-  13. _validate_env_var_key — token rejected, plain key passes
-  14. _validate_mcp_args — shell metacharacter rejected
-  15. _safe_config_snapshot — api_key_ref excluded, model included
-  16. _apply_config_patch — settable key updates config
-  17. _apply_config_patch — blocked key (permissions.tier) rejected
-  18. _apply_config_patch — unknown key rejected
-  19. _apply_config_patch — bool coercion (true/false strings)
-  20. _apply_config_patch — list coercion (comma-separated)
-  21. get_agent_config — returns JSON with safe fields
-  22. set_agent_config — persists change to write_config_fn
-  23. set_agent_config — blocked key returns error, no write
-  24. register_config_tools — all 5 tools registered
+  13. _validate_env_var_key:token rejected, plain key passes
+  14. _validate_mcp_args:shell metacharacter rejected
+  15. _safe_config_snapshot:api_key_ref excluded, model included
+  16. _apply_config_patch:settable key updates config
+  17. _apply_config_patch:blocked key (permissions.tier) rejected
+  18. _apply_config_patch:unknown key rejected
+  19. _apply_config_patch:bool coercion (true/false strings)
+  20. _apply_config_patch:list coercion (comma-separated)
+  21. get_agent_config:returns JSON with safe fields
+  22. set_agent_config:persists change to write_config_fn
+  23. set_agent_config:blocked key returns error, no write
+  24. register_config_tools:all 5 tools registered
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ def _skills_dir_patch(tmp_path: Path) -> patch:
 
 
 # ---------------------------------------------------------------------------
-# 1. add_mcp_server — happy path
+# 1. add_mcp_server:happy path
 # ---------------------------------------------------------------------------
 
 
@@ -85,7 +85,7 @@ def test_add_mcp_server_happy_path(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. add_mcp_server — blocked command
+# 2. add_mcp_server:blocked command
 # ---------------------------------------------------------------------------
 
 
@@ -98,7 +98,7 @@ def test_add_mcp_server_blocked_command(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. add_mcp_server — invalid name
+# 3. add_mcp_server:invalid name
 # ---------------------------------------------------------------------------
 
 
@@ -111,7 +111,7 @@ def test_add_mcp_server_invalid_name(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. add_mcp_server — shell metacharacter in args
+# 4. add_mcp_server:shell metacharacter in args
 # ---------------------------------------------------------------------------
 
 
@@ -124,7 +124,7 @@ def test_add_mcp_server_shell_meta_in_args(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. add_mcp_server — secret env var rejected
+# 5. add_mcp_server:secret env var rejected
 # ---------------------------------------------------------------------------
 
 
@@ -137,7 +137,7 @@ def test_add_mcp_server_secret_env_rejected(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 6. add_mcp_server — rejects overwrite
+# 6. add_mcp_server:rejects overwrite
 # ---------------------------------------------------------------------------
 
 
@@ -150,7 +150,7 @@ def test_add_mcp_server_no_overwrite(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 7. add_mcp_server — sandbox tier blocked
+# 7. add_mcp_server:sandbox tier blocked
 # ---------------------------------------------------------------------------
 
 
@@ -163,7 +163,7 @@ def test_add_mcp_server_sandbox_blocked(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 8. add_mcp_server — env_vars written to .og
+# 8. add_mcp_server:env_vars written to .og
 # ---------------------------------------------------------------------------
 
 
@@ -176,7 +176,7 @@ def test_add_mcp_server_env_vars_written(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 9. remove_mcp_server — removes existing
+# 9. remove_mcp_server:removes existing
 # ---------------------------------------------------------------------------
 
 
@@ -191,7 +191,7 @@ def test_remove_mcp_server_removes_file(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 10. remove_mcp_server — not found
+# 10. remove_mcp_server:not found
 # ---------------------------------------------------------------------------
 
 
@@ -203,7 +203,7 @@ def test_remove_mcp_server_not_found(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 11. remove_mcp_server — sandbox tier blocked
+# 11. remove_mcp_server:sandbox tier blocked
 # ---------------------------------------------------------------------------
 
 
@@ -218,7 +218,7 @@ def test_remove_mcp_server_sandbox_blocked(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 12. list_mcp_servers — returns JSON
+# 12. list_mcp_servers:returns JSON
 # ---------------------------------------------------------------------------
 
 
@@ -260,7 +260,7 @@ env_API_URL: https://api.example.com
 
 
 # ---------------------------------------------------------------------------
-# 13. _validate_env_var_key — patterns
+# 13. _validate_env_var_key:patterns
 # ---------------------------------------------------------------------------
 
 
@@ -279,7 +279,7 @@ def test_validate_env_var_key_passes_plain() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 14. _validate_mcp_args — shell metacharacters
+# 14. _validate_mcp_args:shell metacharacters
 # ---------------------------------------------------------------------------
 
 
@@ -297,7 +297,7 @@ def test_validate_mcp_args_passes_clean() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 15. _safe_config_snapshot — no credentials
+# 15. _safe_config_snapshot:no credentials
 # ---------------------------------------------------------------------------
 
 
@@ -317,7 +317,7 @@ def test_safe_config_snapshot_excludes_credentials() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 16. _apply_config_patch — valid update
+# 16. _apply_config_patch:valid update
 # ---------------------------------------------------------------------------
 
 
@@ -331,7 +331,7 @@ def test_apply_config_patch_valid_key() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 17. _apply_config_patch — blocked key
+# 17. _apply_config_patch:blocked key
 # ---------------------------------------------------------------------------
 
 
@@ -345,7 +345,7 @@ def test_apply_config_patch_blocked_tier() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 18. _apply_config_patch — unknown key
+# 18. _apply_config_patch:unknown key
 # ---------------------------------------------------------------------------
 
 
@@ -359,7 +359,7 @@ def test_apply_config_patch_unknown_key() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 19. _apply_config_patch — bool coercion
+# 19. _apply_config_patch:bool coercion
 # ---------------------------------------------------------------------------
 
 
@@ -373,7 +373,7 @@ def test_apply_config_patch_bool_coercion() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 20. _apply_config_patch — list coercion
+# 20. _apply_config_patch:list coercion
 # ---------------------------------------------------------------------------
 
 
@@ -390,7 +390,7 @@ def test_apply_config_patch_list_coercion() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 21. get_agent_config — returns JSON with safe fields
+# 21. get_agent_config:returns JSON with safe fields
 # ---------------------------------------------------------------------------
 
 
@@ -410,7 +410,7 @@ def test_get_agent_config_returns_json() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 22. set_agent_config — persists change
+# 22. set_agent_config:persists change
 # ---------------------------------------------------------------------------
 
 
@@ -434,7 +434,7 @@ def test_set_agent_config_persists() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 23. set_agent_config — blocked key → no write
+# 23. set_agent_config:blocked key → no write
 # ---------------------------------------------------------------------------
 
 
@@ -456,7 +456,7 @@ def test_set_agent_config_blocked_no_write() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 24. register_config_tools — all 5 tools registered
+# 24. register_config_tools:all 5 tools registered
 # ---------------------------------------------------------------------------
 
 
@@ -472,7 +472,7 @@ def test_register_config_tools_registers_all_five() -> None:
 
 
 # ---------------------------------------------------------------------------
-# MED-011 — Integration tests: tool-callable path via real ToolRegistry
+# Integration tests: tool-callable path via real ToolRegistry
 #
 # These tests exercise the full tool-invocation path that the LLM uses:
 #   register tools → call via ToolRegistry.execute(ToolCall) → JSON string response.
@@ -522,7 +522,7 @@ class TestToolCallableIntegration:
     """Integration tests: invoke config tools the same way the LLM does."""
 
     # ------------------------------------------------------------------
-    # 25. get_agent_config — no-arg JSON string response via ToolRegistry
+    # 25. get_agent_config:no-arg JSON string response via ToolRegistry
     # ------------------------------------------------------------------
 
     def test_get_agent_config_via_tool_registry(self) -> None:
@@ -549,7 +549,7 @@ class TestToolCallableIntegration:
         assert "api_key_ref" not in json.dumps(data)
 
     # ------------------------------------------------------------------
-    # 26. set_agent_config — set agent.name via ToolRegistry; persisted
+    # 26. set_agent_config:set agent.name via ToolRegistry; persisted
     # ------------------------------------------------------------------
 
     def test_set_agent_config_agent_name_via_tool_registry(self) -> None:
@@ -573,11 +573,11 @@ class TestToolCallableIntegration:
         assert written[0].agent.name == "hal"
 
     # ------------------------------------------------------------------
-    # 27. set_agent_config — blocked key returns error string, no exception
+    # 27. set_agent_config:blocked key returns error string, no exception
     # ------------------------------------------------------------------
 
     def test_set_agent_config_blocked_key_returns_error_not_exception(self) -> None:
-        """set_agent_config on a blocked key returns an error string — never raises."""
+        """set_agent_config on a blocked key returns an error string and never raises."""
         from hachi.core.llm import ToolCall
         from hachi.core.settings import ResolvedConfig
 
@@ -588,7 +588,7 @@ class TestToolCallableIntegration:
             name="set_agent_config",
             input={"key": "permissions.tier", "value": "unrestricted"},
         )
-        # Must NOT raise — the LLM gets back an error string
+        # Must NOT raise; the LLM gets back an error string
         raw = registry.execute(tc)
 
         assert isinstance(raw, str)
@@ -597,7 +597,7 @@ class TestToolCallableIntegration:
         assert written == []
 
     # ------------------------------------------------------------------
-    # 28. set_agent_config — unknown key returns error string, no exception
+    # 28. set_agent_config:unknown key returns error string, no exception
     # ------------------------------------------------------------------
 
     def test_set_agent_config_unknown_key_returns_error_not_exception(self) -> None:

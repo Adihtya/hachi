@@ -1,10 +1,10 @@
 """Tests for Hachi Cockpit overlay widgets.
 
-Each overlay is mounted in a minimal throwaway App — no dependency on
+Each overlay is mounted in a minimal throwaway App, with no dependency on
 the 12 cockpit views or CockpitScreen.  Tests are deterministic and
 do not require a live gateway.
 
-Pattern: synchronous test functions wrapping asyncio.run() — no pytest-asyncio
+Pattern: synchronous test functions wrapping asyncio.run(), no pytest-asyncio
 required (matches test_cockpit_foundation.py convention).
 """
 
@@ -257,7 +257,7 @@ def test_approval_modal_shows_approval_info() -> None:
 
 
 # ---------------------------------------------------------------------------
-# CommandPalette — fuzzy filter (pure unit, no Textual)
+# CommandPalette: fuzzy filter (pure unit, no Textual)
 # ---------------------------------------------------------------------------
 
 
@@ -316,7 +316,7 @@ def test_filter_items_no_match_returns_empty() -> None:
 
 
 # ---------------------------------------------------------------------------
-# CommandPalette — Textual integration
+# CommandPalette: Textual integration
 # ---------------------------------------------------------------------------
 
 

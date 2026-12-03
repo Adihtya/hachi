@@ -1,5 +1,5 @@
-// GeneralSection — Mode (operator) + Appearance & account (theme, re-run setup).
-// Carried over from the previous single-scroll Settings page; behaviour is
+// GeneralSection: Mode (operator) + Appearance & account (theme, re-run setup).
+// Carried over from the previous single-scroll Settings page; behavior is
 // unchanged, just grouped under the "General" panel.
 
 import { useState, useEffect } from 'react';
@@ -11,9 +11,9 @@ import { setTierLive, type WizardTier } from '../../../lib/data/domains/setup';
 import { cardStyle, sectionHeadingStyle, PanelHeader } from '../shared';
 
 const TIER_OPTIONS: { k: WizardTier; name: string; desc: string }[] = [
-  { k: 'lightning', name: 'Lightning', desc: 'Fastest start — just provider and safety.' },
+  { k: 'lightning', name: 'Lightning', desc: 'Fastest start: only provider and safety.' },
   { k: 'recommended', name: 'Recommended', desc: 'Adds memory so Hachi remembers across sessions.' },
-  { k: 'enhanced', name: 'Enhanced', desc: 'Adds integrations — connect Google, Slack and more.' },
+  { k: 'enhanced', name: 'Enhanced', desc: 'Adds integrations. Connect Google, Slack and more.' },
   { k: 'power', name: 'Power', desc: 'Everything, including advanced operator controls.' },
 ];
 

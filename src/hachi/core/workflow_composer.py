@@ -25,7 +25,7 @@ from typing import Any
 
 @dataclass
 class WorkflowStep:
-    """A single step in a workflow — tool call or inline instruction."""
+    """A single step in a workflow: tool call or inline instruction."""
 
     description: str
     tool: str = ""

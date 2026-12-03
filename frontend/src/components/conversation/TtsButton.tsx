@@ -1,4 +1,4 @@
-// TtsButton — "Listen" / "Stop" read-aloud control under a completed
+// TtsButton: "Listen" / "Stop" read-aloud control under a completed
 // Hachi message, backed by the browser's SpeechSynthesis API.
 
 import { useState } from 'react'

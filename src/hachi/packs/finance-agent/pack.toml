@@ -1,7 +1,7 @@
 id = "finance-agent"
 semver = "1.0.0"
 min_agent_version = "0.1.0"
-description = "Finance categorization assistant: reads and categorizes transactions. READ-ONLY — never initiates transfers or payments."
+description = "Finance categorization assistant: reads and categorizes transactions. Read-only: never initiates transfers or payments."
 author = "Hachi Team"
 
 scopes = [

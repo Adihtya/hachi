@@ -1,6 +1,6 @@
-"""Hardening tests for Calendar (UC-CAL-001..005) and Tasks (UC-TASK-001..003).
+"""Hardening tests for the Calendar and Tasks tools.
 
-All HTTP is replaced by a FakeGoogleClient — no real OAuth or network required.
+All HTTP is replaced by a FakeGoogleClient, so no real OAuth or network is required.
 Approval gating is exercised via a fake require_approval on the client.
 """
 
@@ -77,7 +77,7 @@ def _tasks(client: FakeGoogleClient | None = None) -> TasksService:
 
 
 # ---------------------------------------------------------------------------
-# UC-CAL-005 — delete_event requires approval
+# delete_event requires approval
 # ---------------------------------------------------------------------------
 
 
@@ -100,7 +100,7 @@ def test_delete_event_approved_calls_api() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-TASK-003 — delete_task requires approval
+# delete_task requires approval
 # ---------------------------------------------------------------------------
 
 
@@ -123,7 +123,7 @@ def test_delete_task_approved_calls_api() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-CAL-002 — invalid datetime and end-before-start rejected
+# Invalid datetime and end-before-start rejected
 # ---------------------------------------------------------------------------
 
 
@@ -131,7 +131,7 @@ def test_create_event_invalid_start_datetime_rejected() -> None:
     client = FakeGoogleClient()
     result = _cal(client).create_calendar_event(
         title="Bad Date",
-        start_time_iso="2026-13-01T10:00:00Z",  # month 13 — invalid
+        start_time_iso="2026-13-01T10:00:00Z",  # month 13 is invalid
         end_time_iso="2026-12-01T11:00:00Z",
     )
     assert "❌" in result or "invalid" in result.lower()
@@ -172,7 +172,7 @@ def test_update_event_end_before_start_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-CAL-003 — invalid RRULE rejected
+# Invalid RRULE rejected
 # ---------------------------------------------------------------------------
 
 
@@ -218,7 +218,7 @@ def test_create_recurring_event_valid_rrule_accepted() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-TASK-002 — invalid due date rejected
+# Invalid due date rejected
 # ---------------------------------------------------------------------------
 
 
@@ -246,7 +246,7 @@ def test_update_task_invalid_due_date_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-CAL-001 — non-UTC timezone honored in create payload
+# Non-UTC timezone honored in create payload
 # ---------------------------------------------------------------------------
 
 
@@ -284,7 +284,7 @@ def test_create_recurring_event_timezone_honored() -> None:
 
 
 def test_create_event_invalid_attendee_email_rejected() -> None:
-    """UC-CAL-001: invalid attendee emails should be caught before the API call."""
+    """Invalid attendee emails should be caught before the API call."""
     client = FakeGoogleClient()
     result = _cal(client).create_calendar_event(
         title="Bad Attendee",
@@ -297,7 +297,7 @@ def test_create_event_invalid_attendee_email_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-TASK-001 — pagination token surfaced
+# Pagination token surfaced
 # ---------------------------------------------------------------------------
 
 
@@ -344,10 +344,10 @@ def test_list_tasks_no_next_token_when_last_page() -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-122 — the DEFAULT timezone path (HACHI_TIMEZONE / settings / host)
+# BB-122: the DEFAULT timezone path (HACHI_TIMEZONE / settings / host)
 #
-# Pre-fix, ``_local_timezone()`` read ``datetime.now().astimezone().tzinfo`` — a
-# fixed-offset ``datetime.timezone``, which NEVER has ``.key`` — so the ``hasattr``
+# Pre-fix, ``_local_timezone()`` read ``datetime.now().astimezone().tzinfo``, a
+# fixed-offset ``datetime.timezone``, which NEVER has ``.key``. So the ``hasattr``
 # branch was unreachable and the helper always returned ``"UTC"``.  Every
 # default-path event therefore POSTed ``timeZone: "UTC"``, and a naive datetime
 # was resolved by Google in UTC (5h30m late on the reporting IST host).
@@ -408,7 +408,7 @@ def test_resolver_reads_etc_timezone_file(tmp_path: Any, monkeypatch: pytest.Mon
 
 
 def test_resolver_env_beats_host_detection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``HACHI_TIMEZONE`` is precedence 1 — above the host's zone."""
+    """``HACHI_TIMEZONE`` is precedence 1, above the host's zone."""
     from hachi.core import timezones
 
     _stub_host_zone(monkeypatch, zone="America/New_York")
@@ -417,7 +417,7 @@ def test_resolver_env_beats_host_detection(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_resolver_invalid_value_falls_through_to_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A bogus ``HACHI_TIMEZONE`` must not be emitted verbatim — fall through."""
+    """A bogus ``HACHI_TIMEZONE`` must not be emitted verbatim; it falls through."""
     from hachi.core import timezones
 
     _stub_host_zone(monkeypatch)
@@ -547,7 +547,7 @@ def test_create_event_aware_datetime_keeps_instant(
 def test_update_event_naive_datetime_normalised_into_resolved_zone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``update_event`` shares the same normalisation as create."""
+    """``update_event`` shares the same normalization as create."""
     _stub_host_zone(monkeypatch)
     client = FakeGoogleClient()
     client.add_response("GET", "/calendar/v3/calendars/primary/events/evt-1", {"id": "evt-1"})
@@ -578,7 +578,7 @@ def test_find_free_time_uses_resolved_host_timezone(
 
 
 class _RecordingRegistry:
-    """Minimal stand-in for ToolRegistry — only ``register`` is needed."""
+    """Minimal stand-in for ToolRegistry; only ``register`` is needed."""
 
     def __init__(self) -> None:
         self.schemas: list[dict[str, Any]] = []

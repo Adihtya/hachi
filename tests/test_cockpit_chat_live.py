@@ -1,4 +1,4 @@
-"""Tests for ChatView — offline smoke and live gateway mechanics.
+"""Tests for ChatView: offline smoke and live gateway mechanics.
 
 Test coverage:
   1. Offline: mount ChatView in a minimal App with CockpitData(None).
@@ -6,7 +6,7 @@ Test coverage:
   2. Live mechanics: boot a real in-process gateway, build CockpitData with a
      real GatewayClient, verify start_session() returns an id, send() succeeds,
      stream() connects without crashing, and the UI stays responsive.
-     NOTE: no LLM key may be present so a full agent reply is NOT expected —
+     NOTE: no LLM key may be present, so a full agent reply is NOT expected;
      we verify plumbing only.
 
 Run with:
@@ -56,7 +56,7 @@ class _OfflineApp(App[None]):
 
 
 class TestChatViewOffline:
-    """ChatView with CockpitData(None) — no gateway, no network."""
+    """ChatView with CockpitData(None): no gateway, no network."""
 
     def test_mount_no_crash(self) -> None:
         """ChatView mounts and renders without error in offline mode."""
@@ -568,7 +568,7 @@ class TestChatViewLiveMechanics:
                     chat.populate(data)
                     await pilot.pause()
 
-                    # Submit a message — triggers lazy session creation + send + stream
+                    # Submit a message; it triggers lazy session creation + send + stream
                     chat._on_composer_submit("ping")
                     # Give the worker a moment to connect (bounded)
                     await asyncio.sleep(0.5)

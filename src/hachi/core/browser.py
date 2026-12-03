@@ -4,14 +4,13 @@ Hachi tools are synchronous functions, but the gateway invokes them from
 inside an asyncio event loop. Playwright's *sync* API refuses to run inside a
 running event loop, so this module owns the browser on a dedicated worker
 thread and dispatches commands to it over a queue. That thread has no event
-loop, so the sync API is happy, and — crucially — the same thread keeps the
-``Browser``/``Page`` alive across calls, so the agent can navigate, then click,
-then read on the *same* page (Playwright objects are not portable across
-threads).
+loop, so the sync API works. The same thread also keeps the ``Browser``/``Page``
+alive across calls, so the agent can navigate, then click, then read on the
+*same* page (Playwright objects are not portable across threads).
 
 Playwright is an OPTIONAL dependency (``pip install 'hachi-og[browser]'`` plus
-``playwright install chromium``). If it is missing — or the browser binary is
-not installed — every command fails with a clear :class:`BrowserUnavailable`
+``playwright install chromium``). If it is missing, or the browser binary is
+not installed, every command fails with a clear :class:`BrowserUnavailable`
 carrying the install hint, instead of crashing the agent. This means the entire
 control path (thread, queue, error propagation, friendly messaging) is
 exercisable in tests without a real browser present.
@@ -26,7 +25,7 @@ private/cloud-metadata address), bypassing the initial URL check in
 
 To close this gap, :meth:`BrowserController.navigate` installs a Playwright
 route handler (``page.route("**/*", ...)``) that intercepts *every* request the
-page makes — including redirect hops — and aborts it if the URL resolves to a
+page makes (including redirect hops) and aborts it if the URL resolves to a
 non-public address according to :func:`~hachi.core.net_guard.validate_outbound_url`.
 The handler is replaced on each ``navigate`` call so the ``allow_private``
 setting is always current.
@@ -222,7 +221,7 @@ class BrowserController:
         never completes the connection.
 
         Args:
-            allow_private: Passed through to ``validate_outbound_url`` — when ``True``
+            allow_private: Passed through to ``validate_outbound_url``. When ``True``,
                 private/loopback addresses are permitted (dev/test escape hatch).
 
         Returns:
@@ -233,7 +232,7 @@ class BrowserController:
             hop_url = request.url
             ok, reason = _net_guard_validate(hop_url, allow_private=allow_private)
             if not ok:
-                # Abort before the request leaves the process — the private host
+                # Abort before the request leaves the process, so the private host
                 # never receives a connection.
                 route.abort("blockedbyclient")
             else:

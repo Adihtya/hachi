@@ -1,4 +1,4 @@
-"""Tests for build_failure_report — exact aggregation over seeded rows.
+"""Tests for build_failure_report: exact aggregation over seeded rows.
 
 Every test seeds a known list of rows and asserts EXACT values.  There is no
 mocking, no randomness, and no I/O.  The tests fully pin the real math so any
@@ -10,7 +10,7 @@ from __future__ import annotations
 from hachi.core.eval.report import _is_errored, build_failure_report
 
 # ---------------------------------------------------------------------------
-# Helpers — build minimal row dicts
+# Helpers: build minimal row dicts
 # ---------------------------------------------------------------------------
 
 
@@ -48,7 +48,7 @@ def _row(
 
 
 # ---------------------------------------------------------------------------
-# Tests — empty input
+# Tests: empty input
 # ---------------------------------------------------------------------------
 
 
@@ -69,7 +69,7 @@ def test_empty_input_returns_zero_report() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — rating counts and failure_rate
+# Tests: rating counts and failure_rate
 # ---------------------------------------------------------------------------
 
 
@@ -95,7 +95,7 @@ def test_failure_rate_exact() -> None:
         _row(id="r1", rating="up"),
         _row(id="r2", rating="down"),
         _row(id="r3", rating="down"),
-        _row(id="r4", rating=None),  # unrated — does NOT affect failure_rate
+        _row(id="r4", rating=None),  # unrated: does NOT affect failure_rate
     ]
     r = build_failure_report(rows)
     # 2 down / (1 up + 2 down) = 2/3 ≈ 0.6667
@@ -124,7 +124,7 @@ def test_failure_rate_one_when_all_down() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — cost aggregation
+# Tests: cost aggregation
 # ---------------------------------------------------------------------------
 
 
@@ -150,7 +150,7 @@ def test_all_none_cost() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — errored_turns rule
+# Tests: errored_turns rule
 # ---------------------------------------------------------------------------
 
 
@@ -190,7 +190,7 @@ def test_is_errored_helper_case_insensitive() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — top_failing_tools (only from down-rated turns)
+# Tests: top_failing_tools (only from down-rated turns)
 # ---------------------------------------------------------------------------
 
 
@@ -210,7 +210,7 @@ def test_top_failing_tools_counts_and_order() -> None:
         _row(
             id="r3",
             rating="up",
-            tool_calls=[{"name": "read_file"}, {"name": "read_file"}],  # up — excluded
+            tool_calls=[{"name": "read_file"}, {"name": "read_file"}],  # up: excluded
         ),
         _row(
             id="r4",
@@ -224,7 +224,7 @@ def test_top_failing_tools_counts_and_order() -> None:
     assert by_name["search"] == 3
     assert by_name["read_file"] == 1
     assert by_name["write_file"] == 1
-    # sorted descending — search must come first
+    # sorted descending, so search must come first
     assert r.top_failing_tools[0][0] == "search"
     assert r.top_failing_tools[0][1] == 3
 
@@ -251,7 +251,7 @@ def test_top_failing_tools_string_tool_calls() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — per_model
+# Tests: per_model
 # ---------------------------------------------------------------------------
 
 
@@ -284,7 +284,7 @@ def test_per_model_none_bucketed_as_unknown() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — since filter
+# Tests: since filter
 # ---------------------------------------------------------------------------
 
 
@@ -296,9 +296,9 @@ def test_since_filter_excludes_older_rows() -> None:
         _row(id="r3", ts="2026-06-24T00:00:00", rating="down"),
     ]
     r = build_failure_report(rows, since="2026-06-22")
-    assert r.total_turns == 2          # r2 and r3
-    assert r.rated_up == 1             # r2
-    assert r.rated_down == 1           # r3
+    assert r.total_turns == 2  # r2 and r3
+    assert r.rated_up == 1  # r2
+    assert r.rated_down == 1  # r3
     assert r.since == "2026-06-22"
 
 
@@ -312,14 +312,14 @@ def test_since_filter_all_excluded() -> None:
 
 def test_since_none_includes_all_rows() -> None:
     """since=None does not filter anything."""
-    rows = [_row(id=f"r{i}", ts=f"2026-0{i+1}-01T00:00:00") for i in range(3)]
+    rows = [_row(id=f"r{i}", ts=f"2026-0{i + 1}-01T00:00:00") for i in range(3)]
     r = build_failure_report(rows, since=None)
     assert r.total_turns == 3
     assert r.since is None
 
 
 # ---------------------------------------------------------------------------
-# Tests — recent_failures shape and cap
+# Tests: recent_failures shape and cap
 # ---------------------------------------------------------------------------
 
 

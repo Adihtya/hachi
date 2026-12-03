@@ -1,4 +1,4 @@
-"""Vision input tool — let the agent *look at* an image (local file or URL).
+"""Vision input tool: let the agent *look at* an image (local file or URL).
 
 ``view_image`` reads an image (a local file path **or** an http(s) URL), base64-
 encodes it, and returns it as an Anthropic image content block (wrapped in
@@ -68,7 +68,7 @@ def _resize_if_needed(raw: bytes, media_type: str) -> tuple[bytes, str]:
     GIF inputs are converted to PNG on resize because PIL cannot write animated GIF
     with a simple thumbnail call and the Anthropic API doesn't benefit from animation.
     """
-    from PIL import Image  # noqa: PLC0415 — imported here so the dep is optional at import time
+    from PIL import Image  # noqa: PLC0415 - imported here so the dep is optional at import time
 
     with Image.open(io.BytesIO(raw)) as img:
         w, h = img.size
@@ -95,6 +95,7 @@ def _resize_if_needed(raw: bytes, media_type: str) -> tuple[bytes, str]:
 # Browsing/vision is meaningless (and disabled) in the read-only sandbox tier.
 _BLOCKED_TIERS = {"sandbox"}
 
+# prose: off
 VIEW_IMAGE_SCHEMA: dict[str, Any] = {
     "name": "view_image",
     "description": (
@@ -123,6 +124,7 @@ VIEW_IMAGE_SCHEMA: dict[str, Any] = {
         "required": ["path"],
     },
 }
+# prose: on
 
 
 def _tier_blocked(gate: Any | None) -> str | None:
@@ -148,7 +150,7 @@ def _too_large(size: int, limit: int) -> str:
 def _sniff_image_media_type(raw: bytes) -> str | None:
     """Infer an image media type from magic bytes.
 
-    Used when the file has no usable extension — e.g. content-addressed
+    Used when the file has no usable extension. For example, content-addressed
     attachment blobs are stored under their SHA-256 digest with no suffix, so
     extension-based lookup fails. Covers the four formats Anthropic decodes.
     """
@@ -167,7 +169,7 @@ def _is_managed_blob(target: Path) -> bool:
     """True when *target* lives under Hachi's managed attachment blob store.
 
     Files the user explicitly uploaded through the app are first-party content
-    and always readable by ``view_image`` — the blob directory is an internal
+    and always readable by ``view_image``. The blob directory is an internal
     managed location, not a user-configured device-permission filesystem root,
     so it would otherwise be denied by the gate.
     """
@@ -324,7 +326,7 @@ def _make_view_image(
 ) -> Callable[..., ToolResultBlocks | str]:
     """Build the ``view_image`` callable.
 
-    Implements the 3-way capability gate (Design doc 20 §3):
+    Implements the 3-way capability gate:
 
     1. Session model HAS Capability.VISION → inline (today's fast path, no extra call).
     2. Session model LACKS vision AND a vision candidate is configured →
@@ -372,7 +374,7 @@ def _make_view_image(
             session_has_vision = _model_has_vision(getattr(session_client, "model", ""))
 
         if session_has_vision:
-            # Fast path: inline — no extra call.
+            # Fast path: inline, no extra call.
             raw, media_type = _resize_if_needed(raw, media_type)
             size_kb = max(1, len(raw) // 1024)
             is_anth = _provider_is_anthropic(provider_kind)
@@ -416,7 +418,7 @@ def _make_view_image(
                 # Fall through to graceful fallback (Step 3).
                 pass
             except Exception:
-                # Routing error — fall through gracefully.
+                # Routing error: fall through gracefully.
                 pass
 
         # Step 3: no vision capability anywhere.

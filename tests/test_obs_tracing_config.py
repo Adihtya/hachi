@@ -1,4 +1,4 @@
-"""Tests for exporter selection in core/tracing.py — console / otlp / langfuse."""
+"""Tests for exporter selection in core/tracing.py: console / otlp / langfuse."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def test_setup_from_config_console_case_insensitive():
 
 
 # ---------------------------------------------------------------------------
-# otlp / langfuse — construct the processor; don't export over network
+# otlp / langfuse: construct the processor; don't export over network
 # ---------------------------------------------------------------------------
 
 

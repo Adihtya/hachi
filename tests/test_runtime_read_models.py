@@ -49,14 +49,14 @@ def test_completion_returns_to_idle() -> None:
 
 def test_job_failed_returns_to_idle_not_failed() -> None:
     # A background job failing is surfaced via the warn counter, not by hijacking the
-    # main activity status — a successful chat turn must never render as "Failed".
+    # main activity status. A successful chat turn must never render as "Failed".
     busy = advance_activity(ActivitySnapshot("Idle", "idle"), "session.chat.started", {})
     out = advance_activity(busy, "job.failed", {})
     assert (out.label, out.state) == ("Idle", "idle")
 
 
 def test_boot_failed_is_failed() -> None:
-    # A genuine runtime boot failure is the one case that marks the activity failed.
+    # A real runtime boot failure is the one case that marks the activity failed.
     out = advance_activity(ActivitySnapshot("Idle", "idle"), "boot.failed", {})
     assert (out.label, out.state) == ("Failed", "failed")
 
@@ -170,7 +170,7 @@ def test_read_events_since_after_tip_is_empty() -> None:
 # --- B4 trim-underflow contract -------------------------------------------
 # These tests establish the correctness contract for the O(1) index
 # implementation.  A naive `start = after - base + 1` (no guard) would
-# silently return a wrong tail slice when `after < base_sequence` — a
+# silently return a wrong tail slice when `after < base_sequence`, a
 # condition that arises on any trimmed buffer (>2000 events appended).
 
 
@@ -209,7 +209,7 @@ def test_read_events_since_stale_after_clamps_to_oldest_surviving() -> None:
     result = store.read_events_since(after=0)
     # Must start from seq=2 (oldest surviving), not from end-of-buffer.
     assert result[0].sequence == 2
-    # Must NOT return a tail slice (the wrong wrap behaviour would yield seq~2001).
+    # Must NOT return a tail slice (the wrong wrap behavior would yield seq~2001).
     assert result[0].sequence < 100
 
 

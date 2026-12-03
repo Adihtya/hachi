@@ -1,5 +1,5 @@
 // ============================================================
-// Review screen — /review   (eval loop)
+// Review screen: /review   (eval loop)
 // Lists agent interaction turns; lets the user rate each thumbs-up/down
 // with optional notes, wired to:
 //   GET  /interactions
@@ -60,13 +60,13 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
         {ix.tokenCost != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokenCost != null ? fmtUSD(ix.tokenCost) : '—'}</span>
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokenCost != null ? fmtUSD(ix.tokenCost) : '—'}</span>{/* prose: ignore[em-dash] */}
           </>
         )}
         {ix.tokens != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokens != null ? fmtTokens(ix.tokens) : '—'} tok</span>
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokens != null ? fmtTokens(ix.tokens) : '—'} tok</span>{/* prose: ignore[em-dash] */}
           </>
         )}
         <div style={{ flex: 1 }} />
@@ -388,7 +388,7 @@ function Review() {
               <div style={{ marginBottom: 8 }}>
                 <Icon name="eye" size={28} />
               </div>
-              No interactions to review yet — start a conversation with Hachi.
+              No interactions to review yet. Start a conversation with Hachi.
             </div>
           ) : (
             interactions.map((ix) => (

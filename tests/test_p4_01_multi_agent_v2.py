@@ -1,4 +1,4 @@
-"""P4-01: Multi-agent v2 — leases, needs continuations, provenance edges.
+"""Multi-agent v2: leases, needs continuations, provenance edges.
 
 Tests:
   1. LeaseManager.acquire() succeeds when target is free.
@@ -144,7 +144,7 @@ def test_sub_agent_report_needs_in_string() -> None:
         summary="Research complete.",
         role="researcher",
         task="find billing schema",
-        needs={"role": "analyst", "task": "analyse the schema"},
+        needs={"role": "analyst", "task": "analyse the schema"},  # prose: ignore[spelling]
     )
     text = report.to_orchestrator_string()
 

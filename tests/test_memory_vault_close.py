@@ -1,4 +1,4 @@
-"""Regression tests for H12 — MemoryVault close/race fix.
+"""Regression tests for the MemoryVault close/race fix.
 
 Previously, close() nulled collection refs under the RLock but did NOT set a
 ``_closed`` flag.  A call to any collection-access method immediately after
@@ -6,7 +6,7 @@ close() would fail with ``AttributeError: 'NoneType' object has no attribute
 'upsert'`` (or similar) rather than a clear, deterministic error.
 
 This test file un-skips the masking test that was removed from the test suite
-and verifies that the H12 fix (``_closed`` flag + ``_assert_open`` checks)
+and verifies that the fix (``_closed`` flag + ``_assert_open`` checks)
 makes post-close calls raise ``RuntimeError("MemoryVault is closed")`` rather
 than crashing with AttributeError.
 
@@ -25,11 +25,11 @@ import pytest
 
 def _require_chroma():
     """Skip the test if chromadb is not installed (CI base-install may lack it)."""
-    pytest.importorskip("chromadb", reason="chromadb not installed — skipping MemoryVault test")
+    pytest.importorskip("chromadb", reason="chromadb not installed, skipping MemoryVault test")
 
 
 # ---------------------------------------------------------------------------
-# H12 — close() sets _closed flag; subsequent access raises RuntimeError
+# close() sets the _closed flag; subsequent access raises RuntimeError
 # ---------------------------------------------------------------------------
 
 
@@ -67,7 +67,7 @@ class TestMemoryVaultCloseRace:
     def test_upsert_fact_after_close_raises_runtime_error(self, tmp_path) -> None:
         """upsert_fact() after close() raises RuntimeError, not AttributeError.
 
-        This is the primary H12 regression guard: the old code would crash with
+        This is the primary regression guard for the close race: the old code would crash with
         ``AttributeError: 'NoneType' object has no attribute 'upsert'``.
         """
         _require_chroma()
@@ -123,8 +123,8 @@ class TestMemoryVaultCloseRace:
         fact_id = vault.upsert_fact("deletable fact")
         vault.close()
 
-        # delete_fact wraps the lock in try/except and returns False on failure —
-        # RuntimeError is caught there.  The important thing is it does NOT crash
+        # delete_fact wraps the lock in try/except and returns False on failure,
+        # so RuntimeError is caught there.  The important thing is it does NOT crash
         # the process with AttributeError; returning False is the documented contract.
         result = vault.delete_fact(fact_id)
         assert result is False, (
@@ -145,7 +145,7 @@ class TestMemoryVaultCloseRace:
     def test_no_attribute_error_after_close(self, tmp_path) -> None:
         """After close(), any collection-access call must NOT raise AttributeError.
 
-        This is the exact failure mode reported in H12: NoneType.upsert AttributeError.
+        This is the original failure mode: NoneType.upsert AttributeError.
         We verify that calling upsert_fact raises RuntimeError (expected) rather than
         AttributeError (the old crash from nulled collection refs).
         """
@@ -158,9 +158,9 @@ class TestMemoryVaultCloseRace:
         try:
             vault.upsert_fact("post-close call")
         except RuntimeError:
-            pass  # Expected — the new deterministic contract.
+            pass  # Expected: the deterministic contract.
         except AttributeError as exc:
             pytest.fail(
-                f"H12 regression: AttributeError raised after close() instead of "
+                f"Close race regression: AttributeError raised after close() instead of "
                 f"RuntimeError: {exc}"
             )

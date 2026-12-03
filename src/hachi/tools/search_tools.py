@@ -1,23 +1,21 @@
-"""LLM-callable web search and content extraction tools (Initiative A).
+"""LLM-callable web search and content extraction tools.
 
-Registers three tools:
+Registers two tools:
 
-- ``web_search``   — query the web and return ranked result snippets.
-- ``extract_url``  — fetch and extract readable content from a URL.
+- ``web_search``: query the web and return ranked result snippets.
+- ``extract_url``: fetch and extract readable content from a URL.
 
 Each tool call follows the security pipeline:
 
 1. Outbound rate-limit check (per-provider bucket, per-turn cap).
-2. Cache lookup — identical in-session queries collapse to one provider call.
+2. Cache lookup: identical in-session queries collapse to one provider call.
 3. :func:`~hachi.core.net_guard.validate_outbound_url` for extract_url URLs
    (SSRF mitigation).
-4. :func:`~hachi.core.resilience.resilient_call` wrapping — timeout + retry +
+4. :func:`~hachi.core.resilience.resilient_call` wrapping: timeout + retry +
    circuit-breaker via the provider itself.
-5. :func:`~hachi.core.untrusted_content.guard_untrusted` — every result is
+5. :func:`~hachi.core.untrusted_content.guard_untrusted`: every result is
    unconditionally framed as untrusted data before reaching the model.
 6. Cache store.
-
-Design doc 17 §4.
 """
 
 from __future__ import annotations
@@ -158,8 +156,7 @@ def _make_extract_url(
         # 1. Outbound rate-limit check.
         if not limiter.allow(provider.name):
             return (
-                "Rate limit exceeded: too many extract calls this turn. "
-                "Try again in the next turn."
+                "Rate limit exceeded: too many extract calls this turn. Try again in the next turn."
             )
 
         # 2. Cache lookup.

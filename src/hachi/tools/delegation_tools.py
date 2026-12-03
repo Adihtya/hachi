@@ -1,5 +1,5 @@
 """
-Delegation Tools — Sub-Agent Spawning Interface for the Orchestrator
+Delegation tools: the sub-agent spawning interface for the orchestrator.
 
 This module exposes the Sub-Agent Runtime to the LLM as a callable tool.
 It is the bridge between the orchestrator's intent ("I need a coder to handle this")
@@ -48,6 +48,8 @@ logger = logging.getLogger(__name__)
 # Tool Schemas (Anthropic Format)
 # ==========================================
 
+# The schemas below are model-facing. Their text shapes agent behavior and the eval suite.
+# prose: off
 DELEGATE_TASK_SCHEMA = {
     "name": "delegate_task",
     "description": (
@@ -131,6 +133,7 @@ LIST_ROLES_SCHEMA = {
         "required": [],
     },
 }
+# prose: on
 
 
 # ==========================================
@@ -205,7 +208,7 @@ _OG_SKILL_TOOL_NAMES: frozenset[str] = frozenset(
         "save_skill",
     }
 )
-"""OG skill tools that reference the SkillEngine — rebindable per sub-agent role."""
+"""OG skill tools that reference the SkillEngine, rebindable per sub-agent role."""
 
 
 def _build_scoped_registry(
@@ -313,7 +316,7 @@ def _rebind_og_tools_for_role(
     Args:
         registry:       The sub-agent's scoped ToolRegistry (mutated in-place).
         skill_engine:   The parent SkillEngine (already loaded with skills).
-        sub_agent_role: Role to enforce — e.g. ``"coder"``, ``"researcher"``.
+        sub_agent_role: Role to enforce, e.g. ``"coder"``, ``"researcher"``.
                         Nodes whose ``scope`` is not ``"all"``, ``"public"``, or
                         this value will be hidden from the sub-agent.
     """
@@ -362,7 +365,7 @@ _DELEGATION_MAX_DEPTH = 3
 At depth 0 the orchestrator calls delegate_task; depth 1 is a child sub-agent.
 The ``delegate_task`` tool is already absent from sub-agent registries via
 ``BLOCKED_TOOL_NAMES``, so in normal operation depth never exceeds 1.  This
-cap is a defence-in-depth backstop against bugs that bypass that block (e.g. a
+cap is a defense-in-depth backstop against bugs that bypass that block (e.g. a
 future refactor that forgets to strip the tool).
 """
 
@@ -377,14 +380,14 @@ def _make_delegate_task(
     cost_tracker=None,
     skill_engine: Any = None,
     lease_manager: Any = None,
-    # S2: parent session's configured budget caps (0 = unlimited), inherited by
+    # The parent session's configured budget caps (0 = unlimited), inherited by
     # every sub-agent this factory spawns UNLESS a future caller passes larger
-    # explicit values — see SubAgentRuntime's docstring for the same fields.
+    # explicit values. See SubAgentRuntime's docstring for the same fields.
     max_cost_usd: float = 0.0,
     max_tokens: int = 0,
     max_cost_per_turn: float = 0.0,
     max_tokens_per_turn: int = 0,
-    # --- ADV-012: depth / cycle tracking (internal, not exposed in schema) ---
+    # --- Depth and cycle tracking (internal, not exposed in schema) ---
     _depth: int = 0,
     _ancestry: tuple[str, ...] = (),
 ) -> Callable[..., str]:
@@ -404,14 +407,15 @@ def _make_delegate_task(
                          the sub-agent registry are rebound to a
                          ``skill_engine.with_role(role)`` view, preventing the
                          sub-agent from reading ``scope=orchestrator`` nodes.
-        lease_manager:   P4-01 optional LeaseManager for write-target leases.
-        max_cost_usd:        S2 — parent session's per-session cost cap, inherited
+        lease_manager:   Optional LeaseManager for write-target leases, so two
+                         concurrent delegations can't write to the same resource.
+        max_cost_usd:        The parent session's per-session cost cap, inherited
                              by every spawned sub-agent by default (0 = unlimited).
-        max_tokens:          S2 — parent session's per-session token cap.
-        max_cost_per_turn:   S2 — parent session's per-turn cost cap.
-        max_tokens_per_turn: S2 — parent session's per-turn token cap.
-        _depth:          ADV-012 internal — current nesting depth (0 = orchestrator).
-        _ancestry:       ADV-012 internal — tuple of role names already in the call
+        max_tokens:          The parent session's per-session token cap.
+        max_cost_per_turn:   The parent session's per-turn cost cap.
+        max_tokens_per_turn: The parent session's per-turn token cap.
+        _depth:          Internal. Current nesting depth (0 = orchestrator).
+        _ancestry:       Internal. Tuple of role names already in the call
                          chain, used to detect cycles.
 
     Returns:
@@ -428,8 +432,8 @@ def _make_delegate_task(
         """Spawn an isolated sub-agent and return its execution report.
 
         This function:
-            1. Guards against depth / cycle violations (ADV-012).
-            2. Resolves the role .og file and ABORTS if it cannot be loaded (ADV-006).
+            1. Guards against depth and cycle violations.
+            2. Resolves the role .og file and ABORTS if it cannot be loaded (fail closed).
             3. Builds a scoped ToolRegistry (no delegate_task, no memory tools).
             4. Creates a SubAgentRuntime with the role's .og file.
             5. Runs the sub-agent to completion.
@@ -440,8 +444,8 @@ def _make_delegate_task(
             role:    Sub-agent role name (e.g., 'coder', 'researcher').
             task:    Self-contained task description.
             context: Optional additional context string.
-            write_targets: Optional list of write-target prefixes (P4-01).
-            model:   Optional model override for this sub-agent (HIGH-013).
+            write_targets: Optional list of write-target prefixes to lease.
+            model:   Optional model override for this sub-agent.
 
         Returns:
             A structured report string for the orchestrator's context.
@@ -449,15 +453,17 @@ def _make_delegate_task(
         targets: list[str] = write_targets or []
 
         # ------------------------------------------------------------------
-        # ADV-012: depth / cycle backstop
+        # Depth and cycle backstop
         # ------------------------------------------------------------------
         if _depth >= _DELEGATION_MAX_DEPTH:
+            # prose: off
             abort_msg = (
                 f"⛔ Delegation aborted: maximum delegation depth ({_DELEGATION_MAX_DEPTH}) "
                 f"reached (current depth={_depth}). "
                 f"Ancestry chain: {' → '.join(_ancestry) or '(orchestrator)'}. "
                 "Sub-agent not started."
             )
+            # prose: on
             logger.warning(
                 "delegate_task depth limit reached: depth=%d ancestry=%s role=%s",
                 _depth,
@@ -472,11 +478,13 @@ def _make_delegate_task(
             return abort_msg
 
         if role in _ancestry:
+            # prose: off
             abort_msg = (
                 f"⛔ Delegation aborted: cyclic role detected — '{role}' already "
                 f"appears in ancestry chain: {' → '.join(_ancestry)}. "
                 "Sub-agent not started."
             )
+            # prose: on
             logger.warning(
                 "delegate_task cycle detected: role=%s ancestry=%s",
                 role,
@@ -490,17 +498,19 @@ def _make_delegate_task(
             return abort_msg
 
         # ------------------------------------------------------------------
-        # P4-01: acquire write-target leases before starting
+        # Acquire write-target leases before starting
         # ------------------------------------------------------------------
         if lease_manager is not None and targets:
             ok, conflict = lease_manager.acquire(role, targets)
             if not ok:
+                # prose: off
                 return (
                     f"[Sub-Agent Report: {role}]\n"
                     f"Status: error\n"
                     f"Result: Delegation blocked — {conflict}\n"
                     "[Execution: 0 steps, 0.0s]"
                 )
+                # prose: on
 
         # Emit progress event for CLI display
         if on_event:
@@ -515,7 +525,7 @@ def _make_delegate_task(
 
         try:
             # ------------------------------------------------------------------
-            # ADV-006: resolve role .og file — FAIL CLOSED on any parse/resolve error.
+            # Resolve the role .og file. FAIL CLOSED on any parse or resolve error.
             # An empty tool_patterns would cause _build_scoped_registry to grant the
             # UNFILTERED tool set, so we must never proceed without a valid .og file.
             # ------------------------------------------------------------------
@@ -540,7 +550,7 @@ def _make_delegate_task(
                         "delegation_complete",
                         {"role": role, "status": "aborted", "task": task[:100]},
                     )
-                # Leases are released by the outer `finally` block — do not release here.
+                # The outer `finally` block releases leases; do not release here.
                 return abort_msg
 
             # Build the scoped tool registry (filtered by role + security).
@@ -558,7 +568,7 @@ def _make_delegate_task(
             # down so the sub-agent uses the SAME working provider/key as the main
             # agent (otherwise it would build a bare client that only reads the env
             # var and fails with "ANTHROPIC_API_KEY must be provided").
-            # HIGH-013: when an explicit model is provided, SubAgentRuntime builds a
+            # When an explicit model is provided, SubAgentRuntime builds a
             # fresh client with that model; otherwise the injected client is used.
             if model:
                 logger.info(
@@ -601,7 +611,7 @@ def _make_delegate_task(
             return report.to_orchestrator_string()
 
         except FileNotFoundError as exc:
-            # Role .og file not found — provide helpful error
+            # Role .og file not found: return a helpful error
             logger.warning("delegate_task failed: %s", exc)
             error_report = SubAgentReport(
                 status=SubAgentStatus.ERROR,
@@ -613,7 +623,7 @@ def _make_delegate_task(
             return error_report.to_orchestrator_string()
 
         except Exception as exc:
-            # Unexpected error — still return a structured report
+            # Unexpected error: still return a structured report
             logger.error("delegate_task failed unexpectedly: %s", exc, exc_info=True)
             error_report = SubAgentReport(
                 status=SubAgentStatus.ERROR,
@@ -625,7 +635,7 @@ def _make_delegate_task(
             return error_report.to_orchestrator_string()
 
         finally:
-            # P4-01: always release leases on exit (success, error, or exception).
+            # Always release write-target leases on exit (success, error, or exception).
             if lease_manager is not None and targets:
                 lease_manager.release(role, targets)
 
@@ -663,11 +673,11 @@ def _make_delegate_parallel_tasks(
         job_queue:       Optional job queue.
         sub_agent_llm:   Credential-resolved LLM client for sub-agents.
         cost_tracker:    Shared cost tracker (thread-safe).
-        max_cost_usd:        S2 — parent session's per-session cost cap, inherited
+        max_cost_usd:        The parent session's per-session cost cap, inherited
                              by every spawned sub-agent (0 = unlimited).
-        max_tokens:          S2 — parent session's per-session token cap.
-        max_cost_per_turn:   S2 — parent session's per-turn cost cap.
-        max_tokens_per_turn: S2 — parent session's per-turn token cap.
+        max_tokens:          The parent session's per-session token cap.
+        max_cost_per_turn:   The parent session's per-turn cost cap.
+        max_tokens_per_turn: The parent session's per-turn token cap.
 
     Returns:
         A callable that accepts ``tasks`` and returns a JSON result string.
@@ -699,7 +709,7 @@ def _make_delegate_parallel_tasks(
 
         Args:
             tasks: List of ``{"role": "...", "task": "...", "context": "..."}``
-                   dicts — at most 10 items.
+                   dicts, at most 10 items.
             timeout_sec: Per-task timeout in seconds (default 300).
 
         Returns:
@@ -761,7 +771,7 @@ def _make_delegate_parallel_tasks(
                         "output": fut.result(),
                     }
             else:
-                # Timed out — cancel the future (best-effort)
+                # Timed out: cancel the future (best-effort)
                 fut.cancel()
                 results[idx] = {
                     "index": idx,
@@ -792,6 +802,7 @@ def _make_delegate_parallel_tasks(
     return delegate_parallel_tasks
 
 
+# prose: off
 DELEGATE_PARALLEL_TASKS_SCHEMA: dict[str, Any] = {
     "name": "delegate_parallel_tasks",
     "description": (
@@ -844,6 +855,7 @@ DELEGATE_PARALLEL_TASKS_SCHEMA: dict[str, Any] = {
         "required": ["tasks"],
     },
 }
+# prose: on
 
 
 def _enqueue_delegation_persistence(job_queue, vault, report: SubAgentReport) -> None:
@@ -983,15 +995,15 @@ def register_delegation_tools(
                       ``skill_engine.with_role(role)`` view so each sub-agent
                       only sees skill nodes within its declared scope
                       (closes the scope=orchestrator information-leak).
-        lease_manager: P4-01 optional LeaseManager for write-target leases.
-        max_cost_usd:        S2 — the orchestrator session's configured per-session
+        lease_manager: Optional LeaseManager for write-target leases.
+        max_cost_usd:        The orchestrator session's configured per-session
                              cost cap (0 = unlimited).  Passed down to every
                              sub-agent's own ExecutionLoop so a delegated task can
                              never silently outspend the caps the user configured
                              for the parent session.
-        max_tokens:          S2 — the orchestrator session's per-session token cap.
-        max_cost_per_turn:   S2 — the orchestrator session's per-turn cost cap.
-        max_tokens_per_turn: S2 — the orchestrator session's per-turn token cap.
+        max_tokens:          The orchestrator session's per-session token cap.
+        max_cost_per_turn:   The orchestrator session's per-turn cost cap.
+        max_tokens_per_turn: The orchestrator session's per-turn token cap.
     """
     registry.register(
         DELEGATE_TASK_SCHEMA,

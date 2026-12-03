@@ -2,16 +2,16 @@
 Tests for UserProfileStore, CorrectionLog, and the core_save_user_profile_structured tool.
 
 Covers:
-  T1 — set() + get() round-trips a fact under the correct P1-7 category.
-  T2 — get() groups all four categories correctly (multi-fact, mixed categories).
-  T3 — correct() records a CorrectionLog entry AND supersedes the old value
-       (assert: new value present, correction logged, old value not silently gone).
-  T4 — CorrectionLog is append-only and survives a fresh store instance (restart).
-  T5 — export() includes profile + corrections.
-  T6 — core_save_user_profile_structured tool calls through to the store.
-  T7 — Legacy vault categories (pre-P1-7) are remapped on get().
-  T8 — set() raises ValueError for invalid category.
-  T9 — correct() with unknown old_value still logs the correction and writes the new fact.
+  T1: set() + get() round-trips a fact under the correct profile category.
+  T2: get() groups all four categories correctly (multi-fact, mixed categories).
+  T3: correct() records a CorrectionLog entry AND supersedes the old value
+      (assert: new value present, correction logged, old value not silently gone).
+  T4: CorrectionLog is append-only and survives a fresh store instance (restart).
+  T5: export() includes profile + corrections.
+  T6: core_save_user_profile_structured tool calls through to the store.
+  T7: Legacy vault categories (older than the four profile categories) are remapped on get().
+  T8: set() raises ValueError for invalid category.
+  T9: correct() with unknown old_value still logs the correction and writes the new fact.
 
 All tests use a temp vault backed by an in-memory ChromaDB stub + a tmp_path SQLite
 CorrectionLog so no real ChromaDB or sessions.db is touched.
@@ -135,7 +135,7 @@ class _FakeVault:
         return datetime.datetime.now(datetime.UTC).isoformat()
 
     def _guarded_write(self, collection_attr: str, content: str, category: str) -> str:
-        """Minimal guarded write — no MemoryGuard in tests."""
+        """Minimal guarded write; no MemoryGuard in tests."""
         fact_id = self._generate_id(content)
         with self._vault_lock:
             self._assert_open()
@@ -201,12 +201,12 @@ def store(fake_vault: _FakeVault, correction_log: CorrectionLog) -> UserProfileS
 
 
 # ---------------------------------------------------------------------------
-# T1 — set() + get() round-trips a fact under the correct category
+# T1: set() + get() round-trips a fact under the correct category
 # ---------------------------------------------------------------------------
 
 
 def test_set_and_get_round_trips_fact(store: UserProfileStore) -> None:
-    """set() stores a fact; get() returns it grouped under the correct P1-7 category."""
+    """set() stores a fact; get() returns it grouped under the correct profile category."""
     fact_id = store.set("preferences", "User prefers dark mode")
     assert fact_id and not fact_id.startswith("BLOCKED:"), f"unexpected result: {fact_id}"
 
@@ -239,12 +239,12 @@ def test_set_knowledge_category(store: UserProfileStore) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T2 — get() groups all four categories correctly
+# T2: get() groups all four categories correctly
 # ---------------------------------------------------------------------------
 
 
 def test_get_groups_all_four_categories(store: UserProfileStore) -> None:
-    """All four P1-7 categories are present as keys; facts land in the right bucket."""
+    """All four profile categories are present as keys; facts land in the right bucket."""
     store.set("identity", "User's role is Staff Engineer")
     store.set("preferences", "User prefers Python over Java")
     store.set("routines", "User reviews PRs every Friday afternoon")
@@ -272,7 +272,7 @@ def test_get_returns_empty_lists_for_unused_categories(store: UserProfileStore) 
 
 
 # ---------------------------------------------------------------------------
-# T3 — correct() records CorrectionLog AND supersedes old value
+# T3: correct() records CorrectionLog AND supersedes old value
 # ---------------------------------------------------------------------------
 
 
@@ -294,7 +294,7 @@ def test_correct_records_log_and_supersedes_old(store: UserProfileStore, tmp_pat
     all_contents = [e["content"] for e in profile["preferences"]]
     assert "User prefers dark mode" in all_contents, f"new fact missing: {all_contents}"
 
-    # (c) Old value is NOT silently gone — it is preserved in the CorrectionLog.
+    # (c) Old value is NOT silently gone; it is preserved in the CorrectionLog.
     log = store._log.get_all()
     assert any(entry["old_value"] == "User prefers light mode" for entry in log), (
         f"old value not in CorrectionLog: {log}"
@@ -323,7 +323,7 @@ def test_correct_by_id(store: UserProfileStore) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T4 — CorrectionLog is append-only and survives restart
+# T4: CorrectionLog is append-only and survives restart
 # ---------------------------------------------------------------------------
 
 
@@ -389,7 +389,7 @@ def test_correction_log_multiple_appends_all_survive(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T5 — export() includes profile + corrections
+# T5: export() includes profile + corrections
 # ---------------------------------------------------------------------------
 
 
@@ -422,7 +422,7 @@ def test_export_includes_profile_and_corrections(store: UserProfileStore) -> Non
 
 
 # ---------------------------------------------------------------------------
-# T6 — core_save_user_profile_structured tool calls through to the store
+# T6: core_save_user_profile_structured tool calls through to the store
 # ---------------------------------------------------------------------------
 
 
@@ -490,7 +490,7 @@ def test_tool_auto_constructs_store_when_not_passed(fake_vault: _FakeVault) -> N
 
 
 # ---------------------------------------------------------------------------
-# T7 — Legacy vault categories are remapped on get()
+# T7: Legacy vault categories are remapped on get()
 # ---------------------------------------------------------------------------
 
 
@@ -524,12 +524,12 @@ def test_legacy_vault_categories_remapped_on_get(fake_vault: _FakeVault, tmp_pat
     routines_contents = [e["content"] for e in profile["routines"]]
     assert "User does daily yoga" in routines_contents, f"routines mismatch: {routines_contents}"
 
-    # "role" → "identity" (role is person-identity not a P1-7 category)
+    # "role" → "identity" (role is person-identity, not a profile category)
     assert "User knows Rust" in identity_contents, f"role→identity mismatch: {identity_contents}"
 
 
 # ---------------------------------------------------------------------------
-# T8 — set() raises ValueError for invalid category
+# T8: set() raises ValueError for invalid category
 # ---------------------------------------------------------------------------
 
 
@@ -546,7 +546,7 @@ def test_set_raises_for_old_vault_category(store: UserProfileStore) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T9 — correct() with unknown old_value still logs and writes new fact
+# T9: correct() with unknown old_value still logs and writes new fact
 # ---------------------------------------------------------------------------
 
 

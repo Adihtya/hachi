@@ -13,7 +13,7 @@ Security Invariants:
     2. blocked_paths always wins over allowed_paths.
     3. Missing file = Sandbox tier (fail safe, never fail open).
     4. All paths resolved to canonical absolute form (no .. traversal).
-    5. The gate is immutable after construction — no runtime modification.
+    5. The gate is immutable after construction; no runtime modification.
 """
 
 import os
@@ -95,7 +95,7 @@ class MCPRules:
     """Immutable ruleset for MCP servers."""
 
     filesystem_enabled: bool
-    # SEC-005: non-filesystem MCP servers run arbitrary commands at boot.
+    # Non-filesystem MCP servers run arbitrary commands at boot.
     # Community-pack-sourced servers are default-denied unless allow-listed by
     # name ([mcp_servers] allowed_servers in device-permissions.og) or the tier
     # is unrestricted (allowed_servers="*").
@@ -171,7 +171,7 @@ _SAFE_COMMANDS = (
     "ping",
 )
 
-# Commands that can read or exfiltrate file contents — their arguments must be
+# Commands that can read or exfiltrate file contents. Their arguments must be
 # checked against blocked_paths even when the executable itself is on the allowlist.
 _EXFIL_STEMS: frozenset[str] = frozenset(
     {
@@ -214,9 +214,9 @@ _DANGEROUS_COMMANDS = (
 )
 
 # The OS-specific user application-data directory holds app configs, OAuth tokens,
-# and (on macOS) the Keychain — block the agent from reading it by default. The
-# directory differs per platform, so a single hardcoded ``~/AppData`` (Windows-only)
-# left ``~/Library`` (macOS) and ``~/.config`` (Linux) unguarded.
+# and (on macOS) the Keychain, so block the agent from reading it by default. The
+# directory differs per platform; a single hardcoded ``~/AppData`` (Windows-only)
+# would leave ``~/Library`` (macOS) and ``~/.config`` (Linux) unguarded.
 if sys.platform == "darwin":
     _APP_DATA_DIR = _HOME / "Library"
 elif sys.platform == "win32":
@@ -365,7 +365,7 @@ class PermissionGate:
         gate = PermissionGate(Path("~/.hachi/device-permissions.og"))
         result = gate.check_path("/Users/x/Desktop/file.txt", "read")
         if not result.allowed:
-            return f"⛔ Permission Denied: {result.reason}"
+            return f"Permission Denied: {result.reason}"
     """
 
     def __init__(self, permissions_file: Path):
@@ -484,19 +484,19 @@ class PermissionGate:
             if not token:
                 continue
             if token.startswith("-"):
-                # P-01b: `--flag=value` carries its path in the right-hand side.
-                # Skipping every token that starts with "-" meant
-                # `code --file=~/.ssh/id_rsa` was never inspected. Keep skipping
-                # bare flags, but look at the value half when there is one.
+                # `--flag=value` carries its path in the right-hand side.
+                # Skipping every token that starts with "-" would leave
+                # `code --file=~/.ssh/id_rsa` uninspected. Skip bare flags, but
+                # look at the value half when there is one.
                 if "=" not in token:
                     continue
                 token = token.split("=", 1)[1].strip("\"'")
                 if not token:
                     continue
-            # P-01: tokens with a separator, ``~`` or ``.`` are paths outright.
-            # A bare token used to be skipped unconditionally, which meant
-            # `cat id_rsa` was permitted whenever cwd was inside a blocked
-            # directory — the token was never resolved against that cwd.
+            # Tokens with a separator, ``~`` or ``.`` are paths outright.
+            # A bare token is also checked when it exists relative to cwd;
+            # skipping it would permit `cat id_rsa` whenever cwd is inside a
+            # blocked directory, because the token is never resolved against cwd.
             looks_like_path = any(c in token for c in ("/", "\\", "~", "."))
             if not looks_like_path and not assume_paths:
                 try:
@@ -583,11 +583,11 @@ class PermissionGate:
             )
 
         if operation in {"read", "write"}:
-            # exists()/is_file()/stat() are all stat() calls. The previous shape put
-            # exists()/is_file() outside any handler, so a broken stat propagated
-            # OSError out of the gate and crashed the caller instead of denying, and it
-            # treated an unreadable size as 0 — failing OPEN on an unverifiable file.
-            # The size gate exists to fail closed (UC-PERF-005), so deny here.
+            # exists()/is_file()/stat() are all stat() calls, so all of them sit inside
+            # the handler. Outside it, a broken stat would propagate OSError out of the
+            # gate and crash the caller instead of denying, and an unreadable size would
+            # count as 0, failing OPEN on an unverifiable file.
+            # The size gate exists to fail closed, so deny here.
             max_bytes = self._fs.max_file_size_mb * 1024 * 1024
             try:
                 is_file = resolved.exists() and resolved.is_file()
@@ -634,7 +634,7 @@ class PermissionGate:
         cmd_lower = command.strip().lower()
         cmd_tokens_lower = cmd_lower.split()
 
-        # Blocked commands — multi-token patterns use order-insensitive token matching;
+        # Blocked commands: multi-token patterns use order-insensitive token matching;
         # single-token patterns use exact name match against the first token.
         for bc in self._term.blocked_commands:
             bc_lower = bc.lower()
@@ -661,13 +661,13 @@ class PermissionGate:
         if self._term.allow_all:
             return PermissionResult(True, "Command allowed (unrestricted mode).")
 
-        # P-01b: tokenise exactly the way the executor will. `os_tools` runs the
-        # command through shlex.split, so using plain .split() here let a quoted
+        # Tokenize exactly the way the executor will. `os_tools` runs the
+        # command through shlex.split; plain .split() here would let a quoted
         # argument fragment into harmless pieces: with a blocked path containing a
-        # space, `code "/…/blocked dir/id_rsa"` produced the tokens `code`,
-        # `"/…/blocked`, `dir/id_rsa"` — none of which resolved inside the blocked
-        # directory — and was allowed. Fall back on unbalanced quotes so we still
-        # return a verdict instead of raising.
+        # space, `code "/…/blocked dir/id_rsa"` would produce the tokens `code`,
+        # `"/…/blocked`, `dir/id_rsa"`, none of which resolve inside the blocked
+        # directory, and the command would be allowed. Fall back on unbalanced
+        # quotes so we still return a verdict instead of raising.
         try:
             tokens = shlex.split(command, posix=(os.name != "nt"))
         except ValueError:
@@ -714,7 +714,7 @@ class PermissionGate:
         for ac in self._term.allowed_commands:
             expected = ac.lower().strip()
             if executable_name == expected or executable_stem == expected:
-                # FIX C1b — privileged sub-command guard (runs after allowlist match)
+                # Privileged sub-command guard (runs after allowlist match)
                 arg_tokens = [t.lower() for t in tokens[1:]]
                 if executable_stem == "git" and ("-c" in arg_tokens or "config" in arg_tokens):
                     return PermissionResult(
@@ -725,8 +725,8 @@ class PermissionGate:
                         False, f"Command is privileged and blocked in {self._tier} tier."
                     )
 
-                # P-01c: `find` takes a NESTED COMMAND, so scanning its arguments
-                # for paths does not help — `find / -name id_rsa -exec cat {} +`
+                # `find` takes a NESTED COMMAND, so scanning its arguments
+                # for paths does not help: `find / -name id_rsa -exec cat {} +`
                 # has no blocked path among its tokens (`/`, `cat`, `{}`, `+` are
                 # all harmless) yet reads the file end to end. Deny the exec
                 # primaries outright in guided/sandbox, mirroring the git/pip
@@ -741,13 +741,13 @@ class PermissionGate:
                         "runs an arbitrary command against matched files.",
                     )
 
-                # P-01 — scan arguments for blocked paths on EVERY allowlisted
-                # command. This was previously gated on `executable_stem in
-                # _EXFIL_STEMS`, so the GUI/editor launchers that sit in
+                # Scan arguments for blocked paths on EVERY allowlisted
+                # command. Gating this on `executable_stem in _EXFIL_STEMS`
+                # would let the GUI/editor launchers that sit in
                 # _SAFE_COMMANDS but not in that set (code, open, notepad,
-                # xdg-open, explorer, start) returned "allowed" without
-                # inspecting a single argument: `code ~/.ssh/id_rsa` passed
-                # while `cat ~/.ssh/id_rsa` was denied.
+                # xdg-open, explorer, start) return "allowed" without
+                # inspecting a single argument: `code ~/.ssh/id_rsa` would pass
+                # while `cat ~/.ssh/id_rsa` is denied.
                 #
                 # _EXFIL_STEMS is retained because it still carries meaning: for
                 # path-taking commands, bare arguments are presumed to be
@@ -796,7 +796,7 @@ class PermissionGate:
         return self._mcp.filesystem_enabled
 
     def is_mcp_server_allowed(self, name: str, *, trusted: bool = False) -> PermissionResult:
-        """Whether a non-filesystem MCP server may be started (SEC-005).
+        """Whether a non-filesystem MCP server may be started.
 
         Built-in (``trusted``) servers shipped with Hachi are always permitted
         (still subject to capability/OAuth gating elsewhere).  A server whose
@@ -834,6 +834,7 @@ class PermissionGate:
         Returns a system prompt block informing the LLM of its boundaries.
         Prevents the LLM from wasting tokens on operations that will be blocked.
         """
+        # prose: off
         lines = ["\n--- DEVICE PERMISSIONS ---"]
         lines.append(f"Access Tier: {self._tier.upper()}")
 
@@ -855,6 +856,7 @@ class PermissionGate:
             "If a tool returns '⛔ Permission Denied', do NOT retry. "
             "Inform the user and suggest they update " + permissions_hint()
         )
+        # prose: on
         return "\n".join(lines)
 
     # ── Properties ──
@@ -1007,7 +1009,7 @@ class InteractivePermissionGate:
             self._allowed_session_paths.add((operation, resolved_target))
             return PermissionResult(True, "Approved for session by operator.")
         if decision.action == "allow_once":
-            # MED-007: allow_once is single-use — do NOT add to the session set so
+            # allow_once is single-use: do NOT add to the session set, so
             # the next identical request is sent to the approval handler again.
             return PermissionResult(True, "Allowed once by operator.")
         return PermissionResult(False, decision.rationale or base_result.reason)
@@ -1032,7 +1034,7 @@ class InteractivePermissionGate:
             self._allowed_session_commands.add(normalized)
             return PermissionResult(True, "Approved for session by operator.")
         if decision.action == "allow_once":
-            # MED-007: allow_once is single-use — do NOT add to the session set so
+            # allow_once is single-use: do NOT add to the session set, so
             # the next identical request is sent to the approval handler again.
             return PermissionResult(True, "Allowed once by operator.")
         return PermissionResult(False, decision.rationale or base_result.reason)
@@ -1083,7 +1085,7 @@ class DryRunGate:
         dry = DryRunGate(base_gate)
         result = dry.check_path("/home/user/doc.txt", "write")
         # result.allowed == False
-        # result.reason == "[dry-run] Write blocked — dry-run mode is active."
+        # result.reason starts with "[dry-run] Write blocked"
     """
 
     _WRITE_OPS = frozenset({"write", "delete", "create", "update"})
@@ -1101,11 +1103,13 @@ class DryRunGate:
     def check_path(self, path: str, operation: str) -> PermissionResult:
         """Allow reads; block writes and deletes with a dry-run explanation."""
         if operation in self._WRITE_OPS:
+            # prose: off
             return PermissionResult(
                 False,
                 f"[dry-run] {operation.capitalize()} blocked — dry-run mode is active. "
                 "No files will be modified.",
             )
+            # prose: on
         return self._base.check_path(path, operation)
 
     def check_command(self, command: str) -> PermissionResult:
@@ -1119,10 +1123,12 @@ class DryRunGate:
             "whoami",
         }
         if not is_safe:
+            # prose: off
             return PermissionResult(
                 False,
                 "[dry-run] Shell command blocked — dry-run mode only allows read-only commands.",
             )
+            # prose: on
         return self._base.check_command(command)
 
     def stub_outbound(self, tool: str, payload: dict) -> str:

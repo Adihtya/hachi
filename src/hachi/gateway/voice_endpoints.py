@@ -1,8 +1,8 @@
-"""Voice gateway endpoints — transcribe, speak, and config management.
+"""Voice gateway endpoints: transcribe, speak, and config management.
 
 All functions in this module are **self-contained**: they build the required
 speech provider internally from the effective config.  No ``app.state``
-plumbing is required — the caller (FastAPI route handler) just calls the
+plumbing is required; the caller (FastAPI route handler) calls the
 function and returns the result.
 
 Usage::
@@ -96,9 +96,9 @@ def _is_voice_configured(voice_cfg: Any | None) -> bool:
 
 
 def _record_voice_cost(modality: str, model: str, units: float) -> None:
-    """Fire-and-forget cost recording — never propagates exceptions."""
+    """Record voice cost without blocking; never propagates exceptions."""
     try:
-        from hachi.core.cost import record_voice_usage  # contract C-VOICECOST
+        from hachi.core.cost import record_voice_usage
 
         record_voice_usage(modality, model, units)
     except Exception:  # noqa: BLE001
@@ -108,7 +108,7 @@ def _record_voice_cost(modality: str, model: str, units: float) -> None:
 def _audio_duration_minutes(audio_bytes: bytes, content_type: str) -> float:
     """Estimate audio duration in minutes from byte size and content-type.
 
-    Uses a rough bitrate heuristic — good enough for cost accounting.
+    Uses a rough bitrate heuristic, which is accurate enough for cost accounting.
     """
     size = len(audio_bytes)
     if not size:
@@ -168,7 +168,7 @@ def transcribe(
         except AttributeError:
             pass  # Non-pydantic cfg object; provider will use its own default.
     elif model and voice_cfg is None:
-        # No voice section at all — create a minimal dict so the provider picks up model.
+        # No voice section at all: create a minimal dict so the provider picks up model.
         effective_cfg = {"stt_model": model}
 
     stt_provider = build_stt_provider(effective_cfg)
@@ -177,7 +177,7 @@ def transcribe(
 
     text: str = stt_provider.transcribe(audio_bytes, media_type=content_type)
 
-    # Record cost (fire-and-forget — never blocks or breaks the response).
+    # Record cost (fire-and-forget; never blocks or breaks the response).
     duration_minutes = _audio_duration_minutes(audio_bytes, content_type)
     _record_voice_cost("stt", effective_model, duration_minutes)
 
@@ -208,7 +208,7 @@ def speak(
             ``tts_provider`` when ``None``.
 
     Returns:
-        ``(audio_bytes, media_type)`` — the raw audio and its MIME type.
+        ``(audio_bytes, media_type)``: the raw audio and its MIME type.
 
     Raises:
         VoiceConfigError: When TTS is not configured.
@@ -240,10 +240,10 @@ def speak(
     effective_model = model or getattr(voice_cfg, "tts_model", None) or "tts-1"
     audio_bytes: bytes = tts_provider.synthesize(text, voice=voice, fmt=fmt)
 
-    # Record cost (fire-and-forget — never blocks or breaks the response).
+    # Record cost (fire-and-forget; never blocks or breaks the response).
     _record_voice_cost("tts", effective_model, float(len(text)))
 
-    # Normalise format to canonical MIME type.
+    # Normalize format to canonical MIME type.
     media_type = _AUDIO_FORMATS.get(fmt.lower(), "audio/mpeg")
     return audio_bytes, media_type
 
@@ -262,7 +262,7 @@ def speak_stream(
     When the provider/underlying httpx call supports streaming (i.e. the bytes
     are produced incrementally), the first chunk is yielded before the full clip
     is available.  Falls back to returning the buffered bytes from :func:`speak`
-    when the provider does not natively stream — the gateway route then pipes
+    when the provider does not natively stream; the gateway route then pipes
     those bytes through a generator so the FastAPI ``StreamingResponse`` signature
     stays identical.
 
@@ -332,14 +332,14 @@ def voice_config() -> dict[str, Any]:
 
     Returns:
         A dict with keys:
-        - ``stt_provider`` — e.g. ``"openai"``
-        - ``tts_provider`` — e.g. ``"openai"`` or ``"elevenlabs"``
-        - ``tts_voice`` — the configured default TTS voice
-        - ``stt_model`` — configured STT model or ``None``
-        - ``tts_model`` — configured TTS model or ``None``
-        - ``elevenlabs_voice_id`` — ElevenLabs voice ID or ``None``
-        - ``available`` — ``{"tts_providers": [...], "voices": [...]}``
-        - ``configured`` — ``True`` when at least one provider has a key
+        - ``stt_provider``: e.g. ``"openai"``
+        - ``tts_provider``: e.g. ``"openai"`` or ``"elevenlabs"``
+        - ``tts_voice``: the configured default TTS voice
+        - ``stt_model``: configured STT model or ``None``
+        - ``tts_model``: configured TTS model or ``None``
+        - ``elevenlabs_voice_id``: ElevenLabs voice ID or ``None``
+        - ``available``: ``{"tts_providers": [...], "voices": [...]}``
+        - ``configured``: ``True`` when at least one provider has a key
     """
     voice_cfg = _load_voice_cfg()
     configured = _is_voice_configured(voice_cfg)
@@ -381,17 +381,17 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
     :func:`~hachi.core.config_loader.write_global_config`.
 
     Accepted *patch* keys (all optional):
-        - ``stt_provider`` — ``"openai"``
-        - ``tts_provider`` — ``"openai"`` or ``"elevenlabs"``
-        - ``tts_voice`` — voice name / ID
-        - ``stt_model`` — model name
-        - ``tts_model`` — model name
-        - ``stt_base_url`` — custom STT endpoint base URL
-        - ``tts_base_url`` — custom TTS endpoint base URL
-        - ``stt_api_key_env`` — env-var name holding the STT key
-        - ``tts_api_key_env`` — env-var name holding the TTS key
-        - ``elevenlabs_api_key_env`` — env-var name for ElevenLabs key
-        - ``elevenlabs_voice_id`` — ElevenLabs voice ID
+        - ``stt_provider``: ``"openai"``
+        - ``tts_provider``: ``"openai"`` or ``"elevenlabs"``
+        - ``tts_voice``: voice name / ID
+        - ``stt_model``: model name
+        - ``tts_model``: model name
+        - ``stt_base_url``: custom STT endpoint base URL
+        - ``tts_base_url``: custom TTS endpoint base URL
+        - ``stt_api_key_env``: env-var name holding the STT key
+        - ``tts_api_key_env``: env-var name holding the TTS key
+        - ``elevenlabs_api_key_env``: env-var name for ElevenLabs key
+        - ``elevenlabs_voice_id``: ElevenLabs voice ID
 
     Args:
         patch: Partial voice settings to merge.
@@ -409,7 +409,7 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
         if url_val:
             if not is_safe_outbound_url(str(url_val), allow_loopback=False):
                 raise VoiceConfigError(
-                    f"{url_field} resolves to a private or loopback address — "
+                    f"{url_field} resolves to a private or loopback address; "
                     "only public endpoints are allowed"
                 )
 

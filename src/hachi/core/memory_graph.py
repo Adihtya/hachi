@@ -1,4 +1,4 @@
-"""memory_graph.py — P3-01 M2: Stage-C graph expansion + resume-pack composer.
+"""memory_graph.py: Stage-C graph expansion and the resume-pack composer.
 
 Stage-C pipeline:
   1. Caller provides seed nodes from MemoryIndex (top-k FTS5 hits).
@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # Maximum number of nodes after Stage-C expansion.
 _MAX_EXPANDED = 12
 
-# Edge types followed during expansion (excludes `supersedes` — handled separately).
+# Edge types followed during expansion (excludes `supersedes`, which is handled separately).
 _TRAVERSAL_EDGES = {
     "about",
     "involves",
@@ -48,10 +48,10 @@ class GraphNode:
     """A resolved memory node with its typed edges parsed out."""
 
     name: str
-    role: str          # fact | preference | task | event | person | ...
+    role: str  # fact | preference | task | event | person | ...
     dense: str
     keywords: list[str] = field(default_factory=list)
-    status: str = ""   # open | done | blocked (for task nodes)
+    status: str = ""  # open | done | blocked (for task nodes)
     edges: dict[str, list[str]] = field(default_factory=dict)
     # Name this node supersedes (if any).
     supersedes: list[str] = field(default_factory=list)
@@ -63,9 +63,7 @@ class GraphNode:
 # ---------------------------------------------------------------------------
 
 _EDGE_RE = re.compile(r"->?\s*\[:(\w+)=([^\]]+)\]")
-_NODE_BLOCK_RE = re.compile(
-    r"::node\[(?P<name>[^\]]+)\]\n(?P<body>(?:->.*\n)*)", re.MULTILINE
-)
+_NODE_BLOCK_RE = re.compile(r"::node\[(?P<name>[^\]]+)\]\n(?P<body>(?:->.*\n)*)", re.MULTILINE)
 _DENSE_RE = re.compile(r"::dense\n(?P<text>[^\n:][^\n]*(?:\n[^\n:][^\n]*)*)", re.MULTILINE)
 
 
@@ -112,16 +110,18 @@ def parse_memory_file(og_path: Path) -> list[GraphNode]:
             elif key in _TRAVERSAL_EDGES:
                 edges.setdefault(key, []).append(val)
 
-        nodes.append(GraphNode(
-            name=name,
-            role=role,
-            dense=dense_map.get(name, ""),
-            keywords=keywords,
-            status=status,
-            edges=edges,
-            supersedes=supersedes,
-            source_file=str(og_path),
-        ))
+        nodes.append(
+            GraphNode(
+                name=name,
+                role=role,
+                dense=dense_map.get(name, ""),
+                keywords=keywords,
+                status=status,
+                edges=edges,
+                supersedes=supersedes,
+                source_file=str(og_path),
+            )
+        )
 
     return nodes
 
@@ -173,7 +173,7 @@ def expand_graph(
         if node is None:
             return
         seen.add(name)
-        # Collect nodes this one supersedes — mark them suppressed.
+        # Collect nodes this one supersedes and mark them suppressed.
         for old in node.supersedes:
             superseded.add(old)
         result.append(node)
@@ -244,7 +244,7 @@ def compose_resume_pack(
     lines: list[str] = []
 
     if query:
-        lines.append(f"[Memory: relevant to \"{query[:80]}\"]")
+        lines.append(f'[Memory: relevant to "{query[:80]}"]')
 
     for node in nodes:
         label = _ROLE_LABEL.get(node.role, node.role.capitalize())
@@ -310,8 +310,10 @@ def retrieve_and_compose(
     scored: list[tuple[int, str]] = []
     for name, node in node_index.items():
         score = sum(
-            1 for tok in q_tokens
-            if tok in name.lower() or tok in node.dense.lower()
+            1
+            for tok in q_tokens
+            if tok in name.lower()
+            or tok in node.dense.lower()
             or any(tok in kw.lower() for kw in node.keywords)
         )
         if score > 0:

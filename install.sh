@@ -71,11 +71,11 @@ fi
 
 printf "\n"
 printf "${C_CYAN}┌──────────────────────────────────────────────────────┐${C_RESET}\n"
-printf "${C_CYAN}│${C_RESET}  ${C_BOLD}Hachi Installer${C_RESET}  ${C_DIM}— Autonomous Agent Engine (.og)${C_RESET}    ${C_CYAN}│${C_RESET}\n"
+printf "${C_CYAN}│${C_RESET}  ${C_BOLD}Hachi installer${C_RESET}  ${C_DIM}· autonomous agent engine (.og)${C_RESET}    ${C_CYAN}│${C_RESET}\n"
 printf "${C_CYAN}└──────────────────────────────────────────────────────┘${C_RESET}\n\n"
 
-# 1. Preconditions first — no point bootstrapping a Python toolchain only to
-#    discover git is missing afterwards (required for source fallback).
+# 1. Check preconditions first, so the installer doesn't set up a Python toolchain
+#    and only then find git missing (git is required for the source fallback).
 step 1 "Checking prerequisites"
 OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
 ARCH_NAME="$(uname -m 2>/dev/null || echo unknown)"
@@ -102,7 +102,7 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 ok "uv ready ($(uv --version))"
 
-# 3. Install Hachi — prefer published PyPI wheel via `uv tool install` unless
+# 3. Install Hachi. Prefer the published PyPI wheel via `uv tool install` unless
 #    the user pinned a git ref, custom repo, or HACHI_FROM_SOURCE=1.
 #    Automatically fall back to a git source checkout if the PyPI package isn't
 #    reachable yet.
@@ -128,9 +128,9 @@ install_from_pypi() {
 }
 
 install_from_source() {
-  # `< /dev/null` is load-bearing: under `curl … | bash` the script's stdin is
-  # the pipe, so git inheriting it swallows the remaining script text — every
-  # line after the clone silently never executes — and can block on a
+  # Every git call needs `< /dev/null`. Under `curl … | bash` the script's stdin
+  # is the pipe, so a git that inherits it swallows the rest of the script (no
+  # line after the clone runs, and nothing says so) and can block on a
   # credential prompt forever. With GIT_TERMINAL_PROMPT=0 that hang becomes a
   # clean, reportable failure instead.
   if [ -d "$INSTALL_DIR/.git" ]; then
@@ -173,7 +173,7 @@ EOF
 
 if [ "$HACHI_FROM_SOURCE" != "1" ] && [ -z "$HACHI_REF" ] && [ -z "${HACHI_REPO:-}" ]; then
   if ! install_from_pypi; then
-    warn "PyPI release unavailable — falling back to source install."
+    warn "PyPI release unavailable. Falling back to source install."
     install_from_source
   fi
 else
@@ -215,27 +215,27 @@ else
       PATH_UPDATED=1
       ok "Updated $PROFILE_FILE (run 'source $PROFILE_FILE' or open a new terminal)"
     else
-      warn "Skipped profile update — add $BIN_DIR to PATH manually."
+      warn "Skipped profile update. Add $BIN_DIR to PATH manually."
     fi
   else
-    warn "$BIN_DIR is not on PATH yet — add 'export PATH=\"\$HOME/.local/bin:\$PATH\"' to your shell profile."
+    warn "$BIN_DIR is not on PATH yet. Add 'export PATH=\"\$HOME/.local/bin:\$PATH\"' to your shell profile."
   fi
 fi
 
-# 5. Launch the interactive inline guided setup — only when a human is present.
-#    Test stdout, not stdin. Under `curl … | bash` — the only advertised
-#    invocation — fd0 IS the pipe, so `-t 0` is always false. Reattach the real
-#    terminal from /dev/tty instead, and fall back to skipping when there is
-#    genuinely no terminal (CI, Docker, cron) or HACHI_NO_SETUP=1.
+# 5. Launch the interactive inline guided setup, only when a person is present.
+#    Test stdout, not stdin. Under `curl … | bash` (the only advertised
+#    invocation) fd0 is the pipe, so `-t 0` is always false. Reattach the real
+#    terminal from /dev/tty instead, and skip setup when there is no terminal
+#    (CI, Docker, cron) or HACHI_NO_SETUP=1.
 if [ "$HACHI_NO_SETUP" = "1" ]; then
   info "Skipping guided setup (HACHI_NO_SETUP=1). Run 'hachi quickstart' when ready."
 elif [ "$HAS_TTY" -eq 1 ]; then
   printf "\n"
   info "Launching interactive setup guide..."
   "$HACHI_BIN" quickstart </dev/tty \
-    || info "Setup exited early — run 'hachi quickstart' whenever you're ready."
+    || info "Setup exited early. Run 'hachi quickstart' whenever you're ready."
 else
-  info "Installed (no terminal — skipping guided setup; run 'hachi quickstart' later)."
+  info "Installed. No terminal found, so guided setup was skipped. Run 'hachi quickstart' later."
 fi
 
 printf "\n"

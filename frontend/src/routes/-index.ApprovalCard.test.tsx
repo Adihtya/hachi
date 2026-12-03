@@ -7,10 +7,10 @@ import { ApprovalCard } from './index'
 // because the Decline/Allow-once buttons lived as a flexShrink:0 sibling of the
 // title in the SAME horizontal flex row, squeezing the title's flex:1 minWidth:0
 // column down to almost nothing on narrow viewports. /approvals already puts its
-// action buttons in a separate full-width row below the header — Home's card didn't.
+// action buttons in a separate full-width row below the header; Home's card didn't.
 // This test asserts that structural invariant directly: the action buttons must not
 // live inside the header row alongside the icon/title.
-describe('Home ApprovalCard — action row layout', () => {
+describe('Home ApprovalCard: action row layout', () => {
   afterEach(cleanup)
 
   const approval = {

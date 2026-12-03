@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill show` CLI command — surfaces the .og Pass-2
+"""Tests for the `hachi skill show` CLI command, which surfaces the .og Pass-2
 view (metadata + dense summary + heavy-block manifest) without loading bodies."""
 
 import json

@@ -1,18 +1,18 @@
-"""`hachi serve` frontend routing — the web UI must actually be reachable.
+"""`hachi serve` frontend routing: the web UI must actually be reachable.
 
 Two defects found by running the real server:
 
-* **P-32** — `GET /` returned the gateway's service descriptor JSON even when the
+* `GET /` returned the gateway's service descriptor JSON even when the
   SPA was mounted, because the descriptor route is registered before the static
   mount and therefore wins the match. Every user following the "Web UI:
   http://…" URL that `hachi serve` prints got JSON and concluded the UI was broken.
-* **P-33** — Starlette's `StaticFiles(html=True)` resolves directory-like paths to
+* Starlette's `StaticFiles(html=True)` resolves directory-like paths to
   `index.html`, but it does **not** fall back for arbitrary deep paths. Every SPA
   route (`/conversation`, `/memory`, …) 404'd on refresh or direct link.
 
-The pre-existing test that "covered" this asserted `"Hachi" in response.text`,
-which the JSON descriptor also satisfies — so it passed against the broken
-behaviour and never verified the SPA at all.
+The earlier test that "covered" this asserted `"Hachi" in response.text`,
+which the JSON descriptor also satisfies, so it passed against the broken
+behavior and never verified the SPA at all.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def _is_spa(resp) -> bool:
 
 
 def test_root_serves_the_spa_not_the_service_descriptor(client) -> None:
-    """P-32: "/" is the web UI when a frontend is mounted."""
+    """The root path "/" is the web UI when a frontend is mounted."""
     resp = client.get("/")
     assert resp.status_code == 200
     assert _is_spa(resp), f"'/' did not serve the SPA: {(resp.text or '')[:120]}"
@@ -69,12 +69,12 @@ UNCOLLIDED_SPA_ROUTES = (
     "/authoring",
 )
 
-#: SPA routes that DO collide — the gateway owns the same path, so the API wins.
+#: SPA routes that DO collide: the gateway owns the same path, so the API wins.
 COLLIDED_SPA_ROUTES = ("/memory", "/skills", "/approvals", "/integrations")
 
 
 def test_deep_links_fall_back_to_index_html(client) -> None:
-    """P-33: client-side routes must survive a refresh or a direct link."""
+    """Client-side routes must survive a refresh or a direct link."""
     for route in UNCOLLIDED_SPA_ROUTES:
         resp = client.get(route)
         assert resp.status_code == 200, f"{route} -> {resp.status_code}"
@@ -82,11 +82,11 @@ def test_deep_links_fall_back_to_index_html(client) -> None:
 
 
 def test_known_spa_route_collisions(client) -> None:
-    """Documents P-35: four frontend routes are shadowed by gateway API routes.
+    """Document that four frontend routes are shadowed by gateway API routes.
 
     ``/memory``, ``/skills``, ``/approvals`` and ``/integrations`` are each both a
     frontend page and a REST endpoint. Routing resolves to the API, so opening
-    those pages directly — or refreshing them — returns JSON (or 503), never the
+    those pages directly (or refreshing them) returns JSON (or 503), never the
     app. API routes must win (registered first, deliberately), so the fix belongs
     on the frontend side: move these pages under a distinct prefix such as
     ``/app/*``, or move the REST surface under ``/api/*``.
@@ -97,7 +97,7 @@ def test_known_spa_route_collisions(client) -> None:
     for route in COLLIDED_SPA_ROUTES:
         resp = client.get(route)
         assert not _is_spa(resp), (
-            f"{route} unexpectedly served the SPA — if that is now true, the "
+            f"{route} unexpectedly served the SPA. If that is now true, the "
             "collision was fixed and this route belongs in UNCOLLIDED_SPA_ROUTES"
         )
 
@@ -110,7 +110,7 @@ def test_real_assets_are_still_served(client) -> None:
 
 
 def test_unknown_api_prefix_does_not_get_html(client) -> None:
-    """A genuinely missing API path stays a 404, not a confusing HTML body."""
+    """An API path that does not exist stays a 404, not a confusing HTML body."""
     resp = client.get("/api/definitely-not-a-route")
     assert resp.status_code == 404
     assert not _is_spa(resp)

@@ -1,11 +1,11 @@
-"""G3-T2 / PERF-05 / HIGH-021 — lazy ChromaDB import and per-collection init.
+"""Lazy ChromaDB import and per-collection init.
 
 Contract:
   1. Importing the module does NOT import chromadb at the top level.
   2. Constructing MemoryVault does NOT call get_or_create_collection.
   3. Constructing MemoryVault does NOT create a ChromaDB PersistentClient.
   4. Accessing a collection for the first time DOES create it (lazy init).
-  5. A second access returns the memoised instance (no second DB call).
+  5. A second access returns the memoized instance (no second DB call).
   6. Accessing one collection does NOT create the others.
   7. Write-then-read round-trip works correctly end-to-end.
   8. _closed / _assert_open semantics are fully preserved after the refactor.
@@ -20,6 +20,7 @@ from unittest.mock import MagicMock, patch
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_mock_chromadb() -> tuple[MagicMock, MagicMock]:
     """Return (mock_chromadb_module, mock_client)."""
@@ -42,6 +43,7 @@ def _make_mock_chromadb() -> tuple[MagicMock, MagicMock]:
 # 1. Module import does NOT pull in chromadb
 # ---------------------------------------------------------------------------
 
+
 class TestModuleImportNoChromain:
     """chromadb must NOT appear in sys.modules merely from importing memory_vault."""
 
@@ -56,16 +58,15 @@ class TestModuleImportNoChromain:
         # If chromadb wasn't present before importing memory_vault, it must still
         # not be present after just importing the module (before any MemoryVault use).
         if was_present_before:
-            # chromadb already loaded (e.g. by another test) — skip the presence check
+            # chromadb already loaded (e.g. by another test); skip the presence check
             # but still verify the module can be imported without error.
             import hachi.core.memory_vault  # noqa: F401
+
             return
 
         # Temporarily remove chromadb from sys.modules to simulate a fresh environment.
         saved = {
-            k: v
-            for k, v in sys.modules.items()
-            if k == "chromadb" or k.startswith("chromadb.")
+            k: v for k, v in sys.modules.items() if k == "chromadb" or k.startswith("chromadb.")
         }
         for k in saved:
             del sys.modules[k]
@@ -80,7 +81,7 @@ class TestModuleImportNoChromain:
 
             # chromadb must NOT have been imported at module level.
             assert "chromadb" not in sys.modules, (
-                "PERF-05 regression: 'import chromadb' is still at module top-level; "
+                "'import chromadb' is still at module top-level; "
                 "it should be deferred until first collection access."
             )
         finally:
@@ -93,6 +94,7 @@ class TestModuleImportNoChromain:
 # 2 & 3. __init__ does NOT create client or collections
 # ---------------------------------------------------------------------------
 
+
 class TestInitIsLazy:
     """MemoryVault.__init__ must not touch ChromaDB at all."""
 
@@ -104,6 +106,7 @@ class TestInitIsLazy:
             patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}),
         ):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
         mock_client.get_or_create_collection.assert_not_called()
@@ -115,6 +118,7 @@ class TestInitIsLazy:
 
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             _mv.MemoryVault(brain_dir=str(tmp_path)).close()
 
         mock_chroma.PersistentClient.assert_not_called()
@@ -124,6 +128,7 @@ class TestInitIsLazy:
         mock_chroma, _ = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
         assert vault._chroma_client is None
@@ -134,10 +139,11 @@ class TestInitIsLazy:
         mock_chroma, _ = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
         assert all(v is None for v in vault._collections.values()), (
-            "PERF-05 regression: some collections were pre-created in __init__"
+            "some collections were pre-created in __init__"
         )
         vault.close()
 
@@ -145,6 +151,7 @@ class TestInitIsLazy:
 # ---------------------------------------------------------------------------
 # 4. First access creates the collection
 # ---------------------------------------------------------------------------
+
 
 class TestFirstAccessCreatesCollection:
     """_get_collection(attr) must call get_or_create_collection on first access."""
@@ -154,6 +161,7 @@ class TestFirstAccessCreatesCollection:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             # Trigger lazy init of 'collection' via _get_collection under the lock.
             with vault._vault_lock:
@@ -167,6 +175,7 @@ class TestFirstAccessCreatesCollection:
 # 5. Second access returns memoised instance
 # ---------------------------------------------------------------------------
 
+
 class TestMemoisation:
     """A second call to _get_collection must return the cached instance."""
 
@@ -174,6 +183,7 @@ class TestMemoisation:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             with vault._vault_lock:
                 coll1 = vault._get_collection("collection")
@@ -190,13 +200,15 @@ class TestMemoisation:
 # 6. Accessing one collection does NOT create others
 # ---------------------------------------------------------------------------
 
+
 class TestIsolatedLazyInit:
-    """Only the accessed collection should be initialised — others stay None."""
+    """Only the accessed collection should be initialized; others stay None."""
 
     def test_accessing_core_memory_does_not_create_user_profile(self, tmp_path) -> None:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             with vault._vault_lock:
                 vault._get_collection("collection")  # touch only core_memory
@@ -213,7 +225,7 @@ class TestIsolatedLazyInit:
             "quarantine_collection",
         ):
             assert vault._collections[attr] is None, (
-                f"PERF-05: '{attr}' was eagerly created when only 'collection' was accessed"
+                f"'{attr}' was eagerly created when only 'collection' was accessed"
             )
 
         vault.close()
@@ -223,11 +235,12 @@ class TestIsolatedLazyInit:
 # 7. Write-then-read round-trip (real ChromaDB, skipped when not installed)
 # ---------------------------------------------------------------------------
 
+
 class TestRoundTrip:
     """Functional smoke test: upsert then search returns the stored content."""
 
     def test_upsert_and_search_roundtrip(self, tmp_path) -> None:
-        """Write a fact then retrieve it — verifies end-to-end lazy init works."""
+        """Write a fact then retrieve it, to verify end-to-end lazy init works."""
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
 
@@ -268,6 +281,7 @@ class TestRoundTrip:
 # 8. _closed / _assert_open semantics preserved
 # ---------------------------------------------------------------------------
 
+
 class TestClosedSemantics:
     """close() and _assert_open must behave identically after the refactor."""
 
@@ -298,6 +312,7 @@ class TestClosedSemantics:
         vault.close()
 
         import pytest as _pytest
+
         with _pytest.raises(RuntimeError, match="MemoryVault is closed"):
             vault.upsert_fact("should fail")
 
@@ -311,6 +326,7 @@ class TestClosedSemantics:
         vault.close()
 
         import pytest as _pytest
+
         with _pytest.raises(RuntimeError, match="MemoryVault is closed"):
             vault.semantic_search("pre-close fact")
 
@@ -329,6 +345,7 @@ class TestClosedSemantics:
 # 9. close() before any collection access is a cheap no-op
 # ---------------------------------------------------------------------------
 
+
 class TestCloseBeforeAnyAccess:
     """Closing a vault that was never used must not touch ChromaDB at all."""
 
@@ -336,6 +353,7 @@ class TestCloseBeforeAnyAccess:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
             from hachi.core import memory_vault as _mv
+
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             vault.close()
 

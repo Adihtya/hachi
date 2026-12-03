@@ -1,4 +1,4 @@
-"""P4-06: M4 cutover — FTS5-only path + Chroma→files exporter.
+"""FTS5-only memory backend and the Chroma-to-files exporter.
 
 Tests:
   1. MemoryBackend literal accepts "fts5_only".
@@ -159,7 +159,7 @@ def test_chroma_to_files_skips_existing(tmp_path: Path) -> None:
     vault = _mock_vault_with_facts()
     # First run
     result1 = chroma_to_files(vault, memory_dir=tmp_path, dry_run=False)
-    # Second run — same facts already present
+    # Second run: same facts already present
     result2 = chroma_to_files(vault, memory_dir=tmp_path, dry_run=False)
 
     assert result2.skipped_existing >= result1.exported

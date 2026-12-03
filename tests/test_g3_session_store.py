@@ -1,11 +1,11 @@
-"""G3 Epic — SessionStore performance and reliability tests.
+"""SessionStore performance and reliability tests.
 
 Covers:
-  G3-T5 (MED-001): Batch log_message commits — <=6 commits for 30 messages,
-                    flush_sync() persists all pending rows, reads auto-flush,
-                    FK integrity (parent session always committed before children).
-  G3-T7 (REL-04):  WAL mode active on file-backed DB; backup() produces a
-                    readable copy with identical rows.
+  - Batched log_message commits: <=6 commits for 30 messages,
+    flush_sync() persists all pending rows, reads auto-flush, and
+    FK integrity (parent session always committed before children).
+  - WAL mode is active on a file-backed DB; backup() produces a
+    readable copy with identical rows.
 """
 
 from __future__ import annotations
@@ -52,17 +52,17 @@ def _make_store_with_counter(tmp_path: Path) -> tuple[SessionStore, CommitCounte
 
 
 # ---------------------------------------------------------------------------
-# G3-T5-a: <=6 commits for 30 log_message calls
+# <=6 commits for 30 log_message calls
 # ---------------------------------------------------------------------------
 
 
 def test_30_messages_produce_at_most_6_commits(tmp_path: Path) -> None:
-    """MED-001: 30 log_message calls must result in <=6 SQLite commits."""
+    """30 log_message calls must result in <=6 SQLite commits."""
     store, counter = _make_store_with_counter(tmp_path)
     try:
         session_id = store.start_session(model="test")
-        # start_session itself commits (1 commit) — reset counter so we only
-        # measure log_message commit behaviour.
+        # start_session itself commits (1 commit), so reset the counter to
+        # measure only log_message commit behavior.
         counter.count = 0
 
         for i in range(30):
@@ -71,15 +71,13 @@ def test_30_messages_produce_at_most_6_commits(tmp_path: Path) -> None:
         # Give the timer a brief chance to fire if batch-size hasn't fired yet.
         time.sleep(store._BATCH_INTERVAL_S + 0.2)
 
-        assert counter.count <= 6, (
-            f"Expected <=6 commits for 30 messages, got {counter.count}"
-        )
+        assert counter.count <= 6, f"Expected <=6 commits for 30 messages, got {counter.count}"
     finally:
         store.shutdown()
 
 
 # ---------------------------------------------------------------------------
-# G3-T5-b: flush_sync() commits all pending messages, visible on re-read
+# flush_sync() commits all pending messages, visible on re-read
 # ---------------------------------------------------------------------------
 
 
@@ -103,7 +101,7 @@ def test_flush_sync_persists_all_buffered_messages(tmp_path: Path) -> None:
     finally:
         store.shutdown()
 
-    # Open a brand-new connection to verify durability (not just same-conn read).
+    # Open a brand-new connection to verify durability beyond a same-connection read.
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
@@ -118,7 +116,7 @@ def test_flush_sync_persists_all_buffered_messages(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G3-T5-c: read methods flush pending first
+# Read methods flush pending first
 # ---------------------------------------------------------------------------
 
 
@@ -140,15 +138,13 @@ def test_get_session_messages_flushes_pending(tmp_path: Path) -> None:
         store._flush_timer = None
 
         msgs = store.get_session_messages(session_id)
-        assert len(msgs) == n, (
-            f"Expected {n} messages from get_session_messages, got {len(msgs)}"
-        )
+        assert len(msgs) == n, f"Expected {n} messages from get_session_messages, got {len(msgs)}"
     finally:
         store.shutdown()
 
 
 # ---------------------------------------------------------------------------
-# G3-T5-d: FK integrity — message always has a committed parent session
+# FK integrity: a message always has a committed parent session
 # ---------------------------------------------------------------------------
 
 
@@ -156,7 +152,7 @@ def test_fk_integrity_log_message_rejects_unknown_session(tmp_path: Path) -> Non
     """log_message must raise IntegrityError immediately for a non-existent session.
 
     This verifies that start_session commits synchronously (parent row exists)
-    while log_message defers only the COMMIT, not the INSERT — so FK enforcement
+    while log_message defers only the COMMIT, not the INSERT, so FK enforcement
     still triggers on INSERT with an unknown session_id.
     """
     store = SessionStore(db_path=str(tmp_path / "sessions.db"))
@@ -195,11 +191,9 @@ def test_start_session_is_committed_synchronously(tmp_path: Path) -> None:
     store = SessionStore(db_path=db_path)
     try:
         session_id = store.start_session(model="test")
-        # Check from a brand-new connection — no flush needed.
+        # Check from a brand-new connection; no flush needed.
         conn = sqlite3.connect(db_path)
-        row = conn.execute(
-            "SELECT id FROM sessions WHERE id = ?", (session_id,)
-        ).fetchone()
+        row = conn.execute("SELECT id FROM sessions WHERE id = ?", (session_id,)).fetchone()
         conn.close()
         assert row is not None, "start_session must commit the session row immediately"
     finally:
@@ -207,7 +201,7 @@ def test_start_session_is_committed_synchronously(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G3-T7-a: WAL mode active for file-backed DB
+# WAL mode active for file-backed DB
 # ---------------------------------------------------------------------------
 
 
@@ -224,7 +218,7 @@ def test_wal_mode_is_active_for_file_db(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G3-T7-b: backup() produces a readable copy with identical rows
+# backup() produces a readable copy with identical rows
 # ---------------------------------------------------------------------------
 
 
@@ -290,7 +284,7 @@ def test_backup_includes_pending_uncommitted_messages(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G3-T5-e: end_session flushes before reading turn count
+# end_session flushes before reading turn count
 # ---------------------------------------------------------------------------
 
 
@@ -305,7 +299,7 @@ def test_end_session_flushes_and_counts_turns_accurately(tmp_path: Path) -> None
             store.log_message(session_id, "user", f"u{i}")
             store.log_message(session_id, "assistant", f"a{i}")
 
-        # Don't manually flush — end_session should do it.
+        # Don't manually flush; end_session should do it.
         store.end_session(session_id)
 
         row = store._conn.execute(

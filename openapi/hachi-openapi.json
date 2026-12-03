@@ -11,7 +11,7 @@
           "integrations"
         ],
         "summary": "Get Integrations",
-        "description": "List all connectors with their auth_type, configured, connected, and status fields.\n\nIssue 5: the Tavily/search connector entry also carries ``fallback_active``\n(True when no web_search provider is registered, so browse_web/Playwright is the\nactive fallback). The frontend reads this off GET /integrations to show a\n\"web search unavailable \u2014 using Playwright fallback\" notice. Computed here so\nGET /integrations and the POST /credentials response agree.",
+        "description": "List all connectors with their auth_type, configured, connected, and status fields.\n\nThe Tavily/search connector entry also carries ``fallback_active`` (True when\nno web_search provider is registered, so browse_web/Playwright is the active\nfallback). The frontend reads it from GET /integrations to show a notice that\nweb search is using the Playwright fallback. It is computed here so\nGET /integrations and the POST /credentials response agree.",
         "operationId": "get_integrations_integrations_get",
         "responses": {
           "200": {
@@ -255,7 +255,7 @@
           "integrations"
         ],
         "summary": "Post Credentials Test",
-        "description": "Validate a connector's stored credentials with a bounded live probe.\n\nIssue 6b (contract C-CREDTEST). Returns ``{\"ok\": bool, \"message\": str}``.\nNever echoes the secret and never raises \u2014 a failed or timed-out probe yields\n``ok: false`` with a short message. Connectors without a cheap probe report\n``ok: true`` with a \"stored; live test not available\" message so the UI still\nconfirms the credential was saved.",
+        "description": "Validate a connector's stored credentials with a bounded live probe.\n\nReturns ``{\"ok\": bool, \"message\": str}``. It never echoes the secret and\nnever raises: a failed or timed-out probe yields ``ok: false`` with a short\nmessage. Connectors without a cheap probe report ``ok: true`` with a\n\"stored; live test not available\" message, so the UI still confirms the\ncredential was saved.",
         "operationId": "post_credentials_test_integrations__connector_id__credentials_test_post",
         "parameters": [
           {
@@ -306,7 +306,7 @@
           "integrations"
         ],
         "summary": "Get Oauth Callback",
-        "description": "OAuth2 callback \u2014 provider redirects the user's browser popup here.\n\nValidates the CSRF state, exchanges the code for tokens, stores them,\nthen returns a small HTML page that:\n- postMessages ``{type: \"hachi_oauth_done\", id: \"<id>\", ok: true/false}``\n  to the opener (the Hachi frontend).\n- Closes the popup window.\n\nThis route is intentionally NOT protected by the Bearer auth dependency\nbecause the provider redirects the user's browser here directly.\nCSRF protection is provided by the ``state`` parameter.",
+        "description": "OAuth2 callback: the provider redirects the user's browser popup here.\n\nValidates the CSRF state, exchanges the code for tokens, stores them,\nthen returns a small HTML page that:\n- postMessages ``{type: \"hachi_oauth_done\", id: \"<id>\", ok: true/false}``\n  to the opener (the Hachi frontend).\n- Closes the popup window.\n\nThis route is intentionally NOT protected by the Bearer auth dependency\nbecause the provider redirects the user's browser here directly.\nCSRF protection is provided by the ``state`` parameter.",
         "operationId": "get_oauth_callback_integrations_oauth_callback_get",
         "parameters": [
           {
@@ -396,7 +396,7 @@
           "system"
         ],
         "summary": "Get Status",
-        "description": "Stable home for the service descriptor.\n\nAdded because \"/\" now belongs to the SPA whenever a frontend is mounted \u2014\nthe URL `hachi serve` prints is the web UI, and users pointing a browser\nat it must not get raw JSON.",
+        "description": "Stable home for the service descriptor.\n\n\"/\" belongs to the web UI whenever a frontend is mounted, because the URL\n`hachi serve` prints is the web UI, and a browser there must not get raw JSON.",
         "operationId": "get_status_status_get",
         "responses": {
           "200": {
@@ -951,7 +951,7 @@
           "sessions"
         ],
         "summary": "Interrupt Session",
-        "description": "Cancel the in-progress turn for a live session.\n\nDelivers a cancellation signal to the session's ``ExecutionLoop`` via\n``ExecutionLoop.cancel()`` (a thread-safe ``threading.Event``). The current\nLLM chunk and any in-progress tool call finish first; the loop exits cleanly\nat the top of the following iteration, preserving message-history integrity.\n\nReturns ``{\"interrupted\": true}`` when the signal was delivered to a live\nsession, ``{\"interrupted\": false}`` when the session is not live or no\nin-process runtime is attached (safe \u2014 never raises a 5xx).",
+        "description": "Cancel the in-progress turn for a live session.\n\nDelivers a cancellation signal to the session's ``ExecutionLoop`` via\n``ExecutionLoop.cancel()`` (a thread-safe ``threading.Event``). The current\nLLM chunk and any in-progress tool call finish first; the loop exits cleanly\nat the top of the following iteration, preserving message-history integrity.\n\nReturns ``{\"interrupted\": true}`` when the signal was delivered to a live\nsession, and ``{\"interrupted\": false}`` when the session is not live or no\nin-process runtime is attached. It never returns a 5xx.",
         "operationId": "interrupt_session_sessions__session_id__interrupt_post",
         "parameters": [
           {
@@ -1002,7 +1002,7 @@
           "sessions"
         ],
         "summary": "Cleanup Empty Sessions",
-        "description": "Delete all empty sessions (no messages) from the SQLite store.\n\nSafe to call at any time.  Sessions that are currently booting (in-memory\nbut with no messages yet) are not affected \u2014 they have no DB row yet.\n\nReturns:\n    ``{\"removed\": <count>}`` \u2014 the number of rows deleted.",
+        "description": "Delete all empty sessions (no messages) from the SQLite store.\n\nSafe to call at any time. Sessions that are still booting (in memory with\nno messages yet) are not affected, because they have no database row yet.\n\nReturns:\n    ``{\"removed\": <count>}``, the number of rows deleted.",
         "operationId": "cleanup_empty_sessions_sessions_cleanup_empty_post",
         "responses": {
           "200": {
@@ -1166,7 +1166,7 @@
           "sessions"
         ],
         "summary": "Stream Session Events",
-        "description": "Server-Sent Events stream of runtime events \u2014 replaces client polling.\n\nPushes events as they arrive, then closes after ``max_idle_cycles`` idle\npolls (an EventSource auto-reconnects, so this stays cheap and robust).\nClients resume with the last ``id`` they saw via the ``after`` query param.",
+        "description": "Server-Sent Events stream of runtime events, used instead of client polling.\n\nPushes events as they arrive, then closes after ``max_idle_cycles`` idle\npolls. An EventSource reconnects on its own, so closing idle streams is cheap.\nClients resume with the last ``id`` they saw via the ``after`` query param.",
         "operationId": "stream_session_events_sessions__session_id__stream_get",
         "parameters": [
           {
@@ -2856,7 +2856,7 @@
           "config"
         ],
         "summary": "Put Routing",
-        "description": "Persist the capability routing matrix (hot-reload \u2014 no restart).",
+        "description": "Persist the capability routing matrix (hot reload, no restart).",
         "operationId": "put_routing_config_routing_put",
         "requestBody": {
           "content": {
@@ -2906,7 +2906,7 @@
           "config"
         ],
         "summary": "Post Routing Validate",
-        "description": "Validate a routing config without persisting it.\n\nReturns ``{\"ok\": true, \"issues\": [], \"warnings\": []}`` on success or\n``{\"ok\": false, \"issues\": [...], \"warnings\": [...]}`` on failure.\nAlways returns HTTP 200 \u2014 the ``ok`` field signals validity.",
+        "description": "Validate a routing config without persisting it.\n\nReturns ``{\"ok\": true, \"issues\": [], \"warnings\": []}`` on success or\n``{\"ok\": false, \"issues\": [...], \"warnings\": [...]}`` on failure.\nAlways returns HTTP 200; the ``ok`` field signals validity.",
         "operationId": "post_routing_validate_config_routing_validate_post",
         "requestBody": {
           "content": {
@@ -3284,7 +3284,7 @@
           "approvals"
         ],
         "summary": "Get Approvals",
-        "description": "List all pending permission requests.\n\nReturns:\n    A JSON object ``{\"pending\": [...]}`` with every unresolved request\n    from the approval registry.  Each entry includes ``expiresAt``\n    (MED-021) \u2014 an ISO-8601 timestamp so that the frontend countdown\n    timer can render.",
+        "description": "List all pending permission requests.\n\nReturns:\n    A JSON object ``{\"pending\": [...]}`` with every unresolved request\n    from the approval registry. Each entry includes ``expiresAt``, an\n    ISO-8601 timestamp the frontend uses for its countdown timer.",
         "operationId": "get_approvals_approvals_get",
         "responses": {
           "200": {
@@ -3405,7 +3405,7 @@
           "skills"
         ],
         "summary": "Get Kennel",
-        "description": "Return the available skills catalogue (kennel) for browsing and installation.",
+        "description": "Return the available skills catalog (kennel) for browsing and installation.",
         "operationId": "get_kennel_skills_kennel_get",
         "responses": {
           "200": {
@@ -3791,7 +3791,7 @@
           "authoring"
         ],
         "summary": "Post Authoring Generate",
-        "description": "Generate a proposed patch for the named target via the LLM (G1-T2 / CRIT-002).\n\nRuns the blocking LLM call off the event loop via anyio.to_thread.run_sync.\nReturns a real unified diff (old vs proposed) and the proposed content.\nPending content is stored server-side so /apply can write it without\nthe client having to re-send the full body.\n\nBody: ``{\"prompt\": \"describe the change you want\"}``\nResponse: ``{\"diff\": [[\"\" | \"add\" | \"del\", \"<line>\"], ...]}``",
+        "description": "Generate a proposed patch for the named target via the LLM.\n\nRuns the blocking LLM call off the event loop via anyio.to_thread.run_sync.\nReturns a real unified diff (old vs proposed) and the proposed content.\nPending content is stored server-side so /apply can write it without\nthe client having to re-send the full body.\n\nBody: ``{\"prompt\": \"describe the change you want\"}``\nResponse: ``{\"diff\": [[\"\" | \"add\" | \"del\", \"<line>\"], ...]}``",
         "operationId": "post_authoring_generate_authoring_targets__name__generate_post",
         "parameters": [
           {
@@ -4910,7 +4910,7 @@
           "prompt"
         ],
         "title": "AuthoringGenerateRequest",
-        "description": "Body for POST /authoring/targets/{name}/generate (G1-T2 / CRIT-002)."
+        "description": "Body for POST /authoring/targets/{name}/generate."
       },
       "AuthoringSourceSaveRequest": {
         "properties": {
@@ -5202,7 +5202,7 @@
           "ts"
         ],
         "title": "InteractionRecord",
-        "description": "One row from ``interaction_log`` \u2014 the per-turn eval ground truth.\n\n``tool_calls`` and ``memory_hits`` are decoded JSON arrays (lists of strings).\nNumeric fields are optional because they may be NULL for older rows."
+        "description": "One row from ``interaction_log``: the per-turn ground truth for evals.\n\n``tool_calls`` and ``memory_hits`` are decoded JSON arrays (lists of strings).\nNumeric fields are optional because they may be NULL for older rows."
       },
       "LimitsRequest": {
         "properties": {
@@ -5717,7 +5717,7 @@
           "interrupted"
         ],
         "title": "SessionInterruptResponse",
-        "description": "Response for POST /sessions/{session_id}/interrupt (P1-4)."
+        "description": "Response for POST /sessions/{session_id}/interrupt."
       },
       "SessionMessageRequest": {
         "properties": {

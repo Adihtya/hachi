@@ -63,9 +63,11 @@ class NotionService:
             detail = f"{code}: {message}" if code else message
         except Exception:
             detail = response.text.strip()
+        # prose: off
         raise RuntimeError(
             f"Notion API error {response.status_code}" + (f" — {detail}" if detail else "")
         )
+        # prose: on
 
     def _get(self, endpoint: str, params: dict = None) -> dict:
         url = f"{self.BASE_URL}/{endpoint.lstrip('/')}"

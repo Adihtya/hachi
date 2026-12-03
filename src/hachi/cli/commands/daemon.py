@@ -50,7 +50,7 @@ def daemon_install(
             unit = build_systemd_unit(argv)
         else:
             unit = "\n".join(argv)
-        console.print(f"[dim]# dry-run — platform: {platform}[/dim]")
+        console.print(f"[dim]# dry-run (platform: {platform})[/dim]")
         console.print(unit)
         return
 

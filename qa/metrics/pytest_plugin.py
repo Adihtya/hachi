@@ -123,9 +123,7 @@ def _git_snapshot(root: Path) -> dict[str, Any]:
         "branch": branch,
         "commit_sha": commit,
         "git_dirty": bool(status) if status is not None else None,
-        "git_changed_file_count": (
-            len(status.splitlines()) if status is not None else None
-        ),
+        "git_changed_file_count": (len(status.splitlines()) if status is not None else None),
     }
 
 
@@ -180,12 +178,7 @@ def _category_for_item(
         item_path = getattr(item, "path", None)
         if item_path is not None:
             try:
-                module_path = (
-                    Path(str(item_path))
-                    .resolve()
-                    .relative_to(root.resolve())
-                    .as_posix()
-                )
+                module_path = Path(str(item_path)).resolve().relative_to(root.resolve()).as_posix()
             except (ValueError, OSError):
                 module_path = Path(str(item_path)).as_posix()
 
@@ -209,8 +202,7 @@ def _final_test_status(reports: list[Any]) -> str:
     if any(report.when == "call" and report.outcome == "failed" for report in reports):
         return "failed"
     if any(
-        report.when in {"setup", "teardown"} and report.outcome == "failed"
-        for report in reports
+        report.when in {"setup", "teardown"} and report.outcome == "failed" for report in reports
     ):
         return "error"
     if any(_phase_outcome(report) == "xpassed" for report in reports):
@@ -558,9 +550,7 @@ class QAMetricsCollector:
             for nodeid, attempt_reports in self.reports.items():
                 latest_attempt = max(attempt for attempt, _ in attempt_reports)
                 latest_reports = [
-                    report
-                    for attempt, report in attempt_reports
-                    if attempt == latest_attempt
+                    report for attempt, report in attempt_reports if attempt == latest_attempt
                 ]
                 status = _final_test_status(latest_reports)
                 attempt_count = max(attempt for attempt, _ in attempt_reports)
@@ -569,9 +559,7 @@ class QAMetricsCollector:
                 counts[status] += 1
                 item = self.items.get(nodeid)
                 category = (
-                    _category_for_item(
-                        item, self.module_categories, self.root
-                    )
+                    _category_for_item(item, self.module_categories, self.root)
                     if item is not None
                     else "uncategorized"
                 )
@@ -609,9 +597,7 @@ class QAMetricsCollector:
                                     if report.outcome == "skipped"
                                     else None
                                 ),
-                                "sections": [
-                                    name for name, _ in getattr(report, "sections", [])
-                                ],
+                                "sections": [name for name, _ in getattr(report, "sections", [])],
                             },
                         }
                     )
@@ -650,9 +636,7 @@ class QAMetricsCollector:
             execution_duration_ms = 0.0
             if self.first_test_started is not None:
                 execution_end = self.last_test_finished or completed_monotonic
-                execution_duration_ms = max(
-                    0.0, (execution_end - self.first_test_started) * 1000
-                )
+                execution_duration_ms = max(0.0, (execution_end - self.first_test_started) * 1000)
 
             average = statistics.fmean(durations) if durations else None
             summary = {
@@ -664,21 +648,15 @@ class QAMetricsCollector:
                 "execution_duration_ms": execution_duration_ms,
                 "test_duration_sum_ms": sum(durations),
                 "avg_test_duration_ms": average,
-                "median_test_duration_ms": (
-                    statistics.median(durations) if durations else None
-                ),
+                "median_test_duration_ms": (statistics.median(durations) if durations else None),
                 "p95_test_duration_ms": _nearest_rank(durations, 0.95),
                 "min_test_duration_ms": min(durations) if durations else None,
                 "max_test_duration_ms": max(durations) if durations else None,
-                "process_cpu_time_ms": max(
-                    0.0, (time.process_time() - self.started_cpu) * 1000
-                ),
+                "process_cpu_time_ms": max(0.0, (time.process_time() - self.started_cpu) * 1000),
                 "peak_memory_bytes": _peak_memory_bytes(),
                 "warning_count": len(self.warnings),
             }
-            discovered_items = list(self.items.values()) + list(
-                self.deselected_items.values()
-            )
+            discovered_items = list(self.items.values()) + list(self.deselected_items.values())
             discovered_files = {
                 str(item.path)
                 for item in discovered_items
@@ -688,8 +666,7 @@ class QAMetricsCollector:
                 1 for result in test_results if result["metadata"]["attempt_count"] > 1
             )
             retry_attempt_count = sum(
-                max(0, result["metadata"]["attempt_count"] - 1)
-                for result in test_results
+                max(0, result["metadata"]["attempt_count"] - 1) for result in test_results
             )
             metrics = [
                 {
@@ -801,13 +778,10 @@ class QAMetricsCollector:
                 )
             except Exception as report_exc:
                 self._write_diagnostic(
-                    f"QA report generation failed for "
-                    f"{self.run_id}: {report_exc}"
+                    f"QA report generation failed for {self.run_id}: {report_exc}"
                 )
         except Exception as exc:  # Do not turn a test result into a suite failure.
-            self._write_diagnostic(
-                f"could not finalize QA metrics run {self.run_id}: {exc}"
-            )
+            self._write_diagnostic(f"could not finalize QA metrics run {self.run_id}: {exc}")
         finally:
             self.store.close()
             self.store = None
@@ -845,9 +819,7 @@ class QAMetricsCollector:
             "plugins": plugin_names,
             "git": self.git,
             "environment_flags": {
-                "HACHI_DISABLE_DOTENV_AUTOLOAD": os.environ.get(
-                    "HACHI_DISABLE_DOTENV_AUTOLOAD"
-                )
+                "HACHI_DISABLE_DOTENV_AUTOLOAD": os.environ.get("HACHI_DISABLE_DOTENV_AUTOLOAD")
             },
         }
 
@@ -882,7 +854,7 @@ def _qa_metrics_enabled(config: Any) -> bool:
     Reporting is deliberately opt-in: a plain `uv run pytest -q` must stay a
     read-only gate that writes nothing (no `.qa/qa_runs.db`, no
     `reports/*.html`). The tree staying clean today is only because
-    `.gitignore` happens to cover `.qa/` and `*.html` — that is an accident of
+    `.gitignore` happens to cover `.qa/` and `*.html`, which is an accident of
     the ignore file, not a guarantee.
     """
     if getattr(config.option, "no_qa_report", False):

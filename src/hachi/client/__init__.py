@@ -1,5 +1,5 @@
 """
-``hachi.client`` — Hachi Cockpit data layer.
+``hachi.client``: the Hachi Cockpit data layer.
 
 Public surface for the synchronous REST + SSE client used by the Textual
 TUI ("Hachi Cockpit").  Import everything you need from here::

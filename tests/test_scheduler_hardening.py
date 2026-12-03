@@ -37,7 +37,7 @@ def _scheduler(tmp_path: Path) -> Scheduler:
 
 
 # ---------------------------------------------------------------------------
-# Fix MR-9 / UC-PERF-003 / ADV-021 — cross-process file lock
+# Cross-process file lock
 # ---------------------------------------------------------------------------
 
 
@@ -129,15 +129,15 @@ for _ in range(int(sys.argv[3])):
 
 
 # ---------------------------------------------------------------------------
-# Fix UC-RSCH-001 — cron timezone correctness
+# Cron timezone correctness
 # ---------------------------------------------------------------------------
 
 
 class TestCronTimezone:
-    """cron_next honours the configured timezone for local-hour semantics."""
+    """cron_next honors the configured timezone for local-hour semantics."""
 
     def test_utc_default_unchanged(self) -> None:
-        """Default UTC behaviour is preserved (regression guard)."""
+        """Default UTC behavior is preserved (regression guard)."""
         after = datetime(2026, 6, 5, 9, 30, tzinfo=UTC)
         nxt = cron_next("0 9 * * *", after, tz_name="utc")
         assert nxt == datetime(2026, 6, 6, 9, 0, tzinfo=UTC)
@@ -166,9 +166,7 @@ class TestCronTimezone:
         nxt_utc = cron_next("0 9 * * *", after, tz_name="utc")
         nxt_ny = cron_next("0 9 * * *", after, tz_name="America/New_York")
         # They fire at different UTC times.
-        assert nxt_utc != nxt_ny, (
-            "NYC and UTC schedules fired at the same UTC time — tz was ignored"
-        )
+        assert nxt_utc != nxt_ny, "NYC and UTC schedules fired at the same UTC time; tz was ignored"
 
     def test_schedule_timezone_flows_through_compute_next(self, tmp_path: Path) -> None:
         """Schedule.timezone is used by compute_next for cron schedules."""
@@ -223,7 +221,7 @@ class TestCronTimezone:
 
 
 # ---------------------------------------------------------------------------
-# Fix UC-RSCH-003 — missed-run logging (collapse-to-one)
+# Missed-run logging (collapse-to-one)
 # ---------------------------------------------------------------------------
 
 
@@ -237,7 +235,7 @@ class TestMissedRunLogging:
         t0 = datetime(2026, 6, 5, 12, 0, tzinfo=UTC)
         sched.add(name="poll", task="check", kind="interval", interval_seconds=60, now=t0)
 
-        # Tick 5 hours later — many occurrences missed.
+        # Tick 5 hours later, so many occurrences are missed.
         import logging
 
         with caplog.at_level(logging.INFO, logger="hachi.jobs.scheduler"):
@@ -277,7 +275,7 @@ class TestMissedRunLogging:
 
 
 class TestAtomicSave:
-    """save() uses temp+replace — a mid-write crash never corrupts the store."""
+    """save() uses temp+replace, so a mid-write crash never corrupts the store."""
 
     def test_save_produces_valid_json(self, tmp_path: Path) -> None:
         store = ScheduleStore(tmp_path / "schedules.json")
@@ -343,7 +341,7 @@ class TestAtomicSave:
 
 
 # ---------------------------------------------------------------------------
-# Fix UC-RSCH-002 — deliver_result webhook POST with secret redaction
+# deliver_result webhook POST with secret redaction
 # ---------------------------------------------------------------------------
 
 
@@ -429,7 +427,7 @@ class TestDeliverResult:
         assert warnings, "Expected a warning about missing webhook_url"
 
     def test_webhook_http_error_logged_not_raised(self) -> None:
-        """An HTTP error from the webhook does not propagate — it is logged."""
+        """An HTTP error from the webhook does not propagate; it is logged."""
         schedule = self._make_schedule()
         with patch("hachi.jobs.scheduler.httpx.post") as mock_post:
             mock_post.side_effect = Exception("Connection refused")
@@ -453,7 +451,7 @@ class TestDeliverResult:
 
     def test_ssrf_unsafe_webhook_url_is_not_posted(self) -> None:
         """BB-53: deliver_result must route through net_guard.validate_outbound_url
-        before POSTing — a webhook_url pointing at a link-local/loopback/internal
+        before POSTing. A webhook_url pointing at a link-local/loopback/internal
         address (that validate_outbound_url would reject) must never be requested."""
         schedule = self._make_schedule(webhook_url="http://169.254.169.254/latest/meta-data/")
 
@@ -490,7 +488,7 @@ class TestDeliverResult:
 
 
 # ---------------------------------------------------------------------------
-# UC-RSCH-004 — slow task doesn't block the tick loop (ScheduleRunner timing)
+# A slow task doesn't block the tick loop (ScheduleRunner timing)
 # ---------------------------------------------------------------------------
 
 

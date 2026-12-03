@@ -1,12 +1,9 @@
-"""Concurrent-chat hammer test for AgentSession (P1-01).
+"""Concurrent-chat hammer test for AgentSession.
 
 Two threads hit the same session simultaneously. Without the per-session
 _chat_lock, history becomes corrupted: alternating user/assistant turns and
-tool-pair structure get interleaved. With the lock, turns are serialized —
+tool-pair structure get interleaved. With the lock, turns are serialized and
 history is always intact after both finish.
-
-This test must be written FIRST (before the lock) so it acts as a regression
-guard. After P1-01 it must pass green.
 """
 
 from __future__ import annotations
@@ -107,7 +104,7 @@ def test_concurrent_chat_serializes_turns() -> None:
         if msg.role == "user" and isinstance(msg.content, str):
             if i + 1 < len(history):
                 assert history[i + 1].role == "assistant", (
-                    f"user turn at index {i} not followed by assistant — "
+                    f"user turn at index {i} not followed by assistant; "
                     "history corrupted by concurrent access"
                 )
 
@@ -134,7 +131,7 @@ def test_session_busy_event_emitted_on_contention() -> None:
     holder.start()
     barrier.wait(timeout=5)  # wait until the lock is held
 
-    # Now call chat() from a second thread — it should emit SESSION_BUSY
+    # Now call chat() from a second thread; it should emit SESSION_BUSY
     result_holder: list[str] = []
 
     def _queued_call() -> None:
@@ -145,6 +142,7 @@ def test_session_busy_event_emitted_on_contention() -> None:
 
     # Give the waiter a moment to hit the lock and emit the event
     import time
+
     time.sleep(0.05)
 
     # Release the lock so the waiter can proceed

@@ -1,4 +1,4 @@
-// AddProviderDialog — guided add/edit flow for an AI provider.
+// AddProviderDialog: guided add/edit flow for an AI provider.
 //
 // Add mode: pick a service from a tile grid, then only the fields it needs are
 // shown. Known providers get their API base URL pre-filled. A "Test connection"
@@ -7,7 +7,7 @@
 // instead of a guess that 404s. Allowed-models and custom headers live under
 // "Advanced". Edit mode: kind + name are locked; Test reuses the stored key.
 //
-// Submit delegates to the parent via onSave(name, spec) — the same contract the
+// Submit delegates to the parent via onSave(name, spec), the same contract the
 // previous inline form used.
 
 import React, { useState, useRef } from 'react';
@@ -43,7 +43,7 @@ function kindOf(value: string): ProviderKind {
   return PROVIDER_KINDS.find((k) => k.value === value) ?? PROVIDER_KINDS[0];
 }
 
-/** Brand-coloured logo tile for a provider kind — shared by the dialog + cards. */
+/** Brand-colored logo tile for a provider kind, shared by the dialog + cards. */
 export function providerVisual(kind: string): { monogram: string; bg: string; fg: string } {
   const pk = PROVIDER_KINDS.find((k) => k.value === kind);
   if (pk) return { monogram: pk.monogram, bg: pk.brand, fg: '#fff' };
@@ -107,7 +107,7 @@ export function AddProviderDialog({
     setKind(value);
     if (nameAuto) setName(value);
     if (baseAuto) setBaseUrl(next.defaultBaseUrl);
-    // Target changed — any earlier probe result no longer applies.
+    // Target changed, so any earlier probe result no longer applies.
     setModels([]);
     setProbeResult(null);
     setManualModel(false);
@@ -209,7 +209,7 @@ export function AddProviderDialog({
             </h2>
             {!isEditing && (
               <div style={{ fontSize: 12, color: 'var(--hachi-muted)', marginTop: 2 }}>
-                Pick a service — Hachi only asks for what it needs.
+                Pick a service. Hachi only asks for what it needs.
               </div>
             )}
           </div>

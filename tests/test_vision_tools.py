@@ -21,7 +21,7 @@ from hachi.tools.vision_tools import (
     register_vision_tools,
 )
 
-# A valid 1x1 transparent PNG (~68 bytes) — enough to exercise real encoding.
+# A valid 1x1 transparent PNG (~68 bytes), enough to exercise real encoding.
 _PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 )
@@ -282,7 +282,7 @@ def test_read_local_image_allows_managed_blob_despite_denying_gate(
     tmp_path: Path, monkeypatch
 ) -> None:
     """An attachment under the managed blobs dir is readable even when the gate
-    denies everything — it is first-party content, not an arbitrary FS path."""
+    denies everything, because it is first-party content, not an arbitrary FS path."""
     paths = _fake_paths(tmp_path)
     monkeypatch.setattr("hachi.core.paths.get_hachi_paths", lambda: paths)
 

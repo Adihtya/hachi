@@ -1,6 +1,6 @@
 """REST tool output trimming: .og field projection + a generic size cap.
 
-Keeps tool results (and token cost) tight — e.g. fetch_wiki_summary returns only
+Keeps tool results (and token cost) small. For example, fetch_wiki_summary returns only
 title/extract instead of the full Wikipedia REST JSON.
 """
 
@@ -20,9 +20,9 @@ _END = "\n<<<UNTRUSTED_CONTENT_END>>>"
 
 
 def _unwrap(out: str) -> str:
-    """Extract inner content from a guard_untrusted data envelope (SEC-002).
+    """Extract inner content from a guard_untrusted data envelope.
 
-    REST responses are now framed as untrusted data; the projected/truncated
+    REST responses are framed as untrusted data; the projected/truncated
     payload lives inside the markers.
     """
     if _BEGIN in out and _END in out:
@@ -58,7 +58,7 @@ def _register(monkeypatch, payload: dict, api_def: dict) -> ToolRegistry:
 
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
     monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
-    # BB-53: an empty allowlist now fails closed — this test is about response
+    # BB-53: an empty allowlist fails closed. This test is about response
     # trimming/projection, not the allowlist, so allowlist the host under test explicitly.
     adapter = UniversalRestAdapter(registry, allowed_hosts=["127.0.0.1"])
     base = {"method": "GET", "endpoint": "http://127.0.0.1:9000/x", "schema": "{}", "headers": "{}"}

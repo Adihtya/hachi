@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 
-// LeashPrompt reads localStorage on mount — stub it so tests are hermetic.
+// LeashPrompt reads localStorage on mount, so stub it to keep tests hermetic.
 vi.stubGlobal('localStorage', {
   getItem: vi.fn(() => null),
   setItem: vi.fn(),
@@ -21,7 +21,7 @@ const BASE_PROPS = {
 const RISK_MEDIUM = { label: 'needs care', fg: 'var(--hachi-working-fg)', bg: 'var(--hachi-working-tint)' }
 const RISK_HIGH   = { label: 'high risk',  fg: 'var(--hachi-danger-fg)',  bg: 'var(--hachi-danger-tint)'  }
 
-describe('LeashPrompt — button weighting (T10 / BB-85)', () => {
+describe('LeashPrompt: button weighting (BB-85)', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()

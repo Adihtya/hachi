@@ -1,4 +1,4 @@
-"""P2-07b: Pack index — Homebrew-tap-model curated catalog.
+"""Pack index: a curated catalog modeled on a Homebrew tap.
 
 Tests:
 - parse_index_toml: round-trips id/name/description/source/semver/scopes/sha256

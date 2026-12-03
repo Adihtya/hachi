@@ -1,4 +1,4 @@
-"""GATE-FAILOVER tests for the resilience layer (Slice 2.1).
+"""Failover tests for the resilience layer.
 
 Covers:
   - ResilientClient retries transient errors (429/5xx/timeout) bounded by max_attempts.
@@ -229,7 +229,7 @@ class TestHealthRecorder:
         for _ in range(3):
             recorder.record_failure()
         assert recorder.snapshot().breaker == "open"
-        # Record a success — breaker should close.
+        # Record a success; the breaker should close.
         recorder.record_success(100.0)
         snap = recorder.snapshot()
         assert snap.breaker == "closed"
@@ -272,8 +272,8 @@ class TestHealthRecorder:
         assert snap.p50_latency_ms == 200.0  # median of [100, 200, 300]
 
     def test_half_open_probe_failure_reopens_breaker(self) -> None:
-        """H7: a failed probe during the half-open trial must reopen the breaker
-        immediately — previously only closed->open existed, so a still-flapping
+        """A failed probe during the half-open trial must reopen the breaker
+        immediately. When only closed->open existed, a still-flapping
         provider stuck in half-open let every subsequent probe through instead of
         backing off again.
         """
@@ -288,7 +288,7 @@ class TestHealthRecorder:
         assert recorder.snapshot().breaker == "open"
 
     def test_on_update_sink_invoked_after_every_outcome(self) -> None:
-        """H7: HealthRecorder must call an injected on_update sink after every
+        """HealthRecorder must call an injected on_update sink after every
         success/failure so a caller (the router) can wire real outcomes into its
         own provider-health view instead of it staying permanently default.
         """
@@ -350,7 +350,7 @@ class TestResilientClient:
         assert inner._call_count == 2
 
     def test_fallback_chain_triggered_on_terminal_failure(self) -> None:
-        """GATE-FAILOVER: fallback client is tried when primary fails terminally."""
+        """Failover: the fallback client is tried when primary fails terminally."""
         primary = _FakeClient([_TransientError("always")] * 5, model="primary")
         fallback = _FakeClient([_ok_response()], model="fallback")
         policy = RetryPolicy(max_attempts=2, backoff_base_s=0.0)
@@ -367,8 +367,8 @@ class TestResilientClient:
         assert fallback._call_count == 1
 
     def test_stream_failover_does_not_reinvoke_primary(self) -> None:
-        """H7: a mid-stream primary failure must fail over to the NEXT client in
-        the chain, never re-invoke the same primary that just failed — retrying
+        """A mid-stream primary failure must fail over to the NEXT client in
+        the chain, never re-invoke the same primary that just failed. Retrying
         the identical primary risks a double-print/double-bill of a stream that
         may have already emitted partial output before it broke.
         """
@@ -391,7 +391,7 @@ class TestResilientClient:
 
     def test_stream_never_fails_over_after_primary_emitted_text(self) -> None:
         """BB-118: once the primary stream has yielded text, a later failure must
-        propagate — falling back would append the fallback's full answer to the
+        propagate. Falling back would append the fallback's full answer to the
         primary's partial output ("The answer is fortyThe answer is forty-two.").
         """
 

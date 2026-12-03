@@ -14,7 +14,7 @@ function RootLayout() {
   const isMobile = useIsMobile()
 
   // C5: any page-level overlay (CommandPalette / SetupWizard / KennelConsent) should
-  // lock body scroll and make the app behind it inert — otherwise the page scrolls
+  // lock body scroll and make the app behind it inert. Otherwise the page scrolls
   // behind the scrim, a mouse user can click background controls, and a screen-reader
   // virtual cursor walks straight into the page behind the "modal".
   const anyOverlayOpen = useStore(
@@ -25,7 +25,7 @@ function RootLayout() {
   useEffect(() => {
     const el = appRef.current
     if (!el) return
-    // `inert` isn't in this project's React/DOM type defs yet — set it as a raw property.
+    // `inert` isn't in this project's React/DOM type defs yet, so set it as a raw property.
     ;(el as unknown as { inert: boolean }).inert = anyOverlayOpen
   }, [anyOverlayOpen])
 
@@ -59,7 +59,7 @@ function RootLayout() {
         fontSize: '14px',
       }}
     >
-      {/* Everything except the overlay layer — made inert while a page-level
+      {/* Everything except the overlay layer, made inert while a page-level
           overlay is open so background pointer/keyboard/AT interaction is blocked. */}
       <div
         ref={appRef}

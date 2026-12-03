@@ -9,7 +9,7 @@ from hachi.core.loop import ToolRegistry
 from hachi.core.validators import validate_email
 from hachi.integrations.google.service import GoogleService
 
-# Maximum upload size: 100 MiB — uploads larger than this are rejected to prevent
+# Maximum upload size: 100 MiB. Uploads larger than this are rejected to prevent
 # unbounded memory use during multipart buffering.
 _MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MiB
 

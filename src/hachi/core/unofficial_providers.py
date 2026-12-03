@@ -4,8 +4,8 @@ These providers interact with AI platform web APIs that are not officially
 supported for programmatic access.  They let users consume their existing
 free-tier accounts without an API key.
 
-IMPORTANT — Terms of Service warning
---------------------------------------
+IMPORTANT: Terms of Service warning
+-----------------------------------
 Web-session providers reverse-engineer the web interfaces of third-party
 services.  Using them **may violate those services' Terms of Service** and
 could result in account suspension.  Only use these providers on accounts
@@ -13,7 +13,7 @@ you own and with a full understanding of the risk.
 
 Current providers
 -----------------
-ChatGPTWebClient  — gpt-4o / gpt-4-turbo via the ChatGPT.com web API.
+ChatGPTWebClient:   gpt-4o / gpt-4-turbo via the ChatGPT.com web API.
                     Requires a ``session_token`` from the browser (the value
                     of the ``__Secure-next-auth.session-token`` cookie) or an
                     ``access_token`` from https://chatgpt.com/api/auth/session.
@@ -150,7 +150,7 @@ class ChatGPTWebClient(BaseLLMClient):
         if not token:
             raise RuntimeError(
                 "ChatGPT web provider: could not obtain an access token from the session. "
-                "The session token may have expired — please refresh it from your browser."
+                "The session token may have expired. Refresh it from your browser."
             )
         return str(token)
 
@@ -181,7 +181,7 @@ class ChatGPTWebClient(BaseLLMClient):
         except RuntimeError as exc:
             return LLMResponse(content=str(exc))
 
-        # Build the messages array — inject system prompt as a system message.
+        # Build the messages array; inject system prompt as a system message.
         api_messages: list[dict[str, Any]] = []
         if system_prompt:
             sys_parts = [system_prompt]
@@ -233,7 +233,7 @@ class ChatGPTWebClient(BaseLLMClient):
             text = _parse_sse_content(resp.text)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 401:
-                # Token expired — clear cache so next call re-authenticates.
+                # Token expired: clear cache so next call re-authenticates.
                 self._access_token = None
                 return LLMResponse(
                     content=(
@@ -272,7 +272,7 @@ def _resolve_access_token_or_use_directly(session_token: str | None) -> str:
     if session_token.count(".") >= 2 and len(session_token) < 800:
         return session_token
 
-    # Looks like a session cookie — exchange it.
+    # Looks like a session cookie: exchange it.
     cookies = {"__Secure-next-auth.session-token": session_token}
     response = httpx.get(_CHATGPT_AUTH_URL, cookies=cookies, headers=_CHATGPT_HEADERS)
     response.raise_for_status()

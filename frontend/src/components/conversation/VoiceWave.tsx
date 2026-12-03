@@ -1,4 +1,4 @@
-// VoiceWave — animated bars for dictate + push-to-talk indicators.
+// VoiceWave: animated bars for dictate + push-to-talk indicators.
 
 export function VoiceWave({ height = 20, color = 'var(--hachi-brand)' }: { height?: number; color?: string }) {
   const delays = [0, 0.16, 0.32, 0.1, 0.24]

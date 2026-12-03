@@ -1,4 +1,4 @@
-"""Provider admin — pure config-layer functions for multi-provider management.
+"""Provider admin: pure config-layer functions for multi-provider management.
 
 Exposed via GatewayControlPlane injected handlers; called by FastAPI routes.
 All persistence goes through load_effective_config / write_global_config (no
@@ -53,10 +53,10 @@ CAPABILITY_ORDER: list[str] = list(CAPABILITY_LABELS.keys())
 
 
 def _mask_provider(name: str, ps: ProviderSettings) -> dict[str, Any]:
-    """Serialize a ProviderSettings to a safe dict — secrets masked.
+    """Serialize a ProviderSettings to a safe dict with secrets masked.
 
     Header keys are preserved (they are not sensitive) but all header *values*
-    are replaced with ``"***"`` — values may contain Authorization tokens or
+    are replaced with ``"***"``, because values may contain Authorization tokens or
     other credentials that must never be echoed back to the client.
     """
     masked_headers = {k: "***" for k in (ps.headers or {})}
@@ -68,7 +68,7 @@ def _mask_provider(name: str, ps: ProviderSettings) -> dict[str, Any]:
         "allowed_models": list(ps.allowed_models),
         "headers": masked_headers,
         "configured": bool(ps.api_key_ref or ps.api_key_env),
-        # Never expose raw keys or ref strings — only the configured boolean
+        # Never expose raw keys or ref strings, only the configured boolean
     }
 
 
@@ -108,7 +108,7 @@ def add_or_update_provider(name: str, spec: dict[str, Any]) -> dict[str, Any]:
         name: Logical provider name (must be non-empty; ``__primary__`` updates the
               primary provider instead of the named dict).
         spec: Dict with keys: kind, model, base_url, allowed_models, headers,
-              api_key (raw secret — stored in vault, never config file).
+              api_key (raw secret, stored in the vault and never in the config file).
 
     Returns:
         The masked provider entry after write.
@@ -145,7 +145,7 @@ def add_or_update_provider(name: str, spec: dict[str, Any]) -> dict[str, Any]:
 
         fallback_env: str | None = None
         if raw_api_key:
-            # Store secret in vault only — never write raw key to os.environ
+            # Store secret in vault only; never write raw key to os.environ
             # (env leaks the secret to all child processes)
             vault = CredentialVault(secret_store=create_default_secret_store())
             vault.set_token(vault_key, raw_api_key)
@@ -290,7 +290,7 @@ def set_routing(default_model: str, capabilities: dict[str, list[str]]) -> dict[
         filtered: dict[str, list[str]] = {}
         for cap_name, models in (capabilities or {}).items():
             if cap_name not in valid_cap_names:
-                logger.warning("set_routing: unknown capability %r — skipped", cap_name)
+                logger.warning("set_routing: unknown capability %r, skipped", cap_name)
                 continue
             filtered[cap_name] = [str(m).strip() for m in models if str(m).strip()]
 
@@ -351,7 +351,7 @@ def list_all_models() -> dict[str, Any]:
 def test_connection(name: str) -> dict[str, Any]:
     """Best-effort connectivity test for a configured provider.
 
-    Uses a short timeout; never raises — returns ``{ok, detail}``.
+    Uses a short timeout and never raises; returns ``{ok, detail}``.
 
     Args:
         name: Provider name (``__primary__`` for the primary provider).
@@ -394,7 +394,7 @@ def test_connection(name: str) -> dict[str, Any]:
             if not api_key:
                 return {"ok": False, "detail": "no API key configured"}
             url = "https://api.anthropic.com/v1/models"
-            # anthropic.com is a well-known public endpoint — no SSRF risk.
+            # anthropic.com is a well-known public endpoint, so there is no SSRF risk.
             req = urllib.request.Request(
                 url,
                 headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
@@ -437,8 +437,8 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
     """Probe a possibly-unsaved provider spec: connectivity AND model listing.
 
     Unlike :func:`test_connection` (which works on an already-saved provider by
-    name), this accepts a raw spec — ``{kind, base_url, api_key, headers, name}``
-    — so the "Add a provider" dialog can verify a key and populate a model
+    name), this accepts a raw spec (``{kind, base_url, api_key, headers, name}``)
+    so the "Add a provider" dialog can verify a key and populate a model
     picker before anything is persisted. The browser cannot do this itself
     (CORS + keys must stay server-side), hence the gateway round-trip.
 

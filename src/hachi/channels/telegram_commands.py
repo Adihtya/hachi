@@ -59,7 +59,7 @@ def parse_telegram_command(text: str) -> tuple[str, str]:
     if not stripped.startswith("/"):
         return "", ""
     # Telegram officially restricts commands to [a-z0-9_], but some clients
-    # (and users) send hyphens; accept them and let _slugify normalise later.
+    # (and users) send hyphens; accept them and let _slugify normalize later.
     m = re.match(
         r"^/([A-Za-z0-9_-]{1,64})(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?\s*$",
         stripped,
@@ -70,7 +70,7 @@ def parse_telegram_command(text: str) -> tuple[str, str]:
 
 
 def _slugify(command_name: str) -> str:
-    """Normalise a command name to a Hachi skill slug (snake_case, a-z0-9_)."""
+    """Normalize a command name to a Hachi skill slug (snake_case, a-z0-9_)."""
     return re.sub(r"[^a-z0-9]+", "_", command_name.lower()).strip("_") or "command"
 
 
@@ -132,7 +132,7 @@ class TelegramCommandRegistry:
 
         if len(slug) > _MAX_CMD_LEN:
             logger.warning(
-                "Command slug '%s' exceeds Telegram's %d-char limit — skipped",
+                "Command slug '%s' exceeds Telegram's %d-char limit; skipped",
                 slug,
                 _MAX_CMD_LEN,
             )
@@ -176,13 +176,15 @@ class TelegramCommandRegistry:
                 out.append(msg)
                 continue
 
-            # New skill was just created — annotate the message.
+            # New skill was just created: annotate the message.
             slug = result["slug"]
+            # prose: off
             note = (
                 f"[System: /{cmd_name} is a new Hachi command — "
                 f"skill '{slug}' was just registered. "
                 f"Use your tools to fulfil the request now.]\n"
             )
+            # prose: on
             out.append(
                 InboundMessage(
                     channel=msg.channel,
@@ -195,10 +197,7 @@ class TelegramCommandRegistry:
 
     def list_commands(self) -> list[dict[str, str]]:
         """Return all registered custom commands as ``[{command, path}]``."""
-        return [
-            {"command": p.stem, "path": str(p)}
-            for p in sorted(self._learned_dir.glob("*.og"))
-        ]
+        return [{"command": p.stem, "path": str(p)} for p in sorted(self._learned_dir.glob("*.og"))]
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -241,9 +240,7 @@ class TelegramCommandRegistry:
     def _tg_call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         url = _TG_API.format(token=self._token, method=method)
         data = json.dumps(params).encode("utf-8")
-        req = urllib.request.Request(
-            url, data=data, headers={"Content-Type": "application/json"}
-        )
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
             result = json.loads(resp.read().decode("utf-8"))
         return result if isinstance(result, dict) else {}

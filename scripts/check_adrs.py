@@ -1,14 +1,14 @@
 #!/usr/bin/env python
-"""ADR-lint -- keep the architecture decision records honest (Guardrails Phase 3).
+"""Check that the architecture decision records (ADRs) are well-formed and indexed.
 
-A documentation convention with no check rots; this is the check. It verifies the numbered
+A documentation convention with no check drifts out of date. This script verifies the numbered
 ADRs under ``docs/architecture/adr/`` stay well-formed and indexed:
 
   1. Every ``NNNN-*.md`` ADR is linked from ``adr/README.md`` (no orphan ADRs).
   2. ADR filenames match ``NNNN-kebab-case.md`` with a unique, zero-padded number.
   3. Each ADR carries a ``Status:`` line and the required sections.
 
-Advisory in the gate today (like the other Phase-2 rails); ratchet to blocking once the
+Advisory in the gate today (like the other code-health checks); ratchet to blocking once the
 baseline is clean. Exits non-zero on any violation. Stdlib only -- never imports the product.
 """
 

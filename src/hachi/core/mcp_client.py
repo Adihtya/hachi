@@ -3,11 +3,11 @@ MCP (Model Context Protocol) Client
 
 This module implements an MCP client that can connect to MCP servers via three
 transport modes:
-  - stdio  — spawn a subprocess and communicate via JSON-RPC 2.0 over stdin/stdout
-              (industry-standard; original transport)
-  - sse    — connect to a remote MCP server over HTTP Server-Sent Events (the MCP
+  - stdio: spawn a subprocess and communicate via JSON-RPC 2.0 over stdin/stdout
+              (the standard and original transport)
+  - sse: connect to a remote MCP server over HTTP Server-Sent Events (the MCP
               SSE transport: SSE endpoint for server→client + HTTP POST for client→server)
-  - http   — MCP streamable-HTTP transport (single POST endpoint, JSON-RPC body,
+  - http: MCP streamable-HTTP transport (single POST endpoint, JSON-RPC body,
               optional streaming response)
 
 How it works (stdio):
@@ -18,7 +18,7 @@ How it works (stdio):
     5. When the agent calls a tool, the MCP client forwards the call to the subprocess
     6. The MCP server handles all auth (OAuth, tokens, etc.) internally
 
-Protocol: JSON-RPC 2.0 — over stdin/stdout (stdio), SSE (sse), or HTTP POST (http)
+Protocol: JSON-RPC 2.0 over stdin/stdout (stdio), SSE (sse), or HTTP POST (http)
 Reference: https://modelcontextprotocol.io/
 """
 
@@ -56,7 +56,7 @@ class _MCPTimeoutError(TimeoutError):
     so the request may never have been delivered.  A live transport that does not answer
     raises :class:`_MCPUnansweredCallError` instead, which is never retried (BB-120).
 
-    Inherits from ``TimeoutError`` so that ``resilience._is_transient`` recognises it as
+    Inherits from ``TimeoutError`` so that ``resilience._is_transient`` recognizes it as
     a retryable condition (the name contains "Timeout").  This keeps the retry heuristic
     in resilience.py stable and avoids coupling MCPError (which can also be non-retryable)
     into the transient-detection path.
@@ -138,15 +138,17 @@ def _resolve_secret_refs(mapping: dict[str, str], store: Any) -> dict[str, str]:
     return out
 
 
-# MED-004: Hard cap on MCP tool response size to prevent context flooding.
+# Hard cap on MCP tool response size to prevent context flooding.
 # Responses larger than this are truncated with a visible marker so the LLM
 # knows the output was cut and can ask for a narrower query.
 _MCP_RESPONSE_MAX_CHARS: int = 64_000
+# prose: off
 _MCP_TRUNCATION_MARKER: str = (
     "\n\n[TRUNCATED: MCP response exceeded {limit} characters. "
     "Only the first {limit} characters are shown. "
     "Request a smaller result set or filter the output.]\n"
 )
+# prose: on
 
 # ---------------------------------------------------------------------------
 # Transport config schema
@@ -160,9 +162,9 @@ class MCPServerConfig:
     """Transport-aware config for a single MCP server.
 
     Supports three transport kinds:
-      - ``stdio``  — subprocess spawn; requires ``command`` and optional ``args``/``env``.
-      - ``sse``    — HTTP Server-Sent Events; requires ``url`` and optional ``headers``/``env``.
-      - ``http``   — Streamable-HTTP POST; requires ``url`` and optional ``headers``/``env``.
+      - ``stdio``: subprocess spawn; requires ``command`` and optional ``args``/``env``.
+      - ``sse``: HTTP Server-Sent Events; requires ``url`` and optional ``headers``/``env``.
+      - ``http``: Streamable-HTTP POST; requires ``url`` and optional ``headers``/``env``.
 
     ``transport`` defaults to ``"stdio"`` for backward compatibility with existing
     ``[mcp_servers]`` config entries that only have ``command``/``args``.
@@ -187,8 +189,8 @@ class MCPServerConfig:
     # The TOML keys that ``to_toml_entry`` owns. On re-registration,
     # ``register_mcp_server`` overwrites these (and prunes any that no longer
     # apply, e.g. a stdio ``command`` after switching to http) but PRESERVES every
-    # other key in the ``[mcp_servers.NAME]`` table — notably ``enabled`` (written
-    # by ``set_mcp_enabled``) — so a re-register never silently drops a persisted
+    # other key in the ``[mcp_servers.NAME]`` table (notably ``enabled``, written
+    # by ``set_mcp_enabled``), so a re-register never silently drops a persisted
     # lifecycle field. Keep this in sync with ``to_toml_entry`` (BB-19).
     TOML_MANAGED_KEYS: ClassVar[frozenset[str]] = frozenset(
         {
@@ -354,8 +356,8 @@ class MCPTransport(ABC):
 class StdioTransport(MCPTransport):
     """JSON-RPC 2.0 over subprocess stdin/stdout (the original MCP stdio transport).
 
-    This wraps the existing subprocess-spawn logic that was previously embedded
-    directly in ``MCPServerConnection``, keeping the byte-for-byte behaviour.
+    This holds the subprocess-spawn logic used by ``MCPServerConnection`` for
+    stdio servers.
     """
 
     # Default timeout for the entire boot sequence (subprocess spawn → initialize → tools/list).
@@ -386,7 +388,7 @@ class StdioTransport(MCPTransport):
         self._response_cv = threading.Condition(self._lock)
         self._responses: dict[Any, dict[str, Any]] = {}
         self._reader_thread: threading.Thread | None = None
-        # LOW-014: sentinel set by reader when the read loop exits unexpectedly.
+        # Sentinel set by reader when the read loop exits unexpectedly.
         self._reader_dead: bool = False
 
     # --- internal helpers ---------------------------------------------------
@@ -422,7 +424,7 @@ class StdioTransport(MCPTransport):
     def _stdout_reader(self) -> None:
         """Continuously read MCP stdout and route JSON-RPC responses by request ID.
 
-        LOW-014: If the read loop exits for any reason (EOF, subprocess death, I/O error)
+        If the read loop exits for any reason (EOF, subprocess death, I/O error)
         we log a warning, set ``_reader_dead``, and wake all waiting threads so they
         detect the failure promptly rather than sitting out the full timeout.
         """
@@ -440,7 +442,7 @@ class StdioTransport(MCPTransport):
                     line = process.stdout.readline()
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
-                        "[mcp] %s: _stdout_reader: read error — %s; thread exiting",
+                        "[mcp] %s: _stdout_reader: read error: %s; thread exiting",
                         self._name,
                         exc,
                     )
@@ -477,9 +479,9 @@ class StdioTransport(MCPTransport):
     # --- MCPTransport interface ---------------------------------------------
 
     def start(self) -> bool:
-        """Spawn the subprocess and initialise the transport connection.
+        """Spawn the subprocess and initialize the transport connection.
 
-        Note: The overall boot timeout (UC-DEV-001) is enforced by the outer
+        Note: The overall boot timeout is enforced by the outer
         :class:`MCPServerConnection` timed thread.  This method runs directly
         without an additional wrapper.
 
@@ -659,7 +661,7 @@ class SseTransport(MCPTransport):
         request_timeout_seconds: float = 30.0,
         boot_timeout_seconds: float | None = None,
     ) -> None:
-        """Initialise the SSE transport.
+        """Initialize the SSE transport.
 
         Args:
             name:                    Logical server name for logging.
@@ -687,7 +689,7 @@ class SseTransport(MCPTransport):
     # --- MCPTransport interface ---------------------------------------------
 
     def start(self) -> bool:
-        """Open the SSE connection (transport level only — no MCP handshake here).
+        """Open the SSE connection (transport level only, no MCP handshake here).
 
         The MCP handshake (initialize / tools/list) is performed by the outer
         :class:`MCPServerConnection` after this returns True.
@@ -699,7 +701,7 @@ class SseTransport(MCPTransport):
 
     def _start_inner(self) -> bool:
         try:
-            import httpx  # lazy import — keeps cold-start light for stdio-only deployments
+            import httpx  # lazy import keeps cold-start light for stdio-only deployments
 
             self._client = httpx.Client(
                 headers=self._headers, timeout=self._request_timeout_seconds
@@ -853,7 +855,7 @@ class HttpTransport(MCPTransport):
 
     This is the simplest transport: each JSON-RPC request is a synchronous HTTP
     POST to the server's endpoint.  Responses may be streaming (NDJSON) or a
-    single JSON body — both are handled.
+    single JSON body; both are handled.
     """
 
     def __init__(
@@ -865,7 +867,7 @@ class HttpTransport(MCPTransport):
         request_timeout_seconds: float = 30.0,
         boot_timeout_seconds: float | None = None,
     ) -> None:
-        """Initialise the HTTP transport.
+        """Initialize the HTTP transport.
 
         Args:
             name:                    Logical server name for logging.
@@ -909,7 +911,7 @@ class HttpTransport(MCPTransport):
             self._alive = True
             return True
         except Exception as exc:
-            logger.warning("[mcp/http] %s: failed to initialise client: %s", self._name, exc)
+            logger.warning("[mcp/http] %s: failed to initialize client: %s", self._name, exc)
             return False
 
     def send(self, message: dict[str, Any]) -> None:
@@ -932,7 +934,7 @@ class HttpTransport(MCPTransport):
             logger.warning("[mcp/http] %s: send error: %s", self._name, exc)
 
     def receive(self, request_id: Any, timeout_seconds: float) -> dict[str, Any] | None:
-        """Not used directly — HTTP transport is synchronous; see ``send_and_receive``.
+        """Not used directly: HTTP transport is synchronous; see ``send_and_receive``.
 
         For the HTTP transport the request and response happen in the same POST call,
         so the MCPServerConnection calls ``send_and_receive`` directly instead of
@@ -943,7 +945,7 @@ class HttpTransport(MCPTransport):
             timeout_seconds: Unused.
 
         Returns:
-            Always ``None`` — callers must use ``send_and_receive``.
+            Always ``None``; callers must use ``send_and_receive``.
         """
         return None
 
@@ -1022,12 +1024,12 @@ class HttpTransport(MCPTransport):
 
     @property
     def is_alive(self) -> bool:
-        """True if the HTTP client is initialised."""
+        """True if the HTTP client is initialized."""
         return self._alive and self._client is not None
 
 
 # ---------------------------------------------------------------------------
-# MCPServerConnection — unified connection using the transport layer
+# MCPServerConnection: unified connection using the transport layer
 # ---------------------------------------------------------------------------
 
 
@@ -1039,7 +1041,7 @@ class MCPServerConnection:
     the same for all transports.
     """
 
-    # Default timeout for the full boot sequence (UC-DEV-001).
+    # Default timeout for the full boot sequence, so a hanging MCP init can't block boot.
     DEFAULT_BOOT_TIMEOUT_SECONDS: float = 60.0
 
     def __init__(
@@ -1055,7 +1057,7 @@ class MCPServerConnection:
         url: str = "",
         headers: dict[str, str] | None = None,
     ) -> None:
-        """Initialise an MCP server connection.
+        """Initialize an MCP server connection.
 
         Args:
             name:                    Logical name (e.g. ``'gmail'``).
@@ -1063,7 +1065,7 @@ class MCPServerConnection:
             args:                    Subprocess args (stdio only).
             env:                     Extra environment variables.
             request_timeout_seconds: Per-request JSON-RPC timeout.
-            boot_timeout_seconds:    Max seconds for the full boot sequence (UC-DEV-001).
+            boot_timeout_seconds:    Max seconds for the full boot sequence.
             transport:               ``"stdio"``, ``"sse"``, or ``"http"``.
             url:                     Remote server URL (sse / http only).
             headers:                 HTTP headers (sse / http only).
@@ -1089,14 +1091,14 @@ class MCPServerConnection:
         self._id_lock = threading.Lock()
         self._tools: list[dict[str, Any]] = []
 
-        # Issue 4: per-server error tracking and transient loading state.
+        # Per-server error tracking and transient loading state.
         # _last_error is set when a server fails to start; status is exposed
         # via get_inventory() so operator views can surface the failure reason.
         self._last_error: str | None = None
         # _loading is True while setup_from_config's boot thread is running.
         self._loading: bool = False
 
-        # P1-8: per-server resilience — one HealthRecorder + RetryPolicy per connection
+        # Per-server resilience: one HealthRecorder + RetryPolicy per connection
         # so one dead server's breaker never affects peers.
         self._retry_policy: RetryPolicy = RetryPolicy(
             max_attempts=3,
@@ -1106,7 +1108,7 @@ class MCPServerConnection:
             breaker_cooldown_s=30.0,
         )
         self._health_recorder: HealthRecorder = HealthRecorder(name, self._retry_policy)
-        # Serialise reconnect attempts so parallel tool calls don't all reconnect.
+        # Serialize reconnect attempts so parallel tool calls don't all reconnect.
         self._reconnect_lock: threading.Lock = threading.Lock()
 
         self._transport: MCPTransport = self._make_transport()
@@ -1189,7 +1191,7 @@ class MCPServerConnection:
         t.join(timeout=boot_timeout)
 
         if t.is_alive():
-            msg = f"boot timed out after {boot_timeout:.1f}s (UC-DEV-001)"
+            msg = f"boot timed out after {boot_timeout:.1f}s"
             logger.warning("[mcp] %s: %s", self.name, msg)
             self._last_error = msg
             # Kill subprocess if one was spawned
@@ -1270,7 +1272,7 @@ class MCPServerConnection:
         """Call a tool on this MCP server with retry, circuit-breaker, and reconnect.
 
         Wraps the raw transport call in the shared ``resilient_call`` / ``HealthRecorder``
-        machinery (P1-8) so that:
+        machinery so that:
 
         - Transient I/O failures are retried with exponential backoff.
         - A dead server trips the per-server circuit breaker; subsequent calls
@@ -1342,11 +1344,11 @@ class MCPServerConnection:
             ) from exc
 
     def _try_reconnect(self) -> None:
-        """Attempt a single transport reconnect (serialised; idempotent if transport is alive).
+        """Attempt a single transport reconnect (serialized; idempotent if transport is alive).
 
         Called when the transport is detected as dead before or during a ``call_tool``
         invocation.  Uses a lock so concurrent callers don't all spawn a reconnect
-        simultaneously — only the first thread reconnects; subsequent threads re-check
+        simultaneously. Only the first thread reconnects; subsequent threads re-check
         ``is_alive`` after acquiring the lock.
         """
         with self._reconnect_lock:
@@ -1391,7 +1393,7 @@ class MCPServerConnection:
                     f"{self._request_timeout_seconds}s; the call was delivered and may still "
                     f"complete on the server. It was NOT retried to avoid running it twice.",
                 )
-            # Raise a TimeoutError subclass so resilience._is_transient recognises it as
+            # Raise a TimeoutError subclass so resilience._is_transient recognizes it as
             # retryable (name contains "Timeout").  MCPError alone is NOT transient.
             raise _MCPTimeoutError(
                 f"No response from MCP server '{self.name}' (transport is not alive)",
@@ -1416,7 +1418,7 @@ class MCPServerConnection:
 
         raw = "\n".join(text_parts) if text_parts else json.dumps(result)
 
-        # MED-004: Cap response size to prevent context flooding.
+        # Cap response size to prevent context flooding.
         if len(raw) > _MCP_RESPONSE_MAX_CHARS:
             marker = _MCP_TRUNCATION_MARKER.format(limit=_MCP_RESPONSE_MAX_CHARS)
             raw = raw[:_MCP_RESPONSE_MAX_CHARS] + marker
@@ -1471,7 +1473,7 @@ class MCPServerConnection:
         self._transport.send(message)
 
     # -------------------------------------------------------------------------
-    # Backward-compatibility shims — keep existing tests passing without changes.
+    # Backward-compatibility shims for callers and tests that use the older API.
     # -------------------------------------------------------------------------
 
     def _build_subprocess_env(self) -> dict[str, str]:
@@ -1673,7 +1675,7 @@ class MCPManager:
         ``secret:<name>`` references in ``cfg.env`` and ``cfg.headers`` are resolved
         to their ``cred:<name>`` values before the connection is created.  If a
         referenced credential is absent the server is registered with status "failed"
-        and *False* is returned (fail-soft — boot continues; BB-9).
+        and *False* is returned (fail-soft: boot continues; BB-9).
 
         Args:
             cfg: A fully populated :class:`MCPServerConfig`.
@@ -1702,7 +1704,7 @@ class MCPManager:
             )
             placeholder._last_error = str(exc)
             self._servers[cfg.name] = placeholder
-            logger.warning("[mcp] %s: missing secret — %s", cfg.name, exc)
+            logger.warning("[mcp] %s: missing secret: %s", cfg.name, exc)
             return False
 
         server = MCPServerConnection(
@@ -1880,13 +1882,13 @@ class MCPManager:
 
         Each entry includes the server ``name``, ``transport``, ``status``,
         ``tool_count``, the list of tool names (``tools``), and an optional
-        ``err`` string populated when the server failed to start (Issue 4).
+        ``err`` string populated when the server failed to start.
 
         Status values:
-          - ``"starting"`` — boot thread is still running (transient).
-          - ``"ready"``    — transport is alive and tools were discovered.
-          - ``"failed"``   — server failed to start; see ``err`` for reason.
-          - ``"stopped"``  — previously alive but transport is no longer alive.
+          - ``"starting"``: boot thread is still running (transient).
+          - ``"ready"``: transport is alive and tools were discovered.
+          - ``"failed"``: server failed to start; see ``err`` for reason.
+          - ``"stopped"``: previously alive but transport is no longer alive.
 
         Boot failures (servers that failed before transport setup, e.g. invalid TOML
         or gate denial) are also returned as "failed" entries even though they were

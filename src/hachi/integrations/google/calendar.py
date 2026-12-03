@@ -27,10 +27,9 @@ def _local_timezone() -> str:
     ``HACHI_TIMEZONE`` → ``[locale] timezone`` → ``/etc/localtime`` →
     ``/etc/timezone`` → offset match → UTC.
 
-    BB-122: this used to read ``datetime.now().astimezone().tzinfo``, a
-    fixed-offset ``datetime.timezone`` that never exposes ``.key`` — so the
-    ``hasattr`` branch was unreachable and every event was created in UTC no
-    matter what the user's zone was.
+    BB-122: don't read ``datetime.now().astimezone().tzinfo`` here. It is a
+    fixed-offset ``datetime.timezone`` that never exposes ``.key``, so every
+    event would be created in UTC no matter what the user's zone is.
     """
     return resolve_timezone_name()
 
@@ -152,7 +151,7 @@ class CalendarService(GoogleService):
             "/calendar/v3/calendars/primary/events",
             params=params,
             json_data=event,
-            # Key on the logical event (not the body — a Meet requestId is a random uuid),
+            # Key on the logical event, not the body (a Meet requestId is a random uuid),
             # so a retried create does not produce a duplicate event/invite.
             idempotency_key=make_idempotency_key(
                 "calendar.create_event", title, f"{start_time_iso}\x00{end_time_iso}"
@@ -588,7 +587,7 @@ class CalendarService(GoogleService):
                 "description": (
                     "Create a recurring Google Calendar event using an RFC 5545 RRULE. "
                     "Use this for standing meetings, daily standups, weekly reviews, etc. "
-                    "Common recurrence_rule examples — "
+                    "Common recurrence_rule examples — "  # prose: ignore
                     "daily: 'RRULE:FREQ=DAILY', "
                     "every weekday: 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', "
                     "weekly on Monday: 'RRULE:FREQ=WEEKLY;BYDAY=MO', "

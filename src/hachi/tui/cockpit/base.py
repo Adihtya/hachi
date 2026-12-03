@@ -1,6 +1,6 @@
-"""CockpitView — base class that every cockpit view widget implements.
+"""CockpitView: base class that every cockpit view widget implements.
 
-Wave-3 agents: subclass this, set view_id, implement populate().
+To add a view, subclass this, set view_id, and implement populate().
 See method docstrings for the optional hook protocol.
 """
 
@@ -17,13 +17,13 @@ if TYPE_CHECKING:
 class CockpitView(Widget):
     """Base class for all 12 cockpit view widgets.
 
-    Contract for Wave-3 agents
-    --------------------------
+    Contract for subclasses
+    -----------------------
     1. Set the class attribute ``view_id`` to match the nav registry entry.
     2. Implement ``populate(data)``.  The screen calls this when switching to
        the view and when the user presses ⌃R (snapshot refresh).
     3. Optionally implement any of the hook methods below.  The screen
-       dispatches to them via ``getattr`` / ``hasattr`` — missing hooks are
+       dispatches to them via ``getattr`` / ``hasattr``. Missing hooks are
        silently ignored, so partial implementation is safe.
 
     Optional hooks (implement only those you need)
@@ -47,7 +47,7 @@ class CockpitView(Widget):
         (e.g. trace an agent, open a session). Views that use CockpitTable
         may route this to CockpitTable.activate().
 
-    Do NOT override on_key() — the screen owns the keyboard model.
+    Do NOT override on_key(): the screen owns the keyboard model.
     """
 
     # Subclasses MUST set this to a value that matches a VIEWS entry in nav.py.
@@ -68,7 +68,7 @@ class CockpitView(Widget):
         - First switch to this view.
         - ⌃R (snapshot refresh) while this view is active.
 
-        Wave-3 agents: replace the stub body here with real widgets.
+        Subclasses replace this stub with real widgets.
         The method must be safe to call multiple times (idempotent or additive).
         """
         raise NotImplementedError(

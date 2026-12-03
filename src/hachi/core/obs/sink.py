@@ -1,23 +1,24 @@
-"""Observability event sink — stamps attributes onto the active OTel span.
+"""Observability event sink: stamps attributes onto the active OTel span.
 
-Phase 2 contract (see docs/DECISIONS.md):
+Contract (see "Observability sink demoted from span-emitter to
+attribute-stamper" in docs/DECISIONS.md):
 The sink is an **attribute stamper**, not a span emitter.  It attaches
 correlation ids and well-known payload fields onto the *currently active* span
 as attributes and span-events.  It never opens or closes spans itself.
 
 Rationale: the waterfall is owned by ``with span(...)`` wrappers at the work
-seams (``orchestrator._chat_impl``, ``loop.py`` tool/llm spans, Phase 4
-middleware).  Marker spans emitted by the sink created zero-duration spans that
-double-counted with the real ``agent.turn`` root — removed in Phase 2.
+seams (``orchestrator._chat_impl``, ``loop.py`` tool/llm spans, and
+middleware).  The sink emits no marker spans of its own: they would be
+zero-duration spans that double-count with the real ``agent.turn`` root.
 
 When ``events.bus_funnel=false``, direct spans still give the waterfall; only
 this sink-based attribute enrichment is unavailable (boot logs a warning).
 
-The sink must NOT re-enter ``bus.publish()`` — it only records span attributes.
+The sink must NOT re-enter ``bus.publish()``; it only records span attributes.
 
 Secrets: the event taxonomy's redaction already strips secrets from event
 payloads before they reach this sink; the explicit allowlist in
-:mod:`hachi.core.obs.spans` provides a second defence for the generic
+:mod:`hachi.core.obs.spans` provides a second defense for the generic
 metadata path.
 """
 
@@ -80,16 +81,16 @@ class ObservabilitySink:
         """Handle a single RuntimeEvent from the bus.
 
         Stamps attributes onto the currently active span.  Never blocks.
-        Exceptions are caught and logged — never propagated into the bus.
+        Exceptions are caught and logged, never propagated into the bus.
 
         Args:
             event: The runtime event to mirror.
         """
         try:
             self._handle_safe(event)
-        except Exception:  # pragma: no cover — defensive catch
+        except Exception:  # pragma: no cover (defensive catch)
             logger.debug(
-                "ObservabilitySink: error processing event %r — skipped",
+                "ObservabilitySink: error processing event %r; skipped",
                 event.name,
                 exc_info=True,
             )

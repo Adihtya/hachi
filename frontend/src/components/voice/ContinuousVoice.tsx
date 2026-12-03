@@ -1,4 +1,4 @@
-// ContinuousVoice — hands-free, back-and-forth voice overlay for Hachi.
+// ContinuousVoice: hands-free, back-and-forth voice overlay for Hachi.
 //
 // Renders the design's full-screen "Continuous voice" overlay (pulsing orb,
 // status + caption, mute / end controls) and drives a real conversational loop:
@@ -6,10 +6,10 @@
 //   listening → (utterance) → thinking → speaking → listening …
 //
 // Two engines:
-//   - gateway  — MediaRecorder + Web Audio silence detection → POST /voice/
+//   - gateway:  MediaRecorder + Web Audio silence detection → POST /voice/
 //                transcribe for STT, POST /voice/speak for TTS. Preferred when
 //                gateway voice is configured.
-//   - browser  — Web Speech recognition for STT + SpeechSynthesis for TTS.
+//   - browser:  Web Speech recognition for STT + SpeechSynthesis for TTS.
 //                Universal fallback; needs no backend / API keys.
 //
 // The parent owns the chat: onTranscript(text) sends the message, then feeds the
@@ -37,11 +37,11 @@ interface ContinuousVoiceProps {
   open: boolean
   /** True when gateway STT/TTS is configured (prefer it over the browser engine). */
   gatewayReady: boolean
-  /** Store streaming flag — true while the assistant reply is in flight. */
+  /** Store streaming flag: true while the assistant reply is in flight. */
   streaming: boolean
   /** Latest completed assistant reply text (used for TTS). */
   assistantText: string
-  /** Send the recognised utterance as a chat message. */
+  /** Send the recognized utterance as a chat message. */
   onTranscript: (text: string) => void
   onClose: () => void
 }
@@ -72,7 +72,7 @@ export default function ContinuousVoice({
   const [phase, setPhase] = useState<Phase>('idle')
   const [muted, setMuted] = useState(false)
   const [statusText, setStatusText] = useState('Listening…')
-  const [captionText, setCaptionText] = useState("Say something — I'm listening.")
+  const [captionText, setCaptionText] = useState("Say something. Hachi is listening.")
   const [errorText, setErrorText] = useState<string | null>(null)
 
   // ── refs that survive renders without triggering them ──
@@ -133,8 +133,8 @@ export default function ContinuousVoice({
       }
     }
     mediaRecorderRef.current = null
-    // NOTE: streamRef / audioContextRef / analyserRef are NOT closed here —
-    // they are shared across utterances and only closed by teardownGatewayAudio.
+    // NOTE: streamRef / audioContextRef / analyserRef are NOT closed here.
+    // They are shared across utterances and only closed by teardownGatewayAudio.
     isAcquiringRef.current = false
   }, [])
 
@@ -187,14 +187,14 @@ export default function ContinuousVoice({
   // forward declaration via ref so callbacks can call the latest startListening
   const startListeningRef = useRef<() => void>(() => {})
 
-  // ── handle a recognised utterance ──
+  // ── handle a recognized utterance ──
 
   const handleText = useCallback(
     (raw: string) => {
       if (!openRef.current) return
       const text = raw.trim()
       if (!text) {
-        // Nothing heard — quietly resume listening unless muted.
+        // Nothing heard, so quietly resume listening unless muted.
         if (!mutedRef.current) startListeningRef.current()
         return
       }
@@ -225,7 +225,7 @@ export default function ContinuousVoice({
       handleText(res.text)
     } catch {
       if (!openRef.current) return
-      setErrorText('Could not transcribe — tap mute then unmute to retry.')
+      setErrorText('Could not transcribe. Tap mute, then unmute to retry.')
       setPhase('listening')
     }
   }, [handleText])
@@ -245,7 +245,7 @@ export default function ContinuousVoice({
     } else {
       silenceCountRef.current = 0
       if (!heardSpeechRef.current) {
-        // FIX P3: First speech detected — arm the max-utterance timer now
+        // First speech detected: arm the max-utterance timer now
         // (not before, so leading silence never counts toward the timeout and
         // the recording is never sent to STT if only silence was captured).
         heardSpeechRef.current = true
@@ -313,14 +313,14 @@ export default function ContinuousVoice({
       } catch { /* ignore */ }
     }
 
-    // Build a fresh MediaRecorder from the shared stream (cheap — no getUserMedia).
+    // Build a fresh MediaRecorder from the shared stream (cheap; no getUserMedia).
     const mimeType = pickAudioMime()
     const recorder = new MediaRecorder(streamRef.current!, mimeType ? { mimeType } : undefined)
     mediaRecorderRef.current = recorder
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data)
     }
-    // onstop: do NOT stop stream tracks — they are reused next utterance.
+    // onstop: do NOT stop stream tracks; they are reused next utterance.
     recorder.onstop = () => {
       void handleGatewayStop()
     }
@@ -330,9 +330,9 @@ export default function ContinuousVoice({
     setPhase('listening')
     setErrorText(null)
     setStatusText('Listening…')
-    setCaptionText("Say something — I'm listening.")
+    setCaptionText("Say something. Hachi is listening.")
 
-    // FIX P3: Pre-speech gate — only start the max-utterance timer once we
+    // Pre-speech gate: only start the max-utterance timer once we
     // have heard actual speech (heardSpeechRef.current = true).  The VAD loop
     // sets heardSpeechRef before calling this, but for the initial "open" call
     // we defer the timer start to the first detected speech event instead of
@@ -377,7 +377,7 @@ export default function ContinuousVoice({
     setPhase('listening')
     setErrorText(null)
     setStatusText('Listening…')
-    setCaptionText("Say something — I'm listening.")
+    setCaptionText("Say something. Hachi is listening.")
   }, [handleText, stopBrowserCapture])
 
   const startListening = useCallback(() => {
@@ -493,7 +493,7 @@ export default function ContinuousVoice({
       setCaptionText('Tap the mic to resume.')
     } else {
       setStatusText('Listening…')
-      setCaptionText("Say something — I'm listening.")
+      setCaptionText("Say something. Hachi is listening.")
       startListening()
     }
   }, [stopGatewayCapture, stopBrowserCapture, stopTts, startListening])

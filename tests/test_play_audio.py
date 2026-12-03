@@ -1,6 +1,6 @@
 """Offline tests for the play_audio voice tool and AudioPlayer backend.
 
-All tests use an injectable ``Player`` callable — no real audio player binary
+All tests use an injectable ``Player`` callable. No real audio player binary
 is ever invoked, so the suite runs on any CI machine regardless of installed
 system audio packages.
 """
@@ -100,7 +100,7 @@ def test_audio_player_not_available_when_no_binary() -> None:
 
 
 # ---------------------------------------------------------------------------
-# play_audio tool — permission gating
+# play_audio tool: permission gating
 # ---------------------------------------------------------------------------
 
 
@@ -122,7 +122,7 @@ def test_play_audio_path_denied(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# play_audio tool — file validation
+# play_audio tool: file validation
 # ---------------------------------------------------------------------------
 
 
@@ -133,7 +133,7 @@ def test_play_audio_missing_file(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# play_audio tool — player availability
+# play_audio tool: player availability
 # ---------------------------------------------------------------------------
 
 
@@ -146,7 +146,7 @@ def test_play_audio_no_player_available(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# play_audio tool — happy path and failure
+# play_audio tool: happy path and failure
 # ---------------------------------------------------------------------------
 
 

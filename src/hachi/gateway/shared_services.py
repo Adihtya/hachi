@@ -1,16 +1,15 @@
-"""shared_services.py — P4-02: process-level service singletons.
+"""Process-level service singletons shared by every gateway session.
 
-Rationale (01-architecture-review.md §R13 / TD-8):
-  Each gateway session currently boots a *complete* runtime — MCP subprocess
-  servers, Chroma client, full .og skill index — even though these are
-  read-mostly and fully shareable.  With the 100-session cap that is up to
-  100 MCP server sets per process.
+Rationale:
+  The MCP subprocess servers, the Chroma client, and the full .og skill index
+  are read-mostly and fully shareable. Booting them per session would mean up
+  to 100 MCP server sets per process at the 100-session cap.
 
 Shared across all sessions (one per process):
-  - SkillEngine  — indexes all .og files; read-mostly, thread-safe counters.
-  - MCPManager   — manages MCP subprocess servers; sessions share the pool.
-  - MemoryVault  — Chroma PersistentClient; handles concurrent access natively.
-  - MemoryIndex  — FTS5 index over memory/*.og files (when memory.graph=true).
+  - SkillEngine: indexes all .og files; read-mostly, thread-safe counters.
+  - MCPManager: manages MCP subprocess servers; sessions share the pool.
+  - MemoryVault: Chroma PersistentClient; handles concurrent access natively.
+  - MemoryIndex: FTS5 index over memory/*.og files (when memory.graph=true).
 
 Per-session only:
   - ExecutionLoop, MemoryManager, ConversationMemory, CostTracker, session state.
@@ -42,7 +41,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 _LOCK = threading.Lock()
-# ADV-024: keyed by config fingerprint so distinct configs get distinct instances.
+# Keyed by config fingerprint so distinct configs get distinct instances.
 _INSTANCES: dict[str, ProcessSharedServices] = {}
 # Registered once (lazily, under _LOCK) so the shared vault's Chroma WAL is flushed
 # at process exit without any individual session closing the shared vault.
@@ -67,15 +66,15 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
 class ProcessSharedServices:
     """Container for process-level singleton services.
 
-    Obtain via ``ProcessSharedServices.get_or_create()`` — never construct
+    Obtain via ``ProcessSharedServices.get_or_create()``; never construct
     directly, to avoid bypassing the singleton guard.
 
     Instances are keyed by a fingerprint derived from ``brain_dir`` and the
     memory-backend fields of ``config``.  A caller that requests a different
-    memory backend always gets a distinct instance — it is never silently
-    handed the wrong backend (ADV-024).
+    memory backend always gets a distinct instance, so it is never silently
+    handed the wrong backend.
 
-    Slice 2.2 additions:
+    Optional process-level services:
         event_bus:     Optional :class:`~hachi.core.event_bus.EventBus`.  Set by
                        ``boot_agent`` when ``[events] bus_funnel=true``; used by
                        ``resume.py._get_process_bus()`` and the observability sink.
@@ -92,15 +91,15 @@ class ProcessSharedServices:
     brain_dir: str
     _fingerprint: str = field(default="", repr=False)
     initialized_at: float = field(default_factory=time.monotonic)
-    # Slice 2.2: process-level EventBus (None when bus_funnel flag is off).
+    # Process-level EventBus (None when bus_funnel flag is off).
     event_bus: Any = field(default=None)  # EventBus | None
-    # Slice 2.2: process-level WaitConditionRegistry (None when durable_handlers off).
+    # Process-level WaitConditionRegistry (None when durable_handlers off).
     wait_registry: Any = field(default=None)  # WaitConditionRegistry | None
-    # Phase 3: hot-reload routing store (None until first session boots with routing).
+    # Hot-reload routing store (None until first session boots with routing).
     routing_store: Any = field(default=None)  # RoutingConfigStore | None
-    # H3: one Scheduler per process (was a private per-session instance over the
-    # same schedules_file, causing double-fires and clobbered writes when two
-    # sessions in one process each ran their own Scheduler+ScheduleRunner pair).
+    # One Scheduler per process. A per-session Scheduler+ScheduleRunner pair over
+    # the same schedules_file double-fires schedules and clobbers writes when two
+    # sessions share a process.
     scheduler: Any = field(default=None)  # Scheduler | None
     scheduler_runner_started: bool = field(default=False)
 
@@ -115,7 +114,7 @@ class ProcessSharedServices:
         Used by ``resume.py`` and other internal callers that need the process bus
         or wait registry without knowing which config fingerprint was used at boot.
         Returns the *first* (usually only) cached instance; multi-config processes
-        are single-user/single-boot, so this is always the correct one in practice.
+        are single-user/single-boot, so this is the correct one.
         """
         with _LOCK:
             if not _INSTANCES:
@@ -134,15 +133,15 @@ class ProcessSharedServices:
     ) -> ProcessSharedServices:
         """Return the singleton for this (config, brain_dir) combination.
 
-        FIX ADV-024 — config fingerprint check:
+        Config fingerprint check:
           Instances are keyed by a fingerprint of ``(brain_dir, memory.backend,
           memory.graph)``.  A caller requesting a different memory backend gets a
           distinct instance; it never silently inherits the first session's client.
 
-        FIX UC-INT-004 — MCP health check:
+        MCP health check:
           Before returning a cached instance the MCP manager is health-checked.
           If any server in the pool is dead the entire instance is torn down and
-          re-initialised so sessions never inherit a broken pool.
+          re-initialized so sessions never inherit a broken pool.
 
         Args:
             config:       Full agent config dict (used for memory-backend selection).
@@ -158,13 +157,13 @@ class ProcessSharedServices:
         if not force_reinit:
             existing = _INSTANCES.get(fp)
             if existing is not None:
-                # UC-INT-004: health-check before handing back a cached instance.
+                # Health-check before handing back a cached instance.
                 if cls._mcp_pool_healthy(existing.mcp_manager):
                     return existing
                 else:
                     logger.warning(
-                        "ProcessSharedServices[%s]: MCP pool is unhealthy — "
-                        "tearing down and re-initialising (UC-INT-004).",
+                        "ProcessSharedServices[%s]: MCP pool is unhealthy; "
+                        "tearing down and re-initializing.",
                         fp,
                     )
                     force_reinit = True
@@ -177,15 +176,15 @@ class ProcessSharedServices:
                     if cls._mcp_pool_healthy(existing.mcp_manager):
                         return existing
                     logger.warning(
-                        "ProcessSharedServices[%s]: MCP pool unhealthy under lock — "
-                        "re-initialising.",
+                        "ProcessSharedServices[%s]: MCP pool unhealthy under lock; "
+                        "re-initializing.",
                         fp,
                     )
 
             new_instance = cls._init(config, brain_dir, fingerprint=fp)
             _INSTANCES[fp] = new_instance
             if not _ATEXIT_REGISTERED:
-                # Flush the shared Chroma WAL on process exit (P3-07) without letting
+                # Flush the shared Chroma WAL on process exit without letting
                 # any single AgentSession.shutdown() close the shared vault.
                 atexit.register(cls.shutdown_all)
                 _ATEXIT_REGISTERED = True
@@ -203,7 +202,7 @@ class ProcessSharedServices:
         try:
             servers: dict[str, Any] = mcp_manager._servers  # type: ignore[attr-defined]
         except AttributeError:
-            return True  # unknown manager type — assume healthy
+            return True  # unknown manager type: assume healthy
 
         for server in servers.values():
             try:
@@ -233,10 +232,10 @@ class ProcessSharedServices:
         """Close shared resources for every cached singleton (process exit).
 
         Closes each instance's MemoryVault exactly once so the Chroma WAL is
-        flushed (P3-07), then clears the instance cache. Registered as an
+        flushed, then clears the instance cache. Registered as an
         ``atexit`` handler the first time a singleton is created, so the shared
         vault is flushed on process exit without any individual AgentSession
-        closing it (which would break sibling sessions — see ``is_shared``).
+        closing it (which would break sibling sessions; see ``is_shared``).
         Idempotent and exception-safe.
         """
         global _INSTANCES
@@ -261,7 +260,7 @@ class ProcessSharedServices:
         return time.monotonic() - self.initialized_at
 
     # ------------------------------------------------------------------
-    # Private initialisation
+    # Private initialization
     # ------------------------------------------------------------------
 
     @classmethod
@@ -302,7 +301,7 @@ class ProcessSharedServices:
         if isinstance(_provider, ChromaMemoryProvider):
             vault = _provider.vault
             # Mark as the process-shared vault so an individual AgentSession never
-            # closes it on shutdown — only shutdown_all() (atexit) closes it once.
+            # closes it on shutdown; only shutdown_all() (atexit) closes it once.
             if vault is not None:
                 vault.is_shared = True
 
@@ -331,7 +330,7 @@ class ProcessSharedServices:
                 logger.debug("ProcessSharedServices: graph index init failed", exc_info=True)
 
         logger.info(
-            "ProcessSharedServices[%s]: initialised (skills=%d, mcp=%s, vault=%s, graph=%s)",
+            "ProcessSharedServices[%s]: initialized (skills=%d, mcp=%s, vault=%s, graph=%s)",
             fingerprint or "default",
             len(skill_engine.get_all_nodes()),
             "ok",

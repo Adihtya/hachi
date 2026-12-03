@@ -1,10 +1,10 @@
-"""Tests for gateway-core fixes (Issues 1, 4, 5, 12).
+"""Tests for gateway-core fixes.
 
-Issue 1  — session_state falls back to SQLite for expired sessions; send_message raises
-           SessionExpiredError (not bare "Unknown session_id") for known sessions.
-Issue 4  — _configure_mcp_servers loads [mcp_servers] TOML entries at boot.
-Issue 5  — _register_search_if_available logs a fallback warning when no provider.
-Issue 12 — POST /sessions/cleanup-empty route exists and calls delete_empty_sessions().
+- session_state falls back to SQLite for expired sessions; send_message raises
+  SessionExpiredError (not bare "Unknown session_id") for known sessions.
+- _configure_mcp_servers loads [mcp_servers] TOML entries at boot.
+- _register_search_if_available logs a fallback warning when no provider.
+- POST /sessions/cleanup-empty route exists and calls delete_empty_sessions().
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from hachi.gateway.control_plane import (
 )
 
 # ---------------------------------------------------------------------------
-# Issue 1a: session_state for a session absent from _connections but present
+# session_state for a session absent from _connections but present
 # in SQLite returns a state dict (no raise).
 # ---------------------------------------------------------------------------
 
@@ -33,7 +33,7 @@ class TestSessionStateFallback:
     def _make_cp_with_sqlite_hit(self) -> GatewayControlPlane:
         """Return a GatewayControlPlane whose get_session_messages returns a non-empty list."""
         return GatewayControlPlane(
-            # No get_session_state handler wired — the live path is never reached.
+            # No get_session_state handler wired, so the live path is never reached.
             get_session_messages=lambda _sid, _limit: [
                 {"role": "user", "content": "hello", "time": "2026-06-22T00:00:00Z"}
             ],
@@ -87,7 +87,7 @@ class TestSessionStateFallback:
 
 
 # ---------------------------------------------------------------------------
-# Issue 1b: send_message raises SessionExpiredError (typed, with code attr)
+# send_message raises SessionExpiredError (typed, with code attr)
 # for a session known in SQLite but not in _connections.
 # ---------------------------------------------------------------------------
 
@@ -120,7 +120,7 @@ class TestSendMessageTypedError:
             cp.send_message(session_id="garbage-id-xyz", prompt="hello")
 
         err = exc_info.value
-        # Must NOT be SessionExpiredError — it's an unknown session.
+        # Must NOT be SessionExpiredError, because it's an unknown session.
         assert not isinstance(err, SessionExpiredError)
         assert getattr(err, "code", None) == "unknown_session"
 
@@ -136,7 +136,7 @@ class TestSendMessageTypedError:
 
 
 # ---------------------------------------------------------------------------
-# Issue 4: _configure_mcp_servers loads [mcp_servers] TOML entries at boot.
+# _configure_mcp_servers loads [mcp_servers] TOML entries at boot.
 # ---------------------------------------------------------------------------
 
 
@@ -200,11 +200,7 @@ class TestConfigureMcpServersToml:
         gate = self._make_fake_gate(allow=True)
         emit = MagicMock()
 
-        config = {
-            "mcp_servers": {
-                "shared_server": {"transport": "stdio", "command": "some-cmd"}
-            }
-        }
+        config = {"mcp_servers": {"shared_server": {"transport": "stdio", "command": "some-cmd"}}}
 
         _configure_mcp_servers(skill_engine, mcp_manager, gate, emit, config=config)
 
@@ -245,7 +241,7 @@ class TestConfigureMcpServersToml:
 
 
 # ---------------------------------------------------------------------------
-# Issue 5: _register_search_if_available logs a warning when no provider.
+# _register_search_if_available logs a warning when no provider.
 # ---------------------------------------------------------------------------
 
 
@@ -275,9 +271,7 @@ class TestRegisterSearchFallbackWarning:
         warning_text = " ".join(caplog.messages)
         assert "browse_web" in warning_text or "UNAVAILABLE" in warning_text.upper()
 
-    def test_logs_warning_when_no_search_provider(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    def test_logs_warning_when_no_search_provider(self, caplog: pytest.LogCaptureFixture) -> None:
         """When registry.get_search() returns None, a warning mentioning 'browse_web' is logged."""
         from hachi.gateway.orchestrator import _register_search_if_available
 
@@ -288,24 +282,22 @@ class TestRegisterSearchFallbackWarning:
         warning_text = " ".join(caplog.messages)
         assert "browse_web" in warning_text or "UNAVAILABLE" in warning_text.upper()
 
-    def test_no_warning_when_provider_registered(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    def test_no_warning_when_provider_registered(self, caplog: pytest.LogCaptureFixture) -> None:
         """When a SearchProvider IS registered, no 'UNAVAILABLE' warning is emitted before
         the cache/limiter setup phase begins."""
         from hachi.gateway.orchestrator import _register_search_if_available
 
         # Use deps with a real provider. The function will attempt to import SearchCache /
-        # OutboundRateLimiter lazily; we allow it to fail on that import — what we care about
+        # OutboundRateLimiter lazily; we allow it to fail on that import. What we care about
         # is that the early-exit UNAVAILABLE warning is NOT emitted.
         deps = self._make_deps(registry_none=False, provider_none=False)
         with caplog.at_level(logging.WARNING, logger="hachi.gateway.orchestrator"):
             try:
                 _register_search_if_available(deps)
             except Exception:
-                pass  # acceptable — we only assert on what was logged before any error
+                pass  # acceptable: we only assert on what was logged before any error
 
-        # The UNAVAILABLE warning (our addition) must NOT appear — a provider is registered.
+        # The UNAVAILABLE warning (our addition) must NOT appear: a provider is registered.
         for record in caplog.records:
             if record.levelno >= logging.WARNING:
                 assert "UNAVAILABLE" not in record.getMessage().upper(), (

@@ -121,7 +121,7 @@ def test_cost_limit_exceeded_returns_reason() -> None:
 
 def test_below_limit_returns_none() -> None:
     # Cumulative: 2000 tokens / $0.20 but the baseline from a prior turn is 1800/0.18.
-    # Delta = 200 tokens / $0.02 — well within limits of 1000 / $0.10.
+    # Delta = 200 tokens / $0.02, well within limits of 1000 / $0.10.
     tracker = _tracker_with_snapshot(total_tokens=2000, cost_usd=0.20)
     loop = _make_loop(max_tokens_per_turn=1000, max_cost_per_turn=0.10, tracker=tracker)
     loop._turn_tokens_start = 1800

@@ -277,7 +277,7 @@ class TestOrdering:
         assert result.descriptor.id == "top"
 
     def test_explicit_policy_order_wins_over_prefer(self) -> None:
-        """Policy-declared order must be honoured regardless of prefer."""
+        """Policy-declared order must be honored regardless of prefer."""
         descs = [
             _make_descriptor("model-b", "p1", {Capability.REASONING}, input_price=0.1),  # cheaper
             _make_descriptor("model-a", "p1", {Capability.REASONING}, input_price=15.0),  # pricier
@@ -355,17 +355,17 @@ class TestDefaultClient:
 
     @pytest.mark.usefixtures("anthropic_test_key")
     def test_default_client_unknown_model_synthesises_descriptor(self) -> None:
-        """Amendment A11: unknown models get a synthetic REASONING descriptor.
+        """Unknown models get a synthetic REASONING descriptor.
 
-        The synthesized provider for an unrecognised id is ``anthropic``, so building
-        the default client needs a credential — and ``AnthropicClient`` deliberately
-        raises ``ValueError`` when none resolves. That fail-fast is load-bearing: it is
-        what makes ``boot_agent`` fall back to the primary client when a routed default
+        The synthesized provider for an unrecognized id is ``anthropic``, so building
+        the default client needs a credential, and ``AnthropicClient`` deliberately
+        raises ``ValueError`` when none resolves. ``boot_agent`` depends on that
+        fail-fast to fall back to the primary client when a routed default
         is unusable. The suite runs keyless on purpose (see conftest), so this test
         supplies a placeholder key. The call path under assertion here is descriptor
         synthesis, not credential resolution.
         """
-        registry = ModelRegistry()  # empty — no bundled defaults
+        registry = ModelRegistry()  # empty: no bundled defaults
         policy = RoutingPolicy(default_model="some-local-ollama")
         provider_reg = _FakeProviderRegistry([])
         router = ModelRouter(
@@ -381,10 +381,9 @@ class TestDefaultClient:
 
 class TestHealthFeedback:
     def test_call_outcomes_update_provider_health(self) -> None:
-        """H7: HealthRecorder.record_success/record_failure must feed back into
-        the real provider adapter's health, not just an internal recorder no one
-        ever reads — previously the router's breaker filter saw a permanent
-        boot-time default (available=True) no matter what actually happened.
+        """HealthRecorder.record_success/record_failure must feed back into
+        the real provider adapter's health, so the router's breaker filter sees
+        real outcomes instead of the boot-time default (available=True).
         """
         descs = [_make_descriptor("claude-haiku-4-5", "p1", {Capability.REASONING})]
         router, provider_reg = _make_router(descs, default_model="claude-haiku-4-5")
@@ -414,9 +413,9 @@ class TestSyntheticDescriptorProviderInference:
     def test_infers_provider_from_model_id_family(
         self, model_id: str, expected_provider: str
     ) -> None:
-        """H7: an undeclared model id must synthesize a descriptor matching its
-        naming family, not always 'anthropic' — an undeclared 'gpt-4o' was
-        previously built against the wrong client entirely.
+        """An undeclared model id must synthesize a descriptor matching its
+        naming family, not always 'anthropic', so an undeclared 'gpt-4o' gets
+        the OpenAI-compatible client.
         """
         from hachi.core.routing.router import _synthetic_descriptor
 

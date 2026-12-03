@@ -106,7 +106,7 @@ def memory_add(
 
     valid_collections = {"core", "user", "agent"}
     if to not in valid_collections:
-        console.print(f"[red]Unknown collection:[/red] {to!r} — choose core, user, or agent.")
+        console.print(f"[red]Unknown collection:[/red] {to!r}. Choose core, user, or agent.")
         raise typer.Exit(1)
 
     vault = MemoryVault()
@@ -139,9 +139,7 @@ def memory_add(
 
 @memory_app.command("forget")
 def memory_forget(
-    fact_id: str = typer.Argument(
-        ..., help="Fact ID returned by `memory search` or `memory add`."
-    ),
+    fact_id: str = typer.Argument(..., help="Fact ID returned by `memory search` or `memory add`."),
     from_: str = typer.Option(
         "core",
         "--from",
@@ -157,7 +155,7 @@ def memory_forget(
 
     valid_collections = {"core", "user", "agent"}
     if from_ not in valid_collections:
-        console.print(f"[red]Unknown collection:[/red] {from_!r} — choose core, user, or agent.")
+        console.print(f"[red]Unknown collection:[/red] {from_!r}. Choose core, user, or agent.")
         raise typer.Exit(1)
 
     vault = MemoryVault()
@@ -205,9 +203,9 @@ def memory_import(
     After export, run:
 
     \b
-    ChatGPT  — download conversations.json from chatgpt.com > Settings > Data exports
-    Gemini   — Google Takeout > Gemini > conversations.json
-    Hermes   — any JSON file containing [{role, content}] turns
+    ChatGPT: download conversations.json from chatgpt.com > Settings > Data exports
+    Gemini:  Google Takeout > Gemini > conversations.json
+    Hermes:  any JSON file containing [{role, content}] turns
 
     Each conversation becomes a searchable session (visible in `hachi session list`)
     and a summary fact in long-term memory for semantic retrieval.
@@ -251,7 +249,7 @@ def memory_import(
             )
         else:
             console.print(
-                f"[cyan]Dry run[/cyan] — detected format: [bold]{detected_format}[/bold]\n"
+                f"[cyan]Dry run[/cyan]. Detected format: [bold]{detected_format}[/bold]\n"
                 f"  Found {result.conversations_parsed} conversation(s), "
                 f"{result.skipped} empty (would skip).\n"
                 f"  Would create {result.conversations_parsed - result.skipped} session(s) "
@@ -283,7 +281,7 @@ def memory_import(
         return
 
     console.print(
-        f"[green]Import complete[/green] — format: [bold]{result.format_detected}[/bold]\n"
+        f"[green]Import complete[/green]. Format: [bold]{result.format_detected}[/bold]\n"
         f"  Parsed:  {result.conversations_parsed} conversation(s)\n"
         f"  Created: {result.sessions_created} session(s)\n"
         f"  Memory:  {result.memory_facts_added} fact(s) added\n"
@@ -298,7 +296,7 @@ def memory_migrate_files(
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit result as JSON."),
 ) -> None:
-    """P4-06 M4: migrate Chroma collections → .og files (files become canonical).
+    """Migrate Chroma collections to .og files, which then become the primary store.
 
     Reads all five Chroma collections and writes them as ``::node`` blocks into
     ``memory/`` .og files.  Existing nodes are skipped (additive only).
@@ -344,6 +342,6 @@ def memory_migrate_files(
     )
     if not dry_run and result.exported > 0:
         console.print(
-            "\n[dim]Tip: set [bold]memory.backend = \"fts5_only\"[/bold] in your config "
+            '\n[dim]Tip: set [bold]memory.backend = "fts5_only"[/bold] in your config '
             "to activate the file-canonical path (no Chroma required).[/dim]"
         )

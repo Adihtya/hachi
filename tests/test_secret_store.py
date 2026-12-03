@@ -250,7 +250,7 @@ class TestKeyringChunking:
 
         store.set("api.key", "short-secret")
 
-        # Only the main entry should exist — no chunk entries.
+        # Only the main entry should exist, with no chunk entries.
         chunk0_key = f"hachi-test/{_chunk_key('api.key', 0)}"
         assert chunk0_key not in backing
         # The main entry must hold the value directly (not a manifest).
@@ -275,7 +275,7 @@ class TestKeyringChunking:
         assert backing == {}
 
     # ------------------------------------------------------------------
-    # Test 4: backward-compat — pre-existing un-chunked entry reads correctly
+    # Test 4: backward-compat: a pre-existing un-chunked entry reads correctly
     # ------------------------------------------------------------------
 
     def test_backward_compat_unchunked_entry(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -397,7 +397,7 @@ class TestCompositeWriteFallback:
 
 def _make_truncating_windows_keyring(backing: dict[str, str]) -> tuple[Any, Any, Any]:
     """Like the simulated Windows keyring, but also TRUNCATES the username at the
-    first NUL before using it as the storage key — mirroring Windows LPWSTR
+    first NUL before using it as the storage key, mirroring Windows LPWSTR
     behavior where a NUL terminates the credential name."""
 
     def _key(service: str, username: str) -> str:
@@ -424,7 +424,7 @@ class TestKeyringChunkingNulFreeKeys:
     def test_chunk_key_and_manifest_contain_no_nul(self) -> None:
         for i in range(5):
             assert "\x00" not in _chunk_key("oauth2:google", i), (
-                f"chunk key {i} contains a NUL — would truncate on Windows"
+                f"chunk key {i} contains a NUL and would truncate on Windows"
             )
         assert "\x00" not in _make_manifest(7), "manifest contains a NUL"
         assert "\x00" not in _CHUNK_KEY_INFIX, "_CHUNK_KEY_INFIX contains a NUL"
@@ -464,7 +464,7 @@ class TestKeyringChunkingNulFreeKeys:
 
 
 # ---------------------------------------------------------------------------
-# BB-9 — Credential manager gateway API (cred: namespace)
+# BB-9: Credential manager gateway API (cred: namespace)
 # ---------------------------------------------------------------------------
 
 
@@ -525,5 +525,5 @@ class TestSecretStoreGatewayAPI:
         from hachi.cli.main import _InProcessGatewayRuntime
 
         rt = _InProcessGatewayRuntime()
-        rt.delete_secret("ANTHROPIC_API_KEY")  # targets cred:ANTHROPIC_API_KEY — no-op
+        rt.delete_secret("ANTHROPIC_API_KEY")  # targets cred:ANTHROPIC_API_KEY; no-op
         assert store.get("ANTHROPIC_API_KEY") == "sk-sys"

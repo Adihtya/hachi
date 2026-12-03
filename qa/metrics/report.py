@@ -210,7 +210,7 @@ def _grouped_results_html(results: list[dict[str, Any]]) -> tuple[str, int, int]
                         _e(test_name),
                         _e(category),
                         _fmt(row.get("duration_ms"), " ms"),
-                        f'<pre class="failure-text">{_e(failure)}</pre>' if failure else "—",
+                        f'<pre class="failure-text">{_e(failure)}</pre>' if failure else "-",
                     ]
                 )
 
@@ -411,7 +411,7 @@ def _render(
             (
                 f'<pre class="failure-text">{_e(p.get("failure_message"))}</pre>'
                 if p.get("failure_message")
-                else "—"
+                else "-"
             ),
         ]
         for p in phases

@@ -1,6 +1,6 @@
 """LLM-callable outbound messaging tools (Slack / Discord / WhatsApp / Telegram).
 
-Let the agent proactively post to messaging platforms — e.g. "send the summary to #ops"
+Let the agent proactively post to messaging platforms, e.g. "send the summary to #ops"
 or "send this update to +447911123456 on WhatsApp". Credentials are resolved lazily from
 the environment at call time (no boot-time prompts), or an explicit sender can be injected
 (tests). Every failure is returned as a readable message rather than raised, so the agent
@@ -24,7 +24,7 @@ from hachi.core.loop import ToolRegistry
 from hachi.core.secret_scanner import redact_outbound
 
 # ---------------------------------------------------------------------------
-# Telegram sender (stdlib only — no external deps)
+# Telegram sender (stdlib only, no external deps)
 # ---------------------------------------------------------------------------
 
 _TELEGRAM_API = "https://api.telegram.org/bot{token}/{method}"
@@ -46,7 +46,7 @@ TelegramSender = Callable[[str, str, str], dict[str, Any]]
 def _guard_outbound(text: str) -> tuple[str, str]:
     """Redact secrets from outbound text via the shared outbound-redaction policy.
 
-    Returns ``(safe_text, note)`` — ``note`` is a non-empty suffix to append to the
+    Returns ``(safe_text, note)``. ``note`` is a non-empty suffix to append to the
     tool result when something was redacted, so the agent knows it happened. The opt-out
     (``HACHI_ALLOW_OUTBOUND_SECRETS=true``) is honored inside ``redact_outbound``.
     """
@@ -59,15 +59,17 @@ def _duplicate_result(platform: str, target_desc: str, prior: str | None) -> str
     """Result string for a duplicate outbound send suppressed by the idempotency guard.
 
     ``prior`` is the earlier successful result when one exists (the message *was*
-    delivered once — we replay that with a marker so the agent doesn't re-send), or
+    delivered once, so it is replayed with a marker and the agent doesn't re-send), or
     ``None`` when a concurrent duplicate is still in flight.
     """
+    # prose: off
     if prior is not None:
         return f"{prior} [idempotent: identical message already sent moments ago — not resent]"
     return (
         f"Duplicate suppressed: an identical {platform} message to {target_desc} is already "
         "being sent (idempotency guard) — not sent again."
     )
+    # prose: on
 
 
 def _make_send_slack(
@@ -130,6 +132,7 @@ def _make_send_discord(
     return send_discord_message
 
 
+# prose: off
 SEND_SLACK_MESSAGE_SCHEMA = {
     "name": "send_slack_message",
     "description": (
@@ -169,6 +172,7 @@ SEND_DISCORD_MESSAGE_SCHEMA = {
         "required": ["content"],
     },
 }
+# prose: on
 
 
 def _make_send_whatsapp(
@@ -205,6 +209,7 @@ def _make_send_whatsapp(
     return send_whatsapp_message
 
 
+# prose: off
 SEND_WHATSAPP_MESSAGE_SCHEMA = {
     "name": "send_whatsapp_message",
     "description": (
@@ -224,6 +229,7 @@ SEND_WHATSAPP_MESSAGE_SCHEMA = {
         "required": ["text", "to"],
     },
 }
+# prose: on
 
 
 def _make_send_telegram(
@@ -249,7 +255,7 @@ def _make_send_telegram(
             result = fn(token, target, text)
         except urllib.error.HTTPError as exc:
             guard.abort(key)
-            return f"Telegram send failed: HTTP {exc.code} — {exc.reason}"
+            return f"Telegram send failed: HTTP {exc.code} — {exc.reason}"  # prose: ignore
         except Exception as exc:
             guard.abort(key)
             return f"Telegram send failed: {exc}"
@@ -264,6 +270,7 @@ def _make_send_telegram(
     return send_telegram_message
 
 
+# prose: off
 SEND_TELEGRAM_MESSAGE_SCHEMA = {
     "name": "send_telegram_message",
     "description": (
@@ -286,6 +293,7 @@ SEND_TELEGRAM_MESSAGE_SCHEMA = {
         "required": ["text"],
     },
 }
+# prose: on
 
 
 def register_messaging_tools(
@@ -299,12 +307,12 @@ def register_messaging_tools(
 ) -> None:
     """Register outbound Slack/Discord/WhatsApp/Telegram tools.
 
-    Senders are optional — when omitted, credentials are resolved from the environment at
+    Senders are optional. When omitted, credentials are resolved from the environment at
     call time, so the tools register cleanly even before any token is configured (they return
     a friendly "not configured" message until then). Tests inject fake senders.
 
     ``guard`` is a shared :class:`~hachi.core.idempotency.IdempotencyGuard` that suppresses
-    duplicate *successful* sends inside a short window — defending against an LLM retry,
+    duplicate *successful* sends inside a short window, defending against an LLM retry,
     tool-pool re-dispatch, or turn-resume re-sending the same message. One guard is created
     per call by default, so it is scoped to the session whose tool registry this is (every
     in-session retry path reuses these same closures); injecting a guard is for tests.

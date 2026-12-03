@@ -1,4 +1,4 @@
-"""P2-08: Workflow Composer, DryRunGate, and condition triggers.
+"""Workflow Composer, DryRunGate, and condition triggers.
 
 Tests:
 - WorkflowSpec: dataclass instantiation, default values

@@ -1,5 +1,5 @@
 // ============================================================
-// GlobalOverlays — renders all five app-level overlays.
+// GlobalOverlays: renders all five app-level overlays.
 // Each self-gates on its own store flag so there's no
 // conditional logic here; just compose and render.
 // Consumed by routes/__root.tsx.

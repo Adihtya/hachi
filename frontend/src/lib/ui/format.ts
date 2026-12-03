@@ -1,8 +1,8 @@
 /**
  * App-wide formatting utilities.
  *
- * Single source of truth for money, tokens, dates, and relative time.
- * T20 migrates all call sites to these functions.
+ * The shared formatters for money, tokens, dates, and relative time.
+ * Call sites should use these functions instead of formatting inline.
  */
 
 const USD_FMT = new Intl.NumberFormat('en-US', {

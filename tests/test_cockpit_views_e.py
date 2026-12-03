@@ -1,7 +1,7 @@
-"""Tests for Wave-3 cockpit views: Dashboard, Governance, Memory, Skills.
+"""Tests for the cockpit views: Dashboard, Governance, Memory, Skills.
 
 Each view is mounted in isolation inside a tiny throwaway App.
-Uses asyncio.run() directly — no pytest-asyncio required.
+Uses asyncio.run() directly, so no pytest-asyncio is required.
 Tests call view.populate(CockpitData(None)) (offline/placeholder mode)
 and assert that key content is rendered.
 """
@@ -290,11 +290,7 @@ def test_memory_renders_recall_rows() -> None:
 
             recall_widget = pilot.app.query_one("#mem-recall", Static)
             text = _text(recall_widget)
-            assert (
-                "score" in text.lower()
-                or "collection" in text.lower()
-                or "fact" in text.lower()
-            )
+            assert "score" in text.lower() or "collection" in text.lower() or "fact" in text.lower()
 
     _run(_body())
 
@@ -433,11 +429,7 @@ def test_skills_inspector_shows_3_passes() -> None:
             insp = pilot.app.query_one("#sk-inspector-pane", Static)
             text = _text(insp)
             if text.strip():
-                assert (
-                    "pass" in text.lower()
-                    or "index" in text.lower()
-                    or "dense" in text.lower()
-                )
+                assert "pass" in text.lower() or "index" in text.lower() or "dense" in text.lower()
 
     _run(_body())
 

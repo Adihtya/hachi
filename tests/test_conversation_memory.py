@@ -24,13 +24,13 @@ from hachi.core.testing import InMemoryConversationMemory
 
 
 def test_in_memory_adaptor_satisfies_protocol() -> None:
-    """InMemoryConversationMemory must be recognised as a ConversationMemory at runtime."""
+    """InMemoryConversationMemory must be recognized as a ConversationMemory at runtime."""
     mem = InMemoryConversationMemory()
     assert isinstance(mem, ConversationMemory)
 
 
 def test_memory_manager_satisfies_protocol() -> None:
-    """MemoryManager must be recognised as a ConversationMemory at runtime."""
+    """MemoryManager must be recognized as a ConversationMemory at runtime."""
     mm = MemoryManager()
     assert isinstance(mm, ConversationMemory)
 
@@ -52,7 +52,7 @@ def test_prepare_for_turn_returns_iteration_state() -> None:
 
 
 def test_iteration_state_is_frozen() -> None:
-    """IterationState is a frozen dataclass — mutation must raise."""
+    """IterationState is a frozen dataclass; mutation must raise."""
     state = IterationState(
         compacted=True, old_skill="my_skill", tool_results_cleared=3, history_repaired=1
     )
@@ -84,7 +84,7 @@ def test_complete_task_records_call() -> None:
 
 
 class _FinishingLLM:
-    """Returns a single text response with no tool calls — loop finishes after 1 turn."""
+    """Returns a single text response with no tool calls, so the loop finishes after 1 turn."""
 
     model = "fake-model"
     response_text = "All done!"
@@ -116,15 +116,15 @@ def test_loop_uses_in_memory_adaptor() -> None:
     assert result == _FinishingLLM.response_text
 
     # complete_task must have been called exactly once.
-    # Without TurnContext, user_input_for_turn is captured via getattr(_last_user_query, "")
-    # — InMemoryConversationMemory doesn't have that attribute, so it falls back to "".
+    # Without TurnContext, user_input_for_turn is captured via getattr(_last_user_query, "").
+    # InMemoryConversationMemory doesn't have that attribute, so it falls back to "".
     assert len(mem._complete_task_calls) == 1
     _query, result_logged = mem._complete_task_calls[0]
     assert result_logged == _FinishingLLM.response_text
 
 
 def test_loop_uses_in_memory_adaptor_with_turn_context() -> None:
-    """When a TurnContext is supplied, user_input comes from it — not from memory."""
+    """When a TurnContext is supplied, user_input comes from it, not from memory."""
     from hachi.core.turn_context import TurnContext
 
     mem = InMemoryConversationMemory()

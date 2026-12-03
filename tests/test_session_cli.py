@@ -1,17 +1,17 @@
 """Tests for the `hachi session` CLI subcommand group.
 
 Covers:
-  1.  session list — returns sessions table (Rich output)
-  2.  session list --json — returns valid JSON list
-  3.  session list empty — prints "No sessions" message
-  4.  session show — prints transcript for a known session
-  5.  session show --json — returns valid JSON with messages
-  6.  session show unknown id — exits with error
-  7.  session show prefix match — resolves unique prefix to full ID
-  8.  session show ambiguous prefix — reports ambiguity, exits 1
-  9.  session search — returns matching results
-  10. session search --json — returns valid JSON
-  11. session search no results — prints "no sessions matched"
+  1.  session list: returns sessions table (Rich output)
+  2.  session list --json: returns valid JSON list
+  3.  session list empty: prints "No sessions" message
+  4.  session show: prints transcript for a known session
+  5.  session show --json: returns valid JSON with messages
+  6.  session show unknown id: exits with error
+  7.  session show prefix match: resolves unique prefix to full ID
+  8.  session show ambiguous prefix: reports ambiguity, exits 1
+  9.  session search: returns matching results
+  10. session search --json: returns valid JSON
+  11. session search no results: prints "no sessions matched"
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ def _mock_store(
 
 
 # ---------------------------------------------------------------------------
-# 1. session list — Rich output
+# 1. session list: Rich output
 # ---------------------------------------------------------------------------
 
 
@@ -138,7 +138,7 @@ def test_session_list_empty() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. session show — Rich output
+# 4. session show: Rich output
 # ---------------------------------------------------------------------------
 
 
@@ -212,7 +212,7 @@ def test_session_show_ambiguous_prefix_exits() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 9. session search — Rich output
+# 9. session search: Rich output
 # ---------------------------------------------------------------------------
 
 

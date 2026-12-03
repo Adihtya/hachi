@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 
 # ---------------------------------------------------------------------------
-# Helper — probe whether a live gateway can start (used in skipif below)
+# Helper: probe whether a live gateway can start (used in skipif below)
 # ---------------------------------------------------------------------------
 
 
@@ -82,7 +82,7 @@ class TestAutoRefreshOffline:
                 await pilot.press("n")
                 await pilot.pause()
                 screen = _screen(pilot)
-                # Call directly — should not raise.
+                # Call directly; should not raise.
                 screen._cockpit_auto_refresh()
                 await pilot.pause()
 
@@ -108,6 +108,7 @@ class TestAutoRefreshOffline:
                 class _FakeModal(Screen[None]):  # type: ignore[misc]
                     def compose(self):  # type: ignore[no-untyped-def]
                         from textual.widgets import Static
+
                         yield Static("modal")
 
                 pilot.app.push_screen(_FakeModal())
@@ -251,7 +252,7 @@ class TestToggleCapabilityOffline:
                     original_notify(text, **kwargs)
 
                 screen.notify_toast = _spy_toast  # type: ignore[method-assign]
-                # In offline mode, set_capability is a no-op — but should not crash.
+                # In offline mode, set_capability is a no-op, but should not crash.
                 view.toggle_capability()  # type: ignore[union-attr]
                 await pilot.pause()
                 # At least one toast emitted (either "enabled/disabled" or "MCP server hint").
@@ -321,7 +322,7 @@ class TestAuthoringActionsOffline:
 
 
 # ---------------------------------------------------------------------------
-# Live gateway test — capability toggle round-trip
+# Live gateway test: capability toggle round-trip
 # ---------------------------------------------------------------------------
 
 
@@ -359,13 +360,12 @@ class TestCapabilityToggleLive:
             # Toggle via data facade.
             data.set_capability(cap.id, target_enabled)
 
-            # Re-fetch — the flag should have flipped.
+            # Re-fetch: the flag should have flipped.
             fresh_caps = data.capabilities()
             fresh_cap = next((c for c in fresh_caps if c.id == cap.id), None)
             assert fresh_cap is not None, f"Capability {cap.id!r} not found after re-fetch"
             assert fresh_cap.enabled == target_enabled, (
-                f"Expected enabled={target_enabled} after toggle, "
-                f"got {fresh_cap.enabled}"
+                f"Expected enabled={target_enabled} after toggle, got {fresh_cap.enabled}"
             )
 
         finally:

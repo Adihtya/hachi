@@ -1,11 +1,11 @@
-"""Isolation tests for the Wave-3 cockpit views: ResourcesView, SettingsView, ChatView.
+"""Isolation tests for the cockpit views: ResourcesView, SettingsView, ChatView.
 
 Each view is mounted inside a throwaway App with no other cockpit scaffolding.
 ``CockpitData(None)`` is used (offline / placeholder mode) so no gateway is
 required and tests are fully deterministic.
 
 Each test is synchronous and wraps its async body via ``asyncio.run()``
-(matching the pattern in test_cockpit_foundation.py — no pytest-asyncio needed).
+(matching the pattern in test_cockpit_foundation.py, so no pytest-asyncio needed).
 
 Run with:
     PYTHONPATH=src python -m pytest tests/test_cockpit_views_f.py -q
@@ -79,9 +79,7 @@ class TestResourcesView:
                 await pilot.pause()
                 tokens_widget = pilot.app.query_one("#res-tokens", Static)
                 rendered = _static_text(tokens_widget)
-                assert "tokens" in rendered.lower(), (
-                    f"Missing 'tokens' in: {rendered!r}"
-                )
+                assert "tokens" in rendered.lower(), f"Missing 'tokens' in: {rendered!r}"
 
         _run(_body())
 
@@ -95,9 +93,7 @@ class TestResourcesView:
                 await pilot.pause()
                 cost_widget = pilot.app.query_one("#res-cost", Static)
                 rendered = _static_text(cost_widget)
-                assert "cost" in rendered.lower(), (
-                    f"Missing 'cost' in: {rendered!r}"
-                )
+                assert "cost" in rendered.lower(), f"Missing 'cost' in: {rendered!r}"
 
         _run(_body())
 
@@ -111,9 +107,7 @@ class TestResourcesView:
                 await pilot.pause()
                 footprint_widget = pilot.app.query_one("#res-footprint", Static)
                 rendered = _static_text(footprint_widget)
-                assert "local" in rendered.lower(), (
-                    f"Missing 'local' in: {rendered!r}"
-                )
+                assert "local" in rendered.lower(), f"Missing 'local' in: {rendered!r}"
 
         _run(_body())
 
@@ -149,9 +143,7 @@ class TestSettingsView:
                 await pilot.pause()
                 content_widget = pilot.app.query_one("#settings-pane", Static)
                 rendered = _static_text(content_widget)
-                assert "provider" in rendered.lower(), (
-                    f"Missing 'provider' in: {rendered!r}"
-                )
+                assert "provider" in rendered.lower(), f"Missing 'provider' in: {rendered!r}"
 
         _run(_body())
 
@@ -165,9 +157,7 @@ class TestSettingsView:
                 await pilot.pause()
                 content_widget = pilot.app.query_one("#settings-pane", Static)
                 rendered = _static_text(content_widget)
-                assert "model" in rendered.lower(), (
-                    f"Missing 'model' in: {rendered!r}"
-                )
+                assert "model" in rendered.lower(), f"Missing 'model' in: {rendered!r}"
 
         _run(_body())
 
@@ -181,12 +171,8 @@ class TestSettingsView:
                 await pilot.pause()
                 rail_widget = pilot.app.query_one("#settings-rail-label", Static)
                 rendered = _static_text(rail_widget)
-                for section in [
-                    "Provider", "Memory", "Sub-agents", "Appearance", "Setup wizard"
-                ]:
-                    assert section in rendered, (
-                        f"Missing section {section!r} in rail: {rendered!r}"
-                    )
+                for section in ["Provider", "Memory", "Sub-agents", "Appearance", "Setup wizard"]:
+                    assert section in rendered, f"Missing section {section!r} in rail: {rendered!r}"
 
         _run(_body())
 
@@ -201,9 +187,7 @@ class TestSettingsView:
                 await pilot.pause()
                 content_widget = pilot.app.query_one("#settings-pane", Static)
                 rendered = _static_text(content_widget)
-                assert "memory" in rendered.lower(), (
-                    f"Missing 'memory' in: {rendered!r}"
-                )
+                assert "memory" in rendered.lower(), f"Missing 'memory' in: {rendered!r}"
 
         _run(_body())
 
@@ -220,9 +204,7 @@ class TestSettingsView:
                 await pilot.pause()
                 content_widget = pilot.app.query_one("#settings-pane", Static)
                 rendered = _static_text(content_widget)
-                assert "provider" in rendered.lower(), (
-                    f"Expected Provider after wrap: {rendered!r}"
-                )
+                assert "provider" in rendered.lower(), f"Expected Provider after wrap: {rendered!r}"
 
         _run(_body())
 
@@ -245,9 +227,7 @@ class TestChatView:
                 await pilot.pause()
                 transcript = pilot.app.query_one("#chat-transcript", Static)
                 rendered = _static_text(transcript)
-                assert "hachi" in rendered.lower(), (
-                    f"Missing 'hachi' in transcript: {rendered!r}"
-                )
+                assert "hachi" in rendered.lower(), f"Missing 'hachi' in transcript: {rendered!r}"
 
         _run(_body())
 
@@ -261,9 +241,7 @@ class TestChatView:
                 await pilot.pause()
                 transcript = pilot.app.query_one("#chat-transcript", Static)
                 rendered = _static_text(transcript)
-                assert "you" in rendered.lower(), (
-                    f"Missing 'you' in transcript: {rendered!r}"
-                )
+                assert "you" in rendered.lower(), f"Missing 'you' in transcript: {rendered!r}"
 
         _run(_body())
 

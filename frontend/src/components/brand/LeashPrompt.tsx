@@ -2,7 +2,7 @@ import React, { useState, useEffect, CSSProperties } from 'react'
 import { HachiMark } from './HachiMark'
 import { ConfirmButton } from '../ui/ConfirmButton'
 
-/** localStorage key — suppress leash explanation after first interaction. */
+/** localStorage key that suppresses the leash explanation after the first interaction. */
 const LEASH_EXPLAIN_KEY = 'hachi.leash-explain-dismissed'
 
 export interface LeashPromptProps {
@@ -16,7 +16,7 @@ export interface LeashPromptProps {
   riskNote?: string
   /** Risk pill badge: label + fg/bg colors (from riskMeta). Drives button weighting when label === 'high risk'. */
   riskPill?: { label: string; fg: string; bg: string }
-  /** Files/paths this action touches — rendered as mono chips. */
+  /** Files/paths this action touches, rendered as mono chips. */
   touches?: string[]
   /** Called when user taps "Allow once". */
   onAllowOnce: () => void
@@ -26,7 +26,7 @@ export interface LeashPromptProps {
   onDecline: () => void
   /**
    * Pre-formatted countdown label (e.g. "1m 30s" from useCountdown().label).
-   * null → render "no auto-decline — Hachi waits until you decide".
+   * null → render "no auto-decline. Hachi waits until you decide".
    * undefined → omit the countdown row entirely.
    */
   countdown?: string | null
@@ -40,14 +40,14 @@ export interface LeashPromptProps {
 }
 
 /**
- * LeashPrompt — Hachi's signature calm permission card.
+ * LeashPrompt: Hachi's signature calm permission card.
  *
  * Never looks like an error. Always a matter-of-fact question.
  * The caption "you hold the leash" anchors user control at the bottom.
  *
  * Button order (left→right): Decline · Allow once · Always allow.
- * Button weighting (T10):
- *   low/medium: Decline and Allow once both outlined — neither is dominant.
+ * Button weighting:
+ *   low/medium: Decline and Allow once both outlined; neither is dominant.
  *   high: Decline is SOLID trust (the safe default is visually dominant).
  * "Always allow" is always the quiet ghost third option (arm-then-confirm).
  *
@@ -89,7 +89,7 @@ export function LeashPrompt({
     try {
       localStorage.setItem(LEASH_EXPLAIN_KEY, '1')
     } catch {
-      // Storage unavailable (e.g. private browsing quota) — continue without persisting.
+      // Storage unavailable (e.g. private browsing quota): continue without persisting.
     }
     setShowExplain(false)
   }
@@ -182,7 +182,7 @@ export function LeashPrompt({
         </div>
       </div>
 
-      {/* Leash explanation — shown once on first encounter, suppressed after any interaction */}
+      {/* Leash explanation: shown once on first encounter, suppressed after any interaction */}
       {showExplain && (
         <div
           style={{
@@ -195,12 +195,12 @@ export function LeashPrompt({
             padding: '8px 12px',
           }}
         >
-          The leash keeps you in control — Hachi stops here for any risky or
+          The leash keeps you in control. Hachi stops here for any risky or
           irreversible action and waits for your decision before proceeding.
         </div>
       )}
 
-      {/* Action block (mono) — only rendered when action is provided */}
+      {/* Action block (mono), only rendered when action is provided */}
       {action && (
         <div
           style={{
@@ -222,7 +222,7 @@ export function LeashPrompt({
         </div>
       )}
 
-      {/* What this touches — file chips */}
+      {/* What this touches: file chips */}
       {touches && touches.length > 0 && (
         <div>
           <div
@@ -259,7 +259,7 @@ export function LeashPrompt({
         </div>
       )}
 
-      {/* Risk note — muted text qualifier, e.g. "writes outside workspace" */}
+      {/* Risk note: muted text qualifier, e.g. "writes outside workspace" */}
       {riskNote && (
         <div
           style={{
@@ -286,7 +286,7 @@ export function LeashPrompt({
         </div>
       )}
 
-      {/* Countdown line — null = "no auto-decline"; string = "auto-declines in …"; undefined = hidden */}
+      {/* Countdown line: null = "no auto-decline"; string = "auto-declines in …"; undefined = hidden */}
       {countdown !== undefined && (
         <div
           style={{
@@ -301,12 +301,12 @@ export function LeashPrompt({
         >
           {countdown !== null
             ? <>auto-declines in {countdown}</>
-            : <>no auto-decline — Hachi waits until you decide</>
+            : <>no auto-decline. Hachi waits until you decide</>
           }
         </div>
       )}
 
-      {/* Countdown progress bar — only when caller provides bar data (timed approvals) */}
+      {/* Countdown progress bar, only when caller provides bar data (timed approvals) */}
       {countdownBar && (
         <div
           role="progressbar"
@@ -332,7 +332,7 @@ export function LeashPrompt({
         </div>
       )}
 
-      {/* Actions: Decline · Allow once — equal weight (T10).
+      {/* Actions: Decline · Allow once, equal weight.
           low/medium: both outlined. high: Decline is solid trust (dominant safe default).
           Always allow is always the quiet ghost option (arm-then-confirm via ConfirmButton).
           Resting backgrounds live in interactive.css classes (BB-76). */}
@@ -381,10 +381,10 @@ export function LeashPrompt({
         </button>
         <ConfirmButton
           label="Always allow"
-          confirmLabel="Always allow — confirm"
+          confirmLabel="Confirm always allow"
           onConfirm={() => { markSeen(); onAlwaysAllow() }}
           tone="neutral"
-          ariaLabel="Always allow — grants a standing permission"
+          ariaLabel="Always allow (grants a standing permission)"
           style={{
             flex: 1,
             height: 44,

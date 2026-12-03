@@ -12,9 +12,8 @@ Phase 4 additions:
     - Stale Detection: get_stale_skills() returns skills not used in N days.
     - Analytics: get_usage_report() returns full lifecycle stats for all skills.
 
-This is the core architectural advantage over agents like OpenClaw — instead of dumping
-every skill into the system prompt (which bloats tokens and causes hallucination),
-we provide surgical, O(1) keyword-based retrieval.
+Instead of putting every skill into the system prompt (which bloats tokens and causes
+hallucination), the engine retrieves only the matching nodes with O(1) keyword lookup.
 """
 
 import bisect
@@ -125,11 +124,11 @@ _STOPWORDS: frozenset[str] = frozenset(
 # Minimum token length to index/query (excludes single-char noise).
 _MIN_TOKEN_LEN = 2
 
-# C4 fix: minimum length for a token to act as a PREFIX source (distinct from
+# Minimum length for a token to act as a PREFIX source (distinct from
 # _MIN_TOKEN_LEN, which governs exact-match indexing). A 2-3 char indexed token
-# (e.g. "cap" from the keyword "market cap") over-matched as a prefix of unrelated
+# (e.g. "cap" from the keyword "market cap") over-matches as a prefix of unrelated
 # longer words (e.g. "capacitor"), producing false positives on negative probes.
-# Exact-match indexing via _MIN_TOKEN_LEN is untouched — short exact keywords like
+# Exact-match indexing via _MIN_TOKEN_LEN is unaffected: short exact keywords like
 # "qr" still work; only prefix-matching eligibility is raised.
 _MIN_PREFIX_SOURCE_LEN = 4
 
@@ -147,11 +146,11 @@ def _tokenize(text: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 # Upper bound (in estimated tokens) on a node's ::dense block. The dense block is
-# the Pass-2 routing summary — if it grows into a paragraph it defeats the format.
+# the Pass-2 routing summary; if it grows into a paragraph it defeats the format.
 DENSE_TOKEN_BUDGET = 30
 
 # Default heavy blocks rendered by a Pass-3 load when the agent does not request
-# a specific subset. Execution-critical content only — low-value asides (note,
+# a specific subset. Execution-critical content only: low-value asides (note,
 # example, reference) are opt-in to keep loads lean.
 DEFAULT_LOAD_BLOCKS: tuple[str, ...] = (
     "warning",
@@ -333,12 +332,12 @@ class SkillEngine:
     ``scope="all"`` or ``scope="public"`` are always visible. Nodes with any
     other scope (e.g. ``"orchestrator"``, ``"admin"``) are only returned when
     ``agent_role`` matches that scope. The default ``"all"`` therefore exposes
-    only publicly-visible nodes — callers that need elevated scopes (e.g. the
+    only publicly-visible nodes. Callers that need elevated scopes (e.g. the
     main orchestrator reading ``brain.og``) must pass their role explicitly.
     """
 
     def __init__(self, agent_role: str = "*", node_cap: int = 5000) -> None:
-        """Initialise the engine.
+        """Initialize the engine.
 
         Args:
             agent_role: The role of the agent that will query this engine.
@@ -347,7 +346,7 @@ class SkillEngine:
 
                 Special values:
 
-                - ``"*"`` (the default) bypasses all scope checks — every node
+                - ``"*"`` (the default) bypasses all scope checks, so every node
                   is returned.  Use this for CLI diagnostic tools (``skill
                   show``, ``skill search``, ``doctor``, etc.) where the human
                   user should see the full library.
@@ -399,17 +398,17 @@ class SkillEngine:
         # Each entry is a (Path, reason_str) tuple.
         self._failed_files: list[tuple[Path, str]] = []
 
-        # ADV-025: Hard cap on nodes per file to prevent OOM from malicious .og files.
+        # Hard cap on nodes per file to prevent OOM from malicious .og files.
         # Configurable via the constructor; default is intentionally generous but bounded.
         self._node_cap: int = node_cap
 
-        # M7: Pass-depth counters — incremented on each search/peek/resolve call.
+        # Pass-depth counters, incremented on each search/peek/resolve call.
         # Thread-safe via GIL (int increment); reset between benchmark runs.
         self._pass1_count: int = 0  # search() invocations
         self._pass2_count: int = 0  # peek() invocations
         self._pass3_count: int = 0  # resolve_node() invocations
 
-        # P3-04: optional embedding-rank collection (ChromaDB cosine similarity).
+        # Optional embedding-rank collection (ChromaDB cosine similarity).
         # None unless enable_embedding_rank() is called or HACHI_EMBEDDING_RANK=1.
         self._emb_collection: Any = None  # chromadb.Collection | None
 
@@ -419,7 +418,7 @@ class SkillEngine:
         ``scope="all"`` and ``scope="public"`` are always accessible.
         Any other scope (e.g. ``"orchestrator"``, ``"admin"``) is only
         accessible when ``self._agent_role`` exactly matches it.  The special
-        role ``"*"`` bypasses all checks — used by CLI diagnostic tools.
+        role ``"*"`` bypasses all checks; CLI diagnostic tools use it.
         """
         if self._agent_role == "*":
             return True
@@ -428,7 +427,7 @@ class SkillEngine:
     def _is_skill_node(self, node: OGNode) -> bool:
         """Return True if this node should appear in skill *search* results.
 
-        brain.og nodes are identity/config, not capabilities — exclude them from
+        brain.og nodes are identity/config, not capabilities. Exclude them from
         the skill search surface so ``peek_skill("identity")`` stops rouletting.
         """
         if node.source_file:
@@ -439,7 +438,7 @@ class SkillEngine:
         """Rebuild the sorted token list from ``_token_index`` keys.
 
         Called lazily before a prefix search when new tokens were added since the last
-        rebuild.  Sorting is O(V log V) but amortised over many queries; in practice
+        rebuild. Sorting is O(V log V) but amortized over many queries:
         ``load_directory`` is called once at boot and searches happen repeatedly.
         """
         self._sorted_tokens = sorted(self._token_index.keys())
@@ -449,8 +448,8 @@ class SkillEngine:
         """Return all qualified node IDs reachable via prefix-of-``qt`` tokens.
 
         A token in ``_token_index`` qualifies when it is:
-        - at least ``_MIN_PREFIX_SOURCE_LEN`` characters long (C4: distinct from
-          the shorter ``_MIN_TOKEN_LEN`` used for exact-match indexing — a 2-3
+        - at least ``_MIN_PREFIX_SOURCE_LEN`` characters long (distinct from
+          the shorter ``_MIN_TOKEN_LEN`` used for exact-match indexing, because a 2-3
           char token is too short a prefix source and over-matches unrelated
           longer words),
         - a proper prefix of ``qt`` (tok != qt, and qt.startswith(tok)).
@@ -505,7 +504,7 @@ class SkillEngine:
             return matches[0]
         if len(matches) > 1:
             logger.debug(
-                "Ambiguous bare name '%s' matches %d nodes (%s) — use qualified ID",
+                "Ambiguous bare name '%s' matches %d nodes (%s); use qualified ID",
                 name,
                 len(matches),
                 ", ".join(matches[:3]),
@@ -517,7 +516,7 @@ class SkillEngine:
 
         The view shares the same underlying node/keyword/file data (no copy) but
         applies scope-filtering for ``agent_role`` on all queries.  Safe for
-        concurrent use — the view never mutates shared state.
+        concurrent use: the view never mutates shared state.
 
         Typical use: build one orchestrator-level engine at session boot, then
         create per-sub-agent views with ``engine.with_role(role)`` so each
@@ -551,7 +550,7 @@ class SkillEngine:
         for og_file in skills_dir.glob("**/*.og"):
             self.load_file(og_file)
 
-        # P3-04: auto-enable embedding rank when env flag is set.
+        # Auto-enable embedding rank when the env flag is set.
         import os as _os
 
         if _os.environ.get("HACHI_EMBEDDING_RANK", "").strip() == "1":
@@ -564,12 +563,12 @@ class SkillEngine:
         Stores the full OGFile object (with ::meta, ::index, ::schema, ::changelog)
         alongside individual nodes for granular retrieval.
 
-        Security hardening (ADV-011, ADV-025):
+        Security checks:
         - Node-count cap: files exceeding ``_node_cap`` are rejected to prevent OOM.
         - Guard scan: ``::full`` and ``::dense`` content of each node is screened
           by :func:`hachi.core.memory_guard.scan` before indexing. Flagged nodes
           are quarantined (marked ``_quarantined=True``) and not served to the LLM.
-        - Parse failures (UC-SKILL-003): recorded in ``_failed_files`` so doctor/lint
+        - Parse failures: recorded in ``_failed_files`` so doctor/lint
           can surface them rather than silently dropping the skill.
 
         Args:
@@ -586,20 +585,20 @@ class SkillEngine:
         try:
             og_file = parse_og_file(str(filepath))
         except Exception as e:
-            # UC-SKILL-003: parse failure is now recorded in _failed_files, NOT just
-            # a warning log that vanishes silently.
+            # Record the parse failure in _failed_files as well as logging it, so
+            # it doesn't vanish silently.
             reason = str(e)
             logger.warning("Failed to parse %s: %s", filepath, reason)
             _record_failure(filepath, reason)
             return
 
-        # ADV-025: Reject files whose node count exceeds the configured cap.
+        # Reject files whose node count exceeds the configured cap.
         if len(og_file.nodes) > self._node_cap:
             reason = (
                 f"node count {len(og_file.nodes)} exceeds cap {self._node_cap}; "
                 "file rejected to prevent resource exhaustion"
             )
-            logger.error("Skill file rejected — %s: %s", filepath, reason)
+            logger.error("Skill file rejected: %s: %s", filepath, reason)
             _record_failure(filepath, reason)
             return
 
@@ -610,7 +609,7 @@ class SkillEngine:
             qualified_id = f"{file_stem}:{node.name}"
 
             # Hard collision guard: same stem+name from two different files means
-            # the library has an unresolvable ambiguity — error loudly.
+            # the library has an unresolvable ambiguity, so log an error.
             if qualified_id in self._nodes:
                 existing = self._nodes[qualified_id]
                 logger.error(
@@ -626,9 +625,9 @@ class SkillEngine:
                 )
                 continue
 
-            # ADV-011: Screen ::full and ::dense content before indexing.
-            # ::code and ::assertion blocks are deliberately NOT evaluated here —
-            # they remain inert text.  Only the prose blocks that reach the LLM
+            # Screen ::full and ::dense content before indexing.
+            # ::code and ::assertion blocks are deliberately NOT evaluated here;
+            # they remain inert text. Only the prose blocks that reach the LLM
             # context window need scanning.
             combined_prose = "\n".join(filter(None, [node.full, node.dense, node.summary]))
             if combined_prose:
@@ -760,12 +759,12 @@ class SkillEngine:
 
         # Collect candidates via token index.  For each query token, also check
         # prefix-match (e.g. "deployment" → "deploy") so stemming-style recall works.
-        # HIGH-014: prefix search uses bisect on _sorted_tokens for O(log V) lookup
-        # instead of the prior O(V) full dict-key scan.
+        # Prefix search uses bisect on _sorted_tokens for O(log V) lookup
+        # instead of an O(V) full dict-key scan.
         #
-        # PERF-11: build prefix_qids_per_token in the same pass so _prefix_matched_qids
-        # is called exactly once per query token (was called twice: once here for
-        # candidate collection and again below for the BM25 scoring dict).
+        # Build prefix_qids_per_token in the same pass so _prefix_matched_qids
+        # is called exactly once per query token (not once here for candidate
+        # collection and again below for the BM25 scoring dict).
         candidate_qids: set[str] = set()
         prefix_qids_per_token: dict[str, set[str]] = {}
         for qt in query_tokens:
@@ -779,7 +778,7 @@ class SkillEngine:
         if not candidate_qids:
             return []
 
-        # BM25 scoring — binary TF (presence) per token per doc
+        # BM25 scoring: binary TF (presence) per token per doc
         scores: dict[str, float] = {}
         for qid in candidate_qids:
             node = self._nodes.get(qid)
@@ -808,7 +807,7 @@ class SkillEngine:
             if score > 0:
                 scores[qid] = score
 
-        # P3-04: Hybrid rank — merge BM25 and cosine (RRF) when embedding rank is on.
+        # Hybrid rank: merge BM25 and cosine (RRF) when embedding rank is on.
         emb_scores = self._embedding_search(query) if self._emb_collection is not None else {}
         if emb_scores and scores:
             # Reciprocal Rank Fusion: rank both lists independently and merge.
@@ -853,13 +852,13 @@ class SkillEngine:
         return results
 
     # ==========================================
-    # P3-04: Embedding-rank (hybrid BM25 + cosine)
+    # Embedding rank (hybrid BM25 + cosine)
     # ==========================================
 
     def enable_embedding_rank(self, collection_name: str = "og_skill_index") -> None:
         """Build (or refresh) a ChromaDB cosine-similarity collection over all loaded nodes.
 
-        Off by default — call explicitly or set ``HACHI_EMBEDDING_RANK=1``.
+        Off by default. Call explicitly or set ``HACHI_EMBEDDING_RANK=1``.
         ChromaDB is already a transitive dependency (via memory_vault) so no
         new packages are required.
 
@@ -869,7 +868,7 @@ class SkillEngine:
             import chromadb  # type: ignore[import-untyped]
             from chromadb.config import Settings  # type: ignore[import-untyped]
         except ImportError:
-            logger.warning("P3-04: chromadb not installed; embedding rank unavailable")
+            logger.warning("Embedding rank unavailable: chromadb not installed")
             return
 
         from hachi.core.paths import get_hachi_paths
@@ -895,7 +894,7 @@ class SkillEngine:
         if ids:
             col.upsert(ids=ids, documents=docs)
         self._emb_collection = col
-        logger.debug("P3-04: embedding index built (%d nodes)", len(ids))
+        logger.debug("Embedding rank: embedding index built (%d nodes)", len(ids))
 
     def _embedding_search(self, query: str, top_k: int = 10) -> dict[str, float]:
         """Query the Chroma cosine collection; return {qid: score} in [0, 1].
@@ -919,7 +918,7 @@ class SkillEngine:
                 if dist is not None and qid in self._nodes
             }
         except Exception:
-            logger.debug("P3-04: embedding search failed", exc_info=True)
+            logger.debug("Embedding rank: embedding search failed", exc_info=True)
             return {}
 
     def list_all_skills(self) -> list[dict[str, str]]:
@@ -998,7 +997,7 @@ class SkillEngine:
         any ``warning`` (warnings always surface), the names of required
         dependencies, and a manifest of which heavy blocks exist and roughly how
         many tokens each would cost in a full load. It deliberately does NOT
-        return ``full``/``steps``/``code`` bodies — the agent reads this to
+        return ``full``/``steps``/``code`` bodies; the agent reads this to
         decide whether a Pass-3 ``load_skill`` is even necessary.
 
         Args:
@@ -1052,10 +1051,10 @@ class SkillEngine:
         Renders only the requested ``blocks`` (or :data:`DEFAULT_LOAD_BLOCKS`
         when none are given). Passing ``["all"]`` expands to :data:`ALL_BLOCKS`.
 
-        Unlike the previous implementation, this does NOT recursively expand the
-        ``->[:requires]`` dependency tree. Dependencies are listed by name in a
-        footer so the agent can choose to ``load_skill`` them only if needed —
-        this is what makes loading selective instead of an all-or-nothing dump.
+        This does NOT recursively expand the ``->[:requires]`` dependency tree.
+        Dependencies are listed by name in a footer so the agent can choose to
+        ``load_skill`` them only if needed. This keeps loading selective instead
+        of an all-or-nothing dump.
 
         Args:
             name: The node identifier.
@@ -1119,7 +1118,7 @@ class SkillEngine:
             for edge in node.edges:
                 sections.append(f"  {edge}")
 
-        # Dependency footer — names only. The agent expands these on demand
+        # Dependency footer: names only. The agent expands these on demand
         # rather than the engine pulling the whole tree at full content.
         deps = list(node.requires)
         for edge_line in node.edges:
@@ -1136,7 +1135,7 @@ class SkillEngine:
         return "\n".join(sections)
 
     def resolve_context(self, name: str) -> str:
-        """Pass 3 with default blocks — the behavioral context for a skill node.
+        """Pass 3 with default blocks: the behavioral context for a skill node.
 
         Thin wrapper over :meth:`resolve_node` that renders the execution-default
         block set. Kept for backward compatibility with existing callers.
@@ -1157,7 +1156,7 @@ class SkillEngine:
     def _slugify(name: str) -> str:
         """Turn an arbitrary skill name into a safe snake_case identifier.
 
-        Also doubles as path-traversal defence: every non-alphanumeric character
+        Also doubles as path-traversal defense: every non-alphanumeric character
         (including ``/``, ``\\`` and ``.``) is collapsed to ``_``, so the result
         can never escape the target directory when used as a filename.
         """
@@ -1199,7 +1198,7 @@ class SkillEngine:
         then immediately parses and indexes it so the skill is usable in the same
         session. If the file already exists, this is treated as a refinement: the
         changelog gains an ``updated`` entry and the version's patch number is
-        bumped. The ``dense`` block is validated against the token budget first —
+        bumped. The ``dense`` block is validated against the token budget first;
         an oversized block is rejected without writing anything.
 
         Args:
@@ -1314,11 +1313,10 @@ class SkillEngine:
                 fh.write(serialized)
                 _tmp_fd_closed = True  # os.fdopen context manager closed the fd
 
-            # M2: lint the tmp file BEFORE promoting it. Governance claims
-            # ("lint bounds what the agent may write") were previously honor-system
-            # for save_skill — lint only ran *after* the write and only surfaced
-            # warnings/info, so a lint-invalid skill (e.g. no ::dense block) would
-            # still land on disk and get hot-loaded. Reject on any lint error instead.
+            # Lint the tmp file BEFORE promoting it, so "lint bounds what the agent
+            # may write" is enforced for save_skill. Linting only after the write
+            # would let a lint-invalid skill (e.g. no ::dense block) land on disk
+            # and get hot-loaded. Reject on any lint error instead.
             pre_report = lint_og_file(tmp_path_str)
             pre_errors = [i for i in pre_report["issues"] if i["level"] == "error"]
             if pre_errors:
@@ -1347,7 +1345,7 @@ class SkillEngine:
         self.load_file(path)  # hot-load so the skill is usable immediately
 
         # Record this revision in the append-only version history sidecar.
-        # history_dir sits at <skills_dir>/.og-history/ — outside agent-writable paths.
+        # history_dir sits at <skills_dir>/.og-history/, outside agent-writable paths.
         try:
             og_history.record_version(
                 slug,
@@ -1527,11 +1525,11 @@ class SkillEngine:
         Traverse hints guide how the agent (or the engine) should navigate the
         skill graph when loading this node:
 
-        - ``priority`` — ``"high"`` / ``"normal"`` / ``"low"``; controls where
+        - ``priority``: ``"high"`` / ``"normal"`` / ``"low"``; controls where
           this node appears in ``search()`` results.
-        - ``entry`` — preferred starting node when this skill acts as a subgraph
+        - ``entry``: preferred starting node when this skill acts as a subgraph
           root (e.g. ``entry: auth`` tells the agent to load ``auth`` first).
-        - ``depth`` — maximum edge-follow depth (e.g. ``depth: 2``).
+        - ``depth``: maximum edge-follow depth (e.g. ``depth: 2``).
 
         Args:
             name: The exact skill node id.
@@ -1570,7 +1568,7 @@ class SkillEngine:
 
         Realizes ObjectGraph's typed dependency-aware traversal: from a skill node,
         walk its ``requires`` / ``->[:requires]`` edges to discover every prerequisite
-        skill the agent should ``load_skill`` before executing — without loading any
+        skill the agent should ``load_skill`` before executing, without loading any
         heavy content. Shared dependencies are visited once; back-edges are reported as
         a cycle rather than looping forever.
 
@@ -1628,7 +1626,7 @@ class SkillEngine:
 
         Aggregates every loaded node into an adjacency structure with entry-point
         roots (nothing requires them), missing dependencies (referenced but not
-        loaded), and any dependency cycles — the data behind ``skill graph`` and
+        loaded), and any dependency cycles: the data behind ``skill graph`` and
         the Mermaid/DOT visualizations.
 
         Returns:
@@ -1849,8 +1847,8 @@ class SkillEngine:
         """Return a per-node inventory of every loaded skill with usage stats.
 
         Unlike ``get_usage_report`` (which only surfaces the top-10 tracked
-        skills), this lists ALL nodes — joining each node's metadata with its
-        usage record — so a UI can show the full loaded-skills picture. Sorted
+        skills), this lists ALL nodes, joining each node's metadata with its
+        usage record, so a UI can show the full loaded-skills picture. Sorted
         by use_count desc, then name. ``last_used`` is ``None`` for never-used
         skills.
         """
@@ -1869,7 +1867,7 @@ class SkillEngine:
                 }
             )
         inventory.sort(key=lambda item: (-item["use_count"], item["name"]))
-        # BB-34: deduplicate by name — keep the first (highest use_count) entry.
+        # BB-34: deduplicate by name; keep the first (highest use_count) entry.
         # Two .og files can define nodes with the same name but different qids;
         # the UI uses name as the React key so duplicates cause key collisions.
         seen: set[str] = set()

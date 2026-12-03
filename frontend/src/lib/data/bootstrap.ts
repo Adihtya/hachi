@@ -1,10 +1,10 @@
 // ============================================================
-// Hachi Web App — live-data bootstrap entry
+// Hachi web app: live-data bootstrap entry
 //
 // Only the three domains that feed always-visible sidebar elements
 // (budget/spend, session list, provider/leash) are loaded eagerly at
 // boot. All other domains are loaded lazily when their route is first
-// visited — each route calls its own `load<Domain>()` on mount
+// visited; each route calls its own `load<Domain>()` on mount
 // (see lib/data/README.md, "The loader pattern").
 //
 // Imports `live.ts` FIRST so its loader registry (`const loaders`) is
@@ -32,6 +32,6 @@ import "./domains/spend";
 // bootstrap registry. Each owning route imports its domain module directly
 // and calls `load<Domain>()` in a `useEffect(() => { ... }, [])` on mount
 // (see lib/data/README.md, "The loader pattern"). Do not add
-// registerLoader() calls for these here — they are self-contained.
+// registerLoader() calls for these here; they are self-contained.
 
 export { bootstrapLiveData, registeredLoaderNames };

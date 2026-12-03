@@ -171,15 +171,14 @@ def test_malformed_toml_secondary_returns_empty(
 
     assert result == {}
     assert any(
-        "malformed" in r.message.lower() or "ignoring" in r.message.lower()
-        for r in caplog.records
+        "malformed" in r.message.lower() or "ignoring" in r.message.lower() for r in caplog.records
     )
 
 
 def test_malformed_toml_primary_logs_error(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A malformed primary settings file logs an ERROR (not just WARNING)."""
+    """A malformed primary settings file logs an ERROR, not only a WARNING."""
     import logging
 
     from hachi.core.config_loader import _read_toml
@@ -220,8 +219,7 @@ def test_world_writable_settings_warns(tmp_path: Path, caplog: pytest.LogCapture
         _read_toml(settings)
 
     assert any(
-        "world-writable" in r.message.lower() or "SECURITY" in r.message
-        for r in caplog.records
+        "world-writable" in r.message.lower() or "SECURITY" in r.message for r in caplog.records
     )
 
     settings.chmod(0o600)  # restore so cleanup doesn't fail on some systems

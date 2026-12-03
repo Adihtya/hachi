@@ -1,4 +1,4 @@
-"""P3-06: SDK v0 contract tests.
+"""SDK v0 contract tests.
 
 Validates that:
 1. All documented symbols are importable from ``hachi.sdk``.

@@ -1,11 +1,11 @@
 """Hardening tests for os_tools, checkpoints, and notifier.
 
 Covers:
-- UC-PERF-005: oversized / unstattable file → read refused (fail closed)
-- UC-PERM-003: bare filename from blocked cwd is caught by gate
-- ADV-026:     failing checkpoint is surfaced, not swallowed
-- UC-PERM-004: run_shell_script schema accurately reflects tier restrictions
-- UC-DESK-001: notifier passes user content via env vars; dispatch is non-blocking
+- oversized / unstattable file → read refused (fail closed)
+- bare filename from blocked cwd is caught by gate
+- failing checkpoint is surfaced, not swallowed
+- run_shell_script schema accurately reflects tier restrictions
+- notifier passes user content via env vars; dispatch is non-blocking
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ class _RecordingRunner:
 
 
 # ---------------------------------------------------------------------------
-# UC-PERF-005: fail-closed size check
+# Fail-closed size check
 # ---------------------------------------------------------------------------
 
 
@@ -128,7 +128,7 @@ def test_read_file_refused_on_stat_failure(tmp_path: Path) -> None:
     # Simulate stat failure by patching Path.stat to raise OSError.
     #
     # Resolve FIRST: `Path.resolve()` itself calls stat(), so resolving inside the
-    # patched stat() re-enters the patch and recurses until RecursionError — the test
+    # patched stat() re-enters the patch and recurses until RecursionError. The test
     # then failed for the wrong reason (a stack overflow, not the refusal it asserts).
     resolved_target = target.resolve()
     original_stat = Path.stat
@@ -147,7 +147,7 @@ def test_read_file_refused_on_stat_failure(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-PERM-003: bare filename from blocked cwd caught by gate
+# Bare filename from blocked cwd caught by gate
 # ---------------------------------------------------------------------------
 
 
@@ -176,8 +176,8 @@ def test_cat_bare_filename_from_blocked_cwd_is_denied(tmp_path: Path) -> None:
 
 
 def test_ren_and_rename_are_recognized_as_exfil_stems() -> None:
-    """M3: 'ren'/'rename' must trigger the same blocked_paths re-check as
-    cat/copy/move — they were entirely absent from _EXFIL_STEMS before the fix,
+    """'ren'/'rename' must trigger the same blocked_paths re-check as
+    cat/copy/move. They were absent from _EXFIL_STEMS before the fix,
     so a rename in/out of a blocked path was never checked at all.
     """
     from hachi.core.permissions import _EXFIL_STEMS
@@ -187,7 +187,7 @@ def test_ren_and_rename_are_recognized_as_exfil_stems() -> None:
 
 
 def test_move_denied_when_destination_outside_allowed_paths(tmp_path: Path) -> None:
-    """M3: 'move' only had blocked_paths coverage via _EXFIL_STEMS — a destination
+    """'move' only had blocked_paths coverage via _EXFIL_STEMS, so a destination
     outside allowed_paths but not explicitly blocked previously went unchecked.
     """
     gate, allowed_dir, blocked_dir = _make_gate(tmp_path)
@@ -209,7 +209,7 @@ def test_move_denied_when_destination_outside_allowed_paths(tmp_path: Path) -> N
 
 
 def test_copy_denied_when_source_outside_allowed_paths(tmp_path: Path) -> None:
-    """M3: 'copy' reading a source outside allowed_paths was previously unchecked
+    """'copy' reading a source outside allowed_paths was previously unchecked
     unless the source happened to sit inside blocked_paths specifically."""
     gate, allowed_dir, blocked_dir = _make_gate(tmp_path)
     src = blocked_dir / "secret.txt"
@@ -232,7 +232,7 @@ def test_move_allowed_within_allowed_paths_when_delete_enabled(tmp_path: Path) -
     """Sanity check: the new gate must not break the legitimate in-bounds case.
 
     Guided tier defaults allow_delete=false, and 'move' needs delete on its
-    source — explicitly enable it here to isolate the path-scope check under
+    source. Enable it here to isolate the path-scope check under
     test from the (correctly, separately enforced) delete-permission check.
     """
     from hachi.core.permissions import PermissionGate
@@ -300,7 +300,7 @@ def test_cat_bare_filename_from_allowed_cwd_is_permitted(tmp_path: Path) -> None
 
 
 # ---------------------------------------------------------------------------
-# ADV-026: checkpoint failure is surfaced, not swallowed
+# Checkpoint failure is surfaced, not swallowed
 # ---------------------------------------------------------------------------
 
 
@@ -308,7 +308,7 @@ class _BrokenCheckpoints:
     """Stub checkpoints that always raises on snapshot."""
 
     def snapshot(self, path, *, label: str = "") -> None:  # type: ignore[override]
-        raise RuntimeError("disk full — cannot write snapshot")
+        raise RuntimeError("disk full — cannot write snapshot")  # prose: ignore[em-dash]
 
     def rollback(self, path=None) -> dict:  # type: ignore[override]
         return {"status": "no_checkpoint", "path": str(path)}
@@ -334,9 +334,9 @@ def test_write_aborted_when_checkpoint_fails(tmp_path: Path) -> None:
         f"Expected checkpoint error message, got: {result!r}"
     )
 
-    # The file must NOT have been modified — fail closed.
+    # The file must NOT have been modified: fail closed.
     assert target.read_text(encoding="utf-8") == "original content", (
-        "File was modified despite checkpoint failure — ADV-026 regression"
+        "File was modified despite checkpoint failure"
     )
 
 
@@ -358,7 +358,7 @@ def test_write_proceeds_when_checkpoints_none(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-PERM-004: run_shell_script schema accurately reflects tier behavior
+# run_shell_script schema accurately reflects tier behavior
 # ---------------------------------------------------------------------------
 
 
@@ -389,7 +389,7 @@ def test_run_shell_script_denied_at_guided_tier(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# UC-DESK-001: notifier is non-blocking; injection guard preserved
+# Notifier is non-blocking; injection guard preserved
 # ---------------------------------------------------------------------------
 
 
@@ -412,7 +412,7 @@ def test_notifier_windows_dispatch_is_non_blocking() -> None:
         elapsed = time.monotonic() - t0
 
     # The call must return well before the simulated subprocess finishes.
-    assert elapsed < 0.05, f"send() blocked for {elapsed:.3f}s — expected near-zero (non-blocking)"
+    assert elapsed < 0.05, f"send() blocked for {elapsed:.3f}s; expected near-zero (non-blocking)"
     assert "queued" in result.lower()
 
 
@@ -464,7 +464,7 @@ def test_notifier_prewarm_does_not_block(tmp_path: Path) -> None:
         notifier = DesktopNotifier(runner=runner, prewarm=True)
         elapsed = time.monotonic() - t0
 
-    assert elapsed < 0.1, f"Constructor blocked {elapsed:.3f}s — prewarm must be async"
+    assert elapsed < 0.1, f"Constructor blocked {elapsed:.3f}s; prewarm must be async"
     # Runner may or may not have fired yet (it's in a daemon thread); that's fine.
     _ = notifier  # silence unused warning
 
@@ -482,6 +482,6 @@ def test_notifier_prewarm_skipped_when_runner_injected() -> None:
 
     # The prewarm code path checks `runner is None`, so no pre-warm call happens.
     assert not runner.calls, (
-        "Prewarm runner was called despite a custom runner being injected — "
+        "Prewarm runner was called despite a custom runner being injected; "
         "prewarm should be disabled in test mode (runner is not None)."
     )

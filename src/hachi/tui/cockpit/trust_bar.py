@@ -1,12 +1,12 @@
-"""TrustBar — two-row top band widget for the Hachi Cockpit.
+"""TrustBar: two-row top band widget for the Hachi Cockpit.
 
 Row 1: mascot slot · hachi wordmark · tier badge · centered view label ·
         activity glyph · activity label
 Row 2: state counters · approval signal (pulsing when pend) · spacer ·
         spend text · spend bar · model name (navy)
 
-Re-renders via ``set_snapshot(snapshot, view_label, approval_count)`` — called
-by the screen whenever the view changes or data is refreshed.
+Re-renders via ``set_snapshot(snapshot, view_label, approval_count)``, which
+the screen calls whenever the view changes or data is refreshed.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class TrustBar(Widget):
         trust_bar = TrustBar()
         trust_bar.set_snapshot(snapshot, view_label="dashboard")
 
-    The widget re-renders synchronously on ``set_snapshot`` — call it from the
+    The widget re-renders synchronously on ``set_snapshot``. Call it from the
     screen's ``_refresh_trust_bar()`` method after any data change.
     """
 
@@ -117,7 +117,7 @@ class TrustBar(Widget):
     }}
     """
 
-    # Internal state — updated by set_snapshot()
+    # Internal state, updated by set_snapshot()
     _snapshot: TrustBarSnapshot | None = None
     _view_label: str = "dashboard"
     _approval_count: int = 0
@@ -161,7 +161,7 @@ class TrustBar(Widget):
             mascot = self.query_one("#tb-mascot", Mascot)
             mascot.set_state(_mascot_state(snapshot))
         except Exception:
-            pass  # Not yet mounted — on_mount will handle initial render
+            pass  # Not yet mounted; on_mount will handle initial render
 
         self._render_content()
 
@@ -210,7 +210,7 @@ class TrustBar(Widget):
                 t.append(f"▶{active}", style=f"bold {AMBER}")
                 t.append(" running  ", style=_DIM)
 
-            # Approval signal — pulse only handled via frame animation color alternation
+            # Approval signal: pulse only handled via frame animation color alternation
             if self._approval_count > 0:
                 # Alternate opacity by showing different shade on even/odd frames
                 ap_color = BRAND if self._frame % 2 == 0 else "#C44A36"
@@ -227,13 +227,13 @@ class TrustBar(Widget):
         # Spend
         if snap:
             cost = snap.total_cost_usd
-            budget = 5.0  # default budget display; Wave-3 can expose from config
+            budget = 5.0  # default budget display; not yet read from config
             fill = _spend_bar_fill(cost, budget)
             t.append(f"${cost:.2f} / ${budget:.2f}  ", style=MUTED)
             t.append(_bar(fill), style=GREEN)
 
-            # Model name — navy, dotted underline (terminal: use bold navy)
-            model = snap.model or "—"
+            # Model name: navy, dotted underline (terminal: use bold navy)
+            model = snap.model or "—"  # prose: ignore[em-dash]
             t.append(f"  {model}", style=f"bold {NAVY}")
 
         try:

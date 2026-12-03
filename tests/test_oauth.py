@@ -111,7 +111,7 @@ def test_google_token_refresh_failure_propagates(monkeypatch) -> None:
 
 # ---------------------------------------------------------------------------
 # Lazy credential resolution (regression): a value configured AFTER import, or
-# living in a project .env, must be picked up — the module-level capture didn't.
+# living in a project .env, must be picked up. The module-level capture missed it.
 # ---------------------------------------------------------------------------
 
 
@@ -160,8 +160,8 @@ def test_read_dotenv_value_ignores_comments_and_missing(tmp_path) -> None:
 
 def test_browser_flow_fails_fast_when_noninteractive(monkeypatch) -> None:
     # In a headless server (gateway/serve sets HACHI_OAUTH_NONINTERACTIVE), a first-time
-    # Google auth must raise a clear "run hachi auth google" error immediately — never open
-    # a browser or block on a local callback server.
+    # Google auth must raise a clear "hachi google-auth" error immediately. It must never
+    # open a browser or block on a local callback server.
     monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
     monkeypatch.setenv("HACHI_OAUTH_NONINTERACTIVE", "1")
     monkeypatch.setattr(
@@ -187,7 +187,7 @@ def test_get_token_finds_web_ui_oauth2_prefix(monkeypatch) -> None:
     under the "oauth2." prefix, not only those stored under "oauth." prefix.
 
     Root cause: web UI writes "oauth2.google"; agent reads with _key() which
-    returns "oauth.google" — the token was never found, forcing re-auth on
+    returns "oauth.google", so the token was never found, forcing re-auth on
     every agent turn even after the user had authenticated via the web UI.
     """
     store = _MemorySecretStore()

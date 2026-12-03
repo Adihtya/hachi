@@ -31,8 +31,8 @@ class WaitKind(StrEnum):
     USER = "user"  # Human approval (generalises PendingApprovalRegistry)
     EVENT = "event"  # An EventBus event matching a pattern
     TIME = "time"  # A wall-clock timestamp (ISO-8601)
-    WEBHOOK = "webhook"  # An inbound webhook POST (seam — not yet built)
-    TOOL = "tool"  # Async tool completion (seam — not yet built)
+    WEBHOOK = "webhook"  # An inbound webhook POST (seam; not yet built)
+    TOOL = "tool"  # Async tool completion (seam; not yet built)
 
 
 class WaitCondition(BaseModel):

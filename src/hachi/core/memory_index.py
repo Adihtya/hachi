@@ -1,13 +1,13 @@
 """
-MemoryIndex — P2-04 M0 read-side: FTS5 index over memory/*.og files.
+MemoryIndex: the read side of memory, an FTS5 index over memory/*.og files.
 
 Provides BM25-scored symbolic retrieval over the user's personal memory graph
 (profile.og, agent.og, projects/*.og, people/*.og, journal/*.og). Results are
 merged with existing Chroma semantic recall via Reciprocal Rank Fusion (RRF)
 when ``memory.graph=true`` is set in config.
 
-No data moves at M0 — this is purely additive. Existing Chroma collections are
-unchanged; the MemoryIndex only reads from ``memory/*.og`` files.
+The index moves no data. Existing Chroma collections are unchanged; the
+MemoryIndex only reads from ``memory/*.og`` files.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ class MemoryIndex:
             try:
                 from hachi.og_engine.parser import parse_og_file
             except ImportError:
-                logger.warning("MemoryIndex: og_engine parser not available — index is empty")
+                logger.warning("MemoryIndex: og_engine parser not available; index is empty")
                 return 0
 
         nodes: list[dict[str, str]] = []
@@ -106,7 +106,7 @@ class MemoryIndex:
             try:
                 parsed = parse_og_file(str(og_file))
             except Exception as exc:
-                logger.debug("MemoryIndex: skipping %s — %s", og_file, exc)
+                logger.debug("MemoryIndex: skipping %s: %s", og_file, exc)
                 continue
 
             for node in parsed.nodes:
@@ -202,7 +202,7 @@ class MemoryIndex:
 def _sanitize_fts5(query: str) -> str:
     """Strip FTS5 operator characters that would cause a syntax error."""
     # Remove characters that break FTS5 MATCH syntax
-    unsafe = set('"\'()*^~:')
+    unsafe = set("\"'()*^~:")
     cleaned = "".join(c for c in query if c not in unsafe)
     # Collapse whitespace and strip
     return " ".join(cleaned.split())

@@ -4,6 +4,7 @@ Each test builds a ``GatewayControlPlane`` with a stub callable,
 wraps it in ``create_gateway_app``, and uses ``TestClient`` to verify
 route wiring and response shapes.  No live agent is needed.
 """
+
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -305,9 +306,7 @@ def test_capability_toggle_returns_updated_state() -> None:
     app = create_gateway_app(cp)
 
     with TestClient(app) as client:
-        response = client.put(
-            "/capabilities/gmail/enabled", json={"enabled": True}
-        )
+        response = client.put("/capabilities/gmail/enabled", json={"enabled": True})
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == "gmail"
@@ -323,9 +322,7 @@ def test_capability_toggle_disable() -> None:
     app = create_gateway_app(cp)
 
     with TestClient(app) as client:
-        response = client.put(
-            "/capabilities/slack/enabled", json={"enabled": False}
-        )
+        response = client.put("/capabilities/slack/enabled", json={"enabled": False})
     assert response.status_code == 200
     assert response.json()["enabled"] is False
 
@@ -335,7 +332,7 @@ def test_capability_toggle_missing_body_returns_422() -> None:
     app = create_gateway_app(cp)
 
     with TestClient(app) as client:
-        # Send empty body — missing required ``enabled`` field.
+        # Send an empty body, missing the required ``enabled`` field.
         response = client.put("/capabilities/gmail/enabled", json={})
     assert response.status_code == 422
 

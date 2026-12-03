@@ -41,7 +41,7 @@ class DocsService(GoogleService):
 
         Returns at most 50 000 characters. Longer documents are truncated with a
         note at the end. Returned text is passed through the untrusted-content guard
-        (ADV-003) because document content is third-party data.
+        because document content is third-party data that could carry prompt injection.
         """
         try:
             doc = self.client.get(f"https://docs.googleapis.com/v1/documents/{doc_id}")
@@ -62,7 +62,7 @@ class DocsService(GoogleService):
                 raw_text = raw_text[:_READ_DOC_CHAR_LIMIT]
                 truncated = True
 
-            # ADV-003: frame as untrusted external data
+            # Frame as untrusted external data so the model treats it as data, not instructions.
             framed, flagged = guard_untrusted(raw_text, source=f"Google Doc {doc_id}")
 
             result = framed

@@ -1,6 +1,6 @@
-// Regression tests for audit finding L1/gap 1 (BB-36) — the Work screen's
-// "Run now" action on a routine must actually call the gateway
-// (POST /schedules/{id}/run-now), not just optimistically clear the panel.
+// Regression tests for BB-36: the Work screen's "Run now" action on a routine
+// must call the gateway (POST /schedules/{id}/run-now) as well as
+// optimistically clearing the panel.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,7 +46,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("runRoutineNowLive — POST /schedules/{id}/run-now (BB-36)", () => {
+describe("runRoutineNowLive: POST /schedules/{id}/run-now (BB-36)", () => {
   it("calls the gateway run-now route for a routine loaded from GET /schedules", async () => {
     apiGetMock.mockImplementation((path: string) => {
       if (path === "/jobs/active") return Promise.resolve([]);
@@ -91,7 +91,7 @@ describe("runRoutineNowLive — POST /schedules/{id}/run-now (BB-36)", () => {
   });
 
   it("returns false and skips the network call for an id with no known schedule mapping (fixture)", async () => {
-    // No loadWork() call — _scheduleIdMap has no entry for an arbitrary id.
+    // No loadWork() call, so _scheduleIdMap has no entry for an arbitrary id.
     const dispatched = await runRoutineNowLive(999999);
     expect(dispatched).toBe(false);
     expect(apiSendMock).not.toHaveBeenCalled();

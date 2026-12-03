@@ -11,7 +11,7 @@ Covers:
   - GET /integrations/oauth/callback route (ok + error paths).
   - POST /integrations/{id}/disconnect route.
 
-No real network calls are made — httpx is monkeypatched.
+No real network calls are made: httpx is monkeypatched.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def _fake_token_response() -> dict[str, Any]:
 class TestConnectorRegistry:
     def test_all_connectors_have_ids(self) -> None:
         connectors = list_connectors()
-        assert len(connectors) >= 4  # google, slack, discord, notion (github removed — no backend)
+        assert len(connectors) >= 4  # google, slack, discord, notion (no github: it has no backend)
         ids = [c.id for c in connectors]
         assert "google" in ids
         assert "slack" in ids
@@ -77,7 +77,7 @@ class TestConnectorRegistry:
         assert "whatsapp" in ids
         # GitHub OAuth registration removed: there is no github tool backend yet.
         # Adding it back as a dead UI affordance (connect with nothing to use) was
-        # confusing. Re-add to CONNECTORS once src/hachi/integrations/github/ exists.
+        # confusing. Re-add to CONNECTORS once a github integration package exists.
         assert "github" not in ids
 
     def test_get_connector_known(self) -> None:
@@ -104,8 +104,8 @@ class TestConnectorRegistry:
             assert conn.client_id_env, f"{conn.id} missing client_id_env"
 
     def test_is_configured_false_without_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        # Ensure the env var is absent — including the legacy bare-name alias
-        # (GOOGLE_CLIENT_ID) that is_configured() now also honours (Issue 6a).
+        # Ensure the env var is absent, including the legacy bare-name alias
+        # (GOOGLE_CLIENT_ID) that is_configured() also honors.
         monkeypatch.delenv("HACHI_OAUTH_GOOGLE_CLIENT_ID", raising=False)
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
         c = get_connector("google")
@@ -119,7 +119,7 @@ class TestConnectorRegistry:
         assert c.is_configured()
 
     def test_whatsapp_never_configured(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """WhatsApp is apikey — is_configured always False (no OAuth flow)."""
+        """WhatsApp is apikey, so is_configured is always False (no OAuth flow)."""
         c = get_connector("whatsapp")
         assert c is not None
         assert not c.is_configured()
@@ -421,7 +421,7 @@ class TestConnectorStatus:
     def test_status_configured_when_creds_present_but_no_token(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Test with notion (same pattern as github used to exercise — oauth2, no token).
+        # Test with notion (oauth2 with client creds but no token).
         monkeypatch.setenv("HACHI_OAUTH_NOTION_CLIENT_ID", "some-id")
         with patch.object(OAuthTokenStore, "is_connected", return_value=False):
             status = connector_status("notion")
@@ -545,7 +545,7 @@ class TestIntegrationsRoutes:
 
 class TestCallbackHtml:
     def test_ok_html_does_not_reflect_untrusted_input(self) -> None:
-        """connector_id from state store is safe — but check escaping anyway."""
+        """connector_id from the state store is safe, but check escaping anyway."""
         html = _callback_html_ok("google")
         # connector_id should appear literally in the postMessage
         assert '"google"' in html
@@ -589,7 +589,7 @@ class TestOAuthAutoEnablesCapability:
         """GET /integrations/oauth/callback (success) must call
         control_plane.set_capability_enabled(connector_id, True).
 
-        Under the bug, it did not — the capability flag stayed False even
+        Under the bug, it did not: the capability flag stayed False even
         after the user authenticated via the web UI.
         """
         monkeypatch.setenv("HACHI_OAUTH_GOOGLE_CLIENT_ID", "cid")

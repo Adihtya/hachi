@@ -3,7 +3,7 @@
 These run WITHOUT a real browser. The tool logic (gating, SSRF URL checks, output
 formatting, error messaging) is exercised against a fake controller, and the real
 :class:`BrowserController` is verified to degrade gracefully to BrowserUnavailable when
-Playwright is not installed — covering the thread/queue/error-propagation path end to end.
+Playwright is not installed. That covers the thread/queue/error-propagation path end to end.
 """
 
 from __future__ import annotations
@@ -143,8 +143,8 @@ def test_browse_surfaces_browser_unavailable(monkeypatch):
 def test_real_controller_without_playwright_raises_unavailable():
     """With Playwright absent, the real controller must fail cleanly (not hang/crash).
 
-    Skipped when Playwright IS installed (e.g. a dev box that ran the live smoke test) —
-    the absent-dependency path can't be reproduced there. CI installs without the
+    Skipped when Playwright IS installed (e.g. a dev box that ran the live smoke test),
+    because the absent-dependency path can't be reproduced there. CI installs without the
     `browser` extra, so this still guards the graceful-degradation path.
     """
     import importlib.util
@@ -162,7 +162,7 @@ def test_real_controller_without_playwright_raises_unavailable():
 
 
 def test_real_controller_live_navigation_when_available():
-    """Launch a real browser and read a live page — runs only where the browser is installed.
+    """Launch a real browser and read a live page; runs only where the browser is installed.
 
     CI installs without the `browser` extra, so this skips there. It also skips (never fails)
     on launch/network errors, so it can't flake the suite for environmental reasons.
@@ -179,7 +179,7 @@ def test_real_controller_live_navigation_when_available():
             page = controller.read()
         except BrowserUnavailable as exc:
             pytest.skip(f"Browser binary not installed/launchable: {exc}")
-        except Exception as exc:  # network down, DNS, etc. — environmental, not a code defect
+        except Exception as exc:  # network down, DNS, etc.: environmental, not a code defect
             pytest.skip(f"Live navigation unavailable in this environment: {exc}")
         assert nav["title"]  # got a real page title
         assert "Example Domain" in page["text"]

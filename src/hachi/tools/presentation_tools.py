@@ -1,4 +1,4 @@
-"""Presentation generation tool — create PowerPoint files from natural language.
+"""Presentation generation tool: create PowerPoint files from natural language.
 
 The agent describes the presentation it wants (title, theme, outline), and this
 tool builds a ``.pptx`` file on disk using ``python-pptx``.  The result is the
@@ -18,9 +18,10 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# JSON schema — registered into the tool registry
+# JSON schema, registered into the tool registry
 # ---------------------------------------------------------------------------
 
+# prose: off
 GENERATE_PRESENTATION_SCHEMA: dict[str, Any] = {
     "name": "generate_presentation",
     "description": (
@@ -78,9 +79,10 @@ GENERATE_PRESENTATION_SCHEMA: dict[str, Any] = {
         "required": ["title", "slides"],
     },
 }
+# prose: on
 
 # ---------------------------------------------------------------------------
-# Theme colour palettes  (R, G, B)
+# Theme color palettes  (R, G, B)
 # ---------------------------------------------------------------------------
 
 _THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
@@ -114,7 +116,7 @@ _THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
 def _rgb(r: int, g: int, b: int) -> Any:
     """Return an RGBColor from python-pptx."""
     from pptx.dml.color import RGBColor
-    from pptx.util import Pt  # noqa: F401 — ensure pptx importable
+    from pptx.util import Pt  # noqa: F401 - ensure pptx importable
 
     return RGBColor(r, g, b)
 
@@ -155,7 +157,7 @@ def _build_pptx(
     title_layout = slide_layouts[0]  # "Title Slide"
     tslide = prs.slides.add_slide(title_layout)
 
-    # Background colour
+    # Background color
     _set_slide_background(tslide, theme["background"])
 
     # Title placeholder
@@ -219,7 +221,7 @@ def _build_pptx(
 
 
 def _set_slide_background(slide: Any, rgb_tuple: tuple[int, int, int]) -> None:
-    """Fill a slide's background with a solid colour."""
+    """Fill a slide's background with a solid color."""
     from pptx.dml.color import RGBColor
     from pptx.enum.dml import MSO_THEME_COLOR  # noqa: F401
 

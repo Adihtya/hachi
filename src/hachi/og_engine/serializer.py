@@ -32,7 +32,7 @@ def _escape_block(text: str) -> str:
     A content line beginning with ``::`` or ``->[:`` would otherwise be re-read by
     the parser as a new block/edge on reload, corrupting an agent-authored skill
     (a structural-injection risk). A single leading space makes the line ordinary
-    content again — the parser anchors markers at column 0.
+    content again, because the parser anchors markers at column 0.
     """
     return "\n".join(
         (" " + line) if (line.startswith("::") or line.startswith("->[:")) else line
@@ -48,7 +48,7 @@ def render_node(node: OGNode) -> str:
     """
     lines: list[str] = [f"::node[{node.name}]"]
 
-    # Metadata edges (->[:key=value]) — must come before any content block.
+    # Metadata edges (->[:key=value]) must come before any content block.
     if node.role:
         lines.append(f"->[:role={node.role}]")
     if node.scope:

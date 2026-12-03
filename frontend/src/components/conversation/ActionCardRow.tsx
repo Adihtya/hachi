@@ -1,4 +1,4 @@
-// ActionCardRow — the collapsible tool-call/status card rendered under a
+// ActionCardRow: the collapsible tool-call/status card rendered under a
 // Hachi message.
 
 import React, { useEffect, useState } from 'react'

@@ -45,12 +45,12 @@ def _resolve_env(name: str) -> str | None:
     """Resolve a credential env var **lazily, at call time**.
 
     Order: the process environment first, then a project ``.env`` (the current working
-    directory, then the Hachi config dir). Resolving lazily — rather than capturing at
-    import time — is what makes a value configured in ``.env`` actually take effect. The
-    previous module-level ``os.environ.get(...)`` ran exactly once when this module was
-    first imported, so a ``.env`` merged into the environment *afterward* (or one living in
-    the config dir, or simply a different import order) was never seen — and every Google
-    tool failed with "Missing GOOGLE_CLIENT_ID" despite being correctly configured.
+    directory, then the Hachi config dir). Resolving lazily, rather than capturing at
+    import time, is what makes a value configured in ``.env`` take effect. A module-level
+    ``os.environ.get(...)`` would run exactly once when this module is first imported, so
+    a ``.env`` merged into the environment *afterward* (or one living in the config dir,
+    or a different import order) would never be seen, and every Google tool would fail
+    with "Missing GOOGLE_CLIENT_ID" despite being correctly configured.
     """
     val = os.environ.get(name)
     if val:
@@ -171,17 +171,17 @@ class OAuthManager:
         hint = ""
         if "invalid_client" in detail:
             hint = (
-                " — check GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET. If your OAuth client is a "
+                ". Check GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET. If your OAuth client is a "
                 '"Web application" type, GOOGLE_CLIENT_SECRET is required; for a "Desktop app" '
                 "client it is optional."
             )
         elif "redirect_uri_mismatch" in detail:
             hint = (
-                " — use a 'Desktop app' OAuth client (it allows loopback redirects on any "
+                ". Use a 'Desktop app' OAuth client (it allows loopback redirects on any "
                 "port), or register the exact redirect URI in the Google Cloud console."
             )
         elif "invalid_grant" in detail:
-            hint = " — the authorization code expired or was already used; re-run to retry."
+            hint = ". The authorization code expired or was already used; re-run to retry."
 
         raise RuntimeError(
             f"Google token endpoint returned {response.status_code} "
@@ -253,7 +253,7 @@ class OAuthManager:
             try:
                 return self._refresh_google_token(token_data)
             except Exception as exc:
-                # Refresh token revoked/expired (e.g. invalid_grant) — fall back to
+                # Refresh token revoked/expired (e.g. invalid_grant): fall back to
                 # the full browser flow instead of failing every Google tool call.
                 print(f"  [oauth] Token refresh failed ({exc}); re-authenticating...")
 
@@ -304,7 +304,7 @@ class OAuthManager:
         )
         webbrowser.open(auth_url)
 
-        # 3. Wait for the redirect — 2-minute timeout to avoid blocking forever
+        # 3. Wait for the redirect, with a 2-minute timeout to avoid blocking forever
         server.timeout = 120
         server.handle_request()
 

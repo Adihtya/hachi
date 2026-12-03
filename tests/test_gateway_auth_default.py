@@ -1,4 +1,4 @@
-"""Tests for gateway auth-by-default posture (UC-AUTH-001/002/003, ADV-014, UC-PERM-006).
+"""Tests for the gateway's auth-by-default posture.
 
 Covers:
 - Protected routes return 401 without a bearer token (new default posture).
@@ -52,7 +52,7 @@ def _app_no_token() -> TestClient:
 
 
 # ---------------------------------------------------------------------------
-# MR-2 / UC-AUTH-001 / ADV-014 — protected routes require Bearer token
+# Protected routes require a Bearer token
 # ---------------------------------------------------------------------------
 
 
@@ -128,8 +128,8 @@ class TestAuthRequired:
         assert resp.status_code == 200
 
     def test_loopback_host_does_not_exempt_auth(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Loopback binding must NOT skip authentication (MR-2 / ADV-014)."""
-        # The app itself does not know the bind address — the auth check runs
+        """Loopback binding must NOT skip authentication."""
+        # The app itself does not know the bind address, so the auth check runs
         # regardless.  This test ensures no "loopback bypass" is snuck back in.
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
         client = _app_with_token()
@@ -257,12 +257,12 @@ class TestTokenGeneration:
 
 
 # ---------------------------------------------------------------------------
-# UC-AUTH-002 — daemon ensures token before install
+# The daemon ensures a token exists before install
 # ---------------------------------------------------------------------------
 
 
 class TestDaemonTokenEnsure:
-    """DaemonInstaller.install() must call _ensure_daemon_token() (UC-AUTH-002)."""
+    """DaemonInstaller.install() must call _ensure_daemon_token()."""
 
     def test_install_generates_token_when_absent(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -328,7 +328,7 @@ class TestDaemonTokenEnsure:
 
 
 # ---------------------------------------------------------------------------
-# UC-PERM-006 — /approvals endpoints require auth and match Agent A interface
+# The /approvals endpoints require auth and match the approval interface
 # ---------------------------------------------------------------------------
 
 
@@ -541,9 +541,9 @@ class TestApprovalsEndpoints:
         assert resp.status_code == 422
 
     def test_approvals_503_when_module_unavailable(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Graceful degradation when Agent A's module is not yet present."""
-        # The patch must be active when the request is processed (not just when
-        # create_gateway_app is called), because the route handler reads the global
+        """The routes return 503 when the approvals module is not present."""
+        # The patch must be active when the request is processed, not only when
+        # create_gateway_app is called, because the route handler reads the global
         # _APPROVALS_AVAILABLE at handler-call time.
         monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", False)
 

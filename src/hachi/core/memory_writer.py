@@ -1,7 +1,7 @@
 """
-MemoryWriter — P2-05 M1 write-side: serialise typed nodes to memory/*.og files.
+MemoryWriter: the write side of memory, which serializes typed nodes to memory/*.og files.
 
-Nodes are written in the OG format that MemoryIndex (P2-04) can immediately
+Nodes are written in the OG format that MemoryIndex can immediately
 index, so the read path (semantic_search via RRF) sees new facts on the next
 turn without any conversion step.
 
@@ -41,14 +41,14 @@ class MemoryNode:
     session_id: str = ""
     project_slug: str = ""
     person_slug: str = ""
-    # P3-01: typed edge declarations (written as ->[:key=value] lines in the .og block)
+    # Typed edge declarations (written as ->[:key=value] lines in the .og block)
     edges: list[str] = field(default_factory=list)
     # Optional status field used by task nodes ("open" | "done" | "blocked")
     status: str = ""
 
 
 # ---------------------------------------------------------------------------
-# OG serialisation helpers
+# OG serialization helpers
 # ---------------------------------------------------------------------------
 
 _UNSAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9_\-]")
@@ -77,9 +77,9 @@ def _node_block(node: MemoryNode, session_id: str = "") -> str:
         lines.append(f"->[:evidence=session:{node.session_id or session_id}]")
     if node.status:
         lines.append(f"->[:status={node.status}]")
-    # P3-01: write typed edge declarations
+    # Write typed edge declarations.
     for edge in node.edges:
-        # Normalise: ensure ->[:key=value] format
+        # Normalize: ensure ->[:key=value] format
         e = edge.strip()
         if e and not e.startswith("->"):
             e = f"->[:about={e}]"
@@ -172,14 +172,14 @@ class MemoryWriter:
         Args:
             nodes:      Nodes to persist.
             session_id: Session ID stamped on ``evidence=session:<id>`` edges.
-            by_agent:   P4-01 provenance — when non-empty, appends a
+            by_agent:   Provenance. When non-empty, appends a
                         ``->[:by=agent:<by_agent>]`` edge to every node so
                         the memory gardener can trace which sub-agent wrote it.
         """
         if not nodes:
             return 0
 
-        # P4-01: inject provenance edge into each node before routing.
+        # Inject the provenance edge into each node before routing.
         if by_agent:
             provenance_edge = f"->[:by=agent:{by_agent}]"
             nodes = [

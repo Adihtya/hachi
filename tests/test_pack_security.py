@@ -1,10 +1,11 @@
 """Security tests for the community-pack supply chain.
 
-SEC-001: ZIP extraction must reject path-traversal (zip-slip) and zip-bombs,
+ZIP extraction must reject path-traversal (zip-slip) and zip-bombs,
 at parity with the hardened tar path (archive_safety.safe_extract).
-SEC-005: a non-filesystem MCP server runs an arbitrary command at boot, so a
+
+A non-filesystem MCP server runs an arbitrary command at boot, so a
 server whose .og definition came from an installed community pack must be
-tier-gated / explicitly approved — not auto-executed.
+tier-gated or explicitly approved, not auto-executed.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ def _zip_bytes(members: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
-# ── SEC-001: ZIP zip-slip + bomb ──────────────────────────────────────────
+# ── ZIP zip-slip + bomb ───────────────────────────────────────────────────
 
 
 class TestZipExtractionSecurity:
@@ -78,7 +79,7 @@ class TestZipExtractionSecurity:
             _extract_zip(data, tmp_path)
 
 
-# ── SEC-005: MCP server tier gate + provenance ────────────────────────────
+# ── MCP server tier gate + provenance ─────────────────────────────────────
 
 
 def _sandbox_gate(tmp_path: Path) -> PermissionGate:

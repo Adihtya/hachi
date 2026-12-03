@@ -4,7 +4,7 @@
 ``/audio/transcriptions`` endpoint; :class:`TextToSpeech` synthesizes speech to a
 file via ``/audio/speech`` (OpenAI, Groq, or any compatible server);
 :class:`AudioPlayer` plays a local audio file through the system's speakers using
-a platform-native binary — no API key required.  All three follow the same
+a platform-native binary; no API key required.  All three follow the same
 test-complete pattern as the browser controller and the Slack/Discord senders:
 
 - credentials resolve **lazily from the environment** at call time (never at
@@ -13,10 +13,10 @@ test-complete pattern as the browser controller and the Slack/Discord senders:
   fully offline;
 - the endpoint URL is **SSRF-validated** via ``net_guard`` before any request;
 - it raises :class:`VoiceError` (a readable message) rather than leaking a raw
-  HTTP/parse error — callers check :meth:`is_configured` first and surface
+  HTTP/parse error; callers check :meth:`is_configured` first and surface
   failures as friendly tool results.
 
-:class:`AudioPlayer` is **keyless** — it uses ``afplay`` on macOS, the stdlib
+:class:`AudioPlayer` is **keyless**: it uses ``afplay`` on macOS, the stdlib
 ``winsound`` module (WAV) or ``mpv``/``ffplay`` on Windows, and ``paplay`` /
 ``aplay`` / ``mpv`` on Linux.  When no player is found it returns a friendly
 install hint rather than raising.
@@ -24,7 +24,7 @@ install hint rather than raising.
 :func:`probe_audio_info` is a **keyless** helper that uses only the Python
 standard library to inspect a local audio file.  Full metadata (duration,
 sample rate, channels) is available for WAV files.  For other formats only
-the file size and extension are reported — "format not probeable" is the
+the file size and extension are reported; "format not probeable" is the
 friendly response rather than an error.
 """
 
@@ -57,18 +57,17 @@ _DEFAULT_TTS_VOICE = "alloy"
 # Output formats an OpenAI-compatible /audio/speech endpoint produces, keyed by
 # the file extension we map them from.  ``pcm`` is intentionally excluded:
 # raw PCM has no container, no duration metadata, and no agreed sample-rate
-# encoding — writing it to disk silently produces an unplayable file.  Callers
+# encoding, so writing it to disk silently produces an unplayable file.  Callers
 # who need raw PCM should request ``wav`` (same codec, playable container) or
 # post-process the WAV output themselves.
 _TTS_FORMATS = frozenset({"mp3", "opus", "aac", "flac", "wav"})
 
-# Extension that would previously have been accepted by _TTS_FORMATS but is
-# explicitly blocked for the reasons above.  Used to produce an actionable
-# rejection message instead of a silent dead-end.
+# Extension that is explicitly excluded from _TTS_FORMATS for the reasons above.
+# Used to produce an actionable rejection message instead of a silent dead-end.
 _PCM_REJECTION_MESSAGE = (
     "'.pcm' output is not supported: raw PCM has no container format and no "
     "embedded sample-rate, making the resulting file unplayable by most tools. "
-    "Use '.wav' instead — it encodes the same PCM audio in a standard container "
+    "Use '.wav' instead. It encodes the same PCM audio in a standard container "
     "that includes all required metadata. If you specifically need headerless PCM, "
     "request '.wav' and strip the 44-byte RIFF header yourself."
 )
@@ -150,7 +149,7 @@ _STOPWORDS: frozenset[str] = frozenset(
 def summarize_transcript(text: str, *, top_sentences: int = 3) -> dict[str, Any]:
     """Extract key sentences from a transcript using word-frequency scoring.
 
-    Pure Python — no third-party dependencies, no LLM call, no network I/O.
+    Pure Python: no third-party dependencies, no LLM call, no network I/O.
     Sentences are selected by the average frequency of their non-stop-word
     tokens, then re-ordered by their original position in the transcript so the
     summary preserves narrative flow.
@@ -161,10 +160,10 @@ def summarize_transcript(text: str, *, top_sentences: int = 3) -> dict[str, Any]
 
     Returns:
         A dict with:
-          - ``word_count``               — total words in the transcript
-          - ``sentence_count``           — total sentences detected
-          - ``key_sentences``            — list of up to *top_sentences* strings
-          - ``estimated_reading_seconds`` — rough read-time at 200 wpm
+          - ``word_count``: total words in the transcript
+          - ``sentence_count``: total sentences detected
+          - ``key_sentences``: list of up to *top_sentences* strings
+          - ``estimated_reading_seconds``: rough read-time at 200 wpm
     """
     if not text.strip():
         return {
@@ -217,7 +216,7 @@ def probe_audio_info(path: str | Path) -> dict[str, Any]:
     Uses only the Python standard library.  Full metadata (duration in seconds,
     sample rate in Hz, channel count) is available for PCM-WAV files.  For all
     other formats only the file size and format hint (derived from the extension)
-    are returned — the ``probeable`` flag tells the caller whether the richer
+    are returned; the ``probeable`` flag tells the caller whether the richer
     fields are present.
 
     Args:
@@ -225,15 +224,15 @@ def probe_audio_info(path: str | Path) -> dict[str, Any]:
 
     Returns:
         A dict with at least:
-          - ``file`` — resolved absolute path (str)
-          - ``format`` — extension without leading dot, lower-case (e.g. ``"wav"``)
-          - ``size_bytes`` — file size in bytes
-          - ``probeable`` — ``True`` when duration/sample_rate/channels are present
+          - ``file``: resolved absolute path (str)
+          - ``format``: extension without leading dot, lower-case (e.g. ``"wav"``)
+          - ``size_bytes``: file size in bytes
+          - ``probeable``: ``True`` when duration/sample_rate/channels are present
 
         When ``probeable`` is ``True`` the dict additionally contains:
-          - ``duration_seconds`` — float, e.g. ``3.71``
-          - ``sample_rate`` — int, e.g. ``44100``
-          - ``channels`` — int, e.g. ``1`` (mono) or ``2`` (stereo)
+          - ``duration_seconds``: float, e.g. ``3.71``
+          - ``sample_rate``: int, e.g. ``44100``
+          - ``channels``: int, e.g. ``1`` (mono) or ``2`` (stereo)
 
     Raises:
         VoiceError: If the file does not exist, is not a regular file, or the
@@ -285,8 +284,8 @@ class VoiceError(RuntimeError):
 def _get_shared_http_client() -> Any:
     """Return a lazily-created module-level httpx.Client (reuses TCP/TLS connections).
 
-    Never called at import time — only on the first actual request.  The 60-second
-    per-request timeout replaces the old 120-second one; the circuit-breaker in
+    Never called at import time, only on the first actual request.  The per-request
+    timeout is 60 seconds; the circuit-breaker in
     :mod:`hachi.core.resilience` provides the outer retry/abort boundary.
     """
     import httpx
@@ -301,7 +300,7 @@ def _get_shared_http_client() -> Any:
     return _shared_http_client
 
 
-# Module-level shared client — None until the first voice call.
+# Module-level shared client; None until the first voice call.
 _shared_http_client: Any = None
 
 
@@ -488,7 +487,7 @@ class TextToSpeech:
 
 
 # ==========================================
-# AudioPlayer — platform-native playback
+# AudioPlayer: platform-native playback
 # ==========================================
 
 # (path) -> (exit_code, stderr_text)
@@ -537,7 +536,7 @@ def _default_player(path: Path) -> tuple[int, str]:
 
     Returns ``(exit_code, stderr_text)``.  ``exit_code == 0`` means success;
     non-zero means the player reported an error or no suitable player was found.
-    Uses ``subprocess.run`` with a list-form command — never ``shell=True``.
+    Uses ``subprocess.run`` with a list-form command, never ``shell=True``.
     """
     ext = path.suffix.lower()
 
@@ -551,7 +550,7 @@ def _default_player(path: Path) -> tuple[int, str]:
         return result.returncode, result.stderr.decode("utf-8", "replace")
 
     if sys.platform == "win32":
-        # WAV: use the stdlib winsound module — no subprocess needed.
+        # WAV: use the stdlib winsound module; no subprocess needed.
         if ext == ".wav":
             try:
                 import winsound
@@ -598,7 +597,7 @@ class AudioPlayer:
       actually invoking a system binary.
     - :meth:`is_available` reflects whether a real player is found on the current
       machine (always True in tests that inject a fake player).
-    - Never raises — all failures come back as a ``(non-zero, message)`` tuple.
+    - Never raises; all failures come back as a ``(non-zero, message)`` tuple.
 
     Usage::
 

@@ -1,7 +1,7 @@
-"""ResourcesView — token / cost / throughput / footprint meter grid.
+"""ResourcesView: token / cost / throughput / footprint meter grid.
 
 Faithful recreation of the Resources panel from the Hachi Cockpit design
-(lines 272–315 of Hachi Cockpit.dc.html).  Four bordered cards in a 2-column
+(the Resources section of Hachi Cockpit.dc.html).  Four bordered cards in a 2-column
 grid; ▓░ bar chars driven by live ``SpendSnapshot`` data.
 """
 
@@ -28,7 +28,7 @@ from hachi.tui.theme import (
 if TYPE_CHECKING:
     from hachi.tui.cockpit.data import CockpitData
 
-# Colour aliases matching the design
+# Color aliases matching the design
 _DIM = "#6E6A74"
 _BORDER = BORDER_MUTED
 
@@ -73,7 +73,7 @@ class MeterCard(Static):
 class ResourcesView(CockpitView):  # type: ignore[misc]
     """Resource / spend meter grid (2×2 cards).
 
-    Four cards — tokens (session), cost (by model), throughput, footprint.
+    Four cards: tokens (session), cost (by model), throughput, footprint.
     Data source: ``CockpitData.spend()``.
 
     Layout: two rows of two side-by-side cards via Horizontal/Vertical containers.

@@ -1,10 +1,10 @@
 """Hachi TUI theme and semantic palette.
 
-Hachi's terminal surface is **always dark** — warm-dark canvas, hairline slate
+Hachi's terminal surface is **always dark**: warm-dark canvas, hairline slate
 borders, and a single Torii-red brand accent used *sparingly* (the ``hachi ▸``
 prompt + primary actions only). Cream/bone ink carries the words; navy is the
 workhorse secondary. The palette constants are exported so widgets and the pure
-``formatters`` builders share exactly one source of truth for role/status colors
+``formatters`` builders read role/status colors from one place
 (and stay unit-testable without importing Textual styling at call time).
 
 Brand spec (Hachi Design System, dark surface):
@@ -17,23 +17,23 @@ from __future__ import annotations
 from textual.theme import Theme
 
 # --- Core surfaces (always dark) -----------------------------------------
-BACKGROUND = "#16151A"  # canvas — page/terminal background
-SURFACE = "#201E25"  # surface — cards, panels, header, footer
+BACKGROUND = "#16151A"  # canvas: page/terminal background
+SURFACE = "#201E25"  # surface: cards, panels, header, footer
 PANEL = "#201E25"  # panels share the surface tone (flat, no elevation)
 FOREGROUND = "#FBF7EF"  # ink → bone (the words, the dog's eyes)
 MUTED = "#9C968C"  # secondary text
-BORDER_MUTED = "#322F38"  # line — hairline borders
+BORDER_MUTED = "#322F38"  # line: hairline borders
 
 # --- Brand + accent families ---------------------------------------------
 # Torii red is the single brand accent (the mark + the prompt + primary
 # actions). Danger red is deliberately distinct so "destructive" never reads as
 # "primary action." Navy is the secondary workhorse (links / on-watch / Deny).
-BRAND = "#E25A44"  # torii red (dark lift) — mark, `hachi ▸`, primary
+BRAND = "#E25A44"  # torii red (dark lift): mark, `hachi ▸`, primary
 BRAND_HOVER = "#D64933"  # press/hover: settle/darken, never lighten
-NAVY = "#7C9BD1"  # trust navy (dark) — links, secondary, "on watch"
+NAVY = "#7C9BD1"  # trust navy (dark): links, secondary, "on watch"
 AMBER = "#E0922E"  # working / in progress
 GREEN = "#3F9D6B"  # done / success
-DANGER = "#E0594A"  # blocked / destructive — distinct from brand red
+DANGER = "#E0594A"  # blocked / destructive, distinct from brand red
 
 # --- Status-pill tints (tinted bg, same-family text), dark mode -----------
 BRAND_TINT = "#3A211C"
@@ -46,17 +46,17 @@ DANGER_TINT = "#321E1C"
 # Kept as the public surface every widget/formatter already imports; only the
 # values move to Hachi. ``PRIMARY`` is the brand-red voice (the hachi prompt,
 # focus rings, footer keys, the agent); ``ACCENT`` is navy (the workhorse
-# secondary — links, tokens/cost, the "you" voice).
-PRIMARY = BRAND  # brand red — primary actions, focus, footer keys, hachi voice
-ACCENT = NAVY  # navy — secondary highlights, links, tokens/cost, the user
+# secondary: links, tokens/cost, the "you" voice).
+PRIMARY = BRAND  # brand red: primary actions, focus, footer keys, hachi voice
+ACCENT = NAVY  # navy: secondary highlights, links, tokens/cost, the user
 SECONDARY = "#5E7BB0"  # deeper navy
 SUCCESS = GREEN
 WARNING = AMBER
 ERROR = DANGER
 
 # --- Role colors (used by message widgets) -------------------------------
-ROLE_USER = ACCENT  # navy — "you" (you hold the leash)
-ROLE_AGENT = BRAND  # torii red — the hachi voice / the `hachi ▸` prompt
+ROLE_USER = ACCENT  # navy: "you" (you hold the leash)
+ROLE_AGENT = BRAND  # torii red: the hachi voice / the `hachi ▸` prompt
 
 # --- Status colors (tool cards, sidebar, jobs, run rows) ------------------
 # Generic runtime statuses keep their established semantics (a tool *running*
@@ -74,10 +74,10 @@ STATUS_COLORS: dict[str, str] = {
     "cancelled": MUTED,
     "idle": MUTED,
     # Hachi run states ---------------------------------------------------
-    "working": WARNING,  # amber — in progress
-    "on-watch": NAVY,  # navy — background / long-running
+    "working": WARNING,  # amber: in progress
+    "on-watch": NAVY,  # navy: background / long-running
     "on_watch": NAVY,
-    "blocked": ERROR,  # danger — needs you
+    "blocked": ERROR,  # danger: needs you
 }
 
 # Hachi status words, always lowercase: working · on watch · done · blocked.
@@ -129,12 +129,12 @@ HACHI_STATE_EYES: dict[str, tuple[str, str]] = {
 
 # Loop palette for the ASCII "loyal loop" splash (tui/art.py). Brand red is the
 # anchor; the loop is the figure-8/∞ motif.
-HACHI_BODY = BRAND  # the loop body — torii red
+HACHI_BODY = BRAND  # the loop body, torii red
 HACHI_BODY_BRIGHT = "#EC6F5A"  # brighter red lobe
 HACHI_EYE_CREAM = FOREGROUND  # bone ink highlight
 HACHI_TONGUE = AMBER  # warm accent flick
 
-# Animated frames cycled by the header on a timer — the loyal loop turning over.
+# Animated frames cycled by the header on a timer: the loyal loop turning over.
 # States not listed here render the static glyph from HACHI_STATE_EYES.
 HACHI_EYE_FRAMES: dict[str, list[str]] = {
     "thinking": ["◜", "◝", "◞", "◟"],

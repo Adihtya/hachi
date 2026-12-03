@@ -1,8 +1,8 @@
-"""resume_from_session — direct real-replay coverage (P2-10b).
+"""resume_from_session: direct real-replay coverage.
 
 Proves the cold-start transcript-replay path in ``AgentSession.resume_from_session``
 against a REAL SessionStore (temp SQLite DB) and a REAL MemoryManager.  Nothing on
-the memory / store path is mocked — the tests lock in production behaviour as a
+the memory / store path is mocked; the tests lock in production behavior as a
 regression guard.
 
 Construction pattern mirrors ``tests/test_interaction_log.py``:
@@ -163,7 +163,7 @@ class TestToolAndEmptyRowsSkipped:
         store = _store(tmp_path)
         try:
             sid = store.start_session(model="test")
-            # log_message with empty string — store accepts it; filter must drop it.
+            # log_message with empty string: store accepts it; filter must drop it.
             store.log_message(sid, "user", "")
             store.log_message(sid, "assistant", "Non-empty reply")
             store.flush_sync()
@@ -360,7 +360,7 @@ class TestNoStoreBound:
 
         sess.resume_from_session("any-session-id")
 
-        # _resumed_transcript is initialised to [] and must not be mutated.
+        # _resumed_transcript is initialized to [] and must not be mutated.
         assert sess._resumed_transcript == []
 
 
@@ -397,7 +397,7 @@ class TestEmptySourceSession:
 
 
 class TestSeedHistoryNuances:
-    """Cover seed_history behaviour that resume_from_session implicitly relies on."""
+    """Cover seed_history behavior that resume_from_session implicitly relies on."""
 
     def test_last_user_query_updated_after_resume(self, tmp_path: Path) -> None:
         """seed_history sets _last_user_query to the most-recent user message content."""

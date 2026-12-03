@@ -1,4 +1,4 @@
-"""Slice 2.5 — Multi-provider depth (Initiative I) tests.
+"""Tests for multi-provider routing: failover, budget, cost, and health.
 
 Covers:
   - failover-under-load: primary LLM provider fails terminally; router transparently
@@ -11,7 +11,7 @@ Covers:
   - health-aware ordering (multi-provider): provider with OPEN breaker is skipped;
     next usable provider's model is chosen.
 
-All tests are deterministic — NO network, NO wall-clock delays.
+All tests are deterministic: NO network, NO wall-clock delays.
 """
 
 from __future__ import annotations
@@ -39,13 +39,13 @@ from hachi.core.routing.router import ModelRouter, NoRouteError, RouteConstraint
 
 
 class _TransientError(Exception):
-    """Simulates a 503 Service Unavailable — transient."""
+    """Simulates a 503 Service Unavailable (transient)."""
 
     status_code = 503
 
 
 class _PermanentError(Exception):
-    """Simulates a 400 Bad Request — non-retryable."""
+    """Simulates a 400 Bad Request (non-retryable)."""
 
     status_code = 400
 
@@ -332,7 +332,7 @@ class _FakeSnapshot:
 
 
 class TestBudgetAwareSelection:
-    """budget_constraints() — opt-in hook; deterministic, no wall-clock."""
+    """budget_constraints() is an opt-in hook; deterministic, no wall-clock."""
 
     def test_below_soft_cap_returns_none(self) -> None:
         """Well below the 80 % threshold → no constraints, default routing applies."""

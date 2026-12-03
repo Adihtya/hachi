@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill graph` CLI command — whole-library dependency
+"""Tests for the `hachi skill graph` CLI command: the whole-library dependency
 graph (adjacency + roots + missing + cycles) built from typed `requires` edges."""
 
 import json

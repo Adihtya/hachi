@@ -1,4 +1,4 @@
-"""Tests for per-session token accounting and cost estimation (B2)."""
+"""Tests for per-session token accounting and cost estimation."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ def test_pricing_longest_prefix_match() -> None:
     assert pricing_for("claude-opus-4-8-20260101") == (5.0, 25.0)
     assert pricing_for("claude-haiku-4-5") == (1.0, 5.0)
     assert pricing_for("gpt-4o-mini") == (0.15, 0.60)
-    # BB-56 (M14): unknown models fall back to $0, not a fictional nonzero
-    # guess — a genuinely unpriced/local model must never fabricate a bill.
+    # BB-56: unknown models fall back to $0, not a fictional nonzero
+    # guess. An unpriced or local model must never fabricate a bill.
     assert pricing_for("some-unknown-model") == (0.0, 0.0)
 
 
@@ -181,7 +181,7 @@ def test_usage_event_adapts_to_stable_taxonomy() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 4 — R10: per-feature cost attribution
+# Per-feature cost attribution
 # ---------------------------------------------------------------------------
 
 
@@ -249,7 +249,7 @@ def test_per_feature_snapshot_cost_is_non_negative() -> None:
 
 
 def test_record_background_usage_accepts_feature_kwarg() -> None:
-    """record_background_usage gains a feature= kwarg (Phase 4 contract)."""
+    """record_background_usage accepts a feature= kwarg."""
     from hachi.core.cost import record_background_usage
 
     cost = record_background_usage(
@@ -261,14 +261,14 @@ def test_record_background_usage_accepts_feature_kwarg() -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-42 regression — background-usage recording must not leak a SQLite connection
+# BB-42 regression: background-usage recording must not leak a SQLite connection
 # ---------------------------------------------------------------------------
 
 
 def test_record_background_usage_closes_fallback_store_connection(monkeypatch, tmp_path) -> None:
     """BB-42: when no shared session store is available, record_background_usage
     opens a fresh fallback SessionStore(). That fallback store must be shut down
-    (its sqlite3 connection closed) before the call returns — otherwise every
+    (its sqlite3 connection closed) before the call returns. Otherwise every
     background job (fact extraction, titling) leaks a WAL connection forever.
     """
     import sqlite3
@@ -324,14 +324,14 @@ def test_record_voice_usage_closes_fallback_store_connection(monkeypatch, tmp_pa
 
 
 # ---------------------------------------------------------------------------
-# BB-56 regression — M14 cost-accounting edges
+# BB-56 regression: cost-accounting edge cases
 # ---------------------------------------------------------------------------
 
 
 def test_unknown_model_prices_at_zero_not_a_fictional_default() -> None:
-    """M14 sub-bug 1: a genuinely unrecognised model id (e.g. an Ollama-served
+    """An unrecognized model id (e.g. an Ollama-served
     local model with no real per-token cost) must price at $0, not the old
-    fictional _DEFAULT_PRICING guess (1.0, 5.0) — that guess could trip a
+    fictional _DEFAULT_PRICING guess (1.0, 5.0). That guess could trip a
     user's daily spend cap on usage that cost nothing.
     """
     assert pricing_for("llama3.1:8b") == (0.0, 0.0)
@@ -339,8 +339,8 @@ def test_unknown_model_prices_at_zero_not_a_fictional_default() -> None:
 
 
 def test_cost_tracker_records_zero_cost_for_unknown_local_model() -> None:
-    """End-to-end: recording usage against an unrecognised/local model id
-    accumulates tokens but contributes $0 to the estimated cost — it must not
+    """End-to-end: recording usage against an unrecognized/local model id
+    accumulates tokens but contributes $0 to the estimated cost. It must not
     silently bill at a fictional per-token rate that could trip a spend cap.
     """
     tracker = CostTracker()
@@ -351,8 +351,8 @@ def test_cost_tracker_records_zero_cost_for_unknown_local_model() -> None:
 
 
 def test_today_utc_str_uses_utc_not_local_date(monkeypatch) -> None:
-    """M14 sub-bug 2: the daily-spend date key must be derived from UTC, not the
-    host's local timezone — otherwise spend near midnight is misattributed to
+    """The daily-spend date key must be derived from UTC, not the
+    host's local timezone. Otherwise spend near midnight is misattributed to
     the wrong day for any user not in UTC.
     """
     import datetime as real_datetime
@@ -368,7 +368,7 @@ def test_today_utc_str_uses_utc_not_local_date(monkeypatch) -> None:
         def now(cls, tz=None):  # type: ignore[override]
             if tz is not None:
                 return fixed_utc.astimezone(tz)
-            # "Local" now (no tz) — simulate local time already past midnight.
+            # "Local" now (no tz): simulate local time already past midnight.
             return real_datetime.datetime(2026, 7, 5, 13, 30)
 
     monkeypatch.setattr(cost_mod.datetime, "datetime", _FixedDateTime)
@@ -377,7 +377,7 @@ def test_today_utc_str_uses_utc_not_local_date(monkeypatch) -> None:
 
 
 def test_record_background_usage_keys_daily_ledger_by_utc_date(monkeypatch, tmp_path) -> None:
-    """M14 sub-bug 2, end-to-end: record_background_usage must bucket spend under
+    """End-to-end: record_background_usage must bucket spend under
     the UTC date, not whatever datetime.date.today() (local) resolves to.
     """
     import datetime as real_datetime
@@ -399,8 +399,8 @@ def test_record_background_usage_keys_daily_ledger_by_utc_date(monkeypatch, tmp_
     class _FixedDate(real_datetime.date):
         @classmethod
         def today(cls):  # type: ignore[override]
-            # A pre-fix implementation keyed on date.today() (local) would see the
-            # NEXT day relative to the true UTC date — proves the ledger key
+            # An implementation keyed on date.today() (local) would see the
+            # NEXT day relative to the true UTC date. This proves the ledger key
             # actually comes from UTC, not this (wrong) local value.
             return real_datetime.date(2026, 7, 5)
 
@@ -419,8 +419,8 @@ def test_record_background_usage_keys_daily_ledger_by_utc_date(monkeypatch, tmp_
 
 
 def test_clamp_nonnegative_cost_delta_clamps_and_logs(caplog) -> None:
-    """M14 sub-bug 3: a negative per-turn cost delta (e.g. after a tracker reset
-    mid-session) must be clamped to 0.0 AND logged — not silently dropped with
+    """A negative per-turn cost delta (e.g. after a tracker reset
+    mid-session) must be clamped to 0.0 AND logged, not silently dropped with
     no trace.
     """
     import logging

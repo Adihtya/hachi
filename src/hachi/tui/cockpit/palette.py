@@ -1,4 +1,4 @@
-"""CommandPalette — command palette overlay for the Hachi Cockpit.
+"""CommandPalette: command palette overlay for the Hachi Cockpit.
 
 Centered modal (~60 wide) with a fuzzy-filtered list of all palette items
 grouped by section (go to / do / open).  j/k and up/down move selection;
@@ -311,5 +311,5 @@ class CommandPalette(ModalScreen[None]):
             screen.go("memory")
 
         else:
-            # Unknown action — best-effort toast
+            # Unknown action: best-effort toast
             screen.notify_toast(f"palette: {item.label}", color=NAVY)

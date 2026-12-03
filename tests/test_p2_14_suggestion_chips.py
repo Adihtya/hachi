@@ -1,4 +1,4 @@
-"""P2-14: Suggestion chips — post-setup first-magic prompts.
+"""Suggestion chips: the starter prompts shown after setup.
 
 Tests:
 - SuggestionChip: dataclass fields and defaults

@@ -2,11 +2,11 @@
 
 Provides two lightweight, zero-extra-dependency notification paths:
 
-- :class:`DesktopNotifier` — sends an OS-native pop-up/toast via platform tools:
+- :class:`DesktopNotifier` sends an OS-native pop-up/toast via platform tools:
   macOS → ``osascript``, Linux → ``notify-send``, Windows → PowerShell balloon tip.
   No credentials required.  Injectable ``runner`` makes it fully offline-testable.
 
-- :class:`EmailNotifier` — sends email via SMTP (stdlib ``smtplib``).  Credentials
+- :class:`EmailNotifier` sends email via SMTP (stdlib ``smtplib``).  Credentials
   are resolved lazily from environment variables at call time (never at import/boot).
   Injectable ``sender`` replaces the network call in tests.
 
@@ -46,24 +46,24 @@ def _default_runner(cmd: list[str], **kwargs: Any) -> Any:
 def _applescript_literal(value: str) -> str:
     """Encode *value* as an AppleScript double-quoted string literal.
 
-    AppleScript string literals are inert with respect to shell-style expansion —
-    ``$VAR``, ``$(...)`` subexpressions and backticks have no special meaning to
-    AppleScript — so JSON double-quote encoding is an injection-safe representation
+    AppleScript string literals are inert with respect to shell-style expansion
+    (``$VAR``, ``$(...)`` subexpressions and backticks have no special meaning to
+    AppleScript), so JSON double-quote encoding is an injection-safe representation
     here. ``ensure_ascii=False`` keeps Unicode (emoji, accents) literal instead of
     emitting ``\\uXXXX`` escapes that AppleScript would not decode; ``\\n``/``\\t``
-    survive as AppleScript-recognised escapes (rendered as newline/tab).
+    survive as AppleScript-recognized escapes (rendered as newline/tab).
     """
     return json.dumps(value, ensure_ascii=False)
 
 
 # Windows desktop notifications are dispatched through PowerShell. Untrusted text
-# (notification bodies are frequently summarised from email/web/tool output) must
+# (notification bodies are frequently summarized from email/web/tool output) must
 # NOT be interpolated into the ``-Command`` script: inside the double-quoted strings
 # ``json.dumps`` produces, PowerShell expands ``$var``, evaluates ``$(...)``
-# subexpressions and processes backtick escapes — a command-injection and
+# subexpressions and processes backtick escapes, a command-injection and
 # info-disclosure surface. Instead, title/body travel out-of-band as environment
-# variables and the script — a compile-time constant with no interpolation of user
-# text — reads them via ``$env:`` (whose values are NOT re-expanded as code).
+# variables and the script (a compile-time constant with no interpolation of user
+# text) reads them via ``$env:`` (whose values are NOT re-expanded as code).
 _WIN_NOTIFY_TITLE_ENV = "HACHI_NOTIFY_TITLE"
 _WIN_NOTIFY_BODY_ENV = "HACHI_NOTIFY_BODY"
 _WINDOWS_NOTIFY_SCRIPT = (
@@ -82,7 +82,7 @@ _WINDOWS_NOTIFY_SCRIPT = (
 class DesktopNotifier:
     """Send desktop OS-native notifications (macOS / Linux / Windows).
 
-    No credentials or configuration required — uses built-in OS tools.
+    No credentials or configuration required; uses built-in OS tools.
 
     On Windows, PowerShell cold-start takes ~4–8 s on the first invocation.
     To keep :meth:`send` non-blocking, the implementation already dispatches
@@ -113,7 +113,7 @@ class DesktopNotifier:
         """Fire a no-op PowerShell command in a daemon thread to warm the PS runtime.
 
         This runs completely in the background; any error is silently ignored
-        because a failed pre-warm is non-fatal — the toast will still be sent,
+        because a failed pre-warm is non-fatal. The toast is still sent,
         just with the full cold-start latency on the first call.
         """
 
@@ -125,7 +125,7 @@ class DesktopNotifier:
                         "-NonInteractive",
                         "-NoProfile",
                         "-Command",
-                        "[void]0",  # Minimal no-op — loads the CLR/PS runtime.
+                        "[void]0",  # Minimal no-op that loads the CLR/PS runtime.
                     ],
                     capture_output=True,
                     timeout=30,
@@ -189,7 +189,7 @@ class DesktopNotifier:
         return f"Desktop notification sent: {title!r}"
 
     def _send_windows(self, title: str, body: str) -> str:
-        # Use PowerShell WinForms balloon tip — no BurntToast required.
+        # Use PowerShell WinForms balloon tip; no BurntToast required.
         # Title/body are passed out-of-band via environment variables (read by the
         # constant _WINDOWS_NOTIFY_SCRIPT) so untrusted text is never parsed as
         # PowerShell code. A fresh per-call env dict (no os.environ mutation) keeps
@@ -271,14 +271,12 @@ class EmailNotifier:
 
     @classmethod
     def from_env(cls, sender: EmailSender | None = None) -> EmailNotifier:
-        """Convenience constructor — explicitly reads env at call time."""
+        """Convenience constructor that explicitly reads env at call time."""
         return cls(sender=sender)
 
     def is_configured(self) -> bool:
         """Return True when SMTP credentials (user AND password) are available."""
-        return bool(
-            os.environ.get("HACHI_SMTP_USER") and os.environ.get("HACHI_SMTP_PASSWORD")
-        )
+        return bool(os.environ.get("HACHI_SMTP_USER") and os.environ.get("HACHI_SMTP_PASSWORD"))
 
     def send(self, subject: str, body: str, to: str = "") -> dict[str, str]:
         """Send an email notification.
@@ -304,9 +302,7 @@ class EmailNotifier:
         try:
             port = int(_raw_port)
         except ValueError:
-            raise RuntimeError(
-                f"HACHI_SMTP_PORT must be an integer, got: {_raw_port!r}"
-            ) from None
+            raise RuntimeError(f"HACHI_SMTP_PORT must be an integer, got: {_raw_port!r}") from None
         user = os.environ.get("HACHI_SMTP_USER", "")
         password = os.environ.get("HACHI_SMTP_PASSWORD", "")
         from_addr = os.environ.get("HACHI_SMTP_FROM") or user
@@ -412,7 +408,7 @@ class DigestBuffer:
 
         desktop = self._desktop or DesktopNotifier()
         desktop_body = (
-            f"{len(items)} notification(s) — check your email for details."
+            f"{len(items)} notification(s). Check your email for details."
             if result["sent_email"]
             else body[:200]
         )
@@ -423,7 +419,7 @@ class DigestBuffer:
     def flush_after(self, seconds: float, subject: str = "Hachi digest", to: str = "") -> None:
         """Schedule a one-shot flush after *seconds*.
 
-        If a timer is already pending it is cancelled and replaced — calling
+        If a timer is already pending it is cancelled and replaced, so calling
         this multiple times just pushes the flush back.
         """
         with self._lock:

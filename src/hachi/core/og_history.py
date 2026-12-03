@@ -1,6 +1,6 @@
 """Append-only `.og` version history sidecar.
 
-Tier-1 append-only store — this file must live **outside** any path the agent can
+Tier-1 append-only store. This file must live **outside** any path the agent can
 reach through its normal tool registry.  The recommended location is
 ``<skills_dir>/.og-history/``, which is outside the ``learned/`` subtree that
 ``upsert_skill`` targets.
@@ -19,18 +19,18 @@ Each line is a JSON object with these fields:
         "content":   "<full .og file text>"
     }
 
-Lines are only ever **appended** — existing lines are never rewritten or deleted.
+Lines are only ever **appended**; existing lines are never rewritten or deleted.
 This guarantees that even if the agent overwrites the live ``.og`` file it cannot
 erase the history; the history file is opened only in ``"a"`` mode.
 
-Wave-2 CLI (``hachi og rollback``) can record human-authored reverts via
+The ``hachi og rollback`` CLI can record human-authored reverts via
 ``record_version(..., author="human")``.
 
 Public API
 ----------
-- :func:`record_version` — append a new version snapshot.
-- :func:`list_versions`  — return version metadata (no content) in ascending order.
-- :func:`get_version`    — retrieve the full content for a specific version number.
+- :func:`record_version`: append a new version snapshot.
+- :func:`list_versions`: return version metadata (no content) in ascending order.
+- :func:`get_version`: retrieve the full content for a specific version number.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from typing import Any, Literal
 
 logger = logging.getLogger(__name__)
 
-# Sentinel used when history_dir is not supplied — callers must override this
+# Sentinel used when history_dir is not supplied. Callers must override this
 # for the engine integration; it is only ``None`` in pure-unit-test scenarios.
 _DEFAULT_HISTORY_SUBDIR = ".og-history"
 
@@ -54,7 +54,7 @@ def _resolve_history_dir(history_dir: Path | None, *, skills_dir: Path | None = 
 
     Args:
         history_dir: Explicit override (highest priority).
-        skills_dir: Fallback — history will be placed at ``<skills_dir>/.og-history``.
+        skills_dir: Fallback; history is placed at ``<skills_dir>/.og-history``.
 
     Returns:
         The resolved, existing :class:`pathlib.Path`.
@@ -76,7 +76,7 @@ def _resolve_history_dir(history_dir: Path | None, *, skills_dir: Path | None = 
 
 def _history_path(name: str, history_dir: Path) -> Path:
     """Return the JSONL path for *name* inside *history_dir*."""
-    # Sanitise the name to be a valid filename component (same logic as engine slugify).
+    # Sanitize the name to be a valid filename component (same logic as engine slugify).
     import re
 
     slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_") or "skill"
@@ -96,7 +96,7 @@ def record_version(
 
     The version number is monotonic and 1-based: it equals the count of lines
     already in the JSONL file plus one.  This function opens the file in append
-    mode only — it never reads back or rewrites existing lines.
+    mode only; it never reads back or rewrites existing lines.
 
     Args:
         name: The skill name (will be slugified to form the JSONL filename).
@@ -150,8 +150,8 @@ def list_versions(
 ) -> list[dict[str, Any]]:
     """Return version metadata for *name* in ascending version order.
 
-    Content is excluded from the returned dicts to keep memory usage bounded —
-    use :func:`get_version` when you need the full snapshot.
+    Content is excluded from the returned dicts to keep memory usage bounded.
+    Use :func:`get_version` when you need the full snapshot.
 
     Args:
         name: The skill name to look up.

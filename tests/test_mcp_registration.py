@@ -92,7 +92,7 @@ class TestMcpSetupFromConfigSecretRefs:
         # env on the MCPServerConnection is passed as a subprocess env override;
         # the resolved value must reach the transport (checked via the config we built).
         # Since MCPServerConnection stores env on self._env (or similar), verify
-        # the transport was initialised with the resolved value by checking the server
+        # the transport was initialized with the resolved value by checking the server
         # doesn't have a _last_error (which would indicate it failed due to missing secret).
         assert server._last_error is None
 
@@ -100,7 +100,7 @@ class TestMcpSetupFromConfigSecretRefs:
         """setup_from_config with a missing cred: → failed status, no exception raised."""
         from hachi.core.mcp_client import MCPManager, MCPServerConfig
 
-        store = _make_file_store(tmp_path)  # empty — no credentials
+        store = _make_file_store(tmp_path)  # empty: no credentials
         monkeypatch.setattr("hachi.core.mcp_client._get_module_secret_store", lambda: store)
 
         manager = MCPManager()
@@ -169,7 +169,7 @@ class TestMcpInventoryTomlOnly:
 
 class TestMcpRegisterPreservesEntryFields:
     """register/delete must touch only the targeted server's sub-table and never
-    drop persisted lifecycle fields (e.g. ``enabled``) — neither from a re-registered
+    drop persisted lifecycle fields (e.g. ``enabled``), neither from a re-registered
     server nor from a pre-existing sibling. (BB-19)
     """
 
@@ -297,7 +297,7 @@ class TestMcpRegisterPreservesEntryFields:
 class TestMcpBootFailureInventory:
     """Servers that fail before entering _servers must show up in get_inventory.
 
-    Covers: invalid TOML config and gate denial — both fail before
+    Covers: invalid TOML config and gate denial. Both fail before
     MCPManager._servers is populated, so they were invisible to the operator UI.
     """
 

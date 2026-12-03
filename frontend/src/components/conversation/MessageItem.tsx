@@ -1,4 +1,4 @@
-// MessageItem — renders a single chat turn (you/hachi), including
+// MessageItem: renders a single chat turn (you/hachi), including
 // attachments, action cards, routine proposals, and the streaming cursor.
 // Wrapped in React.memo so that updating the last streaming message text does
 // NOT re-render every prior (stable) message in the list.
@@ -59,18 +59,25 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+
+const ERROR_TEXTS = new Set([
+  'Something went wrong. Please try again.',
+  'Something went wrong — please try again.', // prose: ignore[em-dash]
+])
+
 export const MessageItem = memo(function MessageItem({ msg, isLast, isStreaming, operator, onRetry, lastUsedModel }: MessageItemProps) {
   const isYou = msg.role === 'you'
   const isHachi = msg.role === 'hachi'
   const showCursor = isStreaming && isHachi && isLast
   // Structural error flag takes precedence; fall back to text match for old persisted messages.
-  const isError = isHachi && !isStreaming && (msg.error === true || msg.text === 'Something went wrong — please try again.')
+  // Also match the wording used before the style cleanup, for chat errors saved earlier.
+  const isError = isHachi && !isStreaming && (msg.error === true || ERROR_TEXTS.has(msg.text))
 
   if (isYou) {
     const hasAttachments = !!(msg.attachments && msg.attachments.length > 0)
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-        {/* attachments — chips above the bubble, right-aligned */}
+        {/* attachments: chips above the bubble, right-aligned */}
         {hasAttachments && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end', maxWidth: '80%' }}>
             {msg.attachments!.map((a, i) => {

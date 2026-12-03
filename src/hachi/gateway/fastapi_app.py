@@ -108,8 +108,8 @@ class SessionCreateResponse(BaseModel):
 class SessionMessageRequest(BaseModel):
     prompt: str
     attachment_ids: list[str] = []
-    # Optional ingress idempotency token (AUDIT P0-3). When supplied — preferably via the
-    # ``Idempotency-Key`` HTTP header, with this body field as a fallback — a duplicate
+    # Optional ingress idempotency token. When supplied (preferably via the
+    # ``Idempotency-Key`` HTTP header, with this body field as a fallback), a duplicate
     # POST with the same key replays the prior turn's response instead of re-running the
     # turn (no double spend / duplicate side effects). The header takes precedence.
     idempotency_key: str | None = None
@@ -118,7 +118,7 @@ class SessionMessageRequest(BaseModel):
 class SessionMessageResponse(BaseModel):
     response: str
     # Optional: the normal chat path returns the resolved session_id, but
-    # synthetic slash-command replies (e.g. /model, /help) omit it — the client
+    # synthetic slash-command replies (e.g. /model, /help) omit it. The client
     # already knows which session it posted to, so echoing it back (and risking a
     # literal "None") is noise. Excluded from the payload when None via the
     # route's response_model_exclude_none.
@@ -144,7 +144,7 @@ class SessionCloseResponse(BaseModel):
 
 
 class SessionInterruptResponse(BaseModel):
-    """Response for POST /sessions/{session_id}/interrupt (P1-4)."""
+    """Response for POST /sessions/{session_id}/interrupt."""
 
     interrupted: bool
 
@@ -246,7 +246,7 @@ class CapabilityToggleRequest(BaseModel):
     enabled: bool
 
 
-# G1 — new request models
+# Request models for the config, permissions, MCP, skills, and authoring routes
 
 
 class LimitsRequest(BaseModel):
@@ -309,7 +309,7 @@ class SkillAddRequest(BaseModel):
 
 
 class AuthoringGenerateRequest(BaseModel):
-    """Body for POST /authoring/targets/{name}/generate (G1-T2 / CRIT-002)."""
+    """Body for POST /authoring/targets/{name}/generate."""
 
     prompt: str
 
@@ -350,12 +350,12 @@ class ApprovalActionRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Eval loop — interaction read/rating models (E1)
+# Eval loop: interaction read and rating models
 # ---------------------------------------------------------------------------
 
 
 class InteractionRecord(BaseModel):
-    """One row from ``interaction_log`` — the per-turn eval ground truth.
+    """One row from ``interaction_log``: the per-turn ground truth for evals.
 
     ``tool_calls`` and ``memory_hits`` are decoded JSON arrays (lists of strings).
     Numeric fields are optional because they may be NULL for older rows.
@@ -424,7 +424,7 @@ def _resolve_session_store() -> Any:
     """Return the process-wide ``SessionStore`` (preferred) or a fresh fallback, else None.
 
     Mirrors the ``ProcessSharedServices`` access pattern used elsewhere in this module so
-    durable ingress idempotency (AUDIT P0-3) reads/writes the same database the rest of the
+    durable ingress idempotency reads/writes the same database the rest of the
     gateway uses. Patched in tests to point at an isolated DB.
     """
     try:
@@ -450,7 +450,7 @@ class _SPAStaticFiles(StaticFiles):
     not a file) must return ``index.html`` or every refresh and every direct link
     is a 404.
 
-    API prefixes are excluded so a genuinely missing endpoint still reports 404
+    API prefixes are excluded so a missing endpoint still reports 404
     rather than a confusing HTML body.
     """
 
@@ -486,41 +486,41 @@ def create_gateway_app(
             these startup guards are skipped.
         frontend_dist: Path to the pre-built frontend ``dist`` directory.  When
             provided, the directory is mounted as a static files handler at the
-            root ``/`` route after all API routes (CRIT-008 / ``hachi serve``).
+            root ``/`` route after all API routes (used by ``hachi serve``).
             When *None* (default) no static files are mounted.
 
-    Auth posture (UC-AUTH-001/ADV-014):
+    Auth posture:
         All protected routes require ``Authorization: Bearer <token>``.
-        Loopback binding does NOT exempt authentication — a localhost-only
+        Loopback binding does NOT exempt authentication: a localhost-only
         daemon is still reachable by any process on the same machine.
         The opt-out env flag ``HACHI_GATEWAY_NO_AUTH=1`` disables the
-        check **only when the bind address is a loopback** (E8/T8.2).  Using
+        check **only when the bind address is a loopback**.  Using
         NO_AUTH on a non-loopback host is a startup error.
 
-    CORS posture (UC-AUTH-003):
+    CORS posture:
         Allow-list is limited to local dev origins (localhost:5173/4173) or
         the caller-provided ``HACHI_CORS_ORIGINS`` env var.
         ``allow_origins=["*"]`` is intentionally NOT used together with
-        credentials / auth headers — that combination is a security anti-pattern.
+        credentials / auth headers, because that combination is a security anti-pattern.
     """
     # Determine effective auth posture.
     _no_auth_override = os.environ.get("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
 
-    # E8/T8.2 — Guard 1: NO_AUTH is only allowed on loopback.
+    # Guard 1: NO_AUTH is only allowed on loopback.
     if _no_auth_override and bind_host is not None and not _is_loopback_host(bind_host):
         raise ValueError(
             f"HACHI_GATEWAY_NO_AUTH=1 is not permitted when binding to a non-loopback "
             f"host ('{bind_host}'). Remove the env var or bind to 127.0.0.1/::1/localhost."
         )
 
-    # E8/T8.2 — Guard 2: non-loopback bind without a token is a hard startup error.
+    # Guard 2: non-loopback bind without a token is a hard startup error.
     if bind_host is not None and not _is_loopback_host(bind_host) and not auth_token:
         raise ValueError(
             f"Gateway cannot start on non-loopback host '{bind_host}' without an auth token. "
             "Set HACHI_GATEWAY_API_TOKEN (or HACHI_GATEWAY_API_TOKEN_FILE) before starting."
         )
 
-    # CRIT-001 — Guard 3: fail-closed when a bind_host is known but no token was
+    # Guard 3: fail-closed when a bind_host is known but no token was
     # configured AND no-auth override is absent.  Unit tests that call
     # create_gateway_app(cp) without a bind_host keep working (bind_host=None skips
     # this check); the gateway-openapi export path passes bind_host=None explicitly.
@@ -539,7 +539,7 @@ def create_gateway_app(
     _auth_enabled = not _no_auth_override
     if _no_auth_override:
         _log.warning(
-            "HACHI_GATEWAY_NO_AUTH=1 is set — "
+            "HACHI_GATEWAY_NO_AUTH=1 is set: "
             "the gateway control plane is running WITHOUT authentication. "
             "Do NOT expose this gateway on a network-accessible interface."
         )
@@ -552,7 +552,7 @@ def create_gateway_app(
         if _raw_origins.strip()
         else ["http://localhost:5173", "http://localhost:4173"]
     )
-    # Security: allow_credentials=False — our stateless Bearer auth is header-based
+    # Security: allow_credentials=False because our stateless Bearer auth is header-based
     # and does not rely on cookies.  Using allow_origins=["*"] with credentials
     # would be a CORS misconfiguration; we keep the origin allow-list explicit.
     app.add_middleware(
@@ -562,9 +562,9 @@ def create_gateway_app(
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=False,
     )
-    # Phase 4: request-tracing middleware (pure ASGI, after CORS, before auth).
-    # No-op when tracing is inactive; adds `traceparent` response header only —
-    # zero OpenAPI schema change (verified: run `hachi gateway-openapi`).
+    # Request-tracing middleware (pure ASGI, after CORS, before auth).
+    # No-op when tracing is inactive; it only adds the `traceparent` response header,
+    # so the OpenAPI schema does not change (check with `hachi gateway-openapi`).
     from hachi.gateway.middleware.trace import TraceMiddleware
 
     app.add_middleware(TraceMiddleware)
@@ -587,19 +587,19 @@ def create_gateway_app(
         - ``auth_token`` is non-empty (i.e. a token was configured/generated), AND
         - ``HACHI_GATEWAY_NO_AUTH=1`` is NOT set.
 
-        Loopback binding does NOT exempt this check (MR-2 / UC-AUTH-001 / ADV-014).
-        The security fix is at the CLI layer: ``_start_gateway_server`` now always
+        Loopback binding does NOT exempt this check.
+        The CLI layer guarantees a token: ``_start_gateway_server`` always
         generates/persists a token for loopback hosts, so ``auth_token`` is always
         truthy in normal operation.
 
-        The startup guards in ``create_gateway_app`` (E8/T8.2) ensure that:
+        The startup guards in ``create_gateway_app`` ensure that:
         - ``NO_AUTH=1`` on a non-loopback host is a hard error before serving starts.
         - A non-loopback host without a token is a hard error before serving starts.
         - A loopback host with bind_host set and no token (and no NO_AUTH) is also a
-          hard error (CRIT-001).
+          hard error.
 
         Tests that call ``create_gateway_app(cp)`` without a token AND without a
-        bind_host continue to work — bind_host=None skips the startup guard, and
+        bind_host continue to work: bind_host=None skips the startup guard, and
         here ``auth_token=None`` means no enforcement (e.g. pure unit tests).
 
         Returns:
@@ -612,9 +612,9 @@ def create_gateway_app(
             return None
         if not auth_token:
             # No token configured AND bind_host was None (unit-test / export path) →
-            # no enforcement.  When bind_host was provided, the startup guard (CRIT-001)
-            # already raised ValueError before the server started, so reaching here
-            # with bind_host set and no token is structurally impossible in production.
+            # no enforcement.  When bind_host was provided, startup guard 3 in
+            # create_gateway_app already raised ValueError before the server started,
+            # so production code never reaches here with bind_host set and no token.
             return None
         expected = f"Bearer {auth_token}"
         received = request.headers.get("Authorization", "")
@@ -651,10 +651,10 @@ def create_gateway_app(
     ) -> JSONResponse:
         return _error_response(status_code=503, code="service_unavailable", message=str(exc))
 
-    # Provider (LLM) errors — surface the upstream provider's actionable message
+    # Provider (LLM) errors: surface the upstream provider's actionable message
     # (e.g. "credit balance too low", auth failure, rate limit) instead of masking
     # it as an opaque 500 internal_error. Only the provider's user-facing message
-    # is exposed — never the stack trace or API key. Registered against
+    # is exposed, never the stack trace or API key. Registered against
     # anthropic.APIStatusError; its subclasses (BadRequestError / AuthenticationError
     # / RateLimitError / ...) are matched via the exception MRO. Guarded import so
     # the gateway still starts if the SDK is absent (e.g. non-runtime mode).
@@ -711,7 +711,7 @@ def create_gateway_app(
     async def _internal_error_handler(_request: Request, exc: Exception) -> JSONResponse:
         # Catch-all: prevents the LLM raising (e.g. 401 from a bad API key) from
         # returning a raw text/plain 500 that clients cannot parse.
-        # Exception details (type, message, traceback) are logged server-side only —
+        # Exception details (type, message, traceback) are logged server-side only and
         # never returned to the client to avoid leaking internal paths or secrets.
         import logging as _logging
         import traceback as _traceback
@@ -733,7 +733,7 @@ def create_gateway_app(
     # All "protected" routes carry the auth dependency.
     # When auth_token is truthy AND HACHI_GATEWAY_NO_AUTH is not set,
     # _require_auth enforces the bearer check.  The auth_token is always
-    # populated by the CLI layer (MR-2 / UC-AUTH-001 / ADV-014).
+    # populated by the CLI layer.
     protected_dependencies = [Depends(_require_auth)]
 
     system = APIRouter(tags=["system"])
@@ -755,9 +755,8 @@ def create_gateway_app(
     async def get_status() -> Any:
         """Stable home for the service descriptor.
 
-        Added because "/" now belongs to the SPA whenever a frontend is mounted —
-        the URL `hachi serve` prints is the web UI, and users pointing a browser
-        at it must not get raw JSON.
+        "/" belongs to the web UI whenever a frontend is mounted, because the URL
+        `hachi serve` prints is the web UI, and a browser there must not get raw JSON.
         """
         return _service_descriptor()
 
@@ -818,7 +817,7 @@ def create_gateway_app(
 
     @sessions.post("", response_model=SessionCreateResponse)
     async def create_session(payload: SessionCreateRequest, request: Request) -> Any:
-        # boot_agent runs MCP subprocess spawns — move off the event loop so
+        # boot_agent runs MCP subprocess spawns, so move off the event loop so
         # SSE keepalives and health checks stay responsive during boot.
         caller_hash = _require_auth(request)
         result = await anyio.to_thread.run_sync(
@@ -830,7 +829,7 @@ def create_gateway_app(
             )
         )
         # C1: stamp ownership immediately after creation so subsequent accesses
-        # are gated.  When auth is disabled caller_hash is None — skip stamping.
+        # are gated.  When auth is disabled caller_hash is None, so skip stamping.
         if caller_hash is not None:
             control_plane.set_session_owner(result["session_id"], caller_hash)
         return result
@@ -851,7 +850,7 @@ def create_gateway_app(
         def _owned(s: dict[str, Any]) -> bool:
             sid = s.get("session_id") or s.get("id") or ""
             if not sid:
-                return True  # can't tell — include it
+                return True  # can't tell, so include it
             owner = control_plane.get_session_owner(sid)
             return owner is None or secrets.compare_digest(owner, caller_hash)
 
@@ -864,15 +863,15 @@ def create_gateway_app(
         _check_session_ownership(session_id, _require_auth(request))
         return control_plane.session_state(session_id)
 
-    # Step 7 — Minimal slash-command handler.
+    # Minimal slash-command handler.
     # Intercepts messages whose text starts with '/' BEFORE the LLM sees them
     # so that simple meta-commands work even when no agent is booted yet.
     _SLASH_HELP_TEXT = (
         "Available slash commands:\n"
-        "  /model — Show the current model and how to change it\n"
-        "  /memory <query>  — Search long-term memory\n"
-        "  /remember <fact> — Save a fact to long-term memory\n"
-        "  /help  — Show this help text"
+        "  /model: Show the current model and how to change it\n"
+        "  /memory <query>: Search long-term memory\n"
+        "  /remember <fact>: Save a fact to long-term memory\n"
+        "  /help: Show this help text"
     )
 
     def _build_augmented_prompt(prompt: str, attachment_ids: list[str]) -> str:
@@ -893,6 +892,8 @@ def create_gateway_app(
                     meta = meta_store.get(file_id)
                     if meta is None:
                         continue
+                    # Attachment blocks below are injected into the model's context.
+                    # prose: off
                     if meta.media_type.startswith("image/"):
                         blob_path = str(paths.blobs_dir / file_id)
                         parts.append(
@@ -911,6 +912,7 @@ def create_gateway_app(
                             f"[Attached file: {meta.name} ({meta.media_type})]"
                             " — no extracted text yet"
                         )
+                    # prose: on
                 except Exception:
                     continue
             if not parts:
@@ -951,10 +953,10 @@ def create_gateway_app(
                 "or run `hachi setup --tier lightning` and select a different model."
             )
         elif word == "memory":
-            # H4: /memory <query> — real semantic recall, wired to GET /memory/recall's
+            # /memory <query>: real semantic recall, wired to GET /memory/recall's
             # backing handler so this behaves identically to that endpoint.
             if not arg:
-                reply = "Usage: `/memory <query>` — searches long-term memory for a query."
+                reply = "Usage: `/memory <query>` searches long-term memory for a query."
             else:
                 try:
                     hits = control_plane.memory_recall(query=arg, top_k=5)
@@ -974,14 +976,14 @@ def create_gateway_app(
                             lines.append(f"- {content}")
                     reply = "\n".join(lines)
         elif word == "remember":
-            # H4: /remember <fact> — real write, wired to POST /memory/facts' backing
+            # /remember <fact>: real write, wired to POST /memory/facts' backing
             # handler (stored in the user_profile collection, like the UI's memory tool).
             if not arg:
-                reply = "Usage: `/remember <fact>` — saves a fact to long-term memory."
+                reply = "Usage: `/remember <fact>` saves a fact to long-term memory."
             else:
                 try:
                     control_plane.add_memory_fact(group="user_profile", text=arg)
-                    reply = f"Got it — I'll remember: “{arg}”."
+                    reply = f"Got it. Hachi will remember: “{arg}”."
                 except Exception as exc:
                     reply = f"Couldn't save that fact: {exc}"
         elif word == "help":
@@ -998,8 +1000,8 @@ def create_gateway_app(
     )
     def post_message(session_id: str, payload: SessionMessageRequest, request: Request) -> Any:
         _check_session_ownership(session_id, _require_auth(request))
-        # Ingress idempotency (AUDIT P0-3 / Theme A): a duplicate POST — client retry,
-        # reconnect, or double-click — carrying the same key replays the prior turn's
+        # Ingress idempotency: a duplicate POST (client retry, reconnect, or
+        # double-click) carrying the same key replays the prior turn's
         # response instead of re-running the whole turn (no double spend, no duplicate
         # side effects). The header wins over the body field; an absent key disables it.
         idem_key = (request.headers.get("Idempotency-Key") or payload.idempotency_key or "").strip()
@@ -1008,7 +1010,7 @@ def create_gateway_app(
             prior = store.get_idempotent_response(session_id, idem_key)
             if prior is not None:
                 return prior
-        # Step 7: intercept slash commands before the LLM.
+        # Intercept slash commands before the LLM.
         slash_result = _handle_slash_command(session_id, payload.prompt)
         if slash_result is not None:
             return slash_result
@@ -1024,7 +1026,7 @@ def create_gateway_app(
         _check_session_ownership(session_id, _require_auth(request))
         return control_plane.close_session(session_id)
 
-    # P1-4 — POST /sessions/{session_id}/interrupt
+    # POST /sessions/{session_id}/interrupt
     # Signals the live execution loop to stop at its next iteration boundary so that
     # a browser Stop button or SSE disconnect actually cancels the server-side turn
     # instead of only closing the coroutine while the worker thread keeps running.
@@ -1038,24 +1040,24 @@ def create_gateway_app(
         at the top of the following iteration, preserving message-history integrity.
 
         Returns ``{"interrupted": true}`` when the signal was delivered to a live
-        session, ``{"interrupted": false}`` when the session is not live or no
-        in-process runtime is attached (safe — never raises a 5xx).
+        session, and ``{"interrupted": false}`` when the session is not live or no
+        in-process runtime is attached. It never returns a 5xx.
         """
         _check_session_ownership(session_id, _require_auth(request))
         return control_plane.interrupt(session_id)
 
-    # Issue 12 — POST /sessions/cleanup-empty
+    # POST /sessions/cleanup-empty
     # Deletes session rows that have no messages (ghost sessions accumulated before
-    # the lazy-row-creation fix landed).  Requires auth; returns {"removed": <int>}.
+    # session rows were created lazily).  Requires auth; returns {"removed": <int>}.
     @sessions.post("/cleanup-empty")
     async def cleanup_empty_sessions() -> Any:
         """Delete all empty sessions (no messages) from the SQLite store.
 
-        Safe to call at any time.  Sessions that are currently booting (in-memory
-        but with no messages yet) are not affected — they have no DB row yet.
+        Safe to call at any time. Sessions that are still booting (in memory with
+        no messages yet) are not affected, because they have no database row yet.
 
         Returns:
-            ``{"removed": <count>}`` — the number of rows deleted.
+            ``{"removed": <count>}``, the number of rows deleted.
         """
         removed = 0
         try:
@@ -1076,7 +1078,7 @@ def create_gateway_app(
             _log.warning("cleanup_empty_sessions: failed to delete empty sessions", exc_info=True)
         return {"removed": removed}
 
-    # TASK-B — GET /sessions/{session_id}/messages
+    # GET /sessions/{session_id}/messages
     # Returns the durable transcript for a past (or live) session.  Sourced directly
     # from the SQLite SessionStore so it works even when the session is no longer active.
     # HTTP 404 when the session_id is unknown or has no persisted messages.
@@ -1104,7 +1106,7 @@ def create_gateway_app(
 
         HTTP 404 when *session_id* is unknown or has no persisted messages.
         """
-        # B5: session_transcript hits SQLite — offload to thread so the event loop
+        # B5: session_transcript hits SQLite, so offload to a thread so the event loop
         # stays free for SSE keepalives during a long message-history fetch.
         result = await anyio.to_thread.run_sync(
             lambda: control_plane.session_transcript(session_id=session_id, limit=limit)
@@ -1113,8 +1115,8 @@ def create_gateway_app(
             raise HTTPException(status_code=404, detail=f"Session {session_id!r} not found")
         return result
 
-    # G1-T4 — POST /sessions/{session_id}/permissions/always-allow
-    # The frontend posts to /sessions/current/permissions/always-allow — "current" is a
+    # POST /sessions/{session_id}/permissions/always-allow
+    # The frontend posts to /sessions/current/permissions/always-allow, where "current" is a
     # sentinel that the server resolves to the most-recently-booted session (or ignores
     # ownership when running no-auth).  When the literal session_id exists in the connection
     # map the ownership check applies; for the "current" sentinel we skip it (no session to
@@ -1144,7 +1146,7 @@ def create_gateway_app(
         limit: int = Query(default=100, ge=1, le=500),
     ) -> Any:
         _check_session_ownership(session_id, _require_auth(request))
-        # B5: thread the whole call — historical sessions hit SQLite via
+        # B5: thread the whole call. Historical sessions hit SQLite via
         # _synthesize_history_events; live sessions use an in-memory slice (minor
         # thread-hop overhead, acceptable since live callers use SSE not this endpoint).
         return await anyio.to_thread.run_sync(
@@ -1161,10 +1163,10 @@ def create_gateway_app(
         poll_interval: float = Query(default=1.0, ge=0.0, le=10.0),
         max_idle_cycles: int = Query(default=30, ge=1, le=600),
     ) -> StreamingResponse:
-        """Server-Sent Events stream of runtime events — replaces client polling.
+        """Server-Sent Events stream of runtime events, used instead of client polling.
 
         Pushes events as they arrive, then closes after ``max_idle_cycles`` idle
-        polls (an EventSource auto-reconnects, so this stays cheap and robust).
+        polls. An EventSource reconnects on its own, so closing idle streams is cheap.
         Clients resume with the last ``id`` they saw via the ``after`` query param.
         """
         # C1: ownership check before any streaming starts.
@@ -1176,7 +1178,7 @@ def create_gateway_app(
         async def event_stream() -> AsyncIterator[str]:
             cursor = after
             idle = 0
-            # MED-002: use asyncio.Event to avoid busy-polling.  The event is set
+            # Use asyncio.Event to avoid busy-polling.  The event is set
             # by a short-interval background task that acts as an adaptive timer
             # rather than a fixed sleep.  When the session just produced events we
             # wait only 50 ms (tight loop for incremental text); when idle we wait
@@ -1200,8 +1202,8 @@ def create_gateway_app(
                     _wake.clear()
 
                     if await request.is_disconnected():
-                        # P1-4: on browser disconnect also cancel the server-side turn so
-                        # the worker thread stops, not just the coroutine awaiting it.
+                        # On browser disconnect also cancel the server-side turn so the
+                        # worker thread stops as well as the coroutine awaiting it.
                         control_plane.interrupt(session_id)
                         break
                     try:
@@ -1255,7 +1257,7 @@ def create_gateway_app(
     async def get_mcp_inventory() -> Any:
         return control_plane.mcp_inventory()
 
-    # G1-T5 / CONTRACT-MCP — POST /runtime/mcp/register
+    # CONTRACT-MCP: POST /runtime/mcp/register
     @runtime_ops.post("/runtime/mcp/register")
     async def post_mcp_register(payload: McpRegisterRequest) -> Any:
         """Register a new MCP server and bring it online without a gateway restart.
@@ -1327,7 +1329,7 @@ def create_gateway_app(
 
         # Reject raw secrets in env_vars/headers; allow secret:<name> references (BB-9).
         # A key that looks like a secret (contains "key", "token", etc.) is accepted ONLY
-        # when its value is a secret: reference — which resolves at connect time, so the
+        # when its value is a secret: reference, which resolves at connect time, so the
         # real credential never touches TOML.  We also verify the cred: entry exists now
         # so a dangling reference is caught before the config is persisted.
         all_pairs: list[tuple[str, str]] = list(payload.env_vars.items()) + list(
@@ -1365,7 +1367,7 @@ def create_gateway_app(
                 except HTTPException:
                     raise
                 except Exception:
-                    pass  # secret store unavailable — skip validation, fail at connect time
+                    pass  # secret store unavailable: skip validation, fail at connect time
 
         return control_plane.register_mcp_server(
             name=name,
@@ -1377,7 +1379,7 @@ def create_gateway_app(
             headers=dict(payload.headers),
         )
 
-    # CONTRACT-MCP — POST /runtime/mcp/{name}/enable
+    # CONTRACT-MCP: POST /runtime/mcp/{name}/enable
     @runtime_ops.post("/runtime/mcp/{name}/enable")
     async def post_mcp_enable(name: str) -> Any:
         """Enable the named MCP server (persists ``enabled=true`` to settings.toml).
@@ -1386,7 +1388,7 @@ def create_gateway_app(
         """
         return control_plane.set_mcp_enabled(name=name, enabled=True)
 
-    # CONTRACT-MCP — POST /runtime/mcp/{name}/disable
+    # CONTRACT-MCP: POST /runtime/mcp/{name}/disable
     @runtime_ops.post("/runtime/mcp/{name}/disable")
     async def post_mcp_disable(name: str) -> Any:
         """Disable the named MCP server (persists ``enabled=false`` to settings.toml).
@@ -1395,7 +1397,7 @@ def create_gateway_app(
         """
         return control_plane.set_mcp_enabled(name=name, enabled=False)
 
-    # CONTRACT-MCP — DELETE /runtime/mcp/{name}
+    # CONTRACT-MCP: DELETE /runtime/mcp/{name}
     @runtime_ops.delete("/runtime/mcp/{name}")
     async def delete_mcp_server(name: str) -> Any:
         """Remove a registered MCP server from settings.toml.
@@ -1405,7 +1407,7 @@ def create_gateway_app(
         return control_plane.delete_mcp_server(name=name)
 
     # ------------------------------------------------------------------ #
-    # Credential manager — BB-9
+    # Credential manager (BB-9)
     # Reserved namespace: cred:<name>  (system keys are never listed/deleted)
     # ------------------------------------------------------------------ #
 
@@ -1488,7 +1490,7 @@ def create_gateway_app(
     async def put_memory(payload: MemoryRequest) -> Any:
         return control_plane.update_memory(payload.model_dump(mode="python"))
 
-    # G1-T3 — PUT /config/limits (spend caps)
+    # PUT /config/limits (spend caps)
     @config.put("/limits")
     async def put_limits(payload: LimitsRequest) -> Any:
         """Persist per-task and daily spend caps.
@@ -1497,19 +1499,19 @@ def create_gateway_app(
         """
         return control_plane.update_limits(payload.model_dump(mode="python"))
 
-    # G1-T3 — POST /config/permissions/folders (add allowed folder)
+    # POST /config/permissions/folders (add allowed folder)
     @config.post("/permissions/folders")
     async def post_allowed_folder(payload: AllowedFolderRequest) -> Any:
         """Append a folder path to the allowed_paths list and persist to device-permissions.og."""
         return control_plane.add_allowed_folder(payload.path)
 
-    # G1-T3 — POST /config/permissions/commands (add allowed command)
+    # POST /config/permissions/commands (add allowed command)
     @config.post("/permissions/commands")
     async def post_allowed_command(payload: AllowedCommandRequest) -> Any:
         """Append a command to the allowed_commands list and persist to device-permissions.og."""
         return control_plane.add_allowed_command(payload.command)
 
-    # T2b — DELETE /config/permissions/folders (remove allowed folder)
+    # DELETE /config/permissions/folders (remove allowed folder)
     @config.delete("/permissions/folders")
     async def delete_allowed_folder(payload: AllowedFolderRequest) -> Any:
         """Remove a folder path from the allowed_paths list and persist to device-permissions.og."""
@@ -1517,7 +1519,7 @@ def create_gateway_app(
             lambda: control_plane.remove_allowed_folder(payload.path)
         )
 
-    # T2b — DELETE /config/permissions/commands (remove allowed command)
+    # DELETE /config/permissions/commands (remove allowed command)
     @config.delete("/permissions/commands")
     async def delete_allowed_command(payload: AllowedCommandRequest) -> Any:
         """Remove a command from the allowed_commands list and persist to device-permissions.og."""
@@ -1594,7 +1596,7 @@ def create_gateway_app(
 
     @config.put("/routing")
     async def put_routing(payload: RoutingUpdateRequest) -> Any:
-        """Persist the capability routing matrix (hot-reload — no restart)."""
+        """Persist the capability routing matrix (hot reload, no restart)."""
         return await anyio.to_thread.run_sync(
             lambda: control_plane.set_routing(payload.default_model, payload.capabilities)
         )
@@ -1605,7 +1607,7 @@ def create_gateway_app(
 
         Returns ``{"ok": true, "issues": [], "warnings": []}`` on success or
         ``{"ok": false, "issues": [...], "warnings": [...]}`` on failure.
-        Always returns HTTP 200 — the ``ok`` field signals validity.
+        Always returns HTTP 200; the ``ok`` field signals validity.
         """
         return await anyio.to_thread.run_sync(
             lambda: control_plane.validate_routing(payload.default_model, payload.capabilities)
@@ -1634,7 +1636,7 @@ def create_gateway_app(
     async def post_setup_apply(payload: SetupApplyRequest) -> Any:
         return control_plane.apply_setup(payload.model_dump(mode="python"))
 
-    # OpenAI-compatible facade — lets users point Open WebUI / LibreChat / any
+    # OpenAI-compatible facade: lets users point Open WebUI / LibreChat / any
     # OpenAI client at Hachi. Maps the latest user message to an auto-managed
     # agent session (the agent keeps its own conversation memory).
     openai_compat = APIRouter(tags=["openai"], dependencies=protected_dependencies)
@@ -1649,7 +1651,7 @@ def create_gateway_app(
         if not prompt:
             raise HTTPException(status_code=400, detail="no user message content")
         # BB-58: key the rate limiter per-principal (the same caller_hash H6 uses
-        # for session ownership) instead of one shared global bucket — otherwise
+        # for session ownership) instead of one shared global bucket. Otherwise
         # one caller exhausting the limit locks out every other caller too.
         # ``caller_hash`` is None in no-auth mode; fall back to a fixed key there
         # since there is no notion of distinct principals without auth.
@@ -1658,10 +1660,10 @@ def create_gateway_app(
             raise HTTPException(status_code=429, detail="rate limit exceeded; slow down")
 
         # BB-58: validate (not silently ignore) the requested model. When the
-        # control plane has allowlist data (list_all_models — the same data that
+        # control plane has allowlist data (list_all_models, the same data that
         # powers GET /config/models/all), reject unrecognized model ids instead
         # of silently substituting a default. When no allowlist data is wired
-        # (handler not attached), fail open — nothing to validate against.
+        # (handler not attached), fail open because there is nothing to validate against.
         requested_model = (payload.model or "").strip()
         if requested_model:
             try:
@@ -1684,7 +1686,7 @@ def create_gateway_app(
         model_name = payload.model or "hachi"
 
         if not payload.stream:
-            # Full agent turn is synchronous — run in a thread so the event loop stays free.
+            # Full agent turn is synchronous; run it in a thread so the event loop stays free.
             result = await anyio.to_thread.run_sync(
                 lambda: control_plane.complete_chat(prompt, owner_token_hash=caller_hash)
             )
@@ -1756,7 +1758,7 @@ def create_gateway_app(
                     turn_done.set()
 
             turn_task: asyncio.Task[None] = asyncio.create_task(_run_turn())
-            # MED-002: event-driven wake instead of fixed 0.05 s busy-poll.
+            # Event-driven wake instead of a fixed 0.05 s busy-poll.
             _sse_wake = asyncio.Event()
             _sse_wake.set()  # fire immediately on first iteration
 
@@ -1773,7 +1775,7 @@ def create_gateway_app(
 
                     if await request.is_disconnected():
                         turn_task.cancel()
-                        # P1-4: also cancel the worker thread, not just the coroutine.
+                        # Cancel the worker thread as well as the coroutine.
                         control_plane.interrupt(session_id)
                         return
 
@@ -1884,7 +1886,7 @@ def create_gateway_app(
         ):
             raise HTTPException(status_code=403, detail="sender is not allowed")
         session_key = f"{channel}:{sender}"
-        # MED-003: key the rate limiter on client IP (not user-supplied sender_id) so
+        # Key the rate limiter on client IP (not user-supplied sender_id) so
         # an attacker cannot bypass limits by cycling through sender values.  We keep
         # session_key for session continuity but limit by IP+channel.
         client_ip = (request.client.host if request.client else "unknown") or "unknown"
@@ -1893,11 +1895,11 @@ def create_gateway_app(
             raise HTTPException(status_code=429, detail="rate limit exceeded; slow down")
         # H10: wrap inbound webhook text in the untrusted-content data envelope,
         # matching the treatment applied by the polling ChannelRouter (channels/router.py).
-        # guard_untrusted is unconditional per SEC-002 — it always frames the content
-        # as data even when no injection is detected.
+        # guard_untrusted is unconditional: it always frames the content as data
+        # even when no injection is detected.
         source_label = f"channel:{channel} sender:{sender}"
         guarded_text, _flagged = guard_untrusted(payload.text, source=source_label)
-        # Full agent turn is synchronous — run in a thread so the event loop stays free.
+        # Full agent turn is synchronous; run it in a thread so the event loop stays free.
         result = await anyio.to_thread.run_sync(
             lambda: control_plane.complete_chat(
                 guarded_text, session_key=session_key, owner_token_hash=caller_hash
@@ -1923,18 +1925,17 @@ def create_gateway_app(
 
         Returns:
             A JSON object ``{"pending": [...]}`` with every unresolved request
-            from the approval registry.  Each entry includes ``expiresAt``
-            (MED-021) — an ISO-8601 timestamp so that the frontend countdown
-            timer can render.
+            from the approval registry. Each entry includes ``expiresAt``, an
+            ISO-8601 timestamp the frontend uses for its countdown timer.
         """
         if not _APPROVALS_AVAILABLE:
             raise HTTPException(
                 status_code=503,
-                detail="Approvals module not yet available — Agent A module pending.",
+                detail="Approvals module is not available.",
             )
         import datetime as _dt
 
-        # MED-021: annotate each pending request with a conservative expiresAt.
+        # Annotate each pending request with a conservative expiresAt.
         # The real per-request timeout is tracked inside RegistryApprover; here
         # we use a 60 s window that covers the default approval timeout.  Forward-
         # compatible: if the registry ever adds expiresAt itself, we skip injection.
@@ -1968,7 +1969,7 @@ def create_gateway_app(
         if not _APPROVALS_AVAILABLE:
             raise HTTPException(
                 status_code=503,
-                detail="Approvals module not yet available — Agent A module pending.",
+                detail="Approvals module is not available.",
             )
         valid_actions = {"approve", "deny", "allow_once"}
         if payload.action not in valid_actions:
@@ -2001,13 +2002,13 @@ def create_gateway_app(
         """Return the .og skill inventory list."""
         return control_plane.skills()
 
-    # G1-T6 — GET /skills/kennel (available skills to install)
+    # GET /skills/kennel (available skills to install)
     @skills_router.get("/skills/kennel")
     async def get_kennel() -> Any:
-        """Return the available skills catalogue (kennel) for browsing and installation."""
+        """Return the available skills catalog (kennel) for browsing and installation."""
         return control_plane.kennel()
 
-    # G1-T6 — POST /skills/add (install a skill)
+    # POST /skills/add (install a skill)
     @skills_router.post("/skills/add")
     async def post_skill_add(payload: SkillAddRequest) -> Any:
         """Install a skill from the kennel by id.
@@ -2063,7 +2064,7 @@ def create_gateway_app(
 
     @authoring_router.post("/targets/{name}/generate")
     async def post_authoring_generate(name: str, payload: AuthoringGenerateRequest) -> Any:
-        """Generate a proposed patch for the named target via the LLM (G1-T2 / CRIT-002).
+        """Generate a proposed patch for the named target via the LLM.
 
         Runs the blocking LLM call off the event loop via anyio.to_thread.run_sync.
         Returns a real unified diff (old vs proposed) and the proposed content.
@@ -2091,7 +2092,7 @@ def create_gateway_app(
         """Revert the most recently applied patch for the target."""
         return await anyio.to_thread.run_sync(lambda: control_plane.authoring_revert(name))
 
-    # CONTRACT-AUTHORING-SAVE — POST /authoring/targets/{name}/source
+    # CONTRACT-AUTHORING-SAVE: POST /authoring/targets/{name}/source
     @authoring_router.post("/targets/{name}/source")
     async def post_authoring_save_source(name: str, payload: AuthoringSourceSaveRequest) -> Any:
         """Persist manually edited .og content for the named target.
@@ -2138,7 +2139,7 @@ def create_gateway_app(
         tags=["integrations"],
         dependencies=protected_dependencies,
     )
-    # Callback does NOT carry the auth dependency — the browser popup calls it directly
+    # Callback does NOT carry the auth dependency: the browser popup calls it directly
     # and does not have the Bearer token.  State validation provides CSRF protection.
     integrations_callback_router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -2146,10 +2147,10 @@ def create_gateway_app(
     async def get_integrations() -> Any:
         """List all connectors with their auth_type, configured, connected, and status fields.
 
-        Issue 5: the Tavily/search connector entry also carries ``fallback_active``
-        (True when no web_search provider is registered, so browse_web/Playwright is the
-        active fallback). The frontend reads this off GET /integrations to show a
-        "web search unavailable — using Playwright fallback" notice. Computed here so
+        The Tavily/search connector entry also carries ``fallback_active`` (True when
+        no web_search provider is registered, so browse_web/Playwright is the active
+        fallback). The frontend reads it from GET /integrations to show a notice that
+        web search is using the Playwright fallback. It is computed here so
         GET /integrations and the POST /credentials response agree.
         """
         from hachi.integrations.oauth_flow import all_connector_statuses
@@ -2208,7 +2209,7 @@ def create_gateway_app(
         state: str | None = None,
         error: str | None = None,
     ) -> Any:
-        """OAuth2 callback — provider redirects the user's browser popup here.
+        """OAuth2 callback: the provider redirects the user's browser popup here.
 
         Validates the CSRF state, exchanges the code for tokens, stores them,
         then returns a small HTML page that:
@@ -2342,11 +2343,11 @@ def create_gateway_app(
         def _store_all() -> None:
             for key, value in fields_payload.items():
                 store_apikey_credential(connector_id, key, value.strip())
-            # Issue 5 — Tavily-first: when the Tavily connector is configured via the UI,
+            # Tavily-first: when the Tavily connector is configured via the UI,
             # also persist [search] provider = "tavily" to settings.toml so the search
             # provider activates at next boot without manual config edits.
             # Contract C-SEARCHFALLBACK: the search.provider field drives auto-registration
-            # in registry.py (another lane); we only persist the TOML value here.
+            # in registry.py; we only persist the TOML value here.
             if connector_id == "tavily":
                 try:
                     from hachi.core.config_loader import (
@@ -2380,7 +2381,7 @@ def create_gateway_app(
             except Exception:
                 pass  # non-fatal; tools activate on next boot regardless
 
-        # Issue 5 — expose search fallback status for the UI (contract C-SEARCHFALLBACK).
+        # Expose search fallback status for the UI (contract C-SEARCHFALLBACK).
         # ``fallback_active=True`` means no SearchProvider is registered and browse_web
         # (Playwright) is the current fallback.  The frontend uses this to show a
         # "web search unavailable" badge on the Tavily integration card.
@@ -2411,11 +2412,11 @@ def create_gateway_app(
     async def post_credentials_test(connector_id: str) -> Any:
         """Validate a connector's stored credentials with a bounded live probe.
 
-        Issue 6b (contract C-CREDTEST). Returns ``{"ok": bool, "message": str}``.
-        Never echoes the secret and never raises — a failed or timed-out probe yields
-        ``ok: false`` with a short message. Connectors without a cheap probe report
-        ``ok: true`` with a "stored; live test not available" message so the UI still
-        confirms the credential was saved.
+        Returns ``{"ok": bool, "message": str}``. It never echoes the secret and
+        never raises: a failed or timed-out probe yields ``ok: false`` with a short
+        message. Connectors without a cheap probe report ``ok: true`` with a
+        "stored; live test not available" message, so the UI still confirms the
+        credential was saved.
         """
         import re
 
@@ -2428,7 +2429,7 @@ def create_gateway_app(
             return _error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
 
         def _resolve_secret(*names: str) -> str | None:
-            # Vault first, then environment (canonical + UPPER) — never logged.
+            # Vault first, then environment (canonical + UPPER). Never logged.
             try:
                 from hachi.core.credential_vault import CredentialVault
 
@@ -2466,7 +2467,7 @@ def create_gateway_app(
                     if resp.status_code == 200:
                         return {
                             "ok": True,
-                            "message": "Tavily reachable — API key is valid.",
+                            "message": "Tavily reachable. API key is valid.",
                         }
                     if resp.status_code in (401, 403):
                         return {"ok": False, "message": "Tavily rejected the API key."}
@@ -2557,7 +2558,7 @@ def create_gateway_app(
     def _check_run_ownership(run_session_id: str, caller_hash: str | None) -> None:
         """H6: apply the same owner filter that ``/sessions`` already enforces.
 
-        A durable run belongs to whichever session created it — reuse
+        A durable run belongs to whichever session created it. Reuse
         ``_check_session_ownership`` against ``run.session_id`` so a caller who
         doesn't own the run's session gets the identical 403 policy (NULL owner /
         no-auth mode = allowed, for backward compat with legacy/ownerless runs).
@@ -2632,7 +2633,7 @@ def create_gateway_app(
         resolved_id = registry.resolve(wake_key, result_payload)
 
         if resolved_id is None and run.wait is not None:
-            # Key not in registry (e.g., after restart) — fall through to direct dispatch
+            # Key not in registry (e.g., after restart): fall through to direct dispatch
             pass
 
         # Dispatch resume_run as a durable job
@@ -2694,15 +2695,15 @@ def create_gateway_app(
         return {"run_id": run_id, "status": RunStatus.CANCELLED.value}
 
     # ------------------------------------------------------------------
-    # Initiative E — File / Attachment Platform routes
-    # POST   /files            — multipart upload; returns FileMeta JSON
-    # GET    /files            — list all file metadata records
-    # GET    /files/{id}       — get FileMeta for a single file
-    # GET    /files/{id}/content — stream raw bytes (FileResponse)
+    # File and attachment routes
+    # POST   /files              multipart upload; returns FileMeta JSON
+    # GET    /files              list all file metadata records
+    # GET    /files/{id}         get FileMeta for a single file
+    # GET    /files/{id}/content stream raw bytes (FileResponse)
     # ------------------------------------------------------------------
     files_router = APIRouter(prefix="/files", tags=["files"], dependencies=protected_dependencies)
 
-    # Max upload size guard — read from [files] settings, fallback 50 MB.
+    # Max upload size guard: read from [files] settings, fallback 50 MB.
     def _files_max_bytes() -> int:
         try:
             from hachi.core.config_loader import load_effective_config
@@ -2887,7 +2888,7 @@ def create_gateway_app(
         """Transcribe a multipart audio upload to text via the configured STT backend."""
         if audio.filename is None:
             raise HTTPException(status_code=400, detail="Filename is required")
-        # Bounded read — prevents memory exhaustion from oversized uploads.
+        # Bounded read: prevents memory exhaustion from oversized uploads.
         raw = await audio.read(_MAX_AUDIO_BYTES + 1)
         if len(raw) > _MAX_AUDIO_BYTES:
             raise HTTPException(status_code=413, detail="Audio exceeds 25 MB limit")
@@ -2955,7 +2956,7 @@ def create_gateway_app(
             return _error_response(500, "config_write_error", str(exc))
 
     # ==========================================
-    # Eval loop — interaction read/rating (E1)
+    # Eval loop: interaction read and rating
     # ==========================================
 
     interactions_router = APIRouter(
@@ -3093,20 +3094,19 @@ def create_gateway_app(
     # Mount the pre-built frontend as a static SPA AFTER all API routes so that
     # API paths always win.
     #
-    # P-33: `html=True` alone does NOT give client-side routing a history
-    # fallback — it only resolves directory-like paths. Every SPA route
-    # (/conversation, /memory, …) therefore returned 404 on refresh or direct
-    # link, because there is no matching file on disk. `_SPAStaticFiles` falls
-    # back to index.html for unknown non-API paths, which is what the router
-    # expects. The comment here previously claimed `html=True` already did this;
-    # it did not, and the test that "covered" it only asserted the string
-    # "Hachi" appeared — which the JSON descriptor at "/" also satisfied.
+    # `html=True` alone does NOT give client-side routing a history fallback;
+    # it only resolves directory-like paths. Without the fallback every SPA route
+    # (/conversation, /memory, …) returns 404 on refresh or direct link, because
+    # there is no matching file on disk. `_SPAStaticFiles` falls back to
+    # index.html for unknown non-API paths, which is what the router expects.
+    # A test for this must check for the SPA document, not only the string
+    # "Hachi", which the JSON descriptor at "/" also contains.
     if frontend_dist is not None:
         _dist = Path(frontend_dist)
         if _dist.is_dir():
             app.mount("/", _SPAStaticFiles(directory=str(_dist), html=True), name="frontend")
             _log.info("Frontend mounted from %s", _dist)
         else:
-            _log.warning("frontend_dist '%s' is not a directory — skipping static mount", _dist)
+            _log.warning("frontend_dist '%s' is not a directory; skipping static mount", _dist)
 
     return app

@@ -1,6 +1,6 @@
-"""Tests for UC-INT-001 (Slack user-token remediation) and UC-INT-003 (Notion search pagination).
+"""Tests for Slack user-token remediation and Notion search pagination.
 
-All HTTP calls are mocked — no network access or real credentials required.
+All HTTP calls are mocked; no network access or real credentials required.
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def _make_notion_databases(api_key: str = "secret-test-key", monkeypatch: Any = 
 
 
 # ---------------------------------------------------------------------------
-# UC-INT-001 — Slack user-token remediation
+# Slack user-token remediation
 # ---------------------------------------------------------------------------
 
 
@@ -135,7 +135,7 @@ class TestSlackUserTokenConsistency:
         # The ValueError is caught by search_messages and returned as a string.
         assert "slack_user_token" in result, (
             "Remediation message must reference 'slack_user_token' so users know which "
-            "secret to configure — the old message incorrectly named 'slack_bot_token'"
+            "secret to configure, not 'slack_bot_token'"
         )
 
     def test_search_messages_does_not_use_bot_token(self, monkeypatch):
@@ -159,11 +159,11 @@ class TestSlackUserTokenConsistency:
             svc.search_messages("test")
 
         assert "xoxb-should-not-appear" not in captured_headers.get("Authorization", ""), (
-            "Bot token must not be sent to search.messages — that endpoint requires xoxp-"
+            "Bot token must not be sent to search.messages; that endpoint requires xoxp-"
         )
 
     def test_bot_token_guidance_names_correct_secret(self, monkeypatch):
-        """_ensure_token error must reference slack_bot_token — not the user token."""
+        """_ensure_token error must reference slack_bot_token, not the user token."""
         svc = _make_slack_workspace(bot_token=None, user_token=None, monkeypatch=monkeypatch)
         with pytest.raises(ValueError, match="slack_bot_token"):
             svc._ensure_token()
@@ -176,7 +176,7 @@ class TestSlackUserTokenConsistency:
 
 
 # ---------------------------------------------------------------------------
-# UC-INT-003 — Notion search_workspace pagination
+# Notion search_workspace pagination
 # ---------------------------------------------------------------------------
 
 

@@ -4,8 +4,8 @@ Provides the core HTTP client wrapper and authentication headers for the Slack W
 
 Token model
 -----------
-*Bot token* (``slack_bot_token``, prefix ``xoxb-``) — used for channel and chat operations.
-*User token* (``slack_user_token``, prefix ``xoxp-``) — required for user-scoped APIs such
+*Bot token* (``slack_bot_token``, prefix ``xoxb-``): used for channel and chat operations.
+*User token* (``slack_user_token``, prefix ``xoxp-``): required for user-scoped APIs such
 as ``search.messages``.  Both are loaded lazily so that a missing credential does not abort
 TUI boot; each call site calls the appropriate ``_ensure_*`` helper before making the request.
 """
@@ -42,7 +42,7 @@ class SlackService:
             self.bot_token = self._vault.get_token("slack_bot_token", prompt_if_missing=False)
         except ValueError:
             self.bot_token = None
-        # User token is optional — only needed for user-scoped endpoints (e.g. search.messages).
+        # User token is optional: only needed for user-scoped endpoints (e.g. search.messages).
         try:
             self.user_token = self._vault.get_token("slack_user_token", prompt_if_missing=False)
         except ValueError:
@@ -57,9 +57,7 @@ class SlackService:
         except ValueError:
             pass
         if not self.bot_token:
-            raise ValueError(
-                "Missing Slack Bot Token. Run: hachi secrets --set slack_bot_token"
-            )
+            raise ValueError("Missing Slack Bot Token. Run: hachi secrets --set slack_bot_token")
 
     def _ensure_user_token(self) -> None:
         """Ensure the user token (xoxp-) is available; raise with an actionable message if not."""

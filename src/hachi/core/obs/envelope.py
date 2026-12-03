@@ -1,17 +1,17 @@
-"""TelemetryEnvelope — canonical schema unifying backend and frontend telemetry.
+"""TelemetryEnvelope: canonical schema unifying backend and frontend telemetry.
 
 The envelope is a *pure view* produced at export boundaries (the sink, the
-``/telemetry`` ingest route, and — in Phase 6 — the frontend SDK).  It is
+``/telemetry`` ingest route, and, once it exists, the frontend SDK).  It is
 not the bus wire format; ``RuntimeEvent`` stays the bus wire format.
 
 Design constraints
 ------------------
 - ``RuntimeEvent.payload.trace_id`` is the legacy field name for what is now
-  ``turn_id`` — mapped here for backward compatibility (ADR-0005).
+  ``turn_id``, mapped here for backward compatibility (ADR-0005).
 - ``otel_trace_id`` / ``otel_span_id`` come from the active OTel span context
   when present, and are distinct from ``turn_id``.
 - Exporter-specific methods (e.g. ``to_otlp_log_record()``) must NOT live on
-  this core dataclass — put them in adapter modules in ``gateway/``.
+  this core dataclass; put them in adapter modules in ``gateway/``.
 - The PII allowlist is enforced by :func:`from_runtime_event` via
   :data:`~hachi.core.obs.spans.DENY_METADATA_KEYS` /
   :func:`~hachi.core.obs.spans.is_denied_metadata_key`.
@@ -29,7 +29,7 @@ _SCHEMA_VERSION = "1"
 # Well-known payload keys that map to top-level envelope fields.
 _KNOWN_SAFE_FIELDS: dict[str, str] = {
     "turn_id": "turn_id",
-    "trace_id": "turn_id",  # legacy alias — maps to turn_id, NOT otel_trace_id
+    "trace_id": "turn_id",  # legacy alias: maps to turn_id, NOT otel_trace_id
     "session_id": "session_id",
     "workspace_id": "workspace_id",
     "agent_id": "agent_id",
@@ -107,7 +107,7 @@ class TelemetryEnvelope:
     metadata: dict[str, Any] | None = field(default=None)
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialise the envelope to a plain dict, omitting None values."""
+        """Serialize the envelope to a plain dict, omitting None values."""
         out: dict[str, Any] = {
             "timestamp": self.timestamp,
             "schema_version": self.schema_version,
@@ -148,7 +148,7 @@ def from_runtime_event(
 
     PII enforcement: keys in
     :data:`~hachi.core.obs.spans.DENY_METADATA_KEYS` or matching
-    :func:`~hachi.core.obs.spans.is_denied_metadata_key` are silently dropped —
+    :func:`~hachi.core.obs.spans.is_denied_metadata_key` are silently dropped;
     they never appear in top-level fields or ``metadata``.
 
     Args:

@@ -45,7 +45,7 @@ function advancedClock(base: number, ms: number): () => number {
 // 1. First call runs the loader; second call within TTL does NOT.
 // ============================================================
 
-describe('loadCached — within-TTL dedup', () => {
+describe('loadCached: within-TTL dedup', () => {
   it('calls the loader on first invocation', async () => {
     const loader = makeLoader()
     await loadCached('test-key', loader)
@@ -61,7 +61,7 @@ describe('loadCached — within-TTL dedup', () => {
     await loadCached('within-ttl', loader)
     expect(loader).toHaveBeenCalledOnce()
 
-    // Advance by half the default TTL — still fresh.
+    // Advance by half the default TTL: still fresh.
     _setNow(advancedClock(base, DEFAULT_TTL_MS / 2))
     await loadCached('within-ttl', loader)
 
@@ -73,7 +73,7 @@ describe('loadCached — within-TTL dedup', () => {
 // 2. After TTL expiry, loadCached runs the loader again.
 // ============================================================
 
-describe('loadCached — after TTL expiry', () => {
+describe('loadCached: after TTL expiry', () => {
   it('revalidates in the background after the TTL elapses', async () => {
     const base = 2_000_000
     _setNow(() => base)
@@ -104,7 +104,7 @@ describe('loadCached — after TTL expiry', () => {
     await loadCached('restamp', loader, { ttlMs: 500 })
     expect(loader).toHaveBeenCalledTimes(2)
 
-    // Now advance LESS than TTL from t1 — should be fresh again.
+    // Now advance LESS than TTL from t1: should be fresh again.
     _setNow(advancedClock(t1, 100))
     await loadCached('restamp', loader, { ttlMs: 500 })
     expect(loader).toHaveBeenCalledTimes(2) // no third call
@@ -115,7 +115,7 @@ describe('loadCached — after TTL expiry', () => {
 // 3. force: true bypasses the TTL.
 // ============================================================
 
-describe('loadCached — force option', () => {
+describe('loadCached: force option', () => {
   it('always calls the loader when force is true, even if fresh', async () => {
     const base = 4_000_000
     _setNow(() => base)
@@ -126,7 +126,7 @@ describe('loadCached — force option', () => {
     expect(loader).toHaveBeenCalledOnce()
 
     // Still within TTL, but force.
-    _setNow(advancedClock(base, 1)) // 1 ms later — definitely fresh
+    _setNow(advancedClock(base, 1)) // 1 ms later: definitely fresh
     await loadCached('force-key', loader, { force: true })
 
     expect(loader).toHaveBeenCalledTimes(2)
@@ -147,7 +147,7 @@ describe('invalidate', () => {
     await loadCached('inv-key', loader)
     expect(loader).toHaveBeenCalledOnce()
 
-    // Within TTL — would normally be a no-op.
+    // Within TTL: would normally be a no-op.
     _setNow(advancedClock(base, 1))
     await loadCached('inv-key', loader)
     expect(loader).toHaveBeenCalledOnce() // confirmed no-op
@@ -185,7 +185,7 @@ describe('invalidate', () => {
 //    A rejected loader does NOT stamp fresh (next call retries).
 // ============================================================
 
-describe('loadCached — concurrent dedup and rejection handling', () => {
+describe('loadCached: concurrent dedup and rejection handling', () => {
   it('concurrent calls for the same key share one in-flight loader', async () => {
     const base = 6_000_000
     _setNow(() => base)
@@ -208,7 +208,7 @@ describe('loadCached — concurrent dedup and rejection handling', () => {
     expect(loader).toHaveBeenCalledOnce()
   })
 
-  it('a rejected loader does NOT stamp fresh — next call retries', async () => {
+  it('a rejected loader does NOT stamp fresh; next call retries', async () => {
     const base = 7_000_000
     _setNow(() => base)
 
@@ -223,12 +223,12 @@ describe('loadCached — concurrent dedup and rejection handling', () => {
     // subsequent calls will retry.
     //
     // NOTE: The rejection propagates to the awaiting caller here; in production
-    // loaders swallow errors internally and always resolve — this test ensures
+    // loaders swallow errors internally and always resolve. This test ensures
     // that even if a loader rejects, the cache entry is NOT stamped fresh.
     try {
       await loadCached('reject-key', loader)
     } catch {
-      // expected — suppress so the test continues
+      // expected: suppress so the test continues
     }
 
     // Key should NOT be fresh (no stamp on failure).
@@ -270,7 +270,7 @@ describe('invalidateAll', () => {
 // 7. Custom ttlMs per call.
 // ============================================================
 
-describe('loadCached — custom TTL', () => {
+describe('loadCached: custom TTL', () => {
   it('respects a short custom TTL', async () => {
     const base = 9_000_000
     _setNow(() => base)

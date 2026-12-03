@@ -87,7 +87,7 @@ def test_core_save_memory_enqueues_job_when_queue_available() -> None:
 
 
 def test_sync_turn_rapid_enqueues_are_processed_once_each() -> None:
-    # P1-5: sync_turn now enqueues handler_name="extract_fact" (durable path).
+    # sync_turn enqueues handler_name="extract_fact" (durable path).
     # The worker needs a registry; we inject a fake handler to track invocations.
     queue = InMemoryJobQueue()
     memory = MemoryManager(job_queue=queue)

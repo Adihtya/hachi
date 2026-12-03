@@ -343,7 +343,7 @@ def test_whatsapp_ssrf_blocked():
     # Monkeypatch the META_API constant to a private address is cumbersome;
     # instead pass allow_private=False (default) and verify SSRF guard fires when
     # the URL is a loopback.  We inject a poster that intercepts but the SSRF check
-    # runs before the poster — so we verify via the raised exception.
+    # runs before the poster, so we verify via the raised exception.
     import unittest.mock
 
     with unittest.mock.patch(
@@ -438,7 +438,7 @@ def test_send_whatsapp_tool_redacts_secrets():
     # Inject a secret-like string and confirm either redaction or safe transmission
     secret_msg = "AKIA1234567890ABCDEF some message"
     out = registry._tools["send_whatsapp_message"](secret_msg, "+447900000001")
-    # Either the message was sent (redacted) or the tool reported success — not an error
+    # Either the message was sent (redacted) or the tool reported success, not an error
     assert "WhatsApp send failed" not in out
 
 
@@ -538,7 +538,7 @@ def test_send_telegram_redacts_secrets(monkeypatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Idempotency — duplicate side effects must not happen on retry (AUDIT P0-3)
+# Idempotency: a retry must not repeat a side effect
 # ---------------------------------------------------------------------------
 
 
@@ -555,7 +555,7 @@ def test_send_slack_tool_dedups_identical_resend() -> None:
 
 
 def test_send_slack_tool_failed_send_stays_retryable() -> None:
-    # A failed attempt must NOT be deduped — a genuine retry has to be allowed through.
+    # A failed attempt must NOT be deduped, so a real retry goes through.
     registry = ToolRegistry()
     poster = RecordingPoster(200, json.dumps({"ok": False, "error": "not_in_channel"}))
     register_messaging_tools(registry, slack_sender=SlackSender(bot_token="xoxb-1", poster=poster))
@@ -573,7 +573,7 @@ def test_send_slack_tool_distinct_messages_both_send() -> None:
     register_messaging_tools(registry, slack_sender=SlackSender(bot_token="xoxb-1", poster=poster))
     tool = registry._tools["send_slack_message"]
     tool("hello", "#ops")
-    tool("a different message", "#ops")  # distinct payload → genuinely sent
+    tool("a different message", "#ops")  # distinct payload → sent
     assert len(poster.calls) == 2
 
 
@@ -621,7 +621,7 @@ def test_send_telegram_tool_dedups_identical_resend(monkeypatch) -> None:
 
 def test_separate_registrations_have_independent_guards() -> None:
     # Two sessions (two register calls) get independent guards: an identical message in a
-    # genuinely different session is NOT suppressed.
+    # different session is NOT suppressed.
     poster1 = RecordingPoster(200, json.dumps({"ok": True}))
     poster2 = RecordingPoster(200, json.dumps({"ok": True}))
     reg1 = ToolRegistry()

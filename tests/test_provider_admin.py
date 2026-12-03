@@ -1,4 +1,4 @@
-"""Tests for hachi.gateway.provider_admin — multi-provider config vertical.
+"""Tests for hachi.gateway.provider_admin, the multi-provider config vertical.
 
 Covers:
   - add/list/remove provider round-trips (monkeypatched config path)
@@ -319,7 +319,7 @@ class TestSetRouting:
         cfg = _make_config()
         ctx_load, ctx_write, written = _patch_config(cfg)
         with ctx_load, ctx_write:
-            # "flying" is not a valid capability — must be silently skipped, not raise
+            # "flying" is not a valid capability: it must be skipped silently, not raise
             result = set_routing("claude-haiku-4-5", {"flying": ["some-model"]})
         assert written
         cap_names = {row["name"] for row in result["capabilities"]}

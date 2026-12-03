@@ -53,7 +53,7 @@ def test_update_memory_accepts_boolean_values(monkeypatch) -> None:
     assert result["memory"]["enable_semantic_memory"] is False
 
 
-# Each booted agent owns a RuntimeReadModelStore — the single event log the
+# Each booted agent owns a RuntimeReadModelStore, the single event log the
 # gateway serves by sequence. These fakes stand in for that contract: events
 # recorded on one agent's store are structurally invisible to another's.
 class _StoreBackedAgent:

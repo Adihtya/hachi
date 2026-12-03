@@ -1,4 +1,4 @@
-"""Tests for RunStateStore — SQLite persistence (GATE-DURABLE)."""
+"""Tests for RunStateStore SQLite persistence."""
 
 from __future__ import annotations
 
@@ -185,7 +185,7 @@ class TestPayloadPersistence:
 
 
 # ---------------------------------------------------------------------------
-# GATE-DURABLE: upsert uses ON CONFLICT DO UPDATE (not INSERT OR REPLACE)
+# Upsert uses ON CONFLICT DO UPDATE (not INSERT OR REPLACE)
 # ---------------------------------------------------------------------------
 
 

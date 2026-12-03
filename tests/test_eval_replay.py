@@ -6,7 +6,7 @@ This test file enforces three properties that prevent the replay harness from
 ever lying about pass/fail:
 
 1. Real execution: ``run_replay_suite(DEFAULT_REPLAY_SUITE)`` must produce
-   trajectories whose content comes from the scripted ``ExecutionLoop`` — not
+   trajectories whose content comes from the scripted ``ExecutionLoop``, not
    from hand-crafted stubs.  We check that tool names actually appear in
    ``trajectory.tool_calls`` and that output substrings come from the scripted
    responses.
@@ -23,7 +23,7 @@ ever lying about pass/fail:
 
 from __future__ import annotations
 
-from typing import Any  # noqa: UP035 — needed for the Any annotation in test helpers
+from typing import Any  # noqa: UP035 (needed for the Any annotation in test helpers)
 
 import pytest
 
@@ -106,7 +106,7 @@ def test_scripted_client_generate_stream_yields_content() -> None:
 
 
 # ---------------------------------------------------------------------------
-# make_replay_turn_fn — drives a REAL ExecutionLoop
+# make_replay_turn_fn drives a REAL ExecutionLoop
 # ---------------------------------------------------------------------------
 
 
@@ -161,7 +161,7 @@ def test_turn_fn_cost_is_zero() -> None:
 
 
 # ---------------------------------------------------------------------------
-# run_replay_suite — integration over the full corpus
+# run_replay_suite: integration over the full corpus
 # ---------------------------------------------------------------------------
 
 
@@ -174,16 +174,14 @@ def test_default_replay_suite_all_pass() -> None:
     results = run_replay_suite(DEFAULT_REPLAY_SUITE)
     assert len(results) == len(DEFAULT_REPLAY_SUITE)
     for r in results:
-        assert r.passed is True, (
-            f"Case '{r.name}' failed unexpectedly. Failures: {r.failures}"
-        )
+        assert r.passed is True, f"Case '{r.name}' failed unexpectedly. Failures: {r.failures}"
 
 
 def test_default_replay_suite_has_minimum_cases() -> None:
     """DEFAULT_REPLAY_SUITE must contain at least 12 meaningful cases.
 
-    This guards against accidental corpus shrinkage: the E6 expansion grew the
-    suite to 14 cases covering real loop-mechanics invariants.  Any PR that drops
+    This guards against accidental corpus shrinkage: the suite has
+    14 cases covering real loop-mechanics invariants.  Any PR that drops
     below 12 cases will fail this test.
     """
     assert len(DEFAULT_REPLAY_SUITE) >= 12, (
@@ -206,7 +204,7 @@ def test_default_replay_suite_case_names_are_unique() -> None:
 def test_default_replay_suite_tool_case_has_tool_in_trajectory() -> None:
     """The 'single_tool_call' corpus case must have the tool in trajectory.tool_calls.
 
-    This proves the trajectory is REAL (from ExecutionLoop execution) — not fabricated.
+    This proves the trajectory is REAL (from ExecutionLoop execution), not fabricated.
     """
     results = run_replay_suite(DEFAULT_REPLAY_SUITE)
     tool_result = next(r for r in results if r.name == "single_tool_call")
@@ -244,7 +242,7 @@ def test_failing_case_produces_failed_result() -> None:
         "anti_fake",
         [LLMResponse(content="pong")],
         [
-            no_error(),                              # this PASSES
+            no_error(),  # this PASSES
             output_contains("NEVER_PRESENT_IN_OUTPUT"),  # this MUST FAIL
         ],
     )
@@ -272,7 +270,7 @@ def test_missing_tool_assertion_fails_with_reason() -> None:
 
 
 def test_multiple_failing_assertions_all_reported() -> None:
-    """All failing assertions are collected, not just the first."""
+    """Every failing assertion is collected, including those after the first."""
     rc = _simple_replay_case(
         "multi_fail",
         [LLMResponse(content="something else")],
@@ -296,6 +294,7 @@ def test_multiple_failing_assertions_all_reported() -> None:
 def _get_cli_app():
     """Return the Typer app from the CLI main entry point."""
     from hachi.cli.main import app
+
     return app
 
 

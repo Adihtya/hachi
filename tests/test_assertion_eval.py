@@ -16,7 +16,7 @@ from hachi.tools.og_tools import _make_check_skill_assertions, register_og_tools
 
 
 # --------------------------------------------------------------------------- #
-# Evaluator — single lines (using REAL bundled-skill assertion strings)
+# Evaluator: single lines (using REAL bundled-skill assertion strings)
 # --------------------------------------------------------------------------- #
 def test_string_not_empty_pass() -> None:
     line = 'assert channel_name != "" "A target Slack channel must be provided for the standup."'

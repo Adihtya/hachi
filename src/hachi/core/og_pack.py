@@ -1,12 +1,12 @@
 """OgPack (.ogpack) format: installer, consent sheets, and scope enforcement.
 
 An .ogpack is a tar archive containing:
-  - ``pack.toml``  — manifest (id, semver, scopes, sha256s, etc.)
-  - ``*.og``       — skill files
+  - ``pack.toml``: manifest (id, semver, scopes, sha256s, etc.)
+  - ``*.og``: skill files
 
 Pack manifest scopes declare what tools, filesystem paths, and schedule budget
 the pack requires.  Install renders a consent sheet; updates that widen scopes
-re-prompt with a diff.  Skills are data — no install-time code execution path.
+re-prompt with a diff.  Skills are data: there is no install-time code execution path.
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ class OgPackManifest:
         return frozenset(s.id for s in self.scopes)
 
     def widened_scopes(self, other: OgPackManifest) -> frozenset[str]:
-        """Scopes in ``other`` that are not in ``self`` — i.e., new permissions."""
+        """Scopes in ``other`` that are not in ``self``, i.e., new permissions."""
         return other.scope_ids() - self.scope_ids()
 
     def widened_fs_paths(self, other: OgPackManifest) -> frozenset[str]:
@@ -221,7 +221,7 @@ def render_consent_sheet(manifest: OgPackManifest, *, update: bool = False) -> s
         if budget.max_cost_per_run:
             lines.append(f"    ·  max ${budget.max_cost_per_run:.4f} per run")
 
-    lines.append("\n  Skills are data — no install-time code execution.")
+    lines.append("\n  Skills are data: no install-time code execution.")
     lines.append(f"{'─' * 60}\n")
     return "\n".join(lines)
 

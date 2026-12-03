@@ -1,8 +1,8 @@
-// ConfirmButton — arm-then-confirm for irreversible actions.
+// ConfirmButton: arm-then-confirm for irreversible actions.
 //
 // First activation arms: shows confirmLabel + armed styling. A second activation
 // AFTER cooldownMs confirms (fires onConfirm). Clicks within cooldownMs of arming
-// are silently ignored — this defeats accidental double-clicks. The component
+// are silently ignored, which defeats accidental double-clicks. The component
 // auto-disarms after armWindowMs or on blur.
 
 import React, { CSSProperties, useEffect, useRef, useState } from 'react';
@@ -87,7 +87,7 @@ export function ConfirmButton({
   };
 
   const ariaLabelValue = armed
-    ? `${ariaLabel ?? confirmLabel} — press again to confirm`
+    ? `${ariaLabel ?? confirmLabel}. Press again to confirm`
     : (ariaLabel ?? label);
 
   return (

@@ -76,13 +76,14 @@ def _read_key_from(payload: bytes, monkeypatch: pytest.MonkeyPatch) -> str:
         os.close(read_fd)
         os.close(write_fd)
 
+
 def test_read_key_returns_esc_for_a_lone_escape(monkeypatch: pytest.MonkeyPatch) -> None:
     """ESC must not block waiting for two bytes that never arrive."""
     started = time.monotonic()
     key = _read_key_from(b"\x1b", monkeypatch)
     elapsed = time.monotonic() - started
     assert key == "esc"
-    assert elapsed < 1.0, f"a bare Escape took {elapsed:.2f}s — it blocked instead of timing out"
+    assert elapsed < 1.0, f"a bare Escape took {elapsed:.2f}s: it blocked instead of timing out"
 
 
 @pytest.mark.parametrize(
@@ -114,6 +115,7 @@ def test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu(
     """
     import pty
     import tty
+
     master, slave = pty.openpty()
     mode_changes = {"count": 0}
 
@@ -277,7 +279,7 @@ def test_quickstart_offers_to_keep_an_already_configured_provider(
     Regression: the wizard ignored settings.toml entirely, so re-running setup
     always started from the provider menu. Choosing the matching catalog entry
     then re-used that kind's *conventional* env var (OPENAI_API_KEY) instead of
-    the configured one, failed the key check, and asked for a custom base URL —
+    the configured one, failed the key check, and asked for a custom base URL,
     even though a working endpoint was already saved.
     """
     paths = _paths(tmp_path)
@@ -342,7 +344,7 @@ def test_arrow_menu_collapses_itself_when_cancelled(
     """Ctrl+C must not leave the whole option list in the scrollback.
 
     The handler used to write a bare newline, so quitting the wizard stranded a
-    full provider menu above the shell prompt — it looked like setup was still
+    full provider menu above the shell prompt, so it looked like setup was still
     running.
     """
     out = io.StringIO()
@@ -741,7 +743,7 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
     Before BB-121 the retry branch popped only ``os.environ``. The rejected key
     was still in the secret store, ``validate_provider`` found it there, reported
     "API key found (keyring)", and the wizard silently re-probed the same bad
-    key — the user could never recover inside quickstart (issue #196).
+    key. The user could never recover inside quickstart (issue #196).
     """
     paths = _paths(tmp_path)
     console, out = _console()

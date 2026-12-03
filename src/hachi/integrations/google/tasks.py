@@ -8,7 +8,7 @@ from hachi.integrations.google.service import GoogleService
 
 
 class TasksService(GoogleService):
-    """Google Tasks integration — task lists, tasks CRUD."""
+    """Google Tasks integration: task lists, tasks CRUD."""
 
     @property
     def required_scopes(self) -> list[str]:
@@ -64,14 +64,16 @@ class TasksService(GoogleService):
         for t in items:
             done = "✓" if t.get("status") == "completed" else "○"
             due = f" (due {t['due'][:10]})" if t.get("due") else ""
-            notes = f" — {t['notes'][:60]}" if t.get("notes") else ""
+            notes = f" — {t['notes'][:60]}" if t.get("notes") else ""  # prose: ignore
             lines.append(f"{done} [{t.get('id', '')}] {t.get('title', '(no title)')}{due}{notes}")
 
         result = "\n".join(lines)
         if next_token:
+            # prose: off
             result += (
                 f"\n\n[More tasks available — use page_token={next_token!r} to fetch next page]"
             )
+            # prose: on
         return result
 
     def create_task(
@@ -160,9 +162,11 @@ class TasksService(GoogleService):
                 return f"❌ Invalid due_date_iso: {date_or_err}"
             body["due"] = f"{date_or_err}T00:00:00Z"
         if not body:
+            # prose: off
             return (
                 "Nothing to update — please supply at least one of title, notes, or due_date_iso."
             )
+            # prose: on
         self.client.patch(f"/tasks/v1/lists/{tasklist_id}/tasks/{task_id}", json_data=body)
         return f"Task {task_id} updated."
 

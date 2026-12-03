@@ -12,9 +12,9 @@ global OTel singleton, so configuration is re-entrant (tests can swap exporters)
 and never collides with a host app that already set a global provider.
 
 Exporter selection (``[observability].exporter`` in ``settings.toml``):
-- ``"console"`` (default) — ``ConsoleSpanExporter`` via ``HACHI_TRACING=true``
-- ``"otlp"`` — OTLP gRPC/HTTP exporter; endpoint via ``OTEL_EXPORTER_OTLP_ENDPOINT``
-- ``"langfuse"`` — OTLP→Langfuse; endpoint + headers via env (opt-in, no live
+- ``"console"`` (default): ``ConsoleSpanExporter`` via ``HACHI_TRACING=true``
+- ``"otlp"``: OTLP gRPC/HTTP exporter; endpoint via ``OTEL_EXPORTER_OTLP_ENDPOINT``
+- ``"langfuse"``: OTLP→Langfuse; endpoint + headers via env (opt-in, no live
   endpoint assumed; install ``hachi-og[observability]`` to get the dependencies).
 
 All non-test exporters are wired through :class:`BatchSpanProcessor` so emission
@@ -64,7 +64,7 @@ def setup_tracing(
         service_name: ``service.name`` resource attribute.
         exporter: An OTel ``SpanExporter`` (e.g. console, OTLP, or in-memory for
             tests). When ``None``, a provider is created with no exporter (spans are
-            produced but dropped) — pass an exporter to actually record them.
+            produced but dropped); pass an exporter to actually record them.
         force: Reconfigure even if already set up (used by tests to swap exporters).
         batch: When ``True``, wrap *exporter* in a :class:`BatchSpanProcessor`
             (async, buffered) instead of :class:`SimpleSpanProcessor`. Use ``True``
@@ -152,7 +152,7 @@ def setup_from_config(exporter_kind: str, endpoint: str | None = None) -> bool:
     import logging
 
     logging.getLogger(__name__).warning(
-        "Unknown [observability].exporter %r — expected 'console', 'otlp', or 'langfuse'. "
+        "Unknown [observability].exporter %r; expected 'console', 'otlp', or 'langfuse'. "
         "Tracing not configured.",
         exporter_kind,
     )
@@ -183,7 +183,7 @@ def span(name: str, **attributes: Any) -> Iterator[None]:
 def add_span_attributes(**attributes: Any) -> None:
     """Add attributes to the *current* active span.
 
-    Safe to call when no span is active or tracing is unconfigured — a no-op in
+    Safe to call when no span is active or tracing is unconfigured; a no-op in
     those cases.  Only ``str | bool | int | float`` values are forwarded.
 
     Args:
@@ -208,7 +208,7 @@ def add_span_attributes(**attributes: Any) -> None:
 def add_span_event(name: str, **attributes: Any) -> None:
     """Add a named span-event to the *current* active span.
 
-    Safe to call when no span is active or tracing is unconfigured — a no-op
+    Safe to call when no span is active or tracing is unconfigured; a no-op
     in those cases.  Only ``str | bool | int | float`` attribute values are
     forwarded.
 
@@ -226,7 +226,7 @@ def add_span_event(name: str, **attributes: Any) -> None:
             k: v for k, v in attributes.items() if isinstance(v, str | bool | int | float)
         }
         current.add_event(name, attributes=safe_attrs)
-    except Exception:  # pragma: no cover — OTel unavailable
+    except Exception:  # pragma: no cover (OTel unavailable)
         pass
 
 

@@ -1,4 +1,4 @@
-// SlashItem — a row in the "/" slash-command autocomplete popup.
+// SlashItem: a row in the "/" slash-command autocomplete popup.
 
 interface SlashItemProps {
   id?: string

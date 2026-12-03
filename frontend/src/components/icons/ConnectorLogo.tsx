@@ -1,5 +1,5 @@
 // ============================================================
-// ConnectorLogo — maps connector id to an inline SVG brand logo.
+// ConnectorLogo: maps connector id to an inline SVG brand logo.
 // Falls back to the generic <Icon name="plug" /> for unknown ids.
 // All logos are inline SVG (no external network fetches).
 // ============================================================
@@ -18,16 +18,16 @@ interface ConnectorLogoProps {
 // ---------------------------------------------------------------------------
 // Inline SVG paths per brand. Each entry is a React node rendered inside a
 // sized <svg> wrapper so we get consistent sizing. Logos are kept simple and
-// recognisable; they are designed to work in both light and dark themes.
-// Brand colours are used where they are universally recognisable; otherwise
+// recognizable; they are designed to work in both light and dark themes.
+// Brand colors are used where they are universally recognizable; otherwise
 // we fall back to currentColor so the logo inherits the surrounding text
-// colour and works in monochrome contexts.
+// color and works in monochrome contexts.
 // ---------------------------------------------------------------------------
 
 function GoogleLogo({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      {/* Simplified "G" mark in Google brand colours */}
+      {/* Simplified "G" mark in Google brand colors */}
       <path
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
         fill="#4285F4"

@@ -1,14 +1,14 @@
 """Agent-accessible configuration and MCP-management tools.
 
 The agent can inspect and modify a NARROW slice of configuration at runtime.
-Every operation here is intentionally limited and validated — these are NOT
+Every operation here is intentionally limited and validated. These are NOT
 general-purpose file-write tools.
 
 Security model
 --------------
 MCP server management
 ~~~~~~~~~~~~~~~~~~~~~
-* ``command`` must be in :data:`ALLOWED_MCP_COMMANDS` — no arbitrary executables.
+* ``command`` must be in :data:`ALLOWED_MCP_COMMANDS` (no arbitrary executables).
 * ``args`` must not contain shell metacharacters (``; && || | > < ` $( ${``).
   Arguments are passed directly to the launcher (``shell=False``), but storing
   dangerous strings in .og files would let a later process interpret them.
@@ -17,7 +17,7 @@ MCP server management
   Secrets belong in the SecretStore, never in plain .og files on disk.
 * ``name`` must be slug-safe (letters, digits, hyphens, underscores only).
 * Sandbox tier: ``add_mcp_server`` and ``remove_mcp_server`` are blocked.
-* ``remove_mcp_server`` only removes files named ``mcp-<name>.og`` — the
+* ``remove_mcp_server`` only removes files named ``mcp-<name>.og``, the
   same convention used by ``hachi mcp add``; bundled system nodes are safe.
 * An existing server node cannot be overwritten (write-once, change via remove→add).
 
@@ -26,11 +26,11 @@ Config management
 * :func:`get_agent_config` returns a *safe* snapshot: provider kind / model,
   agent name, permissions tier, memory backend.  API keys and credential refs
   are never included.
-* :func:`set_agent_config` writes ONLY to :data:`SETTABLE_CONFIG_KEYS` — a
+* :func:`set_agent_config` writes ONLY to :data:`SETTABLE_CONFIG_KEYS`, a
   curated allowlist of non-security settings.  Anything involving the provider
   credential, permission tier, or internal meta is permanently blocked.
 * Config changes are persisted to ``settings.toml`` (atomic write).  They take
-  effect on the **next** agent boot — the running process is not hot-reloaded.
+  effect on the **next** agent boot; the running process is not hot-reloaded.
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ _SHELL_META_RE = re.compile(r"[;&|><`]|\$[({]|&&|\|\|")
 # ---------------------------------------------------------------------------
 
 #: Dot-path config keys the agent is allowed to modify.
-#: Everything not on this list is permanently blocked — even at depth.
+#: Everything not on this list is permanently blocked, even at depth.
 SETTABLE_CONFIG_KEYS: frozenset[str] = frozenset(
     {
         "agent.name",
@@ -88,14 +88,14 @@ SETTABLE_CONFIG_KEYS: frozenset[str] = frozenset(
 #: Keys that are always blocked regardless of any future expansion.
 _BLOCKED_CONFIG_KEYS: frozenset[str] = frozenset(
     {
-        # Credentials — the agent must NEVER write these
+        # Credentials: the agent must NEVER write these
         "provider.api_key",
         "provider.api_key_ref",
         "provider.api_key_env",
-        # Provider kind — changing this breaks auth for the running session
+        # Provider kind: changing this breaks auth for the running session
         "provider.kind",
         "provider.base_url",
-        # Permission escalation — hardest wall
+        # Permission escalation: the hardest wall
         "permissions.tier",
         # Internal versioning
         "meta.config_version",
@@ -146,19 +146,21 @@ def _validate_env_var_key(key: str) -> str | None:
     lower = key.lower()
     for pattern in _SECRET_ENV_PATTERNS:
         if pattern in lower:
+            # prose: off
             return (
                 f"Env-var key {key!r} matches secret pattern {pattern!r}. "
                 "Use the SecretStore to store credentials — never write secrets to .og files."
             )
+            # prose: on
     return None
 
 
 # ---------------------------------------------------------------------------
-# MED-026: SkillEngine singleton for list_mcp_servers
+# SkillEngine singleton for list_mcp_servers
 #
 # Building a SkillEngine and re-indexing all .og files on every call is
 # expensive (O(#skills) I/O + parse).  We cache one engine per skills-directory
-# path.  The cache is invalidated automatically if the directory changes —
+# path.  The cache is invalidated automatically if the directory changes;
 # callers that add/remove .og files can pass ``invalidate=True`` to
 # ``_get_cached_skill_engine`` to force a reload.
 # ---------------------------------------------------------------------------
@@ -240,13 +242,13 @@ def _make_add_mcp_server(gate: Any = None) -> Any:
         """Register a new MCP server so the agent can call its tools.
 
         The server is declared as an .og node (``mcp-<name>.og``) in your skills
-        directory.  It is activated the **next time the agent boots** — restart
+        directory.  It is activated the **next time the agent boots**, so restart
         the session after calling this.
 
         Security constraints (non-negotiable):
         * ``command`` must be one of: npx, uvx, python, python3, node, uv.
         * ``args`` must not contain shell metacharacters.
-        * ``env_vars`` keys must not look like secrets — use SecretStore instead.
+        * ``env_vars`` keys must not look like secrets; use SecretStore instead.
         * Existing servers cannot be overwritten; remove first if needed.
         * Not available in sandbox tier.
 
@@ -384,7 +386,7 @@ def _make_list_mcp_servers() -> Any:
         try:
             from hachi.gateway.workspace import get_skills_dir
 
-            # MED-026: use the cached engine instead of rebuilding on every call.
+            # Use the cached engine instead of rebuilding on every call.
             skills_dir = get_skills_dir()
             engine = _get_cached_skill_engine(skills_dir)
             nodes = engine.get_nodes_by_role("mcp")
@@ -394,7 +396,7 @@ def _make_list_mcp_servers() -> Any:
                     "name": n.name,
                     "command": n.config.get("command", ""),
                     "args": n.config.get("args", ""),
-                    # Expose key NAMES only — never values (they might be secrets)
+                    # Expose key NAMES only, never values (they might be secrets)
                     "env_var_keys": [k[4:] for k in n.config if k.startswith("env_")],
                 }
                 for n in nodes
@@ -424,13 +426,13 @@ def _safe_config_snapshot(config: Any) -> dict[str, Any]:
     except AttributeError:
         raw = dict(config) if isinstance(config, dict) else {}
 
-    # provider — strip all credential fields
+    # provider: strip all credential fields
     provider = raw.get("provider", {})
     out["provider"] = {
         "kind": provider.get("kind", ""),
         "model": provider.get("model", ""),
         "allowed_models": provider.get("allowed_models", []),
-        # base_url kept — useful for diagnosing connectivity; not a secret
+        # base_url is kept: it helps diagnose connectivity and is not a secret
         "base_url": provider.get("base_url"),
     }
     # agent
@@ -473,7 +475,7 @@ def _apply_config_patch(config: Any, key: str, raw_value: str) -> tuple[Any, str
     # Parse the value into the correct Python type based on the key
     section, _, field = key.partition(".")
     if not section or not field:
-        return config, f"Invalid key format {key!r} — expected 'section.field'."
+        return config, f"Invalid key format {key!r} — expected 'section.field'."  # prose: ignore
 
     try:
         raw = config.model_dump(mode="python", exclude_none=True)
@@ -538,17 +540,17 @@ def _make_set_agent_config(get_config_fn: Any, write_config_fn: Any) -> Any:
         """Update a single non-security agent configuration setting.
 
         Persists the change to ``settings.toml`` (atomic write).  Changes take
-        effect on the **next** agent boot — the running process is NOT hot-reloaded.
+        effect on the **next** agent boot; the running process is NOT hot-reloaded.
 
         Allowed keys::
 
-            agent.name            — agent display name
-            agent.persona         — brief personality description
-            provider.model        — active model (validated against allowed_models if set)
-            provider.allowed_models — comma-separated model allowlist
-            memory.backend        — "chroma" or "in_memory"
-            memory.enable_session_history — true/false
-            memory.enable_semantic_memory — true/false
+            agent.name            : agent display name
+            agent.persona         : brief personality description
+            provider.model        : active model (validated against allowed_models if set)
+            provider.allowed_models : comma-separated model allowlist
+            memory.backend        : "chroma" or "in_memory"
+            memory.enable_session_history : true/false
+            memory.enable_semantic_memory : true/false
 
         Permanently blocked (security boundary):
         * ``provider.api_key``, ``provider.api_key_ref``, ``provider.api_key_env``
@@ -583,6 +585,8 @@ def _make_set_agent_config(get_config_fn: Any, write_config_fn: Any) -> Any:
 # Tool schemas
 # ---------------------------------------------------------------------------
 
+# The schemas below are model-facing. Their text shapes agent behavior and the eval suite.
+# prose: off
 ADD_MCP_SERVER_SCHEMA: dict[str, Any] = {
     "name": "add_mcp_server",
     "description": (
@@ -701,6 +705,7 @@ SET_AGENT_CONFIG_SCHEMA: dict[str, Any] = {
         "required": ["key", "value"],
     },
 }
+# prose: on
 
 
 # ---------------------------------------------------------------------------

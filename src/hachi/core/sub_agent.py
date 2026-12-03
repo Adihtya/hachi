@@ -1,5 +1,5 @@
 """
-Sub-Agent Runtime — Isolated Execution Engine for Delegated Tasks
+Sub-Agent Runtime: Isolated Execution Engine for Delegated Tasks
 
 This module implements the core Sub-Agent Runtime for the Hachi Delegation
 Architecture. It enables the Main Orchestrator to spawn fire-and-forget sub-agents
@@ -17,11 +17,11 @@ Architecture:
     └─────────────────────────────────────────────────────────────┘
 
 Design Principles:
-    P1 — Context Isolation:  Sub-agent history NEVER touches the orchestrator.
-    P2 — .og Native:         Every sub-agent persona is defined by a .og file.
-    P3 — Cost Aware:         Defaults to a cheaper model (Haiku) for sub-agents.
-    P4 — Deterministic Exit: Strict iteration + wall-clock timeout guards.
-    P5 — Structured Handoff: Returns SubAgentReport, not freeform LLM text.
+    Context Isolation:  Sub-agent history NEVER touches the orchestrator.
+    .og Native:         Every sub-agent persona is defined by a .og file.
+    Cost Aware:         Defaults to a cheaper model (Haiku) for sub-agents.
+    Deterministic Exit: Strict iteration + wall-clock timeout guards.
+    Structured Handoff: Returns SubAgentReport, not freeform LLM text.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ class SubAgentReport:
     """Immutable, structured result of a sub-agent execution.
 
     This is the ONLY data that flows back to the orchestrator. It keeps
-    the orchestrator's context window pristine — no intermediate tool calls,
+    the orchestrator's context window clean: no intermediate tool calls,
     no error logs, no retry noise.
 
     Attributes:
@@ -96,7 +96,7 @@ class SubAgentReport:
         duration_seconds: Wall-clock execution time in seconds.
         token_estimate:   Rough estimate of total tokens consumed.
         metadata:         Optional structured data extracted from the sub-agent's output.
-        needs:            P4-01 continuation hint — if set, the sub-agent is requesting
+        needs:            Continuation hint. If set, the sub-agent is requesting
                           a follow-up delegation: ``{"role": "analyst", "task": "..."}``.
                           The orchestrator decides whether to spawn it; it is never automatic.
     """
@@ -109,7 +109,7 @@ class SubAgentReport:
     duration_seconds: float = 0.0
     token_estimate: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
-    # P4-01: continuation request from the sub-agent (never auto-spawned).
+    # Continuation request from the sub-agent (never auto-spawned).
     needs: dict[str, Any] | None = None
 
     def to_orchestrator_string(self) -> str:
@@ -121,6 +121,7 @@ class SubAgentReport:
         Returns:
             A compact, structured string (typically 50-200 tokens).
         """
+        # prose: off
         lines = [
             f"[Sub-Agent Report: {self.role}]",
             f"Status: {self.status.value}",
@@ -130,7 +131,7 @@ class SubAgentReport:
         if self.metadata:
             for key, value in self.metadata.items():
                 lines.append(f"{key}: {value}")
-        # P4-01: surface continuation request so the orchestrator can decide to spawn it.
+        # Surface the continuation request so the orchestrator can decide to spawn it.
         if self.needs:
             next_role = self.needs.get("role", "?")
             next_task = str(self.needs.get("task", ""))[:200]
@@ -140,6 +141,7 @@ class SubAgentReport:
                 "Decide whether to delegate_task with those parameters."
             )
         lines.append(f"[Execution: {self.iterations} steps, {self.duration_seconds:.1f}s]")
+        # prose: on
         return "\n".join(lines)
 
 
@@ -153,7 +155,7 @@ class SubAgentMemory:
 
     Unlike the full MemoryManager (which handles compaction, skill-switching,
     task ledgers, and long-term memory syncing), this class is a thin wrapper
-    around a message list. Sub-agents are short-lived and disposable — they
+    around a message list. Sub-agents are short-lived and disposable, so they
     don't need any of the sophisticated memory management features.
 
     Implements the ConversationMemory protocol consumed by ExecutionLoop:
@@ -196,11 +198,11 @@ class SubAgentMemory:
         self._history.append(message)
 
     def get_context_header(self) -> str:
-        """Sub-agents have no task ledger — always returns empty string."""
+        """Sub-agents have no task ledger; always returns empty string."""
         return ""
 
     def apply_pending_compaction(self) -> bool:
-        """Sub-agents never compact — always returns False."""
+        """Sub-agents never compact; always returns False."""
         return False
 
     def sync_turn(self, user_content: str, assistant_content: str) -> None:
@@ -216,7 +218,7 @@ class SubAgentMemory:
         self._active_skill = new_skill_name
 
     def prepare_for_turn(self) -> IterationState:
-        """Sub-agents perform no housekeeping — return a zero-state snapshot."""
+        """Sub-agents perform no housekeeping; return a zero-state snapshot."""
         from hachi.core.conversation_memory import IterationState
 
         return IterationState(
@@ -237,15 +239,15 @@ class PromptBuilder:
     """Constructs a layered system prompt from an OGFile's rich tags.
 
     The prompt is assembled from 5 distinct layers, each sourced from specific
-    ObjectGraph tags. This ensures the sub-agent receives a perfectly curated,
-    minimal prompt — no bloat, no ambiguity.
+    ObjectGraph tags, so the sub-agent receives a minimal prompt with only
+    the parts its role needs.
 
     Layer Architecture:
-        Layer 1 — Identity:     WHO the sub-agent is (from ::dense + ::full of persona nodes)
-        Layer 2 — Warnings:     Critical constraints (from ::warning blocks — ALWAYS included)
-        Layer 3 — Instructions: HOW to behave (from ::steps + ::assertion of rule nodes)
-        Layer 4 — Index Map:    WHAT exists in the file (from ::index — compact routing table)
-        Layer 5 — Task:         WHAT to do (from the delegate_task call — task + context)
+        Layer 1, Identity:     WHO the sub-agent is (from ::dense + ::full of persona nodes)
+        Layer 2, Warnings:     Critical constraints (from ::warning blocks; ALWAYS included)
+        Layer 3, Instructions: HOW to behave (from ::steps + ::assertion of rule nodes)
+        Layer 4, Index Map:    WHAT exists in the file (from ::index; compact routing table)
+        Layer 5, Task:         WHAT to do (from the delegate_task call: task + context)
     """
 
     @staticmethod
@@ -262,27 +264,27 @@ class PromptBuilder:
         """
         sections: list[str] = []
 
-        # Layer 1 — Identity
+        # Layer 1: Identity
         identity = PromptBuilder._extract_identity(og_file)
         if identity:
             sections.append(identity)
 
-        # Layer 2 — Warnings (always included, high priority)
+        # Layer 2: Warnings (always included, high priority)
         warnings = PromptBuilder._extract_warnings(og_file)
         if warnings:
             sections.append(warnings)
 
-        # Layer 3 — Instructions & Constraints
+        # Layer 3: Instructions & Constraints
         instructions = PromptBuilder._extract_instructions(og_file)
         if instructions:
             sections.append(instructions)
 
-        # Layer 4 — Index Map (compact navigation table)
+        # Layer 4: Index Map (compact navigation table)
         index_map = og_file.get_index_prompt()
         if index_map:
-            sections.append(f"--- Available Capabilities ---\n{index_map}")
+            sections.append(f"--- Available Capabilities ---\n{index_map}")  # prose: ignore
 
-        # Layer 5 — Task Assignment
+        # Layer 5: Task Assignment
         sections.append(PromptBuilder._build_task_section(task, context))
 
         return "\n\n".join(sections)
@@ -315,7 +317,9 @@ class PromptBuilder:
         if not parts:
             # Fallback: use the file's meta title + first node's dense block
             if og_file.meta.title:
+                # prose: off
                 parts.append(f"You are a specialized sub-agent: {og_file.meta.title}")
+                # prose: on
             if og_file.nodes and og_file.nodes[0].dense:
                 parts.append(og_file.nodes[0].dense)
 
@@ -332,6 +336,7 @@ class PromptBuilder:
             A formatted warnings section, or empty string if none exist.
         """
         warnings: list[str] = []
+        # prose: off
         for node in og_file.nodes:
             if node.warning:
                 warnings.append(f"⚠️ {node.warning}")
@@ -339,6 +344,7 @@ class PromptBuilder:
         if not warnings:
             return ""
         return "--- CRITICAL CONSTRAINTS ---\n" + "\n".join(warnings)
+        # prose: on
 
     @staticmethod
     def _extract_instructions(og_file: OGFile) -> str:
@@ -388,6 +394,7 @@ class PromptBuilder:
         Returns:
             A formatted task section.
         """
+        # prose: off
         parts = [
             "--- YOUR ASSIGNED TASK ---",
             task,
@@ -404,6 +411,7 @@ class PromptBuilder:
             "- Any issues encountered\n"
             "Do NOT repeat yourself. Do NOT run verification commands after successful operations."
         )
+        # prose: on
 
         return "\n".join(parts)
 
@@ -508,7 +516,7 @@ class SubAgentRuntime:
     """Isolated execution environment for a delegated sub-agent.
 
     Creates a completely independent agent with its own context window,
-    tools, and system prompt — all derived from a role .og file. The
+    tools, and system prompt, all derived from a role .og file. The
     orchestrator's context is never touched.
 
     Lifecycle:
@@ -560,7 +568,7 @@ class SubAgentRuntime:
             llm_client:       Pre-configured LLM client. Used as the default when
                               ``model`` is not explicitly provided.  When ``model``
                               is provided, a fresh client is built with that model
-                              even if ``llm_client`` is non-None (HIGH-013).
+                              even if ``llm_client`` is non-None.
             model:            Optional model identifier override.  When provided,
                               always takes precedence over the injected client so
                               the caller can select a specific model for a
@@ -571,11 +579,11 @@ class SubAgentRuntime:
             timeout_seconds:  Wall-clock timeout in seconds.
             workspace_dir:    Path to ~/.hachi/ (auto-resolved if None).
             on_event:         Optional callback for execution progress events.
-            max_cost_usd:         S2: per-session cost cap passed straight through to the
+            max_cost_usd:         Per-session cost cap passed straight through to the
                                   sub-agent's own ExecutionLoop.  Callers (delegate_task)
                                   should default this to the PARENT session's configured
                                   cap so a sub-agent can never silently outspend its
-                                  parent — 0 (unlimited) only when the caller has no cap
+                                  parent; 0 (unlimited) only when the caller has no cap
                                   to inherit or explicitly wants an uncapped sub-agent.
             max_tokens:           Same as max_cost_usd but for the token budget.
             max_cost_per_turn:    Per-turn cost cap forwarded to the sub-agent's loop.
@@ -601,17 +609,16 @@ class SubAgentRuntime:
         role_path = resolver.resolve(role)
         self._og_file = parse_og_file(str(role_path))
 
-        # HIGH-013: configure LLM client.
+        # Configure the LLM client.
         # • model explicitly provided → always build a fresh client with that model
         #   (the injected llm_client is only used for credentials/config if needed
-        #   by the concrete client implementation — here we just call _create_client
+        #   by the concrete client implementation; here we just call _create_client
         #   so the factory picks up env-var credentials automatically).
         # • no model, llm_client provided → use the injected client (preserves the
-        #   credential-resolved session client for delegation, which is the common
-        #   case and the previous behaviour).
+        #   credential-resolved session client for delegation, the common case).
         # • neither → build a fresh DEFAULT_SUB_AGENT_MODEL client.
         if model is not None:
-            # D2 fix: pass session client so provider kind is preserved.
+            # Pass the session client so the provider kind is preserved.
             self._llm_client = self._create_client(model, session_client=llm_client)
             logger.info(
                 "SubAgentRuntime: explicit model override for role=%s → model=%s",
@@ -644,7 +651,7 @@ class SubAgentRuntime:
     ) -> BaseLLMClient:
         """Create a lightweight LLM client for the sub-agent.
 
-        D2 fix: respects the session provider instead of always building an
+        Respects the session provider instead of always building an
         AnthropicClient.  When *session_client* is provided its provider kind
         is reused so OpenAI/Groq/etc. delegations build the correct client type.
 
@@ -703,9 +710,9 @@ class SubAgentRuntime:
         memory = SubAgentMemory()
 
         # Create the execution loop.
-        # S2: thread the (parent-inherited, by default) cost/token caps down so the
+        # Thread the (parent-inherited, by default) cost/token caps down so the
         # sub-agent's OWN loop can stop itself early instead of always running
-        # unchecked to max_iterations — the shared cost_tracker alone only records
+        # unchecked to max_iterations. The shared cost_tracker alone only records
         # spend, it doesn't stop this loop from spending it.
         loop = ExecutionLoop(
             llm_client=self._llm_client,
@@ -729,9 +736,9 @@ class SubAgentRuntime:
             elapsed = time.monotonic() - start_time
             token_estimate = self._estimate_tokens_from_memory(memory)
 
-            # S2: ExecutionLoop.run() never raises AgentException when max_iterations
-            # is exhausted (P1-04 made it a graceful [INCOMPLETE] string return, not
-            # a raised exception) — so the `except AgentException` branch below is
+            # ExecutionLoop.run() never raises AgentException when max_iterations
+            # is exhausted (it returns a graceful [INCOMPLETE] string instead of
+            # raising), so the `except AgentException` branch below is
             # unreachable for this case. Detect the prefix directly so an
             # incomplete/cut-off sub-agent is never reported as SUCCESS.
             if result.startswith(INCOMPLETE_RESULT_PREFIX):

@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — OG explorer domain loader
+// Hachi Web App: OG explorer domain loader
 // Endpoint: GET /og/graph → { nodes: GatewayOgNode[] } → OgNode[]
 // ============================================================
 
@@ -49,7 +49,7 @@ function adaptOgNode(raw: GatewayOgNode): OgNode {
 // In live mode: until the first successful fetch, seeded fixtures must NOT be
 // shown, so on failure we clear the slice instead of leaving them in place.
 let _hasEverSucceeded = false;
-// F3: in-flight guard — coalesces concurrent calls so bootstrapLiveData + the
+// In-flight guard: coalesces concurrent calls so bootstrapLiveData + the
 // on-navigate useEffect don't double-fetch on mount. Resets after completion.
 let _inFlight: Promise<void> | null = null;
 
@@ -69,7 +69,7 @@ export async function loadOg(): Promise<void> {
         useStore.getState().hydrate({ ogNodes: [] });
       }
       // Reconnecting flag is now managed centrally by client.ts via the
-      // registered callback — no per-domain setReconnecting calls needed.
+      // registered callback, so no per-domain setReconnecting calls needed.
     }
   })().finally(() => { _inFlight = null; });
   return _inFlight;

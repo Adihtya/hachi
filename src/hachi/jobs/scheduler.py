@@ -2,8 +2,8 @@
 
 The job queue (:mod:`hachi.jobs.queue`) already handles one-shot delayed work
 with retries/backoff. This module adds the missing piece for proactive agents:
-**recurring** schedules — ``once`` at a time, ``every`` N seconds, or a ``cron``
-expression — persisted across restarts so the agent can act without being asked.
+**recurring** schedules (``once`` at a time, ``every`` N seconds, or a ``cron``
+expression) persisted across restarts so the agent can act without being asked.
 
 The cron matcher is a dependency-free implementation of the common 5-field subset
 (``*``, ``*/n``, ``a,b``, ``a-b``, ``a-b/n``) for minute / hour / day-of-month /
@@ -171,7 +171,7 @@ def _resolve_tz(tz_name: str) -> timezone | Any:
     - ``"utc"`` / ``"UTC"`` → :data:`datetime.UTC`
     - ``"local"`` → the user's configured/host timezone, resolved by
       :func:`hachi.core.timezones.resolve_tzinfo` (the same resolver Google
-      Calendar uses — BB-122)
+      Calendar uses, BB-122)
     - Any IANA name understood by :mod:`zoneinfo` (Python 3.9+), e.g.
       ``"America/New_York"``
 
@@ -182,7 +182,7 @@ def _resolve_tz(tz_name: str) -> timezone | Any:
         A :class:`tzinfo` subclass.
 
     Raises:
-        ValueError: If the name is not recognised.
+        ValueError: If the name is not recognized.
     """
     if tz_name.lower() in ("utc", "z"):
         return UTC
@@ -230,7 +230,7 @@ def cron_next(expr: str, after: datetime, tz_name: str = "utc") -> datetime:
 
     tz = _resolve_tz(tz_name)
 
-    # Normalise ``after`` to UTC and step in UTC, converting each candidate for the
+    # Normalize ``after`` to UTC and step in UTC, converting each candidate for the
     # field match. See the docstring: local-time stepping silently skips the
     # repeated hour when DST ends (#183) and lands on a nonexistent hour when it
     # starts.
@@ -264,9 +264,9 @@ def _parse_dt(value: str) -> datetime:
 
 # A retried create_schedule (LLM retry, tool-pool re-dispatch, turn resume) with the same
 # logical identity inside this window returns the EXISTING schedule instead of minting a
-# duplicate recurring job (AUDIT P0-3 / Theme A: no duplicate side effects on retry). The
-# window is short — long enough to absorb retry storms, short enough that a genuinely
-# intentional re-creation much later is still honored.
+# duplicate recurring job, so a retry never repeats the side effect. The window is short:
+# long enough to absorb retry storms, short enough that an intentional re-creation much
+# later is still honored.
 _DEDUP_WINDOW_SECONDS = 60.0
 
 
@@ -285,14 +285,14 @@ class Schedule:
     cron: str | None = None  # CRON: 5-field expression
 
     # Timezone for cron evaluation (IANA name, "local", or "utc").
-    # "utc" preserves existing behaviour; "local" fires at the local wall clock.
+    # "utc" preserves existing behavior; "local" fires at the local wall clock.
     timezone: str = "utc"
 
     # delivery of the result
     deliver_to: str = "chat"  # "chat" | "webhook" | "log"
     webhook_url: str | None = None
 
-    # optional condition — name of a haiku-class skill that must return "true" before firing
+    # optional condition: name of a haiku-class skill that must return "true" before firing
     condition_skill: str | None = None
 
     # bookkeeping
@@ -416,7 +416,7 @@ def deliver_result(schedule: Schedule, result: str) -> None:
 
     This function encapsulates the complete delivery logic so both the CLI path
     (``hachi schedule run-due``) and the resident runner in
-    ``gateway/orchestrator.py`` produce identical delivery behaviour.
+    ``gateway/orchestrator.py`` produce identical delivery behavior.
 
     **Signature for the orchestrator owner to wire up:**
 
@@ -430,17 +430,17 @@ def deliver_result(schedule: Schedule, result: str) -> None:
 
     Delivery modes
     ~~~~~~~~~~~~~~
-    - ``deliver_to == "chat"`` — no-op here; the result is already in the chat
+    - ``deliver_to == "chat"``: no-op here; the result is already in the chat
       history via ``session.chat()``.
-    - ``deliver_to == "webhook"`` — POST a JSON body to ``schedule.webhook_url``
+    - ``deliver_to == "webhook"``: POST a JSON body to ``schedule.webhook_url``
       with ``{"schedule_id": ..., "name": ..., "result": <redacted>}``.  Secrets
       in the result are redacted via :func:`hachi.core.secret_scanner.redact_outbound`
       before transmission.  Uses :mod:`httpx` (already a project dependency) with a
       10 s timeout; errors are logged but not re-raised so one bad webhook does not
       kill other schedules.
-    - ``deliver_to == "log"`` — emit ``result`` at INFO level (useful for headless
+    - ``deliver_to == "log"``: emit ``result`` at INFO level (useful for headless
       / CI deployments where chat is not available).
-    - Any other value — logged as a warning and dropped.
+    - Any other value: logged as a warning and dropped.
 
     Outbound secret redaction is applied for ``webhook`` and ``log`` modes.
 
@@ -458,14 +458,14 @@ def deliver_result(schedule: Schedule, result: str) -> None:
         url = schedule.webhook_url
         if not url:
             logger.warning(
-                "Schedule %s (%s) has deliver_to='webhook' but no webhook_url — dropping result.",
+                "Schedule %s (%s) has deliver_to='webhook' but no webhook_url; dropping result.",
                 schedule.schedule_id,
                 schedule.name,
             )
             return
 
         # BB-53: apply the same SSRF guard the CLI path (`hachi schedule run-due`)
-        # already uses before making any outbound request — a schedule's
+        # already uses before making any outbound request. A schedule's
         # webhook_url is user-configured, so it must be treated as untrusted.
         validation = validate_outbound_url(url)
         if not validation.ok:
@@ -519,7 +519,7 @@ def deliver_result(schedule: Schedule, result: str) -> None:
         return
 
     logger.warning(
-        "Schedule %s (%s) has unknown deliver_to=%r — result dropped.",
+        "Schedule %s (%s) has unknown deliver_to=%r; result dropped.",
         schedule.schedule_id,
         schedule.name,
         schedule.deliver_to,
@@ -535,7 +535,7 @@ class Scheduler:
     """Manage recurring schedules over an injected clock.
 
     All time-dependent methods accept an explicit ``now`` (defaulting to the real
-    UTC clock) so behaviour is deterministic and unit-testable.
+    UTC clock) so behavior is deterministic and unit-testable.
 
     Missed-run semantics
     --------------------
@@ -552,7 +552,7 @@ class Scheduler:
     caller's thread.  A slow ``fire`` callback delays subsequent schedules within the
     *same* tick but the ``ScheduleRunner`` loop measures time from tick completion, so
     the *next* tick is not shortened.  Each schedule's ``next_run`` is advanced via
-    :meth:`mark_fired` before the next schedule is evaluated — preventing double-fire
+    :meth:`mark_fired` before the next schedule is evaluated, preventing double-fire
     even when two ticks overlap (which cannot happen inside ``ScheduleRunner`` but can
     occur if callers invoke :meth:`tick` from two threads).
     """
@@ -598,7 +598,7 @@ class Scheduler:
         now = now or _now()
         kind = ScheduleKind(kind)
         self._validate(kind, run_at, interval_seconds, cron)
-        # Idempotency (AUDIT P0-3): a retried create with the same logical identity inside
+        # Idempotency: a retried create with the same logical identity inside
         # the dedup window returns the existing schedule rather than a duplicate. Scanning
         # the live store keeps the dedup record and the source of truth in sync (no parallel
         # bookkeeping that could drift from what is actually scheduled).
@@ -657,9 +657,9 @@ class Scheduler:
         """Return an existing schedule with the same logical identity created within
         ``window_seconds`` of ``now``, else None.
 
-        Suppresses duplicate creations from a retried ``create_schedule`` (Theme A). A
+        Suppresses duplicate creations from a retried ``create_schedule``. A
         non-positive window disables dedup. Identity is the full set of user-meaningful
-        fields — two schedules that differ in *any* of them are genuinely distinct.
+        fields: two schedules that differ in *any* of them are distinct.
         """
         if window_seconds <= 0:
             return None
@@ -771,7 +771,7 @@ class Scheduler:
           stays due and is retried on the next tick); other schedules are unaffected.
         - Schedules are processed **one at a time** (no concurrent dispatch).  A slow
           ``fire`` callback will delay others in the same tick but will not suppress
-          them — all due schedules within a single :meth:`tick` call are eventually
+          them; all due schedules within a single :meth:`tick` call are eventually
           processed.
         - If a schedule becomes overdue by multiple occurrences between ticks, only
           **one** catch-up run fires (see class docstring for rationale).
@@ -795,7 +795,7 @@ class Scheduler:
                 try:
                     if not condition_evaluator(schedule.condition_skill):
                         logger.debug(
-                            "Schedule %s condition '%s' not met — skipping",
+                            "Schedule %s condition '%s' not met; skipping",
                             schedule.schedule_id,
                             schedule.condition_skill,
                         )
@@ -828,7 +828,7 @@ class Scheduler:
 
         Mirrors the per-schedule body of :meth:`tick` (same ``fire`` +
         :meth:`mark_fired` sequencing) but bypasses the ``due()`` gate and the
-        condition-skill evaluator — this is an explicit user-triggered run, not
+        condition-skill evaluator. This is an explicit user-triggered run, not
         an automatic tick, so it always executes.
 
         A ``fire`` callback that raises does **not** advance the schedule (same
@@ -886,8 +886,8 @@ class ScheduleRunner:
 
     The runner measures wall-clock time from the **end** of each tick so a slow
     ``fire`` callback never causes the *next* tick to run immediately after the
-    previous one finishes — the full ``tick_interval_seconds`` gap is always
-    honoured between tick completions.
+    previous one finishes. The full ``tick_interval_seconds`` gap is always
+    honored between tick completions.
     """
 
     def __init__(

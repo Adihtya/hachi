@@ -1,4 +1,4 @@
-// ConversationComposer — the message input row: text/slash-commands,
+// ConversationComposer: the message input row: text/slash-commands,
 // attachments, voice modes (push-to-talk/dictate/continuous), and send/stop.
 
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
@@ -22,7 +22,7 @@ import { VoiceOption } from './VoiceOption'
 import { VoiceWave } from './VoiceWave'
 
 // ---- slash command items (prototype renderVals lines 2214–2219) ------
-// H4: /routine, /dry-run, /budget, /delegate, /plan removed — no backend endpoint
+// /routine, /dry-run, /budget, /delegate, /plan are not listed: no backend endpoint
 // exists for any of them (see docs/bug-bank.md BB-50). Only list commands with a
 // real 1:1 backing: /model, /memory, /remember (gateway slash commands) and
 // /sessions (a real client-side action via handleSlashPick).
@@ -180,7 +180,7 @@ export const ConversationComposer = memo(function ConversationComposer({
     if (!voiceMenuOpen) return
     function onDown(e: MouseEvent) {
       const target = e.target as Node
-      // Ignore clicks on the toggle button — its own onClick handles closing,
+      // Ignore clicks on the toggle button. Its own onClick handles closing;
       // otherwise mousedown-close + click-reopen would leave the menu stuck open.
       if (voiceBtnRef.current && voiceBtnRef.current.contains(target)) return
       if (voiceMenuRef.current && !voiceMenuRef.current.contains(target)) {

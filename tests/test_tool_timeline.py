@@ -1,7 +1,7 @@
 """Tests for the tool-call timeline projection in RuntimeReadModelStore.
 
 The store pairs ``tool.call.started`` with the matching ``tool.call.completed``
-event (FIFO per tool name), computing status + duration — feeding the Ops
+event (FIFO per tool name), computing status + duration. This feeds the Ops
 dashboard's Tool Timeline panel without any extra loop plumbing.
 """
 

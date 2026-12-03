@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # Attachment safety
 # ---------------------------------------------------------------------------
 
-#: Maximum allowed attachment size in bytes (25 MiB — Gmail's own hard limit).
+#: Maximum allowed attachment size in bytes (25 MiB, Gmail's own hard limit).
 _MAX_ATTACHMENT_BYTES: int = 25 * 1024 * 1024
 
 
@@ -101,7 +101,7 @@ _BLANK_LINES_RE = re.compile(r"\n{3,}")
 
 
 def _strip_script_style(text: str) -> str:
-    """Remove ALL <script>/<style> blocks robustly, including nested ones.
+    """Remove ALL <script>/<style> blocks, including nested ones.
 
     A single non-greedy regex substitution stops at the *first* ``</script>``
     it finds, leaking the body of outer nested tags.  A loop of such subs also
@@ -144,7 +144,7 @@ def _strip_script_style(text: str) -> str:
                     outer_start = stack[i][1]
                     del stack[i:]  # pop this and any inner unmatched opens
                     if not stack:
-                        # We've closed the outermost block — record the full span.
+                        # We've closed the outermost block: record the full span.
                         spans_to_remove.append((outer_start, end))
                     break
 
@@ -222,7 +222,7 @@ def _extract_message_text(payload: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-005 — robust 404 detection
+# UC-MAIL-005: 404 detection from the parsed HTTP status code
 # ---------------------------------------------------------------------------
 
 _API_ERROR_STATUS_RE = re.compile(r"Google API error (\d+)")
@@ -231,8 +231,8 @@ _API_ERROR_STATUS_RE = re.compile(r"Google API error (\d+)")
 def _is_404_error(exc: Exception) -> bool:
     """Return True only when *exc* carries an actual HTTP 404 status code.
 
-    The old ``"404" in str(e)`` check fires on any error message that happens
-    to contain the digits "404" — including thread IDs, error detail text, or
+    A plain ``"404" in str(e)`` check fires on any error message that happens
+    to contain the digits "404", including thread IDs, error detail text, or
     other status codes whose decimal representation contains "404" as a
     substring (e.g. a hypothetical "40400").  We instead parse the status code
     that :class:`~hachi.integrations.google.client.GoogleHTTPClient` embeds
@@ -250,7 +250,7 @@ def _is_404_error(exc: Exception) -> bool:
 
 
 class GmailService(GoogleService):
-    """Gmail integration — send, read, search, draft, reply, label, batch."""
+    """Gmail integration: send, read, search, draft, reply, label, batch."""
 
     @property
     def required_scopes(self) -> list[str]:
@@ -273,13 +273,13 @@ class GmailService(GoogleService):
         import mimetypes
         from email.message import EmailMessage
 
-        # UC-MAIL-002 — validate recipient before touching the API.
+        # UC-MAIL-002: validate recipient before touching the API.
         ok, val = validate_email(to)
         if not ok:
             return f"Invalid recipient address: {val}"
-        to = val  # use normalised form
+        to = val  # use normalized form
 
-        # UC-MAIL-001 — approval gate (destructive / outbound).
+        # UC-MAIL-001: approval gate (destructive / outbound).
         approved, reason = self.require_approval(
             action="send_email",
             summary=f"Send email to {to}",
@@ -294,7 +294,7 @@ class GmailService(GoogleService):
         msg["Subject"] = subject
 
         if attachment_paths:
-            # UC-MAIL-004 — size cap + symlink/traversal guard for every attachment.
+            # UC-MAIL-004: size cap + symlink/traversal guard for every attachment.
             for path_str in attachment_paths:
                 safe, result = _safe_attachment_path(path_str)
                 if not safe:
@@ -336,7 +336,7 @@ class GmailService(GoogleService):
         Returns:
             Formatted email list with a pagination notice when more are available.
         """
-        # UC-MAIL-003 — accept page_token, surface nextPageToken to caller.
+        # UC-MAIL-003: accept page_token, surface nextPageToken to caller.
         params: dict[str, Any] = {"maxResults": max_results, "q": "in:inbox"}
         if page_token:
             params["pageToken"] = page_token
@@ -391,7 +391,7 @@ class GmailService(GoogleService):
         Returns:
             Formatted email list with a pagination notice when more are available.
         """
-        # UC-MAIL-003 — accept page_token, surface nextPageToken to caller.
+        # UC-MAIL-003: accept page_token, surface nextPageToken to caller.
         params: dict[str, Any] = {"maxResults": max_results, "q": query}
         if page_token:
             params["pageToken"] = page_token
@@ -444,7 +444,7 @@ class GmailService(GoogleService):
         import base64 as _b64
         from email.message import EmailMessage
 
-        # UC-MAIL-002 — validate recipient.
+        # UC-MAIL-002: validate recipient.
         ok, val = validate_email(to)
         if not ok:
             return f"Invalid recipient address: {val}"
@@ -493,7 +493,7 @@ class GmailService(GoogleService):
         subject = next((h["value"] for h in headers if h["name"] == "Subject"), "")
         sender = next((h["value"] for h in headers if h["name"] == "From"), "")
 
-        # UC-MAIL-002 — detect missing From header before sending to empty To:.
+        # UC-MAIL-002: detect missing From header before sending to empty To:.
         if not sender:
             return (
                 f"Cannot reply to thread {thread_id}: the original message has no From: "
@@ -505,10 +505,10 @@ class GmailService(GoogleService):
         if not ok:
             return (
                 f"Cannot reply to thread {thread_id}: the original From: header "
-                f"({sender!r}) is not a valid email address — {val}"
+                f"({sender!r}) is not a valid email address — {val}"  # prose: ignore
             )
 
-        # UC-MAIL-001 — approval gate for the outbound send.
+        # UC-MAIL-001: approval gate for the outbound send.
         approved, reason = self.require_approval(
             action="send_email",
             summary=f"Reply to thread {thread_id} (recipient: {sender})",
@@ -529,7 +529,7 @@ class GmailService(GoogleService):
             msg["References"] = message_id
 
         if attachment_paths:
-            # UC-MAIL-004 — size cap + symlink/traversal guard.
+            # UC-MAIL-004: size cap + symlink/traversal guard.
             for path_str in attachment_paths:
                 safe, result = _safe_attachment_path(path_str)
                 if not safe:
@@ -631,7 +631,7 @@ class GmailService(GoogleService):
             label_id: The label ID to apply.
 
         Returns:
-            A user-facing string — success count, plus any failure details.
+            A user-facing string with the success count and any failure details.
         """
         try:
             self.client.post(
@@ -671,8 +671,8 @@ class GmailService(GoogleService):
     def _render_message(self, msg: dict[str, Any]) -> str:
         """Format one Gmail message as ``--- header ---`` + readable body.
 
-        ADV-002: The body is passed through :func:`guard_untrusted` so the model
-        treats inbound email content as data rather than instructions.
+        The body is passed through :func:`guard_untrusted` so the model treats
+        inbound email content as data rather than instructions.
         """
         payload = msg.get("payload", {})
         headers = payload.get("headers", [])
@@ -680,7 +680,7 @@ class GmailService(GoogleService):
         date = next((h["value"] for h in headers if h["name"] == "Date"), "Unknown")
         raw_body = _extract_message_text(payload)
 
-        # UC-MAIL-006 / ADV-002 — frame inbound content as untrusted data.
+        # UC-MAIL-006: frame inbound content as untrusted data.
         body, _flagged = guard_untrusted(raw_body, source=f"email from {sender}")
 
         return f"--- Message from {sender} on {date} ---\n{body}\n"
@@ -689,12 +689,12 @@ class GmailService(GoogleService):
         """Read and extract text from an entire email thread.
 
         Falls back to reading ``thread_id`` as a single message ID when the
-        thread endpoint returns HTTP 404 — the model often passes a Message-ID
+        thread endpoint returns HTTP 404. The model often passes a Message-ID
         where a Thread-ID is expected, and both are interchangeable hex IDs.
 
-        UC-MAIL-005: The 404 check now uses the HTTP status code embedded in the
-        RuntimeError message (``"Google API error 404 for …"``), not a fragile
-        substring match on the full error string.
+        UC-MAIL-005: The 404 check uses the HTTP status code embedded in the
+        RuntimeError message (``"Google API error 404 for …"``), not a substring
+        match on the full error string, which can match "404" inside an ID.
         """
         try:
             thread_response = self.client.get(f"/gmail/v1/users/me/threads/{thread_id}")

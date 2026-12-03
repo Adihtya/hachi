@@ -1,4 +1,4 @@
-"""Voice tools — transcribe audio (STT), speak text (TTS), audio playback, and metadata.
+"""Voice tools: transcribe audio (STT), speak text (TTS), audio playback, and metadata.
 
 ``transcribe_audio`` reads a local audio file and returns its transcript;
 ``transcribe_and_summarize`` transcribes AND extracts the most information-dense
@@ -10,10 +10,10 @@ channels for WAV; size + format hint for all others) **without any API key**.
 
 The STT/TTS tools go through the OpenAI-compatible voice backends
 (:class:`SpeechToText` / :class:`TextToSpeech`), are permission-gated (read/write
-path checks; disabled in the ``sandbox`` tier), and gracefully degrade — if no
+path checks; disabled in the ``sandbox`` tier), and gracefully degrade: if no
 API key is configured they return a friendly hint rather than failing.
 
-``play_audio`` uses :class:`AudioPlayer` (platform-native binary — ``afplay`` /
+``play_audio`` uses :class:`AudioPlayer` (a platform-native binary: ``afplay`` /
 ``winsound`` / ``paplay`` / ``mpv``) and is keyless; it too degrades gracefully
 when no suitable player is installed.
 
@@ -79,11 +79,13 @@ def _make_transcribe_audio(gate: Any | None, stt: SpeechToText | None) -> Callab
 
         active = stt or SpeechToText.from_env()
         if not active.is_configured():
+            # prose: off
             return (
                 "Speech-to-text is not configured. Set OPENAI_API_KEY (or "
                 "HACHI_STT_API_KEY) — optionally HACHI_STT_BASE_URL / "
                 "HACHI_STT_MODEL for a non-OpenAI Whisper endpoint — then try again."
             )
+            # prose: on
         try:
             text = active.transcribe(target)
         except VoiceError as exc:
@@ -134,11 +136,13 @@ def _make_speak_text(gate: Any | None, tts: TextToSpeech | None) -> Callable[...
 
         active = tts or TextToSpeech.from_env()
         if not active.is_configured():
+            # prose: off
             return (
                 "Text-to-speech is not configured. Set OPENAI_API_KEY (or "
                 "HACHI_TTS_API_KEY) — optionally HACHI_TTS_BASE_URL / "
                 "HACHI_TTS_MODEL / HACHI_TTS_VOICE — then try again."
             )
+            # prose: on
         try:
             out = active.synthesize(text, target, voice=voice or None)
         except VoiceError as exc:
@@ -150,6 +154,7 @@ def _make_speak_text(gate: Any | None, tts: TextToSpeech | None) -> Callable[...
     return speak_text
 
 
+# prose: off
 GET_AUDIO_INFO_SCHEMA: dict[str, Any] = {
     "name": "get_audio_info",
     "description": (
@@ -169,6 +174,7 @@ GET_AUDIO_INFO_SCHEMA: dict[str, Any] = {
         "required": ["path"],
     },
 }
+# prose: on
 
 
 def _make_get_audio_info(gate: Any | None) -> Callable[[str], str]:
@@ -211,6 +217,7 @@ def _make_get_audio_info(gate: Any | None) -> Callable[[str], str]:
     return get_audio_info
 
 
+# prose: off
 PLAY_AUDIO_SCHEMA: dict[str, Any] = {
     "name": "play_audio",
     "description": (
@@ -231,6 +238,7 @@ PLAY_AUDIO_SCHEMA: dict[str, Any] = {
         "required": ["path"],
     },
 }
+# prose: on
 
 
 def _make_play_audio(gate: Any | None, player: AudioPlayer | None) -> Callable[[str], str]:
@@ -313,11 +321,13 @@ def _make_transcribe_and_summarize(
 
         active = stt or SpeechToText.from_env()
         if not active.is_configured():
+            # prose: off
             return (
                 "Speech-to-text is not configured. Set OPENAI_API_KEY (or "
                 "HACHI_STT_API_KEY) — optionally HACHI_STT_BASE_URL / "
                 "HACHI_STT_MODEL for a non-OpenAI Whisper endpoint — then try again."
             )
+            # prose: on
         try:
             transcript = active.transcribe(target)
         except VoiceError as exc:
@@ -401,14 +411,14 @@ def register_voice_tools(
     take precedence (back-compat: existing callers that pre-build the backends are
     unchanged).  When neither is provided, the tools fall back to
     :meth:`~hachi.core.voice.SpeechToText.from_env` / ``TextToSpeech.from_env``
-    at call time (today's behaviour — unchanged).
+    at call time.
 
     Registers:
-    - ``transcribe_audio``         — STT, requires an API key
-    - ``transcribe_and_summarize`` — STT + extractive summary, requires an API key
-    - ``speak_text``               — TTS, requires an API key
-    - ``play_audio``               — keyless playback via platform-native binary
-    - ``get_audio_info``           — keyless metadata probe (stdlib ``wave`` for WAV)
+    - ``transcribe_audio``: STT, requires an API key
+    - ``transcribe_and_summarize``: STT + extractive summary, requires an API key
+    - ``speak_text``: TTS, requires an API key
+    - ``play_audio``: keyless playback via platform-native binary
+    - ``get_audio_info``: keyless metadata probe (stdlib ``wave`` for WAV)
     """
     # Prefer explicit args; fall back to registry resolution.
     resolved_stt = stt or _resolve_stt_from_registry(provider_registry)

@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — data types
+// Hachi web app: data types
 // Source: logic class state (Hachi Web App.dc.html lines 1476–1722)
 // ============================================================
 
@@ -37,7 +37,7 @@ export type ApprovalDecision =
   | "allowed once"
   | "always allowed"
   | "declined"
-  | "timed out — Hachi stayed put";
+  | "timed out. Hachi stayed put";
 
 export interface HistoryItem {
   id: number;
@@ -46,7 +46,7 @@ export interface HistoryItem {
   decision: ApprovalDecision | string;
   /** Pre-formatted display label ("just now", fixture strings). Use ts when available. */
   when: string;
-  /** Unix-ms timestamp of the decision event — set by store actions, absent in fixture data. */
+  /** Unix-ms timestamp of the decision event, set by store actions, absent in fixture data. */
   ts?: number;
   color: string;
 }
@@ -173,9 +173,9 @@ export interface Integration {
 export interface McpServer {
   name: string;
   /**
-   * "loading" is a transient state while the gateway is initialising the server.
+   * "loading" is a transient state while the gateway is initializing the server.
    * "pending" means the server is registered but not connected in this session
-   * yet (e.g. a TOML-persisted server before the first conversation boots) — it
+   * yet (e.g. a TOML-persisted server before the first conversation boots). It
    * is NOT actively starting, so it must render distinctly from "starting".
    */
   status: "connected" | "starting" | "blocked" | "loading" | "pending";
@@ -338,7 +338,7 @@ export interface ChatMessage {
   attachments?: Pick<PendingAttachment, "name" | "mediaType" | "size">[];
   /** Unix-ms when the message was created; absent for historical messages with no server timestamp. */
   ts?: number;
-  /** Structural error flag — true when the hachi bubble represents a failed turn. */
+  /** Structural error flag: true when the hachi bubble represents a failed turn. */
   error?: boolean;
 }
 
@@ -377,9 +377,9 @@ export interface AgentInteraction {
   tsHuman: string;
   userInput: string;
   agentOutput: string;
-  /** Tool call names — string[], never objects. */
+  /** Tool call names: string[], never objects. */
   toolCalls: string[];
-  /** Memory hit descriptions — string[], never objects. */
+  /** Memory hit descriptions: string[], never objects. */
   memoryHits: string[];
   modelUsed: string;
   tokenCost: number | null;
@@ -388,7 +388,7 @@ export interface AgentInteraction {
   notes: string | null;
 }
 
-// ----- file attachments (Phase 4 — Initiative E wiring) -----
+// ----- file attachments -----
 export interface PendingAttachment {
   /** Stable local key used before the server responds. Replaced by real SHA-256 file_id on upload success. */
   fileId: string;

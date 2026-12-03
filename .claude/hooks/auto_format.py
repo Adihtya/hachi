@@ -1,11 +1,11 @@
 #!/usr/bin/env python
-"""PostToolUse(Write|Edit|MultiEdit) — auto-format the touched file.
+"""PostToolUse(Write|Edit|MultiEdit) hook: auto-format the touched file.
 
 Keeps diffs clean and stops the agent burning turns on whitespace. Python only
 (ruff format), because that is the formatter this repo uses and the frontend has no
 formatter configured. Best-effort and silent: PostToolUse cannot block, and a
 formatting hiccup must never derail the edit. Only the single touched file is
-formatted — never a repo-wide reflow (forbidden by CLAUDE.md Rule 3).
+formatted, never the whole repo (forbidden by CLAUDE.md Rule 3).
 """
 
 from __future__ import annotations

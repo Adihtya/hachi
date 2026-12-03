@@ -55,7 +55,7 @@ def schedule_add(
         console.print(f"[red]Invalid schedule:[/red] {e}")
         raise typer.Exit(2) from e
     console.print(
-        f"[green]Scheduled[/green] '{schedule.name}' ({kind}) — id {schedule.schedule_id}\n"
+        f"[green]Scheduled[/green] '{schedule.name}' ({kind}), id {schedule.schedule_id}\n"
         f"Next run: {schedule.next_run}"
     )
 

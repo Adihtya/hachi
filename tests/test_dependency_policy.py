@@ -5,15 +5,15 @@
 repository supplied to a server endpoint with `trust_remote_code`, cross-tenant
 read/write, and an RBAC provider that does not scope permissions by tenant.
 
-Hachi only ever uses the **embedded** `PersistentClient` — in-process, no
-listener, single-tenant — so that surface is not reachable here. That acceptance
+Hachi only ever uses the **embedded** `PersistentClient` (in-process, no
+listener, single-tenant), so that surface is not reachable here. That acceptance
 is only sound while these properties hold, so they are asserted structurally:
 adding server mode or `trust_remote_code` must fail CI rather than quietly widen
 exposure.
 
 These guards parse the AST rather than grepping. The first version used regexes
 and missed `from chromadb import HttpClient`, `import chromadb.api` and
-`getattr(chromadb, "HttpClient")` — the exact shapes someone reaching for server
+`getattr(chromadb, "HttpClient")`, the exact shapes someone reaching for server
 mode would write.
 """
 
@@ -73,7 +73,7 @@ def test_no_chromadb_server_or_http_client_imports() -> None:
     """Only the embedded PersistentClient is allowed.
 
     An HttpClient or the FastAPI app module makes the process a client/server of
-    chromadb's HTTP surface — precisely the mode the four advisories describe.
+    chromadb's HTTP surface, which is the mode the four advisories describe.
     """
     offenders: list[str] = []
     for path in _python_sources():
@@ -155,8 +155,7 @@ def test_chromadb_is_imported_lazily_where_used() -> None:
         for node in tree.body
         if isinstance(node, (ast.Import, ast.ImportFrom))
         and any(
-            (alias.name == "chromadb" or alias.name.startswith("chromadb"))
-            for alias in node.names
+            (alias.name == "chromadb" or alias.name.startswith("chromadb")) for alias in node.names
         )
     ]
     assert not top_level, f"chromadb must not be imported at module scope: {top_level}"

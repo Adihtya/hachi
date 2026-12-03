@@ -1,14 +1,14 @@
-"""Tests for the File / Attachment Platform (Initiative E, Slice 2.4).
+"""Tests for the file and attachment platform.
 
 Covers:
-  - GATE-PIPELINE: ingest → stored, sha256 id, atomic write, meta persisted.
-  - GATE-MIGRATE:  fresh install and upgrade-from-snapshot both create files table.
-  - GATE-EXTRACTOR-DEGRADATION: PDF with pypdf absent → graceful, file stays stored.
-  - GATE-VIRUS-QUARANTINE: infected file → quarantined, not served.
-  - GATE-SECURITY: oversized/disallowed-type rejected before storage;
-                   extracted text is guard_untrusted-wrapped; path traversal rejected.
-  - GATE-REACTIVE: file.uploaded event → handle_auto_extract (via EventBus inline).
-  - GATE-SEARCH:   indexed chunk findable via search_attachments (mocked Chroma).
+  - Pipeline: ingest → stored, sha256 id, atomic write, meta persisted.
+  - Migration: fresh install and upgrade-from-snapshot both create the files table.
+  - Extractor degradation: PDF with pypdf absent → graceful, file stays stored.
+  - Virus quarantine: infected file → quarantined, not served.
+  - Security: oversized/disallowed-type rejected before storage;
+    extracted text is guard_untrusted-wrapped; path traversal rejected.
+  - Reactive: file.uploaded event → handle_auto_extract (via EventBus inline).
+  - Search: indexed chunk findable via search_attachments (mocked Chroma).
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def _make_pipeline(
 
 
 # ---------------------------------------------------------------------------
-# GATE-PIPELINE: basic ingest
+# Pipeline: basic ingest
 # ---------------------------------------------------------------------------
 
 
@@ -139,14 +139,14 @@ class TestPipeline:
 
 
 # ---------------------------------------------------------------------------
-# GATE-MIGRATE: apply_migrations on files table
+# Migration: apply_migrations on files table
 # ---------------------------------------------------------------------------
 
 
 class TestFilesTableMigration:
     def test_fresh_install_creates_files_table(self, tmp_path: Path) -> None:
         db_path = tmp_path / "files_fresh.db"
-        _make_store(tmp_path)  # initialises DB
+        _make_store(tmp_path)  # initializes DB
         conn = sqlite3.connect(str(db_path.parent / "files.db"))
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         conn.close()
@@ -205,7 +205,7 @@ class TestFilesTableMigration:
 
 
 # ---------------------------------------------------------------------------
-# GATE-EXTRACTOR-DEGRADATION: no pypdf → graceful
+# Extractor degradation: no pypdf → graceful
 # ---------------------------------------------------------------------------
 
 
@@ -280,7 +280,7 @@ class TestExtractorDegradation:
 
 
 # ---------------------------------------------------------------------------
-# GATE-VIRUS-QUARANTINE: infected files → quarantined, not served
+# Virus quarantine: infected files → quarantined, not served
 # ---------------------------------------------------------------------------
 
 
@@ -320,7 +320,7 @@ class TestVirusQuarantine:
 
 
 # ---------------------------------------------------------------------------
-# GATE-SECURITY: oversized / disallowed-type / path-traversal / guard_untrusted
+# Security: oversized / disallowed-type / path-traversal / guard_untrusted
 # ---------------------------------------------------------------------------
 
 
@@ -411,7 +411,7 @@ class TestSecurity:
 
 
 # ---------------------------------------------------------------------------
-# GATE-REACTIVE: file.uploaded → handle_auto_extract
+# Reactive: file.uploaded → handle_auto_extract
 # ---------------------------------------------------------------------------
 
 
@@ -523,7 +523,7 @@ class TestReactive:
 
 
 # ---------------------------------------------------------------------------
-# GATE-SEARCH: search_attachments mock
+# Search: search_attachments mock
 # ---------------------------------------------------------------------------
 
 
@@ -601,7 +601,7 @@ class TestSearchAttachments:
         import sys
 
         # Pop chromadb so _search_attachments re-imports it fresh. CRITICAL: the
-        # default must be None, NOT a MagicMock — a MagicMock left in sys.modules
+        # default must be None, NOT a MagicMock: a MagicMock left in sys.modules
         # poisons `chromadb` for every later test (a guarded `import chromadb`
         # "succeeds" on the stub, then `from chromadb.config import Settings` fails
         # with "chromadb is not a package", which production code swallows as
@@ -777,8 +777,8 @@ class TestFileSettings:
 
 
 class TestRegisteredFileToolsPermissionGate:
-    """Regression for C2: every registered file tool crashed on every call with
-    ``TypeError: unexpected keyword argument 'tool_name'`` — ``_gated`` built a
+    """Regression: every registered file tool crashed on every call with
+    ``TypeError: unexpected keyword argument 'tool_name'``. ``_gated`` built a
     ``PermissionRequest(tool_name=..., action=..., resource=...)`` and called
     ``gate.check(req)``, an API that does not exist on ``PermissionGate``. The
     whole file-attachment tool group was silently non-functional.
@@ -803,7 +803,7 @@ class TestRegisteredFileToolsPermissionGate:
         register_file_tools(registry, gate)
 
         # Previously every call raised TypeError before ever reaching the real
-        # tool body — this must now return a normal (possibly error) string.
+        # tool body; this must now return a normal (possibly error) string.
         result = registry._tools["list_attachments"](path=str(allowed))
         assert isinstance(result, str)
 

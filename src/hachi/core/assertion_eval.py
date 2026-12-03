@@ -1,8 +1,8 @@
 """Deterministic evaluator for ObjectGraph ``::assertion`` preconditions.
 
 `.og` skills carry executable validation conditions the agent MUST verify before
-acting. In practice the bundled skills express these as input-precondition checks
-over the skill's parameters, e.g.::
+acting. The bundled skills express these as input-precondition checks over the
+skill's parameters, e.g.::
 
     assert channel_name != "" "A target Slack channel must be provided."
     assert base != target  "Base and target currencies must be different."
@@ -10,9 +10,9 @@ over the skill's parameters, e.g.::
 
 This module evaluates those ``assert <lhs> <op> <rhs> "<message>"`` lines against a
 dict of parameter values the agent intends to use. It is a **safe, bounded**
-evaluator — a tiny comparison grammar over a bindings dict, NOT ``eval`` and NOT a
-shell — so it realizes the "deterministic validation" promise without any code- or
-command-execution surface. Lines that aren't in the recognized form are reported as
+evaluator: a tiny comparison grammar over a bindings dict, NOT ``eval`` and NOT a
+shell. It gives deterministic validation without any code- or command-execution
+surface. Lines that aren't in the recognized form are reported as
 ``manual`` (the agent verifies them itself) rather than guessed at.
 """
 
@@ -139,11 +139,13 @@ def evaluate_assertion(line: str, params: dict[str, Any]) -> AssertionResult:
     raw = line.strip()
     match = _ASSERT_RE.match(raw)
     if not match:
+        # prose: off
         return AssertionResult(
             assertion=raw,
             status="manual",
             detail="Not an auto-checkable 'assert <expr> \"message\"' form — verify it yourself.",
         )
+        # prose: on
     lhs_t, op, rhs_t, message = match.groups()
     lval, lok = _resolve(lhs_t, params)
     rval, rok = _resolve(rhs_t, params)

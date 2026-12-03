@@ -1,9 +1,9 @@
 """Tests for MCP/shared-services resilience fixes.
 
 Covers:
-  ADV-024 — stale singleton ignores config (config fingerprint check)
-  UC-INT-004 — dead MCP pool is detected and re-initialised
-  UC-DEV-001 — MCP init hang is bounded by boot_timeout_seconds
+  - A stale singleton must not ignore config (config fingerprint check).
+  - A dead MCP pool is detected and re-initialized.
+  - An MCP init hang is bounded by boot_timeout_seconds.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def _make_config(backend: str = "chroma", graph: bool = False) -> dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
-# ADV-024 — config fingerprint
+# Config fingerprint
 # ---------------------------------------------------------------------------
 
 
@@ -77,8 +77,8 @@ class TestConfigFingerprint:
             second = ProcessSharedServices.get_or_create(config_fts5, brain_dir)
 
         assert first is not second, (
-            "Different memory.backend values must produce distinct instances — "
-            "never silently inherit the wrong backend (ADV-024)"
+            "Different memory.backend values must produce distinct instances "
+            "and never silently inherit the wrong backend"
         )
         assert mock_init.call_count == 2
 
@@ -151,7 +151,7 @@ class TestConfigFingerprint:
 
 
 # ---------------------------------------------------------------------------
-# UC-INT-004 — MCP health check and re-init on dead pool
+# MCP health check and re-init on dead pool
 # ---------------------------------------------------------------------------
 
 
@@ -207,9 +207,7 @@ class TestMCPHealthCheck:
             # Second call should detect the dead pool and re-init.
             second = ProcessSharedServices.get_or_create(config, brain_dir)
 
-        assert mock_init.call_count == 2, (
-            "A dead MCP pool must trigger re-initialisation (UC-INT-004)"
-        )
+        assert mock_init.call_count == 2, "A dead MCP pool must trigger re-initialization"
         assert second is not first
 
     def test_healthy_mcp_pool_does_not_reinit(self, tmp_path) -> None:
@@ -286,7 +284,7 @@ class TestMCPHealthCheck:
 
 
 # ---------------------------------------------------------------------------
-# UC-DEV-001 — MCP boot timeout
+# MCP boot timeout
 # ---------------------------------------------------------------------------
 
 
@@ -315,7 +313,7 @@ class TestMCPBootTimeout:
         # Signal the hang to unblock (cleanup).
         hang_event.set()
 
-        assert result is False, "A hanging boot must return False (UC-DEV-001)"
+        assert result is False, "A hanging boot must return False"
         assert elapsed < 1.0, (
             f"start() must return within boot_timeout + overhead, got {elapsed:.2f}s"
         )

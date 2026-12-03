@@ -1,11 +1,11 @@
-"""Tests for GET /interactions and PUT /interactions/{id}/rating (eval loop E1).
+"""Tests for GET /interactions and PUT /interactions/{id}/rating (the eval loop).
 
 Harness pattern mirrors test_ingress_idempotency.py:
   - patch ``hachi.gateway.fastapi_app._resolve_session_store`` to point at a real
     ``SessionStore`` backed by a tmp_path sqlite DB.
   - Use ``TestClient(create_gateway_app(cp))`` for HTTP.
   - Seed rows via ``store.log_interaction`` (the real write path) so round-trips
-    are genuine, not stubs.
+    are real, not stubs.
 
 Ownership model in no-auth mode (all tests): ``_require_auth`` returns None, so
 ``_check_session_ownership`` is a no-op and every row is visible to every caller.
@@ -67,7 +67,7 @@ def _seed_interaction(
 
 
 # ---------------------------------------------------------------------------
-# Test 1 — GET /interactions with session_id filter
+# Test 1: GET /interactions with session_id filter
 # ---------------------------------------------------------------------------
 
 
@@ -143,7 +143,7 @@ class TestGetInteractionsWithSessionId:
 
 
 # ---------------------------------------------------------------------------
-# Test 2 — GET /interactions without session_id (ownership filtering)
+# Test 2: GET /interactions without session_id (ownership filtering)
 # ---------------------------------------------------------------------------
 
 
@@ -201,7 +201,7 @@ class TestGetInteractionsWithoutSessionId:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — PUT /interactions/{id}/rating succeeds and persists (round-trip)
+# Test 3: PUT /interactions/{id}/rating succeeds and persists (round-trip)
 # ---------------------------------------------------------------------------
 
 
@@ -270,7 +270,7 @@ class TestRatingRoundTrip:
 
 
 # ---------------------------------------------------------------------------
-# Test 4 — PUT rating returns 404 for unknown interaction_id
+# Test 4: PUT rating returns 404 for unknown interaction_id
 # ---------------------------------------------------------------------------
 
 
@@ -305,7 +305,7 @@ class TestRating404:
 
 
 # ---------------------------------------------------------------------------
-# Test 5 — Rating validation rejects bad values (422)
+# Test 5: Rating validation rejects bad values (422)
 # ---------------------------------------------------------------------------
 
 

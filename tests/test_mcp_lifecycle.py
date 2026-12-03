@@ -7,7 +7,7 @@ Root cause: ``delete`` only removed the ``[mcp_servers.NAME]`` settings.toml ent
 while the inventory is sourced from the *live* ``MCPManager._servers``. So a server
 that was live (or declared in .og, never in settings.toml) kept showing and 404'd
 on the second delete. These tests pin the corrected, idempotent, live-aware
-behaviour across every layer:
+behavior across every layer:
 
     ToolRegistry.unregister
     MCPManager.remove_server / register_server_tools / unregister_server_tools
@@ -221,15 +221,16 @@ class TestRuntimeDelete:
             encoding="utf-8",
         )
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             first = runtime.delete_mcp_server("slack")
             second = runtime.delete_mcp_server("slack")  # the reported 404 path
 
         assert first["ok"] is True
         assert first["removed_toml"] is True
-        # Second delete must NOT raise / 404 — idempotent success.
+        # Second delete must NOT raise / 404; it is an idempotent success.
         assert second["ok"] is True
         assert second["already_absent"] is True
         doc = tomlkit.parse(paths.global_config_toml.read_text(encoding="utf-8"))
@@ -241,13 +242,14 @@ class TestRuntimeDelete:
         runtime, paths, _ = runtime_with_paths
         agent = _attach_live_server(runtime, "weather", ["forecast"])
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("weather")
 
         assert res["removed_live"] is True
-        # Gone from the live inventory the UI reads — the core of the bug.
+        # Gone from the live inventory the UI reads. This is the core of the bug.
         assert agent.mcp_manager.get_inventory() == []
         assert "weather_forecast" not in agent.loop.registry._tools
 
@@ -256,8 +258,9 @@ class TestRuntimeDelete:
         # Live + declared as an .og node, but NOT in settings.toml and no mcp-*.og file.
         _attach_live_server(runtime, "gmail", ["send"], og_node_names=["gmail"])
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("gmail")
 
@@ -266,8 +269,9 @@ class TestRuntimeDelete:
         assert doc["mcp_servers"]["gmail"]["enabled"] is False
 
         # A second delete keeps the tombstone (so the bundled server stays gone).
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             again = runtime.delete_mcp_server("gmail")
         assert again["ok"] is True
@@ -279,8 +283,9 @@ class TestRuntimeDelete:
         og_file = paths.skills_dir / "mcp-custom.og"
         og_file.write_text("::index\ncustom\n", encoding="utf-8")
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("custom")
 
@@ -289,8 +294,9 @@ class TestRuntimeDelete:
 
     def test_delete_unknown_is_idempotent_not_404(self, runtime_with_paths) -> None:
         runtime, paths, _ = runtime_with_paths
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths), patch(
-            "hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir
+        with (
+            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("does-not-exist")
         assert res["ok"] is True
@@ -298,9 +304,7 @@ class TestRuntimeDelete:
 
 
 class TestRuntimeSetEnabled:
-    def test_disable_og_server_creates_entry_and_applies_live(
-        self, runtime_with_paths
-    ) -> None:
+    def test_disable_og_server_creates_entry_and_applies_live(self, runtime_with_paths) -> None:
         runtime, paths, _ = runtime_with_paths
         agent = _attach_live_server(runtime, "gmail", ["send"], og_node_names=["gmail"])
 
@@ -309,7 +313,7 @@ class TestRuntimeSetEnabled:
 
         assert res["enabled"] is False
         assert res["applied_live"] is True
-        # Persisted so the boot path can honour it.
+        # Persisted so the boot path can honor it.
         doc = tomlkit.parse(paths.global_config_toml.read_text(encoding="utf-8"))
         assert doc["mcp_servers"]["gmail"]["enabled"] is False
         # Tools pulled from the live registry, but the server stays listed.
@@ -340,7 +344,7 @@ class TestRuntimeSetEnabled:
 
 
 # ---------------------------------------------------------------------------
-# Boot honours enabled=false
+# Boot honors enabled=false
 # ---------------------------------------------------------------------------
 
 

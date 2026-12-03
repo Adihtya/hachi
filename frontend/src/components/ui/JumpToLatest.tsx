@@ -1,4 +1,4 @@
-// JumpToLatest — floating pill shown when the user scrolls up mid-stream.
+// JumpToLatest: floating pill shown when the user scrolls up mid-stream.
 // Clicking it snaps back to the bottom and resumes auto-follow.
 
 interface JumpToLatestProps {

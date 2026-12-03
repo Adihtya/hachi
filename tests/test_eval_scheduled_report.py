@@ -1,4 +1,4 @@
-"""Tests for src/hachi/core/eval/scheduled_report.py (E5).
+"""Tests for src/hachi/core/eval/scheduled_report.py.
 
 All tests are real (no mocking of core logic):
 - EvalReport is built from real SessionStore rows.
@@ -231,9 +231,7 @@ class TestGenerateFailureReportArtifact:
     def test_injected_now_controls_filename_stamp(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         fixed = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
-        artifact = generate_failure_report_artifact(
-            store, out_dir=tmp_path / "r", now=fixed
-        )
+        artifact = generate_failure_report_artifact(store, out_dir=tmp_path / "r", now=fixed)
         assert "20260624-120000" in artifact.markdown_path.name
         assert "20260624-120000" in artifact.json_path.name
 
@@ -395,16 +393,14 @@ class TestMaybeGenerateReport:
         assert "failure_rate" in payload
         assert "generated_at" in payload
 
-    def test_second_immediate_call_returns_none_and_does_not_emit(
-        self, tmp_path: Path
-    ) -> None:
+    def test_second_immediate_call_returns_none_and_does_not_emit(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         out_dir = tmp_path / "reports"
         marker_path = out_dir / ".last_report.json"
         emitted: list[tuple[str, dict]] = []
         emit = lambda name, payload: emitted.append((name, payload))  # noqa: E731
 
-        # First call — due (no marker)
+        # First call: due (no marker)
         fixed_now = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
         maybe_generate_report(
             store,
@@ -417,7 +413,7 @@ class TestMaybeGenerateReport:
         )
         assert len(emitted) == 1
 
-        # Second call at same time — not yet due
+        # Second call at the same time: not yet due
         result = maybe_generate_report(
             store,
             out_dir=out_dir,
@@ -466,7 +462,7 @@ class TestMaybeGenerateReport:
 
 
 # ---------------------------------------------------------------------------
-# CLI — hachi eval snapshot
+# CLI: hachi eval snapshot
 # ---------------------------------------------------------------------------
 
 
@@ -552,9 +548,7 @@ class TestEvalSnapshotCLI:
 
         runner = CliRunner()
         with patch("hachi.cli.commands.eval._open_store", return_value=test_store):
-            result = runner.invoke(
-                eval_app, ["snapshot", "--out", str(tmp_path / "out")]
-            )
+            result = runner.invoke(eval_app, ["snapshot", "--out", str(tmp_path / "out")])
 
         assert "turns=" in result.output
         assert "failure_rate=" in result.output

@@ -1,13 +1,13 @@
-"""Google Meet Integration — meeting monitor with managed lifecycle.
+"""Google Meet integration: meeting monitor with managed lifecycle.
 
-UC-MEET-001 fixes applied here:
+Behavior (UC-MEET-001):
 - No ``print()`` calls anywhere; logging goes through the standard ``logging`` module
   and structured events so the TUI / gateway can surface them without polluting stdout.
 - The background poller runs as a ``Job`` inside the process-wide ``InMemoryJobQueue``
   rather than a fire-and-forget daemon thread.  The tool returns the job-id so callers
-  can query status.  A named ``threading.Thread`` is still used to execute the job
+  can query status.  A named ``threading.Thread`` still executes the job
   because ``JobWorker.execute_one()`` is not async-aware and the poll loop is inherently
-  long-running, but the thread is now tracked via the queue and its completion /
+  long-running, but the thread is tracked via the queue and its completion /
   timeout is recorded as a ``JobResult``.
 - The 30-minute start timeout is explicit: when it expires the job fails with a clear
   message that names the duration, rather than silently returning ``None``.
@@ -43,7 +43,7 @@ def _poll_for_transcript(space_id: str, headers: dict) -> str:
     """Background job: poll Google Meet APIs until the transcript is available.
 
     This function runs inside a ``Job`` so its return value and any exception are
-    captured as a ``JobResult`` — no output reaches stdout.
+    captured as a ``JobResult``. No output reaches stdout.
 
     Args:
         space_id: The Meet space identifier (e.g. "abc-defg-hij").
@@ -192,7 +192,7 @@ class MeetService(GoogleService):
         def google_monitor_meeting(meet_link: str) -> str:
             """Start a background monitor for a Google Meet session.
 
-            IMPORTANT — MANUAL TRANSCRIPTION REQUIRED:
+            IMPORTANT: MANUAL TRANSCRIPTION REQUIRED.
             You MUST manually click 'Activities > Transcripts > Start Transcription'
             inside the Google Meet UI *before or during* the call.  If you skip this
             step, Google will not generate a transcript and the monitor will report
@@ -287,6 +287,7 @@ class MeetService(GoogleService):
             thread.start()
 
             timeout_minutes = _START_TIMEOUT_SECONDS // 60
+            # prose: off
             return (
                 f"Meeting monitor started for space '{space_id}' (job_id={job_id}). "
                 f"It will wait up to {timeout_minutes} minutes for the meeting to begin. "
@@ -295,6 +296,7 @@ class MeetService(GoogleService):
                 "otherwise no transcript will be captured. "
                 "Monitor status and any errors are written to the application log."
             )
+            # prose: on
 
         registry.register(
             {

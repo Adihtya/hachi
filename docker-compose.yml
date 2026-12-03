@@ -12,7 +12,7 @@ services:
     environment:
       HACHI_GATEWAY_API_TOKEN_FILE: /run/secrets/gateway_api_token
     # Named volumes (not host bind mounts) target the non-root user's home: a named volume
-    # initialises from the image dir it covers, inheriting the `hachi` ownership the
+    # initializes from the image dir it covers, inheriting the `hachi` ownership the
     # Dockerfile sets, so uid 10001 can write. The paths match platformdirs for that user.
     volumes:
       - hachi-config:/home/hachi/.config/hachi
@@ -23,8 +23,8 @@ services:
     healthcheck:
       # Hit the unauthenticated /readiness endpoint; 200 = ready, 503 = not ready.
       # urlopen raises on non-2xx or connection-refused (exit non-zero = unhealthy);
-      # returns normally on HTTP 200 (exit 0 = healthy). Uses stdlib only — curl is
-      # not present in python:3.12-slim.
+      # returns normally on HTTP 200 (exit 0 = healthy). Uses stdlib only, because
+      # curl is not present in python:3.12-slim.
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8787/readiness', timeout=5)"]
       interval: 30s

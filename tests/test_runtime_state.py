@@ -1,4 +1,4 @@
-"""Tests for RunState domain models (state.py) — pure data, no I/O."""
+"""Tests for RunState domain models (state.py): pure data, no I/O."""
 
 from __future__ import annotations
 

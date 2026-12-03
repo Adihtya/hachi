@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — useCountdown hook
+// Hachi Web App: useCountdown hook
 // Ticks every 1s, formats "1m 19s" / "45s", clamps at 0.
 // Expired approvals auto-decline via the store tickApprovals.
 // ============================================================

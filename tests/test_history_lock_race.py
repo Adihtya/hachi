@@ -122,8 +122,8 @@ def test_concurrent_apply_pending_compaction_and_sliding_window_compact_dont_clo
     compact_worker.start()
 
     # Give the compaction thread a brief window to reach (and block on)
-    # _history_lock before we release the paused apply_pending_compaction --
-    # this maximizes the chance both critical sections are genuinely
+    # _history_lock before we release the paused apply_pending_compaction.
+    # This maximizes the chance both critical sections are
     # contending for the lock at the same time.
     compact_worker.join(timeout=0.2)
 

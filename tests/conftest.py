@@ -23,7 +23,7 @@ Fix
 An autouse session-scoped fixture drains the ``_INSTANCES`` dict via
 ``shutdown_all()`` once after the entire test session to flush Chroma WAL files.
 A second autouse function-scoped fixture calls ``ProcessSharedServices.clear()``
-(no vault close — avoids double-close on vaults that tests manage themselves)
+(without closing vaults, which avoids a double close on vaults that tests manage themselves)
 **before each test** so every test that calls ``get_or_create()`` or
 ``instance()`` starts with a clean slate. The vault tests are unaffected because
 they construct ``MemoryVault`` directly with ``tmp_path`` and never go through
@@ -52,7 +52,7 @@ os.environ.setdefault("HACHI_DISABLE_DOTENV_AUTOLOAD", "1")
 # Several tests reach get_hachi_paths() / ensure_workspace() without passing
 # explicit paths, so a plain `uv run pytest` used to create and mutate
 # ~/Library/Application Support/hachi (settings.toml, sessions.db,
-# device-permissions.og) — meaning running the suite silently overwrote the
+# device-permissions.og), so running the suite silently overwrote the
 # config of a Hachi the developer had actually installed and set up. Redirect
 # HOME (and the XDG dirs platformdirs consults on Linux) to a throwaway tree
 # before any hachi module is imported, because module-level constants such as
@@ -80,20 +80,20 @@ if os.environ.get("HACHI_PYTEST_REAL_HOME") != "1":
 # /sessions, which does heavy synchronous skill-engine + ChromaDB vault init. On a
 # cold Windows process (uncached imports) or under full-suite load (the Nth
 # PersistentClient in one process), that can exceed GatewayClient's 15s default and
-# raise a transport timeout — the deterministic-looking "cockpit flakiness". Grant a
+# raise a transport timeout: the deterministic-looking "cockpit flakiness". Grant a
 # generous client timeout for the test process so session creation reliably
 # completes. Production keeps the 15s default (this only sets the env override).
 os.environ.setdefault("HACHI_GATEWAY_CLIENT_TIMEOUT", "90")
 
 # Warm the chromadb native (Rust/PyO3) extension once at session start. chromadb's
-# native module CANNOT be re-initialized once unloaded — CPython raises
+# native module CANNOT be re-initialized once unloaded; CPython raises
 # "cannot load module more than once per process". Several tests use
 # patch.dict(sys.modules, {...}) to simulate a missing dependency; patch.dict
 # snapshots sys.modules on enter and restores it on exit, DROPPING any module that
 # was first-imported INSIDE the block. When chromadb is first-imported lazily inside
 # such a block (e.g. via the file-extractor chain in test_file_platform), the exit
-# wipes its native submodules and every later `import chromadb` in the process fails
-# — silently degrading vault/embedding tests to "chromadb not installed". Importing
+# wipes its native submodules and every later `import chromadb` in the process fails,
+# silently degrading vault/embedding tests to "chromadb not installed". Importing
 # it here guarantees chromadb is in every patch.dict enter-snapshot, so it survives
 # the restore. No-op if chromadb is not installed in this environment.
 try:
@@ -108,7 +108,7 @@ def anthropic_test_key(monkeypatch) -> str:
     """Set a placeholder ``ANTHROPIC_API_KEY`` for tests that must *build* a client.
 
     The suite deliberately runs without real credentials, and ``AnthropicClient``
-    raises ``ValueError`` when no key resolves — a load-bearing fail-fast (boot uses
+    raises ``ValueError`` when no key resolves. Other code depends on that fail-fast (boot uses
     it to fall back to the primary model, and ``_make_boot_client`` uses it to decide
     it must install a placeholder client). Tests that exercise a code path *past*
     credential resolution opt in to this fixture explicitly rather than by default,
@@ -123,7 +123,7 @@ def anthropic_test_key(monkeypatch) -> str:
 def _reset_process_shared_services() -> None:  # type: ignore[return]
     """Clear the ProcessSharedServices singleton cache before each test.
 
-    Runs before the test body (setup phase). Does NOT close open vaults — that
+    Runs before the test body (setup phase). Does NOT close open vaults; that
     is left to the individual test's teardown (runtime.shutdown() + server.stop())
     or to the session-level atexit handler registered by shared_services.py.
     """
@@ -135,7 +135,7 @@ def _reset_process_shared_services() -> None:  # type: ignore[return]
         # Package not yet importable (e.g. missing dependency in partial CI env).
         pass
     yield  # run the test
-    # No post-test cleanup here — _flush_shared_services_at_session_end handles WAL flush.
+    # No post-test cleanup here: _flush_shared_services_at_session_end handles WAL flush.
 
 
 @pytest.fixture(autouse=True)
@@ -143,7 +143,7 @@ def _restore_os_environ():  # type: ignore[no-untyped-def]
     """Snapshot os.environ before each test and restore it after.
 
     Tests occasionally mutate os.environ directly (or trigger production code
-    that does — e.g. the tokoboros→hachi rename shim writes HACHI_* vars), and
+    that does, e.g. the tokoboros→hachi rename shim writes HACHI_* vars), and
     pytest's monkeypatch only undoes vars IT set. Without this, a leaked var
     (e.g. HACHI_SMTP_PORT='value-for-...') pollutes later tests and makes the
     full-suite gate order-dependent. Diff-based restore (no clear()) avoids a
@@ -166,7 +166,7 @@ def _flush_shared_services_at_session_end() -> None:  # type: ignore[return]
     """Flush ChromaDB WAL files once after all tests complete.
 
     shutdown_all() closes every MemoryVault in _INSTANCES and then clears the
-    dict — the same action the atexit handler would take at process exit. Running
+    dict, the same action the atexit handler would take at process exit. Running
     it explicitly at session end ensures the WAL is flushed before pytest exits,
     which prevents SQLite "database disk image is malformed" errors on the next
     run.

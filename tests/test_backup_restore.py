@@ -1,10 +1,10 @@
-"""Tests for the `hachi backup` / `hachi restore` CLI commands (AUDIT P1-9 Part A).
+"""Tests for the `hachi backup` / `hachi restore` CLI commands.
 
 Strategy:
   - Monkeypatch ``get_hachi_paths()`` in ``hachi.cli.main`` to point at tmp dirs
     so real user data is never touched.
   - Use a real (small) SQLite SessionStore so the hot-backup round-trip is tested
-    against real SQL code, not just a file copy.
+    against real SQL code rather than a plain file copy.
   - Use a fake vault directory (plain files) to verify copytree round-trip.
   - Confirm that restore without ``--yes`` is refused.
 """
@@ -68,7 +68,7 @@ def _seed_fake_vault(vault_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Part A tests — backup creates the expected files
+# Backup creates the expected files
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +206,7 @@ class TestBackupCommand:
 
 
 # ---------------------------------------------------------------------------
-# Part A tests — restore round-trips content
+# Restore round-trips content
 # ---------------------------------------------------------------------------
 
 
@@ -414,7 +414,7 @@ class TestRestoreCommand:
         """A mid-copy failure must leave the live sessions DB readable (#190).
 
         ``shutil.copy2`` wrote straight onto the destination, so a copy interrupted
-        part way through truncated the live database — the restore destroyed the very
+        part way through truncated the live database. The restore destroyed the very
         session history it was meant to protect.
         """
         fake_paths = _make_fake_paths(tmp_path)

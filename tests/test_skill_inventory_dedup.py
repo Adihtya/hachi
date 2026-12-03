@@ -5,7 +5,7 @@ Root cause: _nodes is keyed by qid; two nodes with the same display name
 uses name as the React key, so duplicates cause "Encountered two children with
 the same key" warnings and broken list reconciliation.
 
-Fix: get_skill_inventory() deduplicates by name after sorting — highest
+Fix: get_skill_inventory() deduplicates by name after sorting. The highest
 use_count entry wins (first in the sorted list).
 """
 
@@ -36,7 +36,7 @@ class TestSkillInventoryDedup:
         inventory = eng.get_skill_inventory()
         names = [item["name"] for item in inventory]
         assert len(names) == len(set(names)), (
-            f"Duplicate names in inventory: {names} — "
+            f"Duplicate names in inventory: {names}; "
             "get_skill_inventory() must deduplicate by name (BB-34)"
         )
 

@@ -1,4 +1,4 @@
-"""HelpModal — keymap cheat-sheet overlay for the Hachi Cockpit.
+"""HelpModal: keymap cheat-sheet overlay for the Hachi Cockpit.
 
 Shows four groups of key bindings in a two-column grid, matching the
 design's help keymap exactly.  Press ``?`` or ``escape`` to close.

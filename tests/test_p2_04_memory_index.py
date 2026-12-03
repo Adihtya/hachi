@@ -1,4 +1,4 @@
-"""P2-04: MemoryIndex FTS5 + RRF merge tests.
+"""MemoryIndex FTS5 and RRF merge tests.
 
 Verifies:
 - MemoryIndex.refresh() indexes .og files from the memory/ dir
@@ -141,7 +141,7 @@ def test_refresh_idempotent(tmp_path: Path) -> None:
     idx = _index(tmp_path)
     idx.refresh()
     idx.refresh()
-    # Second refresh rebuilds from scratch — count must not double
+    # Second refresh rebuilds from scratch, so the count must not double
     assert idx.node_count == 2
 
 
@@ -196,7 +196,7 @@ def test_search_no_match_returns_empty(tmp_path: Path) -> None:
 
 def test_search_on_empty_index_returns_empty(tmp_path: Path) -> None:
     idx = _index(tmp_path)
-    # No refresh — empty DB
+    # No refresh, so the DB is empty
     results = idx.search("anything", top_k=5)
     assert results == []
 
@@ -222,10 +222,20 @@ def test_flag_off_search_identical_to_chroma(tmp_path: Path) -> None:
     We simulate this without real ChromaDB by using mock return values.
     """
     chroma_results: list[dict[str, Any]] = [
-        {"id": "c1", "content": "fact a", "raw_content": "fact a",
-         "category": "workspace", "timestamp": "t1"},
-        {"id": "c2", "content": "fact b", "raw_content": "fact b",
-         "category": "workspace", "timestamp": "t2"},
+        {
+            "id": "c1",
+            "content": "fact a",
+            "raw_content": "fact a",
+            "category": "workspace",
+            "timestamp": "t1",
+        },
+        {
+            "id": "c2",
+            "content": "fact b",
+            "raw_content": "fact b",
+            "category": "workspace",
+            "timestamp": "t2",
+        },
     ]
 
     # Patch _query_collection to avoid real Chroma
@@ -240,6 +250,7 @@ def test_flag_off_search_identical_to_chroma(tmp_path: Path) -> None:
             if self._graph_index is None:
                 return chroma
             from hachi.core.memory_index import rrf_merge
+
             graph = self._graph_index.search(query, top_k=top_k)
             return rrf_merge(chroma, graph, top_k=top_k)
 
@@ -262,7 +273,7 @@ def test_rrf_merge_combines_disjoint_lists() -> None:
 
 
 def test_rrf_merge_boosts_items_in_both_lists() -> None:
-    # "shared" appears in rank 1 of both lists — should outscore items only in one list
+    # "shared" appears in rank 1 of both lists, so it should outscore items only in one list
     a = [{"id": "shared"}, {"id": "a_only"}]
     b = [{"id": "shared"}, {"id": "b_only"}]
     merged = rrf_merge(a, b, top_k=3)

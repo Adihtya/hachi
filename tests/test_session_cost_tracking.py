@@ -1,7 +1,7 @@
 """Tests for session cost/token persistence.
 
 Covers:
-  1. record_session_cost — stores total_tokens and total_cost_usd
+  1. record_session_cost stores total_tokens and total_cost_usd
   2. get_session returns new columns (total_tokens, total_cost_usd)
   3. get_recent_sessions includes the new columns
   4. Migration: old DBs that lack the columns still open without error

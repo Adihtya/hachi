@@ -18,7 +18,7 @@ def _paths(tmp_path: Path) -> HachiPaths:
 def test_config_precedence_explicit_provider_wins_over_env(monkeypatch, tmp_path: Path) -> None:
     """Explicit provider.kind in the config file must not be overridden by env vars.
 
-    The old behaviour (env always won) caused bug reports where switching from
+    The old behavior (env always won) caused bug reports where switching from
     OpenAI → Anthropic in the setup wizard had no effect while OPENAI_API_KEY
     was still present in the environment.
     """
@@ -134,7 +134,7 @@ def test_openai_default_model_is_catalog_member(monkeypatch, tmp_path: Path) -> 
 
     reg = ModelRegistry.build(object(), None)
     assert reg.get(default_model) is not None, (
-        f"Default model {default_model!r} is not in ModelRegistry catalog — "
+        f"Default model {default_model!r} is not in ModelRegistry catalog; "
         "cost tracking and model-selection UI will be broken"
     )
 

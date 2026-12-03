@@ -1,6 +1,6 @@
 """Span-name constants, attribute-key constants, and the PII allowlist.
 
-Single source of truth for all observability identifiers used by the loop,
+This module defines every observability identifier used by the loop,
 sink, envelope, and middleware.  Importing this module from ``core/`` is
 safe; it has no runtime-heavy imports.
 
@@ -52,7 +52,7 @@ ATTR_HTTP_ROUTE: str = "http.route"
 ATTR_HTTP_STATUS: str = "http.status_code"
 
 # ---------------------------------------------------------------------------
-# PII allowlist — only these keys may appear as span / envelope attributes.
+# PII allowlist: only these keys may appear as span / envelope attributes.
 # The sink and from_runtime_event filter all attributes through this set.
 # ---------------------------------------------------------------------------
 
@@ -102,9 +102,9 @@ ALLOWED_SPAN_ATTRS: frozenset[str] = frozenset(
 )
 
 # Keys that must NEVER appear as span attributes, envelope fields, or envelope
-# metadata — even if present in a RuntimeEvent payload.  The list covers prompt
+# metadata, even if present in a RuntimeEvent payload.  The list covers prompt
 # bodies, retrieved memory bodies, raw credentials, and generic *_body/*_content
-# patterns emitted by orchestrator.py (e.g. prompt_preview at line ~1605).
+# patterns emitted by orchestrator.py (e.g. prompt_preview).
 DENY_METADATA_KEYS: frozenset[str] = frozenset(
     {
         "prompt_preview",

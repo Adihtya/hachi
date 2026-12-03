@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill deps` CLI command — surfaces the .og
+"""Tests for the `hachi skill deps` CLI command, which surfaces the .og
 typed dependency-chain resolver (engine.get_dependency_chain)."""
 
 import json

@@ -1,9 +1,9 @@
-"""Tests for UC-INT-005 (.pcm dead-end) and ADV-015 (empty allowlist fail-open).
+"""Tests for the .pcm dead-end and the empty sender allowlist.
 
-UC-INT-005 — `.pcm` output from TextToSpeech must be rejected early with an
+`.pcm` output from TextToSpeech must be rejected early with an
   actionable message rather than silently writing an unplayable raw-PCM file.
 
-ADV-015 — An empty channel sender allowlist must be FAIL-CLOSED (deny all),
+An empty channel sender allowlist must be FAIL-CLOSED (deny all),
   not fail-open (admit all).  A non-empty allowlist must still admit listed
   senders and deny others.  Open access requires an explicit opt-in flag.
 """
@@ -34,7 +34,7 @@ def _echo_runner(session_key: str, text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# UC-INT-005: .pcm clean rejection
+# .pcm clean rejection
 # ---------------------------------------------------------------------------
 
 
@@ -59,13 +59,13 @@ class TestPcmRejection:
         assert "wav" in msg, f"Expected '.wav' alternative in message, got: {exc_info.value}"
 
     def test_pcm_error_is_actionable_not_opaque(self, tmp_path: Path) -> None:
-        """The error must explain WHY .pcm is rejected (not just 'unsupported format')."""
+        """The error must explain WHY .pcm is rejected, beyond 'unsupported format'."""
         tts = TextToSpeech(api_key="sk-test", synthesizer=_ok_synthesizer)
         out = tmp_path / "output.pcm"
         with pytest.raises(VoiceError) as exc_info:
             tts.synthesize("hello world", out)
         msg = str(exc_info.value)
-        # Must give a reason, not just a list of supported formats.
+        # Must give a reason in addition to a list of supported formats.
         assert len(msg) > 60, f"Error too terse to be actionable: {msg!r}"
 
     def test_pcm_file_is_not_written_to_disk(self, tmp_path: Path) -> None:
@@ -145,7 +145,7 @@ class TestPcmRejection:
 
 
 # ---------------------------------------------------------------------------
-# ADV-015: sender allowlist fail-closed
+# Sender allowlist fail-closed
 # ---------------------------------------------------------------------------
 
 

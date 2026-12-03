@@ -61,7 +61,7 @@ class GatewayProtocolError(ValueError):
 class SessionExpiredError(GatewayProtocolError):
     """Raised when a session_id is known in SQLite but not in active memory.
 
-    Issue 1: frontend can distinguish this from an unknown/garbage id and
+    The frontend can distinguish this from an unknown/garbage id and
     initiate a graceful session re-creation rather than showing a generic error.
     The ``code`` attribute is always ``"session_expired"``.
     """
@@ -132,7 +132,7 @@ class GatewayControlPlane:
         set_capability_enabled: Callable[[str, bool], dict[str, Any]] | None = None,
         add_memory_fact: Callable[[str, str], dict[str, Any]] | None = None,
         delete_memory_fact: Callable[[str], dict[str, Any]] | None = None,
-        # G1 — new handlers
+        # Limits, permissions, MCP, kennel, and skill handlers
         update_limits: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
         add_allowed_folder: Callable[[str], dict[str, Any]] | None = None,
         add_allowed_command: Callable[[str], dict[str, Any]] | None = None,
@@ -156,7 +156,7 @@ class GatewayControlPlane:
         test_provider_connection: Callable[[str], dict[str, Any]] | None = None,
         list_all_models: Callable[[], dict[str, Any]] | None = None,
         probe_provider: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
-        # P1-4 — server-side turn interrupt
+        # Server-side turn interrupt
         on_interrupt: Callable[[str], dict[str, Any]] | None = None,
         # Credential manager (cred: namespace)
         store_secret: Callable[[str, str], dict[str, Any]] | None = None,
@@ -210,7 +210,7 @@ class GatewayControlPlane:
         self._set_capability_enabled = set_capability_enabled
         self._add_memory_fact = add_memory_fact
         self._delete_memory_fact = delete_memory_fact
-        # G1 — new handlers
+        # Limits, permissions, MCP, kennel, and skill handlers
         self._update_limits = update_limits
         self._add_allowed_folder = add_allowed_folder
         self._add_allowed_command = add_allowed_command
@@ -322,7 +322,7 @@ class GatewayControlPlane:
                 "surface": req.surface,
                 "capabilities": list(req.capabilities),
                 "connected_at": _now_iso(),
-                # C1: store owner hash at creation time; None means no-auth / legacy.
+                # Store owner hash at creation time; None means no-auth / legacy.
                 "owner_token_hash": None,
             }
 
@@ -330,7 +330,7 @@ class GatewayControlPlane:
             try:
                 self._on_connect(session_id, req)
             except Exception:
-                # Boot (agent/MCP/DB init) failed — release the registered session
+                # Boot (agent/MCP/DB init) failed: release the registered session
                 # slot so repeated failed connects don't exhaust max_active_sessions.
                 with self._connections_lock:
                     self._connections.pop(session_id, None)
@@ -370,7 +370,7 @@ class GatewayControlPlane:
     def set_session_owner(self, session_id: str, owner_token_hash: str) -> None:
         """Record the sha256(bearer_token) digest as the owner of this session.
 
-        C1 — called by the FastAPI layer immediately after create_session returns,
+        Called by the FastAPI layer immediately after create_session returns,
         using the digest of the validated bearer token.  Stored in-memory for
         fast O(1) ownership checks on every subsequent request.
 
@@ -385,7 +385,7 @@ class GatewayControlPlane:
     def get_session_owner(self, session_id: str) -> str | None:
         """Return the stored owner_token_hash for a session, or None if not set.
 
-        C1 — None means a legacy / no-auth session; callers MUST allow access
+        None means a legacy / no-auth session; callers MUST allow access
         (backward-compat policy: NULL owner = allow).
 
         Args:
@@ -410,9 +410,9 @@ class GatewayControlPlane:
             raise GatewayProtocolError("session_id is required")
         with self._connections_lock:
             if normalized_session_id not in self._connections:
-                # Issue 1: distinguish a known-but-expired session (has history in SQLite)
+                # Distinguish a known-but-expired session (has history in SQLite)
                 # from a garbage id so the frontend can recover gracefully.
-                # TODO(issue1): full session re-boot-on-resume — for now surface a typed
+                # TODO: full session re-boot-on-resume. For now surface a typed
                 # SessionExpiredError so the caller can create a new session and optionally
                 # replay history via GET /sessions/{id}/events before continuing.
                 _known_in_db = self._is_session_in_store(normalized_session_id)
@@ -457,12 +457,12 @@ class GatewayControlPlane:
         Args:
             session_key: The facade key (e.g. ``f"{channel}:{sender}"`` or the
                 OpenAI-compat chat id) mapped to a real session_id.
-            owner_token_hash: H6 — sha256 hex-digest of the caller's bearer
+            owner_token_hash: sha256 hex-digest of the caller's bearer
                 token, stamped as the owner the first time this session_key is
                 created, exactly like the normal ``POST /sessions`` route
                 does via ``set_session_owner``. ``None`` (no-auth mode / no
                 caller context) leaves the session ownerless, matching legacy
-                behaviour.
+                behavior.
         """
         with self._connections_lock:
             session_id = self._api_sessions.get(session_key)
@@ -477,7 +477,7 @@ class GatewayControlPlane:
             session_id = created["session_id"]
             with self._connections_lock:
                 self._api_sessions[session_key] = session_id
-            # H6: stamp ownership immediately, mirroring the /sessions create route —
+            # Stamp ownership immediately, mirroring the /sessions create route;
             # facade sessions (OpenAI-compat, channel-inbound) must not be ownerless.
             if owner_token_hash is not None:
                 self.set_session_owner(session_id, owner_token_hash)
@@ -499,7 +499,7 @@ class GatewayControlPlane:
         reuse it so the conversation keeps continuity.
 
         Args:
-            owner_token_hash: H6 — forwarded to ``get_or_create_session`` so a
+            owner_token_hash: Forwarded to ``get_or_create_session`` so a
                 freshly-created facade session is stamped with the caller's
                 identity instead of staying ownerless.
         """
@@ -526,7 +526,7 @@ class GatewayControlPlane:
 
         # Also remove the persisted record so the conversation disappears from the
         # recent-sessions list. The recent list is keyed by SessionStore ids, which
-        # are never live connections — so historical sessions are delete-only here.
+        # are never live connections, so historical sessions are delete-only here.
         deleted = False
         if self._delete_session is not None:
             try:
@@ -572,7 +572,7 @@ class GatewayControlPlane:
                 "next_sequence": next_sequence,
             }
 
-        # Not a live connection — replay the persisted transcript so a past session
+        # Not a live connection: replay the persisted transcript so a past session
         # can be resumed. We synthesize the same event envelopes the client already
         # reconstructs from a live turn, so the UI replay path is identical.
         if self._get_session_messages is None:
@@ -645,7 +645,7 @@ class GatewayControlPlane:
                         "time": ts,
                     }
                 )
-        # Honour pagination: drop events at/below `after`, cap to `limit`.
+        # Honor pagination: drop events at/below `after`, cap to `limit`.
         return [e for e in events if e["sequence"] > after][:limit]
 
     def _is_session_in_store(self, session_id: str) -> bool:
@@ -653,7 +653,7 @@ class GatewayControlPlane:
 
         Used by :meth:`send_message` and :meth:`session_state` to distinguish a
         known-but-expired session from a garbage id. Safe to call outside the
-        connections lock — reads from the already-initialised SQLite store.
+        connections lock; reads from the already-initialized SQLite store.
 
         Returns:
             True if the session has a persisted record; False if unknown or the
@@ -672,7 +672,7 @@ class GatewayControlPlane:
     def session_state(self, session_id: str) -> Any:
         """Return a state dict for *session_id*.
 
-        Issue 1: when the session is not in the in-memory connection map (e.g.
+        When the session is not in the in-memory connection map (e.g.
         the gateway process restarted), fall back to a lightweight dict built
         from the SQLite transcript so the UI can still show session metadata
         without raising ``GatewayProtocolError("Unknown session_id")``.
@@ -694,7 +694,7 @@ class GatewayControlPlane:
             handler = self._require_handler(self._get_session_state, "session state")
             return handler(session_id)
 
-        # Not live — check SQLite before raising so a page-refresh after a gateway
+        # Not live: check SQLite before raising so a page-refresh after a gateway
         # restart returns usable metadata rather than an error.
         if self._is_session_in_store(session_id):
             return {
@@ -864,7 +864,7 @@ class GatewayControlPlane:
         return self._run_schedule_now(schedule_id)
 
     # ==========================================
-    # Web endpoint handlers — added for web UI (#1–#6)
+    # Web UI endpoint handlers
     # ==========================================
 
     def skills(self) -> Any:
@@ -1005,7 +1005,7 @@ class GatewayControlPlane:
         return self._delete_memory_fact(fact_id)
 
     # ==========================================
-    # G1 — new gateway handlers
+    # Limits, permissions, MCP, kennel, and skill handlers
     # ==========================================
 
     def update_limits(self, payload: dict[str, Any]) -> Any:
@@ -1196,36 +1196,39 @@ class GatewayControlPlane:
     # ==========================================
 
     def list_providers(self) -> Any:
-        """Return all configured providers (secrets masked) — GET /config/providers."""
+        """Return all configured providers (secrets masked). Serves GET /config/providers."""
         if self._list_providers is None:
             return {"providers": []}
         return self._list_providers()
 
     def add_or_update_provider(self, name: str, spec: dict[str, Any]) -> Any:
-        """Upsert a named provider — POST /config/providers or PUT /config/providers/{name}."""
+        """Upsert a named provider.
+
+        Serves POST /config/providers and PUT /config/providers/{name}.
+        """
         handler = self._require_handler(self._add_or_update_provider, "provider upsert")
         return handler(name, spec)
 
     def remove_provider(self, name: str) -> Any:
-        """Delete a named provider — DELETE /config/providers/{name}."""
+        """Delete a named provider. Serves DELETE /config/providers/{name}."""
         handler = self._require_handler(self._remove_provider, "provider removal")
         return handler(name)
 
     def get_routing(self) -> Any:
-        """Return the capability routing matrix — GET /config/routing."""
+        """Return the capability routing matrix. Serves GET /config/routing."""
         if self._get_routing is None:
             return {"default_model": "claude-haiku-4-5", "capabilities": []}
         return self._get_routing()
 
     def set_routing(self, default_model: str, capabilities: dict[str, list[str]]) -> Any:
-        """Persist the routing matrix — PUT /config/routing (hot-reload)."""
+        """Persist the routing matrix. Serves PUT /config/routing (hot-reload)."""
         handler = self._require_handler(self._set_routing, "routing update")
         return handler(default_model, capabilities)
 
     def validate_routing(
         self, default_model: str, capabilities: dict[str, list[str]]
     ) -> dict[str, Any]:
-        """Validate a routing config without persisting — POST /config/routing/validate.
+        """Validate a routing config without persisting. Serves POST /config/routing/validate.
 
         Always returns HTTP 200; the caller checks ``ok``.
 
@@ -1254,7 +1257,7 @@ class GatewayControlPlane:
             return {"ok": False, "issues": [str(exc)], "warnings": []}
 
     def rollback_routing(self) -> dict[str, Any]:
-        """Restore the last-known-good routing config — POST /config/routing/rollback.
+        """Restore the last-known-good routing config. Serves POST /config/routing/rollback.
 
         Returns:
             ``{"ok": bool, "detail": str, "routing": dict | None}``.
@@ -1280,7 +1283,7 @@ class GatewayControlPlane:
             return {"ok": False, "detail": str(exc), "routing": None}
 
     def get_routing_audit(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Return recent routing-change audit records — GET /config/routing/audit.
+        """Return recent routing-change audit records. Serves GET /config/routing/audit.
 
         Returns:
             List of audit records (newest first). Empty when no changes recorded.
@@ -1299,7 +1302,9 @@ class GatewayControlPlane:
             return []
 
     def test_provider_connection(self, name: str) -> Any:
-        """Test connectivity for a named provider — POST /config/providers/{name}/test-connection.
+        """Test connectivity for a named provider.
+
+        Serves POST /config/providers/{name}/test-connection.
 
         Returns ``{"ok": bool, "detail": str}``.
         """
@@ -1308,13 +1313,13 @@ class GatewayControlPlane:
         return self._test_provider_connection(name)
 
     def list_all_models(self) -> Any:
-        """Return models indexed by provider — GET /config/models/all."""
+        """Return models indexed by provider. Serves GET /config/models/all."""
         if self._list_all_models is None:
             return {}
         return self._list_all_models()
 
     def probe_provider(self, spec: dict[str, Any]) -> Any:
-        """Probe an unsaved provider spec — POST /config/providers/probe.
+        """Probe an unsaved provider spec. Serves POST /config/providers/probe.
 
         Returns ``{"ok": bool, "detail": str, "models": list[str]}``.
         """
@@ -1325,7 +1330,7 @@ class GatewayControlPlane:
     def interrupt(self, session_id: str) -> dict[str, Any]:
         """Signal a live session's execution loop to stop at its next iteration boundary.
 
-        P1-4: wires the HTTP-level Stop action to ``ExecutionLoop.cancel()`` so that a
+        Wires the HTTP-level Stop action to ``ExecutionLoop.cancel()`` so that a
         browser disconnect or explicit Stop button actually stops the worker thread, not
         just the awaiting coroutine.
 

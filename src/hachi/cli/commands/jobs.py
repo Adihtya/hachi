@@ -78,7 +78,7 @@ def jobs_dead_letter(
         table.add_row(
             j.job_id[:12],
             j.name,
-            j.handler_name or "[dim]—[/dim]",
+            j.handler_name or "[dim]-[/dim]",
             str(j.attempt),
             err,
             (j.completed_at or "")[:19],

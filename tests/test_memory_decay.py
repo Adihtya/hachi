@@ -1,11 +1,11 @@
 """
-Tests for M2 — Memory Decay (recency weighting over semantic recall).
+Tests for memory decay (recency weighting over semantic recall).
 
 Covers:
   _decay_score unit tests: age 0, one half-life, unparseable, empty, "Unknown Date",
     distance 0, extreme age, monotonicity, naive timestamp handling.
   Re-rank order flip through _query_collection / semantic_search:
-    two candidates — A closer but old, B farther but fresh — with decay ON B wins;
+    two candidates (A closer but old, B farther but fresh): with decay ON B wins;
     with decay OFF A wins (pure relevance).
   Over-fetch + truncate: top_k=2 with 5 candidates → exactly 2 returned, decay-best 2.
   search_user_profile does NOT decay (apply_decay=False): old-but-closer profile fact
@@ -29,6 +29,7 @@ from typing import Any  # noqa: F401
 # Controllable fake ChromaDB collection
 # ---------------------------------------------------------------------------
 
+
 class _FakeCollection:
     """Minimal in-memory ChromaDB collection stub with configurable distances."""
 
@@ -44,10 +45,7 @@ class _FakeCollection:
         existing_ids = {r[0] for r in self._rows}
         for _id, doc, meta in zip(ids, documents, metadatas, strict=False):
             if _id in existing_ids:
-                self._rows = [
-                    (r[0], doc, meta, r[3]) if r[0] == _id else r
-                    for r in self._rows
-                ]
+                self._rows = [(r[0], doc, meta, r[3]) if r[0] == _id else r for r in self._rows]
                 existing_ids = {r[0] for r in self._rows}
             else:
                 self._rows.append((_id, doc, meta, 0.1))
@@ -151,6 +149,7 @@ class TestDecayScore:
 
     def _fn(self, distance: float, ts: str, *, now: datetime.datetime, half_life: float) -> float:
         from hachi.core.memory_vault import _decay_score
+
         return _decay_score(distance, ts, now=now, half_life_days=half_life)
 
     @property
@@ -238,7 +237,7 @@ class TestDecayScore:
 
 
 class TestDecayReranksQueryCollection:
-    """The load-bearing anti-fake test: decay changes the output order."""
+    """The anti-fake test: decay changes the output order."""
 
     @property
     def _now(self) -> datetime.datetime:
@@ -264,8 +263,13 @@ class TestDecayReranksQueryCollection:
         # Insert A first (closer but old), B second (farther but fresh).
         meta_old = {"category": "workspace_state", "timestamp": ts_old}
         meta_fresh = {"category": "workspace_state", "timestamp": ts_fresh}
-        coll.add_row("A", "Fact A — old but relevant", meta_old, 0.2)
-        coll.add_row("B", "Fact B — fresh but less relevant", meta_fresh, 0.5)
+        coll.add_row("A", "Fact A — old but relevant", meta_old, 0.2)  # prose: ignore[em-dash]
+        coll.add_row(
+            "B",
+            "Fact B — fresh but less relevant",  # prose: ignore[em-dash]
+            meta_fresh,
+            0.5,
+        )
         return vault
 
     def test_decay_on_prefers_fresh_over_closer(self) -> None:
@@ -492,7 +496,7 @@ class TestContractUnchanged:
     """Contract C-RECENT: get_recent_facts must not be routed through _query_collection."""
 
     def test_get_recent_facts_path_untouched(self) -> None:
-        """get_recent_facts uses .get() not .query() — it must not gain decay behaviour.
+        """get_recent_facts uses .get() not .query(), so it must not gain decay behavior.
 
         We verify it returns documents in timestamp order, independent of decay config.
         """

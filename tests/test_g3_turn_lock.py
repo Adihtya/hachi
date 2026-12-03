@@ -1,9 +1,9 @@
-"""G3-T3 / REL-01 / HIGH-003 — per-session chat serialization in _InProcessGatewayRuntime.
+"""Per-session chat serialization in _InProcessGatewayRuntime.
 
 Two assertions:
-1. Same-session: concurrent chat() calls are serialized — the second starts only
+1. Same-session: concurrent chat() calls are serialized. The second starts only
    after the first finishes (no interleaving of entry/exit timestamps).
-2. Different-sessions: chat() calls on separate sessions CAN overlap — their
+2. Different-sessions: chat() calls on separate sessions CAN overlap. Their
    execution interleaves, proving no global lock was introduced.
 """
 
@@ -22,7 +22,7 @@ from hachi.cli.main import _InProcessGatewayRuntime
 # Helpers
 # ---------------------------------------------------------------------------
 
-SLEEP = 0.05  # seconds each fake chat() "works" — short but enough to interleave
+SLEEP = 0.05  # seconds each fake chat() "works"; short but enough to interleave
 
 
 @dataclass
@@ -33,7 +33,7 @@ class _CallRecord:
     exits: list[float] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def record(self, session_id: str) -> None:  # noqa: ARG002 — kept for readability
+    def record(self, session_id: str) -> None:  # noqa: ARG002 (kept for readability)
         t_enter = time.monotonic()
         time.sleep(SLEEP)
         t_exit = time.monotonic()
@@ -59,7 +59,7 @@ def _register(runtime: _InProcessGatewayRuntime, session_id: str, agent: Any) ->
 
 
 # ---------------------------------------------------------------------------
-# Test 1 — same session: calls must NOT overlap
+# Test 1: same session: calls must NOT overlap
 # ---------------------------------------------------------------------------
 
 
@@ -104,7 +104,7 @@ class TestSameSessionSerialized:
 
 
 # ---------------------------------------------------------------------------
-# Test 2 — different sessions: calls MUST overlap (no global lock)
+# Test 2: different sessions: calls MUST overlap (no global lock)
 # ---------------------------------------------------------------------------
 
 
@@ -151,7 +151,7 @@ class TestDifferentSessionsConcurrent:
         assert len(recorder_a.entries) == 1
         assert len(recorder_b.entries) == 1
 
-        # Wall-clock must be well under 2 * SLEEP — i.e., they ran concurrently.
+        # Wall-clock must be well under 2 * SLEEP, meaning they ran concurrently.
         assert wall_time < 1.7 * SLEEP, (
             f"Sessions appear to have been serialized: wall_time={wall_time:.4f}s, "
             f"expected < {1.7 * SLEEP:.4f}s (2 * SLEEP = {2 * SLEEP:.4f}s)"
@@ -214,7 +214,7 @@ class TestDifferentSessionsConcurrent:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — lock cleanup on close_connection
+# Test 3: lock cleanup on close_connection
 # ---------------------------------------------------------------------------
 
 

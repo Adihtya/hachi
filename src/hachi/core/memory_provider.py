@@ -9,13 +9,13 @@ The default implementation (ChromaMemoryProvider) wraps the existing MemoryVault
 ensuring zero behavioral change while enabling future extensibility.
 
 Lifecycle hooks:
-    initialize()     — called once at boot
-    upsert()         — store a fact
-    search()         — semantic retrieval
-    delete()         — remove a fact
-    sync_turn()      — called after every completed turn (optional)
-    on_session_end() — called at shutdown (optional)
-    shutdown()       — cleanup resources (optional)
+    initialize()     Called once at boot.
+    upsert()         Store a fact.
+    search()         Semantic retrieval.
+    delete()         Remove a fact.
+    sync_turn()      Called after every completed turn (optional).
+    on_session_end() Called at shutdown (optional).
+    shutdown()       Clean up resources (optional).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ class MemoryProvider(ABC):
     """Abstract memory backend interface.
 
     Subclass this to create custom memory backends. Only upsert, search,
-    delete, and initialize are required — all lifecycle hooks have no-op
+    delete, and initialize are required. All lifecycle hooks have no-op
     defaults so backends only implement what they need.
     """
 
@@ -92,8 +92,7 @@ class MemoryProvider(ABC):
 class ChromaMemoryProvider(MemoryProvider):
     """Default provider that wraps the existing MemoryVault.
 
-    This adapter ensures backward compatibility — the entire Phase 1-3
-    memory system works through this provider without any behavioral change.
+    The vault-backed memory system works through this adapter unchanged.
     """
 
     def __init__(self, vault: Any = None) -> None:
@@ -126,7 +125,7 @@ class ChromaMemoryProvider(MemoryProvider):
                 filtering (Issue 10). ``None`` keeps the MemoryVault default.
             core_memory_max_entries: Optional soft cap on the ``core_memory``
                 collection (Issue 10). ``None`` keeps the MemoryVault default.
-            decay_half_life_days: Optional recency-decay half-life in days (M2).
+            decay_half_life_days: Optional recency-decay half-life in days.
                 ``None`` disables decay (MemoryVault default). Only re-ranks
                 relevance-gated recall; never applies to user_profile or
                 get_recent_facts.
@@ -159,7 +158,7 @@ class ChromaMemoryProvider(MemoryProvider):
         return result
 
     def sync_turn(self, user_content: str, assistant_content: str) -> None:
-        """No-op — sync_turn is handled by MemoryManager.sync_turn() already."""
+        """Do nothing; MemoryManager.sync_turn() already handles this."""
         pass
 
     def shutdown(self) -> None:
@@ -183,7 +182,7 @@ class InMemoryProvider(MemoryProvider):
         self._facts: list[dict[str, Any]] = []
 
     def initialize(self, brain_dir: str) -> None:
-        """No-op — in-memory needs no disk setup."""
+        """Do nothing; the in-memory provider needs no disk setup."""
 
     def upsert(self, content: str, category: str = "workspace_state") -> str:
         """Store a fact; returns a new UUID as the fact ID."""
@@ -227,7 +226,7 @@ class InMemoryProvider(MemoryProvider):
 
 
 class FTS5MemoryProvider(MemoryProvider):
-    """FTS5-only memory provider — no ChromaDB required.
+    """FTS5-only memory provider that needs no ChromaDB.
 
     Reads from ``.og`` memory files via a MemoryIndex (FTS5 + graph expansion).
     Writes new facts as ``.og`` nodes via MemoryWriter.  Chroma is never

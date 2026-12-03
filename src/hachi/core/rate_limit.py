@@ -1,7 +1,7 @@
 """A small in-memory sliding-window rate limiter.
 
 Used to protect the externally-reachable surfaces (channel inbound webhook,
-OpenAI-compatible endpoint) from abuse and from runaway cost — each inbound
+OpenAI-compatible endpoint) from abuse and from runaway cost. Each inbound
 message can boot/keep an agent session, so a flood is expensive.
 
 Pure and thread-safe; ``allow`` accepts an injectable ``now`` so it is fully

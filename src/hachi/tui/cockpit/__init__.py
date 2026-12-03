@@ -1,10 +1,10 @@
-"""Hachi Cockpit — dark terminal cockpit for the hachi autonomous agent engine.
+"""Hachi Cockpit: the dark terminal cockpit for the hachi autonomous agent engine.
 
 Public exports
 --------------
-CockpitApp    — self-contained Textual host; run standalone or embed in the main app.
-CockpitScreen — the single surface (TrustBar + ContentSwitcher + CockpitFooter).
-CockpitData   — data facade (wraps GatewayClient with offline fallback).
+CockpitApp: self-contained Textual host; run standalone or embed in the main app.
+CockpitScreen: the single surface (TrustBar + ContentSwitcher + CockpitFooter).
+CockpitData: data facade (wraps GatewayClient with offline fallback).
 """
 
 from __future__ import annotations

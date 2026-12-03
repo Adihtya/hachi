@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Hachi preflight — the single local gate that everything ships through.
+"""Run Hachi's preflight, the one local gate every change passes through.
 
 Run it before proposing a push:
 
@@ -7,20 +7,20 @@ Run it before proposing a push:
     uv run python scripts/preflight.py --quick    # fast inner-loop (skips full pytest + FE build)
     uv run python scripts/preflight.py --no-frontend
 
-Exit code is 0 **only** if every blocking check passes. "Looks done" is not done —
-a change the gate can't verify is a change that doesn't land (see CLAUDE.md).
+Exit code is 0 only if every blocking check passes. A change the gate can't verify
+doesn't land (see CLAUDE.md).
 
-Design notes for this repo specifically:
-- There is deliberately **no global `ruff format --check`** step: Hachi is not
-  fully ruff-formatted (a repo-wide reformat reflows ~100 files and is forbidden by
-  CLAUDE.md Rule 3). Formatting is kept clean *per touched file* by the
-  PostToolUse auto-format hook instead — see .claude/hooks/auto_format.py.
-- `mypy` runs the **scoped strict gate** (mypy-strict-gate.ini), not the full tree:
-  the full tree has known pre-existing debt and is advisory-only in CI.
-- pytest runs the **full** suite (the contract, CLAUDE.md Rule 2) **sequentially**, exactly
-  like CI — deliberately NOT `-n auto`. Parallel workers starve the wall-clock timing tests
-  (e.g. `test_two_sessions_run_concurrently`, the notifier non-blocking test) and make the gate
-  flaky; the plan's rule is "run tests sequentially to kill time-based flakiness."
+Design notes for this repo:
+- There is deliberately no global `ruff format --check` step. Hachi is not fully
+  ruff-formatted, and a repo-wide reformat reflows ~100 files, which CLAUDE.md Rule 3
+  forbids. The PostToolUse auto-format hook keeps each touched file formatted instead
+  (see .claude/hooks/auto_format.py).
+- `mypy` runs the scoped strict gate (mypy-strict-gate.ini), not the full tree.
+  The full tree has known existing errors and is advisory in CI.
+- pytest runs the full suite (the contract, CLAUDE.md Rule 2) sequentially, deliberately
+  without `-n auto`. Parallel workers starve the wall-clock timing tests
+  (e.g. `test_two_sessions_run_concurrently`, the notifier non-blocking test) and make the
+  gate flaky, so tests run one at a time.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-# ANSI colours, disabled when output is not a TTY (CI logs, redirects).
+# ANSI colors, disabled when output is not a TTY (CI logs, redirects).
 _TTY = sys.stdout.isatty()
 
 
@@ -79,19 +79,19 @@ STEPS: list[Step] = [
         [["uv", "run", "python", "-m", "mypy", "--config-file", "mypy-strict-gate.ini"]],
     ),
     Step("skill-lint (.og)", [["uv", "run", "python", "scripts/lint_skills.py"]]),
-    # Architectural rail (Guardrails Phase 2) -- enforces the import layering so the domain
-    # can't grow a new dependency on its delivery edges. Blocking & green; see
-    # pyproject [tool.importlinter]. A new cross-layer import fails here.
+    # Enforces the import layering so the domain can't grow a new dependency on its
+    # delivery edges. Blocking and green; see pyproject [tool.importlinter]. A new
+    # cross-layer import fails here.
     Step("import-linter (layers)", [["uv", "run", "lint-imports"]]),
-    # Advisory -- mirrors CI (the security job is continue-on-error on main). Surfaced, never blocks.
-    # --scan-tree mirrors the CI security job: scan the tracked files for committed
-    # credentials (PRODUCT-AUDIT P-30), not just the environment/config posture.
+    # Advisory, like the CI security audit step (continue-on-error). Shown, never blocks.
+    # --scan-tree also scans the tracked files for committed credentials, on top of the
+    # environment and config posture checks. CI doesn't run a tree scan yet.
     Step(
         "security audit (high)",
         [["uv", "run", "hachi", "security-audit", "--json", "--fail-on-high", "--scan-tree"]],
         blocking=False,
     ),
-    # Advisory rails (Guardrails Phase 2): surfaced every run, never block. Ratchet each to
+    # Advisory checks: shown on every run, never block. Ratchet each to
     # blocking once its baseline reaches zero. Config in pyproject [tool.deptry]/[tool.vulture]
     # and [tool.ruff.lint.pylint]. deptry currently flags 4 declared-but-unused SDK extras.
     Step("deptry (unused/missing deps)", [["uv", "run", "deptry", "src"]], blocking=False),
@@ -112,9 +112,9 @@ STEPS: list[Step] = [
         ],
         blocking=False,
     ),
-    # Docs rail (Guardrails Phase 3): the ADRs under docs/architecture/adr/ stay well-formed and
-    # indexed (no orphans, NNNN-kebab names, required sections). Baseline is clean, so this can
-    # ratchet to blocking; kept advisory for one cycle like the other rails. See scripts/check_adrs.py.
+    # Keeps the ADRs under docs/architecture/adr/ well-formed and indexed (no orphans,
+    # NNNN-kebab names, required sections). The baseline is clean, so this can ratchet to
+    # blocking; kept advisory for one cycle like the other checks. See scripts/check_adrs.py.
     Step("adr-lint (docs)", [["uv", "run", "python", "scripts/check_adrs.py"]], blocking=False),
     # Writing style (docs/style-guide.md). Advisory until the existing text is cleaned up,
     # then blocking. Prints counts per rule; run the script without --stats for details.
@@ -124,17 +124,17 @@ STEPS: list[Step] = [
         blocking=False,
     ),
     Step("eval regression", [["uv", "run", "hachi", "eval", "run"]]),
-    # CI parity. `.github/workflows/ci.yml` has a blocking `benchmark` job; it was
-    # missing from this gate, so `preflight.py` could report a clean run while CI came
-    # back red — the contributor had no local evidence of the failure and no way to
-    # reproduce it. That divergence is the bug this step removes.
+    # CI parity. CI had a blocking `benchmark` job (removed on 2026-11-23; see the note
+    # in .github/workflows/ci.yml) that was missing from this gate, so `preflight.py`
+    # could report a clean run while CI came back red. The contributor had no local
+    # evidence of the failure and no way to reproduce it. This step closes that gap.
     #
-    # `--dir` pins the subject to the corpus the REPO ships. Without it the command
-    # defaults to get_skills_dir() — the mutable user workspace — so the result depended
-    # on what the contributor happened to have installed: 49 nodes (P@5 0.677, FAIL) on
-    # a fresh runner, 54 nodes (P@5 0.806, pass) on a developer box, 60 nodes (P@5 1.0,
-    # pass) for the shipped corpus. A gate whose verdict changes with local state is not
-    # a gate. See BB-99.
+    # `--dir` pins the subject to the corpus the repo ships. Without it the command
+    # defaults to get_skills_dir(), the mutable user workspace, so the result depended
+    # on what the contributor had installed: 49 nodes (P@5 0.677, fail) on a fresh
+    # runner, 54 nodes (P@5 0.806, pass) on a developer box, 60 nodes (P@5 1.0, pass)
+    # for the shipped corpus. A gate must give the same verdict whatever the local
+    # state. See BB-99.
     #
     # Full mode only: it is redundant with `hachi eval run` for the fast inner loop and
     # adds ~1s + a skill-index build, and --quick is the tight edit/test cycle.
@@ -175,12 +175,12 @@ STEPS: list[Step] = [
         ],
         needs_frontend=True,
     ),
-    # Slow steps — skipped by --quick.
-    # DEFERRED (2026-11-21): advisory to match CI, which made the test matrix
-    # non-blocking. See docs/DECISIONS.md, "CI test matrix + benchmark deferred".
-    # This gate must not be stricter than CI (BB-99), so the two move together —
-    # re-arm both by dropping `blocking=False` here and `continue-on-error` in
-    # .github/workflows/ci.yml.
+    # Slow steps, skipped by --quick.
+    # Deferred (2026-11-21): advisory to match CI, which first made the test matrix
+    # non-blocking and then removed it (2026-11-23). See docs/DECISIONS.md, "CI test
+    # matrix + benchmark deferred". This gate must not be stricter than CI (BB-99), so
+    # the two move together: to re-arm, restore the CI `test` job and drop
+    # `blocking=False` here.
     Step("pytest (full suite)", [["uv", "run", "pytest", "-q"]], blocking=False, in_quick=False),
     Step(
         "frontend build",

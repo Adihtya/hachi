@@ -35,14 +35,14 @@ class BootDeps:
     cost_tracker: Any
     provider_kind: str
     secret_store: Any
-    tool_registry: Any  # ToolRegistry — passed so specs can access it
-    # P4-01: write-target lease manager (None when delegation is disabled)
+    tool_registry: Any  # ToolRegistry, passed so specs can access it
+    # Write-target lease manager for delegated sub-agents (None when delegation is disabled).
     lease_manager: Any = None
-    # P4-G: ModelRouter for capability-based routing (None when routing is unconfigured).
+    # ModelRouter for capability-based routing (None when routing is unconfigured).
     router: Any = None
-    # P4-G: ProviderRegistry for speech/search provider resolution (None when unavailable).
+    # ProviderRegistry for speech/search provider resolution (None when unavailable).
     provider_registry: Any = None
-    # P4-G: Session LLM client (raw, pre-routing); used to check supports_vision for vision tools.
+    # Session LLM client (raw, pre-routing); used to check supports_vision for vision tools.
     session_llm: Any = None
 
 
@@ -93,7 +93,7 @@ class ToolRegistrar:
         return results
 
     def _toposort(self, specs: list[ToolSpec]) -> list[ToolSpec]:
-        """Kahn's algorithm — raises ValueError on cycles or unknown deps."""
+        """Sort specs with Kahn's algorithm; raise ValueError on cycles or unknown deps."""
         name_set = {s.name for s in specs}
         for spec in specs:
             unknown = spec.after - name_set

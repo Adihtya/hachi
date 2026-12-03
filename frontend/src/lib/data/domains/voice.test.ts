@@ -1,8 +1,8 @@
-// Tests for voice pipeline fixes (FIX P1 — streaming TTS, FIX P3 — VAD cutoff).
+// Tests for two voice pipeline fixes: streaming TTS and the VAD cutoff.
 //
-// FIX P1: speakText() should use the MediaSource streaming path when available,
-//         allowing playback to start before the full audio blob arrives.
-// FIX P3: SILENCE_HANGOVER_FRAMES constant must be 25 (reduced from 40).
+// Streaming TTS: speakText() should use the MediaSource streaming path when available,
+//                allowing playback to start before the full audio blob arrives.
+// VAD cutoff: SILENCE_HANGOVER_FRAMES constant must be 25 (reduced from 40).
 //
 // These run in vitest with no real network or browser audio APIs.
 
@@ -24,9 +24,9 @@ vi.mock('../client', () => ({
   },
 }))
 
-// ─── FIX P1 — MediaSource streaming path ─────────────────────────────────────
+// ─── MediaSource streaming path ──────────────────────────────────────────────
 
-describe('speakText — MediaSource streaming path (FIX P1)', () => {
+describe('speakText: MediaSource streaming path', () => {
   let capturedSourceOpen: (() => void) | null = null
   let mockMediaSource: {
     addSourceBuffer: ReturnType<typeof vi.fn>
@@ -57,7 +57,7 @@ describe('speakText — MediaSource streaming path (FIX P1)', () => {
     ) => mime === 'audio/mpeg'
     vi.stubGlobal('MediaSource', MockMediaSource)
 
-    // Stub only createObjectURL/revokeObjectURL — NOT the whole URL class so
+    // Stub only createObjectURL/revokeObjectURL, NOT the whole URL class, so
     // `new URL(...)` still works inside the module and the test framework.
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-ms-url')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
@@ -98,16 +98,16 @@ describe('speakText — MediaSource streaming path (FIX P1)', () => {
 
     const resultUrl = await speakText('Hello', { format: 'mp3' })
 
-    // The returned URL must be the MediaSource URL — createObjectURL is called
+    // The returned URL must be the MediaSource URL. createObjectURL is called
     // with the MediaSource object (not a Blob), proving the streaming path ran.
     expect(resultUrl).toBe('blob:mock-ms-url')
     expect(URL.createObjectURL).toHaveBeenCalled()
     // The createObjectURL call should receive the MediaSource instance, not a Blob.
     const arg = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]
     // In environments where res.body is available the arg is the MediaSource instance.
-    // In environments where res.body is null the blob fallback runs — still returns
+    // In environments where res.body is null the blob fallback runs and still returns
     // the same mocked URL, so the URL assertion above already validates correctness.
-    expect(typeof arg).toMatch(/^(object)$/) // either MediaSource or Blob — both are objects
+    expect(typeof arg).toMatch(/^(object)$/) // either MediaSource or Blob; both are objects
   })
 
   it('falls back to blob path when MediaSource is unavailable', async () => {
@@ -141,7 +141,7 @@ describe('speakText — MediaSource streaming path (FIX P1)', () => {
     ) as unknown as typeof MediaSource
     ;(MockMS as { isTypeSupported: (mime: string) => boolean }).isTypeSupported = () => false
     vi.stubGlobal('MediaSource', MockMS)
-    // createObjectURL spy already installed in beforeEach — it still returns 'blob:mock-ms-url'
+    // createObjectURL spy already installed in beforeEach. It still returns 'blob:mock-ms-url'
     // but from the Blob fallback path rather than the MediaSource path.
 
     const mockResponse = new Response(new Uint8Array([1, 2]).buffer as ArrayBuffer, {
@@ -159,9 +159,9 @@ describe('speakText — MediaSource streaming path (FIX P1)', () => {
   })
 })
 
-// ─── FIX P3 — VAD hangover constant ──────────────────────────────────────────
+// ─── VAD hangover constant ───────────────────────────────────────────────────
 
-describe('ContinuousVoice — SILENCE_HANGOVER_FRAMES (FIX P3)', () => {
+describe('ContinuousVoice: SILENCE_HANGOVER_FRAMES', () => {
   // The constant is not exported, so we verify it by reading the module source
   // directly.  This keeps the test cheap and avoids rendering the component.
   it('SILENCE_HANGOVER_FRAMES is 25 (reduced from 40)', async () => {

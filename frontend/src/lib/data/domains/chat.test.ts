@@ -60,7 +60,7 @@ describe('reconstructMessagesFromEvents', () => {
   })
 })
 
-describe('extractInjectedAttachments — strip tool-protocol injection (BB-84)', () => {
+describe('extractInjectedAttachments: strip tool-protocol injection (BB-84)', () => {
   const SAMPLE =
     'explain the image\n\n[Attached image: hachi logo.png]\n(Use the view_image tool with path: C:\\Users\\foo\\blobs\\f89b)'
 
@@ -97,7 +97,7 @@ describe('buildTurnKey', () => {
     expect(key1).not.toBe(key2)
   })
 
-  it('produces the same key for the same nonce and id (retry behaviour preserved)', () => {
+  it('produces the same key for the same nonce and id (retry behavior preserved)', () => {
     expect(buildTurnKey('aaaa', 102)).toBe(buildTurnKey('aaaa', 102))
   })
 })

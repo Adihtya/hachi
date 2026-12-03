@@ -168,7 +168,7 @@ class ContactsService(GoogleService):
                 return f"Failed to list Google Contacts: {str(e)}"
 
         def google_delete_contact(resourceName: str) -> str:
-            """Permanently delete a Google Contact — requires explicit approval.
+            """Permanently delete a Google Contact after explicit approval.
 
             UC-CONTACT-002: the action is gated behind ``require_approval`` so that
             a single conversational instruction cannot silently destroy contact data.

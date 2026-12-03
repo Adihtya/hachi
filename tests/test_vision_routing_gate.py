@@ -1,4 +1,4 @@
-"""Vision routing gate tests — 3-way capability check (Design doc 20 §3).
+"""Vision routing gate tests: a 3-way capability check.
 
 Tests:
   (a) Session model HAS VISION → inline path; no extra call to a router.
@@ -6,7 +6,7 @@ Tests:
       the vision model; returns its analysis.
   (c) No vision model configured anywhere → graceful text fallback.
 
-All with mocked clients/router — NO network.
+All with mocked clients/router; NO network.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def _write_png(tmp_path: Path, name: str = "shot.png") -> Path:
 
 
 class _VisionCapableClient:
-    """Mock session client whose model has VISION — inline path triggers."""
+    """Mock session client whose model has VISION, so the inline path triggers."""
 
     model = "claude-opus-4"
     supports_vision = True

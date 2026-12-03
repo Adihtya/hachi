@@ -1,4 +1,4 @@
-"""ConnectionsView — MCP / integration connections table (Hachi Cockpit Wave-3).
+"""ConnectionsView: MCP / integration connections table for the Hachi Cockpit.
 
 Columns: health · connection · tools. Merges ``capabilities()`` (named integrations)
 and ``mcp()`` (MCP servers) into a single health-overview table. The right inspector
@@ -58,12 +58,12 @@ class _ConnRow:
     can: str
     risky: bool
     source: str  # "capability" | "mcp"
-    raw_status: str  # original status string for colour lookup
+    raw_status: str  # original status string for color lookup
 
 
 def _from_capability(cap: Capability) -> _ConnRow:
     status = cap.status  # "connected" | "degraded" | "none"
-    tools_label = "—"
+    tools_label = "—"  # prose: ignore[em-dash]
     return _ConnRow(
         name=cap.name,
         status=status,
@@ -85,8 +85,11 @@ def _from_mcp(srv: McpServer) -> _ConnRow:
     return _ConnRow(
         name=srv.name,
         status=status,
-        tools=str(srv.tools) if srv.tools else "—",
+        tools=str(srv.tools) if srv.tools else "—",  # prose: ignore[em-dash]
+        # hachi.client uses the dash placeholder for an unknown transport.
+        # prose: off
         can=f"MCP · {srv.transport}" if srv.transport and srv.transport != "—" else "MCP server",
+        # prose: on
         risky=False,
         source="mcp",
         raw_status=srv.status,
@@ -111,14 +114,14 @@ def _conn_inspector(
         fields.append(
             InspectorField(
                 line=True,
-                value="⚠ risky — this integration can modify external state",
+                value="⚠ risky: this integration can modify external state",
                 color=AMBER,
             )
         )
     if conn.status in ("none", "blocked"):
         fields.append(InspectorField(divider=True))
         fields.append(
-            InspectorField(line=True, value="not connected — configure in settings", color=_DIM)
+            InspectorField(line=True, value="not connected; configure in settings", color=_DIM)
         )
     actions: list[InspectorAction] = [
         InspectorAction(key="e", label="enable / configure", primary=True, action="enable"),
@@ -233,7 +236,7 @@ class ConnectionsView(CockpitView):  # type: ignore[misc]
         """Toggle the enabled flag on the selected capability row.
 
         Only acts on rows that originate from ``CockpitData.capabilities()``
-        (``source == "capability"``).  MCP server rows are skipped — they have
+        (``source == "capability"``).  MCP server rows are skipped because they have
         no ``set_capability`` endpoint.
 
         After the gateway call the view re-populates from fresh data so the
@@ -247,10 +250,10 @@ class ConnectionsView(CockpitView):  # type: ignore[misc]
         conn = self._conns[idx]
         cockpit_screen: Any = self.app.screen
         if conn.source != "capability":
-            # MCP servers don't have a toggle endpoint — surface a hint.
+            # MCP servers don't have a toggle endpoint: surface a hint.
             if hasattr(cockpit_screen, "notify_toast"):
                 cockpit_screen.notify_toast(
-                    f"{conn.name} is an MCP server — configure in settings", glyph="◈"
+                    f"{conn.name} is an MCP server; configure in settings", glyph="◈"
                 )
             return
 

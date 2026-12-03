@@ -1,7 +1,7 @@
 """Outbound URL safety checks (SSRF mitigation).
 
 A shared, dependency-light guard for any place the agent (or a user-supplied
-config) can cause Hachi to make an outbound request — e.g. scheduled-task
+config) can cause Hachi to make an outbound request, e.g. scheduled-task
 webhook delivery. Rejects non-http(s) schemes and hosts that resolve to
 private / loopback / link-local / reserved addresses (cloud metadata endpoints,
 internal services, localhost, etc.).
@@ -13,7 +13,7 @@ validated IP set in the returned :class:`ValidationResult`. Callers that
 proceed to make an HTTP connection should pin the resolved IPs to the
 connection (e.g. pass them to httpx via ``transport`` or connect directly
 to the pinned IP) rather than letting the HTTP library re-resolve the host
-name — that second resolution is the classic DNS-rebinding window.
+name. That second resolution is the classic DNS-rebinding window.
 """
 
 from __future__ import annotations
@@ -26,11 +26,11 @@ from urllib.parse import urlparse
 _ALLOWED_SCHEMES = {"http", "https"}
 
 
-# RFC 6598 shared address space — what Tailscale and other overlay networks hand
+# RFC 6598 shared address space: what Tailscale and other overlay networks hand
 # out. CPython's `is_global` *happens* to report False for this range, but only
 # because of a private constant (`_IPv4Constants._public_network`); that is an
 # implementation detail, not a documented guarantee. Pin the range explicitly so
-# a future CPython change cannot silently reopen the hole — and so the premise is
+# a future CPython change cannot silently reopen the hole, and so the premise is
 # stated somewhere a test can assert it.
 _CGNAT_V4 = ipaddress.ip_network("100.64.0.0/10")
 
@@ -39,18 +39,18 @@ def ip_is_public(raw_ip: str) -> bool:
     """Return True only for globally-routable addresses.
 
     Public and shared by both guard layers (`core.net_guard` and
-    `gateway._net_guard`) so the rule has exactly one implementation — the
-    gateway copy drifted silently when this predicate was hardened.
+    `gateway._net_guard`) so the rule has exactly one implementation. A separate
+    gateway copy would drift when this predicate changes.
     """
     try:
         addr = ipaddress.ip_address(raw_ip)
     except ValueError:
         return False
 
-    # P-04: the negative list alone is insufficient. `is_private` is a closed
+    # The negative list alone is insufficient. `is_private` is a closed
     # table (RFC1918, 127/8, 169.254/16, TEST-NETs, 240/4, …) that does NOT
     # include RFC 6598 shared address space, and those addresses also report
-    # is_global=False — so every disjunct below was False and they passed.
+    # is_global=False, so every disjunct below is False for them.
     #
     # `ipv4_mapped` makes the check cover the ::ffff:100.64.0.1 form, which raw
     # ip_network membership does NOT match.
@@ -116,7 +116,7 @@ def validate_outbound_url(url: str, *, allow_private: bool = False) -> Validatio
     The ``resolved_ips`` field of the returned result carries the IPs that were
     validated. Callers that proceed to open a TCP connection SHOULD connect to one
     of these IPs directly (e.g. via an httpx custom transport) instead of letting
-    the HTTP library re-resolve the hostname — that second DNS lookup is the
+    the HTTP library re-resolve the hostname. That second DNS lookup is the
     DNS-rebinding TOCTOU window.
     """
     try:
@@ -136,7 +136,7 @@ def validate_outbound_url(url: str, *, allow_private: bool = False) -> Validatio
 
     if allow_private:
         # Caller opted in to private/internal destinations; skip IP check.
-        # We still don't resolve here — unknown IPs aren't pinned, which is
+        # We still don't resolve here. Unknown IPs aren't pinned, which is
         # intentional: the caller is already in a controlled network context.
         return ValidationResult(ok=True, reason="ok")
 

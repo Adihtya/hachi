@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — voice domain adapter
+// Hachi Web App: voice domain adapter
 //
 // Wires: POST /voice/transcribe, POST /voice/speak,
 //        GET /voice/config, PUT /voice/config
@@ -97,8 +97,8 @@ export async function transcribeAudio(blob: Blob): Promise<TranscribeResult> {
 /**
  * Synthesize text to speech and return a temporary object URL for playback.
  *
- * P1 streaming path: pipes `res.body` (ReadableStream) into a `MediaSource` +
- * `SourceBuffer` so audio starts as bytes arrive — no full-blob wait.  Falls
+ * Streaming path: pipes `res.body` (ReadableStream) into a `MediaSource` +
+ * `SourceBuffer` so audio starts as bytes arrive, without waiting for the full blob.  Falls
  * back to the blob path when MediaSource is unavailable or the codec is not
  * supported by the browser.
  *
@@ -150,7 +150,7 @@ export async function speakText(text: string, opts: SpeakOptions = {}): Promise<
     return mediaSourceUrl;
   }
 
-  // --- Fallback: buffer the full blob (original behaviour) ---
+  // --- Fallback: buffer the full blob (original behavior) ---
   const audioBlob = await res.blob();
   const typedBlob = new Blob([audioBlob], { type: contentType });
   return URL.createObjectURL(typedBlob);
@@ -233,7 +233,7 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
             // lib.dom types over-narrow to ArrayBuffer-backed views only.
             sb.appendBuffer(chunk as unknown as BufferSource);
           } catch {
-            // Buffer full or decode error — skip this chunk.
+            // Buffer full or decode error: skip this chunk.
             appending = false;
             drainQueue();
           }

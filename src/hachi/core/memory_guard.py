@@ -8,8 +8,8 @@ before it reaches long-term storage. The scanner uses layered checks:
 3. Weighted threat scoring across a small set of English-language indicator
    families (see ``_THREAT_SIGNALS``)
 
-This is a fast, deterministic, defense-in-depth heuristic — a handful of
-regexes, not a comprehensive prompt-injection classifier. It is NOT
+This is a fast, deterministic, defense-in-depth heuristic: a handful of
+regexes, not a full prompt-injection classifier. It is NOT
 resistant to non-English phrasing, homoglyph substitution beyond NFKC
 normalization, or encoded payloads (e.g. base64). Do not treat a clean
 ``scan()`` result as a guarantee that content is safe; it is one signal

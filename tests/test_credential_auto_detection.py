@@ -1,4 +1,4 @@
-"""Tests for credential auto-detection fixes (Issue 6a).
+"""Tests for credential auto-detection.
 
 Covers:
   - OAuth2 ``is_configured()`` with canonical env var.
@@ -48,7 +48,7 @@ def _clean_google_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# ConnectorDef.is_configured() — OAuth2 Google
+# ConnectorDef.is_configured():OAuth2 Google
 # ---------------------------------------------------------------------------
 
 
@@ -76,9 +76,7 @@ class TestGoogleIsConfigured:
         assert connector is not None
         assert connector.is_configured() is False
 
-    def test_canonical_takes_precedence_over_alias(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_canonical_takes_precedence_over_alias(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """When both are set, canonical value is returned by client_id()."""
         _clean_google_env(monkeypatch)
         monkeypatch.setenv(_CANONICAL_ID, "canonical-id")
@@ -108,7 +106,7 @@ class TestGoogleIsConfigured:
 
 
 # ---------------------------------------------------------------------------
-# connector_status() — source field for OAuth2
+# connector_status():source field for OAuth2
 # ---------------------------------------------------------------------------
 
 
@@ -156,7 +154,7 @@ class TestConnectorStatusSourceOAuth2:
 
 
 # ---------------------------------------------------------------------------
-# connector_status() — source field for apikey (Telegram)
+# connector_status():source field for apikey (Telegram)
 # ---------------------------------------------------------------------------
 
 
@@ -167,9 +165,7 @@ class TestConnectorStatusSourceApikey:
     _ENV_VAR = "TELEGRAM_BOT_TOKEN"
     _FAKE_TOKEN = "123456:ABCDEFGhijklm-xyz"
 
-    def test_telegram_env_configured_source_env(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_telegram_env_configured_source_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """TELEGRAM_BOT_TOKEN in env → configured True, source='env', status='connected'."""
         monkeypatch.setenv(self._ENV_VAR, self._FAKE_TOKEN)
         # Patch vault to return nothing so the env path is exercised.
@@ -183,9 +179,7 @@ class TestConnectorStatusSourceApikey:
         assert status["status"] == "connected"
         assert status["source"] == "env"
 
-    def test_telegram_vault_configured_source_vault(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_telegram_vault_configured_source_vault(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Vault has the token → source='vault'."""
         monkeypatch.delenv(self._ENV_VAR, raising=False)
         with patch(
@@ -196,9 +190,7 @@ class TestConnectorStatusSourceApikey:
         assert status["configured"] is True
         assert status["source"] == "vault"
 
-    def test_telegram_not_configured_source_null(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_telegram_not_configured_source_null(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Neither vault nor env → source=None."""
         monkeypatch.delenv(self._ENV_VAR, raising=False)
         with patch(
@@ -211,7 +203,7 @@ class TestConnectorStatusSourceApikey:
 
 
 # ---------------------------------------------------------------------------
-# all_connector_statuses() — source field passed through
+# all_connector_statuses():source field passed through
 # ---------------------------------------------------------------------------
 
 
@@ -234,9 +226,7 @@ class TestAllConnectorStatusesSource:
         for entry in statuses:
             assert "source" in entry, f"Missing 'source' in status for {entry.get('id')}"
 
-    def test_google_source_env_in_all_statuses(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_google_source_env_in_all_statuses(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """When GOOGLE_CLIENT_ID is set, google entry in all_connector_statuses has source='env'."""
         _clean_google_env(monkeypatch)
         monkeypatch.setenv(_ALIAS_ID, _FAKE_ID)

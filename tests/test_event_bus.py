@@ -1,4 +1,4 @@
-"""Tests for EventBus — publish/subscribe, pattern matching, exception isolation."""
+"""Tests for EventBus: publish/subscribe, pattern matching, exception isolation."""
 
 from __future__ import annotations
 
@@ -188,7 +188,7 @@ class TestExceptionIsolation:
 
 
 # ---------------------------------------------------------------------------
-# EventBus: async dispatch (inline fallback — no queue)
+# EventBus: async dispatch (inline fallback, no queue)
 # ---------------------------------------------------------------------------
 
 

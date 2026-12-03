@@ -1,4 +1,4 @@
-"""ModelRouter — deterministic capability-based model selection.
+"""ModelRouter: deterministic capability-based model selection.
 
 Design doc 15 §3.  Given a health snapshot, ``select()`` is pure: same inputs
 yield the same route.  Results are sticky per capability per turn (amendment A12).
@@ -107,7 +107,7 @@ class ModelRouter:
         self,
         registry: ModelRegistry,
         policy: RoutingPolicy,
-        providers: Any,  # ProviderRegistry — avoid circular import
+        providers: Any,  # ProviderRegistry (Any avoids a circular import)
         resilience: RetryPolicy,
         *,
         max_tokens: int | None = None,
@@ -134,9 +134,9 @@ class ModelRouter:
     def apply_snapshot(self, snap: RoutingSnapshot) -> None:
         """Adopt a new routing config at the turn boundary.
 
-        Safe to call from the session's own turn thread only — no lock needed
+        Safe to call from the session's own turn thread only. No lock is needed
         because each router is single-threaded-per-session (calls within a session
-        serialise on _chat_lock upstream). Clears _sticky so the new config takes
+        serialize on _chat_lock upstream). Clears _sticky so the new config takes
         effect from the very next select() call in this turn.
 
         Args:
@@ -337,13 +337,12 @@ class ModelRouter:
 
 
 def _infer_provider(model_id: str) -> str:
-    """Guess a provider ``kind`` from a model id's naming family (H7).
+    """Guess a provider ``kind`` from a model id's naming family.
 
-    Undeclared models previously always synthesized as ``provider="anthropic"``
-    regardless of what the id actually looked like — an undeclared ``gpt-4o``
-    or ``gemini-2.0`` would be built against the wrong client. This is a
-    best-effort naming-convention match, not a registry lookup; genuinely
-    ambiguous ids still fall back to "anthropic" (the pre-existing default).
+    Synthesizing every undeclared model as ``provider="anthropic"`` regardless of
+    what the id looks like would build an undeclared ``gpt-4o`` or ``gemini-2.0``
+    against the wrong client. This is a best-effort naming-convention match, not a
+    registry lookup; ambiguous ids still fall back to "anthropic" (the default).
     """
     lowered = model_id.lower()
     if lowered.startswith(("gpt-", "o1", "o1-", "o3", "o3-", "o4", "o4-")) or "openai" in lowered:

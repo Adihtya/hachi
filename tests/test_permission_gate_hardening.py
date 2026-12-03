@@ -129,11 +129,11 @@ def test_blocked_subpath_overrides_allowed_root(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# P-01 — launcher/edit commands must not bypass the blocked-path check.
+# Launcher and edit commands must not bypass the blocked-path check.
 #
 # `check_command` used to run its file-argument scan only when the executable
 # was in `_EXFIL_STEMS` (cat, head, copy, …). Six commands that are in the
-# guided-tier allowlist but NOT in that set — the GUI/editor launchers — fell
+# guided-tier allowlist but NOT in that set (the GUI/editor launchers) fell
 # straight through to `allowed` with no path inspection at all, so
 # `code ~/.ssh/id_rsa` was permitted while `cat ~/.ssh/id_rsa` was denied.
 # ---------------------------------------------------------------------------
@@ -153,7 +153,7 @@ def test_launcher_commands_cannot_bypass_blocked_paths(tmp_path: Path, launcher:
 
     result = gate.check_command(f"{launcher} {target_file}")
     assert result.allowed is False, (
-        f"{launcher!r} was allowed to open {target_file} — this is the P-01 blocked-path bypass"
+        f"{launcher!r} was allowed to open {target_file}; this is the launcher blocked-path bypass"
     )
     assert "blocked" in result.reason.lower()
 
@@ -175,7 +175,7 @@ def test_bare_filename_resolving_into_blocked_path_is_denied(tmp_path: Path, mon
     """A relative filename is still a path when cwd sits inside blocked_paths.
 
     `_check_path_args` skipped any token without `/`, `\\`, `~` or `.`, so a
-    bare filename was never resolved — `cat id_rsa` run from inside the blocked
+    bare filename was never resolved: `cat id_rsa` run from inside the blocked
     directory was permitted.
     """
     blocked_dir = tmp_path / "blocked"
@@ -191,12 +191,12 @@ def test_bare_filename_resolving_into_blocked_path_is_denied(tmp_path: Path, mon
 
 
 # ---------------------------------------------------------------------------
-# P-01b/P-01c — the reviewer-found holes in the "universal" argument scan.
+# Holes a reviewer found in the "universal" argument scan.
 #
 # Closing the launcher bypass was not enough: the scan inspected *paths*, but
 # `find` takes a nested command, `--flag=value` hid its path behind a leading
-# dash, and the gate tokenised with str.split() while the executor uses
-# shlex.split() — so a quoted argument fragmented into harmless pieces.
+# dash, and the gate tokenized with str.split() while the executor uses
+# shlex.split(), so a quoted argument fragmented into harmless pieces.
 # ---------------------------------------------------------------------------
 
 
@@ -215,7 +215,7 @@ def test_find_exec_is_denied(tmp_path: Path, exec_flag: str) -> None:
 
 
 def test_find_without_exec_is_still_allowed(tmp_path: Path) -> None:
-    """Plain `find` must keep working — only the nested-command form is denied."""
+    """Plain `find` must keep working; only the nested-command form is denied."""
     gate = PermissionGate(_write_permissions_file(tmp_path))
     assert gate.check_command("find . -name '*.txt' -maxdepth 1").allowed is True
 
@@ -234,7 +234,7 @@ def test_flag_value_paths_are_inspected(tmp_path: Path, cmd: str) -> None:
 
 
 def test_quoted_path_containing_a_space_is_inspected(tmp_path: Path) -> None:
-    """The gate must tokenise like the executor (shlex), not with str.split().
+    """The gate must tokenize like the executor (shlex), not with str.split().
 
     With str.split() a quoted path whose blocked directory contains a space
     fragmented into token pieces that resolved nowhere, so the command was

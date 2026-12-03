@@ -1,1 +1,1 @@
-# benchmarks/og_bench — P2-03 benchmark suite v1
+# benchmarks/og_bench: ObjectGraph benchmark suite v1

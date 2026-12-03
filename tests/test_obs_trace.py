@@ -1,4 +1,4 @@
-"""Tests for core/obs/trace.py — TraceContext, bind(), current()."""
+"""Tests for core/obs/trace.py: TraceContext, bind(), current()."""
 
 from __future__ import annotations
 

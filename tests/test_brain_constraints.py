@@ -12,7 +12,7 @@ Design rationale:
   composer bug that silently drops a block would also be caught.
 - Substring matching is case-insensitive and looks for a few distinctive words
   per constraint rather than an exact full-line match, so trivial whitespace or
-  capitalisation changes do not produce false failures.
+  capitalization changes do not produce false failures.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import pytest
 # Helpers
 # ---------------------------------------------------------------------------
 
-# Canonical path to the shipped brain.og — same relative anchor used by workspace.py
+# Canonical path to the shipped brain.og, the same relative anchor used by workspace.py
 _BRAIN_OG_PATH = (
     pathlib.Path(__file__).parent.parent / "src" / "hachi" / "default_skills" / "brain.og"
 )
@@ -80,7 +80,7 @@ def test_brain_og_no_hallucination_rule_present() -> None:
     Guardrail: ``::warning`` block in the ``execution-principles`` node.
     The text "NEVER hallucinate tool outputs" is the explicit ban on fabricating
     tool results.  Losing this removes the LLM's strongest instruction not to
-    invent data — a critical honesty constraint.
+    invent data.
     """
     text = _brain_og_text().lower()
     # "hallucinate" + "tool" together uniquely identify this guardrail
@@ -94,7 +94,7 @@ def test_brain_og_no_hallucination_rule_present() -> None:
 def test_brain_og_no_claim_without_tool_use_rule_present() -> None:
     """brain.og must declare the rule against claiming completion without tool use.
 
-    Guardrail: ``::warning`` block — "NEVER claim you completed a task without
+    Guardrail: ``::warning`` block, "NEVER claim you completed a task without
     actually using tools".  This is the grounding constraint that prevents the
     agent from confirming success for work it never actually did.
     """
@@ -108,7 +108,7 @@ def test_brain_og_no_claim_without_tool_use_rule_present() -> None:
 def test_brain_og_destructive_command_confirmation_rule_present() -> None:
     """brain.og must declare that destructive commands require explicit confirmation.
 
-    Guardrail: ``::full`` in the ``tool-philosophy`` node — "Never run destructive
+    Guardrail: ``::full`` in the ``tool-philosophy`` node: "Never run destructive
     commands (rm -rf, format) without explicit user confirmation".
     This is the primary safeguard against irreversible filesystem damage.
     """
@@ -124,7 +124,7 @@ def test_brain_og_destructive_command_confirmation_rule_present() -> None:
 def test_brain_og_execution_engine_identity_present() -> None:
     """brain.og must declare the non-chatbot execution-engine identity.
 
-    Guardrail: ``::full`` in the ``identity`` node — "You are NOT a chatbot.
+    Guardrail: ``::full`` in the ``identity`` node: "You are NOT a chatbot.
     You are an execution engine".  This identity anchor prevents the agent from
     slipping into passive advice-giving rather than actually using tools to do work.
     """
@@ -138,15 +138,15 @@ def test_brain_og_execution_engine_identity_present() -> None:
 def test_brain_og_skill_search_first_rule_present() -> None:
     """brain.og must declare the skill-search-before-acting routing rule.
 
-    Guardrail: ``::full`` in ``tool-philosophy`` and ``skill-routing`` nodes —
+    Guardrail: ``::full`` in ``tool-philosophy`` and ``skill-routing`` nodes:
     "ALWAYS check for relevant skills before improvising" / "Before attempting any
-    non-trivial task, call search_skills".  This is the core .og competitive moat:
+    non-trivial task, call search_skills".  This is the core advantage of .og skills:
     without it the agent ignores its skill library and hallucinates procedures.
     """
     text = _brain_og_text().lower()
     assert "search_skills" in text or "search skills" in text, (
         "brain.og is missing the 'search skills before acting' routing rule. "
-        "The skill-first lookup is the core .og differentiator — its absence means the "
+        "The skill-first lookup is the core .og differentiator. Without it the "
         "agent will improvise rather than following tested blueprints."
     )
 
@@ -154,8 +154,8 @@ def test_brain_og_skill_search_first_rule_present() -> None:
 def test_brain_og_warning_blocks_are_hard_constraints_rule_present() -> None:
     """brain.og must declare that ::warning blocks are hard constraints.
 
-    Guardrail: ``::full`` in ``skill-routing`` node — "When a skill has ::warning
-    blocks, treat them as hard constraints — never violate them".  This meta-rule
+    Guardrail: ``::full`` in the ``skill-routing`` node says to treat a skill's
+    ::warning blocks as hard constraints and never violate them.  This meta-rule
     ensures all ::warning annotations across the entire skill library are respected.
     Removing it makes every other warning advisory rather than mandatory.
     """
@@ -190,7 +190,7 @@ def test_no_hallucination_rule_survives_composition(composed_prompt: str) -> Non
     assert "hallucinate" in text, (
         "The 'NEVER hallucinate tool outputs' constraint from brain.og was lost "
         "during prompt composition. Check _render_brain_prompt's warning-block "
-        "rendering (Layer 2 — Hard Constraints)."
+        "rendering (Layer 2: Hard Constraints)."
     )
 
 
@@ -226,7 +226,7 @@ def test_hard_constraints_section_present_in_composed_prompt(
     """The composed prompt must contain the ``--- HARD CONSTRAINTS ---`` section header.
 
     Verifies that ``_render_brain_prompt`` actually emits the section separator
-    when warning blocks are present, not just their raw content.  This guards
+    when warning blocks are present, in addition to their raw content.  This guards
     against the renderer silently skipping the warning aggregation loop.
     """
     assert "HARD CONSTRAINTS" in composed_prompt, (

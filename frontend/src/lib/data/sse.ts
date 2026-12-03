@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Server-Sent Events reader (foundation)
+// Hachi web app: Server-Sent Events reader (foundation)
 //
 // We use fetch + ReadableStream rather than the native EventSource because
 // EventSource cannot set an Authorization header. The gateway streams runtime
@@ -52,7 +52,7 @@ function buildSseUrl(path: string, params?: Record<string, unknown>): string {
 /**
  * Open an SSE stream and dispatch parsed frames to `handlers.onMessage`.
  * Resolves when the stream ends (server close or aborted via `opts.signal`).
- * Does NOT auto-reconnect — callers own retry/backoff policy.
+ * Does NOT auto-reconnect; callers own retry/backoff policy.
  */
 export async function streamSSE(
   path: string,
@@ -83,7 +83,7 @@ export async function streamSSE(
   let buffer = "";
 
   // Idle timeout: if no chunk arrives within idleTimeoutMs, cancel the stream.
-  // Default 3 minutes — long enough for slow tasks but prevents zombie streams.
+  // Default 3 minutes: long enough for slow tasks but prevents zombie streams.
   const idleMs = opts?.idleTimeoutMs ?? 3 * 60 * 1000;
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   function resetIdleTimer() {
@@ -116,7 +116,7 @@ export async function streamSSE(
     evData = [];
   };
 
-  // If the caller aborts, we also want to cancel the reader (not just the
+  // If the caller aborts, we also want to cancel the reader (as well as the
   // fetch) so the loop exits cleanly without waiting for the next chunk.
   const callerSignal = opts?.signal;
   const onCallerAbort = () => {
@@ -129,7 +129,7 @@ export async function streamSSE(
     for (;;) {
       const { value, done } = await reader.read();
 
-      resetIdleTimer(); // chunk arrived — reset the idle window
+      resetIdleTimer(); // chunk arrived: reset the idle window
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 

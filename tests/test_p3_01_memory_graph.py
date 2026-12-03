@@ -1,4 +1,4 @@
-"""P3-01: M2 graph features — typed edges, Stage-C expansion, resume-pack composer.
+"""Memory graph features: typed edges, Stage-C expansion, and the resume-pack composer.
 
 Tests:
   1. MemoryNode accepts edges + status fields.
@@ -155,8 +155,7 @@ def test_expand_graph_respects_max_nodes() -> None:
     from hachi.core.memory_graph import GraphNode, expand_graph
 
     index = {
-        f"node-{i}": GraphNode(name=f"node-{i}", role="fact", dense=f"Fact {i}.")
-        for i in range(20)
+        f"node-{i}": GraphNode(name=f"node-{i}", role="fact", dense=f"Fact {i}.") for i in range(20)
     }
     seeds = list(index.keys())
     result = expand_graph(seeds, index, max_nodes=5)
@@ -189,10 +188,7 @@ def test_compose_resume_pack_non_empty() -> None:
 def test_compose_resume_pack_budget() -> None:
     from hachi.core.memory_graph import GraphNode, compose_resume_pack
 
-    nodes = [
-        GraphNode(name=f"n{i}", role="fact", dense="A" * 200)
-        for i in range(20)
-    ]
+    nodes = [GraphNode(name=f"n{i}", role="fact", dense="A" * 200) for i in range(20)]
     pack = compose_resume_pack(nodes, max_tokens=100)
     # 100 tokens ≈ 400 chars; pack should not be more than ~500 chars.
     assert len(pack) <= 600, f"Pack too long: {len(pack)} chars"
@@ -229,7 +225,7 @@ def test_retrieve_and_compose_empty_dir(tmp_path: Path) -> None:
 
 
 def test_extractor_schema_has_edges_field() -> None:
-    """The M1 extraction tool schema must include the edges field for P3-01."""
+    """The fact-extraction tool schema must include the edges field."""
     import inspect
 
     import hachi.core.memory as memory_mod

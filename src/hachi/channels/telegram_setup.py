@@ -1,7 +1,7 @@
 """Guided, persisted setup for the local Telegram channel.
 
 Mirrors the OpenClaw experience: a user creates a bot with @BotFather, runs one
-command, pastes the token, and starts chatting with Hachi from Telegram — no
+command, pastes the token, and starts chatting with Hachi from Telegram, with no
 deployment and no public URL (Telegram long-polling reaches *out* from the
 machine). The token is stored in the OS credential vault (so it survives
 restarts without living in a shell profile), and the optional chat-id allowlist
@@ -44,7 +44,7 @@ def looks_like_token(token: str | None) -> bool:
     """Cheap shape check for a Telegram bot token (``<digits>:<rest>``).
 
     Catches the common paste mistake (an id or empty string) before we try to
-    use it. Not a validation of liveness — that needs a network call.
+    use it. Not a validation of liveness; that needs a network call.
     """
     if not token:
         return False
@@ -76,7 +76,7 @@ def resolve_token(
         stored: str | None = vault.get_token(TELEGRAM_TOKEN_KEY)
         return stored
     except Exception:
-        # get_token raises when the credential is absent — treat as "not set".
+        # get_token raises when the credential is absent; treat as "not set".
         return None
 
 

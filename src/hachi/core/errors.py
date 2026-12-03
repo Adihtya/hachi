@@ -3,7 +3,7 @@
 All domain exceptions inherit from :class:`HachiError` so callers can catch
 the base class for a broad sweep or a specific subclass for targeted handling.
 
-HTTP status codes are advisory — they are used by the gateway layer when
+HTTP status codes are advisory. They are used by the gateway layer when
 converting exceptions into HTTP responses, but have no effect in non-HTTP
 contexts (TUI, sub-agents, tests).
 """

@@ -2,19 +2,19 @@
 
 Commands
 --------
-``hachi eval report``   — Query the interaction_log and print an analytics report.
-``hachi eval run``      — Run the regression suite via record/replay and print a scorecard.
-``hachi eval snapshot`` — Generate a failure-report artifact NOW (manual / OS-cron entry point).
+``hachi eval report``: query the interaction_log and print an analytics report.
+``hachi eval run``: run the regression suite via record/replay and print a scorecard.
+``hachi eval snapshot``: generate a failure-report artifact now (manual or OS-cron entry point).
 
 Design note
 -----------
-``eval report`` is fully functional: it reads real rows from the default
-SessionStore and builds a real EvalReport via ``build_failure_report``.
+``eval report`` reads real rows from the default SessionStore and builds an
+EvalReport via ``build_failure_report``.
 
-``eval run`` is a REAL, deterministic, CI-able command backed by a record/replay
+``eval run`` is a deterministic command that CI can run, backed by a record/replay
 harness (see ``hachi.core.eval.replay``).  It drives a production ``ExecutionLoop``
-with a ``ScriptedLLMClient`` that replays pre-recorded ``LLMResponse`` objects —
-no live API key required.  It exits non-zero if any case fails.
+with a ``ScriptedLLMClient`` that replays pre-recorded ``LLMResponse`` objects, so
+it needs no live API key.  It exits non-zero if any case fails.
 
 ``eval snapshot`` generates a failure-report artifact immediately (bypassing the
 weekly schedule) and writes it to ``state_dir/eval-reports/`` (or a custom
@@ -59,7 +59,7 @@ def eval_report(
     since: str | None = typer.Option(
         None,
         "--since",
-        help="ISO timestamp (YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD) — filter rows from this point.",
+        help="ISO timestamp (YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD). Only rows from this point on.",
     ),
     session_id: str | None = typer.Option(
         None,
@@ -79,7 +79,7 @@ def eval_report(
     aggregates them via ``build_failure_report``, and prints a human-readable
     table (or JSON with ``--json``).
 
-    An empty store produces a zero-valued report — not an error.
+    An empty store produces a zero-valued report, not an error.
 
     Examples::
 
@@ -99,7 +99,7 @@ def eval_report(
     report = build_failure_report(rows, since=since)
 
     if as_json:
-        # Serialise — PerModelStats has no to_dict; use dataclasses.asdict.
+        # Serialize with dataclasses.asdict, because PerModelStats has no to_dict.
         import dataclasses
 
         def _to_serialisable(obj: object) -> object:
@@ -114,14 +114,14 @@ def eval_report(
             return obj
 
         d = dataclasses.asdict(report)
-        # top_failing_tools is list[tuple] — make it list[list] for JSON.
+        # top_failing_tools is list[tuple]; make it list[list] for JSON.
         d["top_failing_tools"] = [list(t) for t in report.top_failing_tools]
         print(json.dumps(d, indent=2, default=str))
         return
 
     # --- Human-readable output ---
     now = _dt.datetime.now(tz=_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    title = f"Hachi Eval Report — {now}"
+    title = f"Hachi eval report: {now}"
     if report.since:
         title += f"  (since {report.since})"
     if session_id:
@@ -186,7 +186,7 @@ def eval_report(
                 rf.ts[:19],
                 rf.user_input[:40],
                 rf.agent_output_head[:50],
-                ", ".join(rf.tool_calls) or "—",
+                ", ".join(rf.tool_calls) or "-",
             )
         console.print(ftable)
 
@@ -204,7 +204,7 @@ def eval_snapshot(
     since: str | None = typer.Option(
         None,
         "--since",
-        help="ISO timestamp (YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD) — filter rows from this point.",
+        help="ISO timestamp (YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD). Only rows from this point on.",
     ),
     limit: int = typer.Option(
         1000,
@@ -215,8 +215,7 @@ def eval_snapshot(
     out: str | None = typer.Option(
         None,
         "--out",
-        help="Output directory for the report artifacts.  "
-             "Defaults to state_dir/eval-reports/.",
+        help="Output directory for the report artifacts.  Defaults to state_dir/eval-reports/.",
     ),
 ) -> None:
     """Generate a failure-report artifact immediately (manual / OS-cron entry point).
@@ -279,14 +278,14 @@ def eval_run(
         None,
         "--suite",
         help="Path to a .py file defining SUITE: list[ReplayCase].  "
-             "Omit to use the built-in DEFAULT_REPLAY_SUITE.",
+        "Omit to use the built-in DEFAULT_REPLAY_SUITE.",
     ),
 ) -> None:
     """Run the replay regression suite and print a scorecard.
 
-    Every case is executed via a real ``ExecutionLoop`` driven by a scripted LLM
-    client — no live API key required.  Assertions are checked against the REAL
-    trajectory produced by running production loop code.
+    Every case runs through a real ``ExecutionLoop`` driven by a scripted LLM
+    client, so no live API key is needed.  Assertions are checked against the
+    actual trajectory that the production loop code produces.
 
     Exits with code 0 when every case passes; exits with code 1 when any case
     fails (so this command can serve as a CI gate).
@@ -297,7 +296,7 @@ def eval_run(
 
         SUITE: list[ReplayCase] = [...]
 
-    Bare ``EvalCase`` objects are not directly runnable via ``eval run`` — wrap
+    ``eval run`` can't run bare ``EvalCase`` objects directly. Wrap
     them in a ``ReplayCase`` with an appropriate ``llm_script``.
 
     JSON suites are not yet supported (use a ``.py`` file).
@@ -339,10 +338,11 @@ def eval_run(
                 raise typer.Exit(code=1)
             suite = loaded
         else:
-            # JSON suites not yet supported — be honest rather than faking.
+            # JSON suites are not supported yet, so report that instead of
+            # pretending to run them.
             console.print(
-                "[yellow]JSON suite loading not yet implemented — "
-                "use a .py file that defines SUITE: list[ReplayCase].[/yellow]"
+                "[yellow]JSON suite loading is not implemented yet. "
+                "Use a .py file that defines SUITE: list[ReplayCase].[/yellow]"
             )
             raise typer.Exit(code=1)
     else:
@@ -351,7 +351,7 @@ def eval_run(
     # ------------------------------------------------------------------ #
     # Run the suite via the record/replay harness
     # ------------------------------------------------------------------ #
-    console.rule(f"[bold]hachi eval run[/bold] — {len(suite)} case(s)")
+    console.rule(f"[bold]hachi eval run[/bold]: {len(suite)} case(s)")
 
     results = run_replay_suite(suite)
 

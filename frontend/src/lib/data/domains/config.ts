@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — config / settings domain
+// Hachi Web App: config / settings domain
 //
 // Wires: GET /config, GET /models, PUT /config/provider,
 //        POST /config/provider/validate, PUT /config/permissions,
@@ -75,7 +75,7 @@ interface ValidateProviderResponse {
   warnings: string[];
 }
 
-// Module-level model list (not stored in Zustand — avoids types.ts changes)
+// Module-level model list (not stored in Zustand, which avoids types.ts changes)
 let _availableModels: GatewayModel[] = [];
 
 // Tracks whether this domain has ever received real data from the gateway.
@@ -127,7 +127,7 @@ function adaptProvider(raw?: GatewayProviderSettings): Provider {
   return {
     name: raw?.kind ?? "anthropic",
     model: raw?.model ?? "claude-haiku-4-5",
-    key: "", // intentionally blank — never expose secrets to the browser
+    key: "", // intentionally blank: never expose secrets to the browser
   };
 }
 
@@ -143,7 +143,7 @@ export async function loadConfig(): Promise<void> {
 
 async function _loadConfigImpl(): Promise<void> {
   if (USE_MOCKS) {
-    // In mock mode, fixtures are already seeded — just mark config as loaded.
+    // In mock mode, fixtures are already seeded, so just mark config as loaded.
     useStore.getState().hydrate({ configLoaded: true });
     return;
   }
@@ -151,10 +151,10 @@ async function _loadConfigImpl(): Promise<void> {
   // BB-15: /config and /models are fetched INDEPENDENTLY. /config is the source
   // of truth for the safety tier, provider, and caps and is a cheap local read
   // (~12ms). /models makes a LIVE external provider round-trip (measured ~1.6s)
-  // and is flaky — a rate-limit, expired key, network blip, or a fetch aborted
+  // and is flaky: a rate-limit, expired key, network blip, or a fetch aborted
   // on navigation will reject it. Previously both were in one Promise.all and a
   // /models failure dropped into the catch below, which reset safety to
-  // "standard" — silently reverting the user's permission tier even though
+  // "standard", silently reverting the user's permission tier even though
   // /config had the correct value. Decoupling them means a /models failure can
   // only degrade the model dropdown, never the permission tier.
   try {
@@ -165,7 +165,7 @@ async function _loadConfigImpl(): Promise<void> {
     const askRules = adaptAskRules(rawConfig?.permissions?.ask_before);
     const provider = adaptProvider(rawConfig?.provider);
 
-    // Hydrate spend caps from gateway limits — fall back to current store values
+    // Hydrate spend caps from gateway limits. Fall back to current store values
     // when fields are absent/null so we never overwrite user-edited in-session values.
     const currentState = useStore.getState();
     const limitsRaw = rawConfig?.limits;
@@ -198,16 +198,16 @@ async function _loadConfigImpl(): Promise<void> {
       });
     }
     // Reconnecting flag is now managed centrally by client.ts via the
-    // registered callback — no per-domain setReconnecting calls needed here.
+    // registered callback, so no per-domain setReconnecting calls needed here.
   }
 
   // Restore today's real accumulated spend from the daily ledger so the spend
   // bar reflects the correct value on every page load. Independent of /config
-  // and /models — its own failure must not touch safety.
+  // and /models: its own failure must not touch safety.
   try {
     await loadDailySpend();
   } catch {
-    /* spend ledger unavailable — the bar degrades, the tier does not */
+    /* spend ledger unavailable: the bar degrades, the tier does not */
   }
 
   // Model list powers ONLY the provider/model dropdown. Fetched last and on its
@@ -229,7 +229,7 @@ registerLoader("config", loadConfig);
  * Update the safety level optimistically, then persist to the gateway.
  * On success, re-reads config from gateway so the store reflects the persisted
  * value (guards against a concurrent loadConfig() overwriting with stale data).
- * On failure, rolls back the optimistic update and shows a toast — the error
+ * On failure, rolls back the optimistic update and shows a toast. The error
  * was previously swallowed silently, causing Open to revert to Standard on the
  * next page load because settings.toml was never updated.
  */
@@ -251,7 +251,7 @@ export async function setSafetyLive(level: SafetyLevel): Promise<void> {
   } catch {
     useStore.getState().setSafety(previous);
     useStore.getState().showToast(
-      "Permissions not saved — is Hachi running?",
+      "Permissions not saved. Check that Hachi is running.",
       "blocked",
     );
   }
@@ -264,7 +264,7 @@ export async function setSafetyLive(level: SafetyLevel): Promise<void> {
  */
 export async function setAskRuleLive(id: string, on: boolean): Promise<void> {
   const previousRules = useStore.getState().askRules;
-  // Optimistic update — flip just this rule in the store.
+  // Optimistic update: flip just this rule in the store.
   useStore.getState().hydrate({
     askRules: previousRules.map((r) => (r.id === id ? { ...r, on } : r)),
   });
@@ -279,10 +279,10 @@ export async function setAskRuleLive(id: string, on: boolean): Promise<void> {
     });
     useStore.getState().showToast(`"${ruleLabel}" updated`, "success");
   } catch {
-    // Roll back the optimistic flip — a silently-failed write must not look saved.
+    // Roll back the optimistic flip, because a silently-failed write must not look saved.
     useStore.getState().hydrate({ askRules: previousRules });
     useStore.getState().showToast(
-      `Could not update "${ruleLabel}" — is Hachi running?`,
+      `Could not update "${ruleLabel}". Check that Hachi is running.`,
       "blocked",
     );
   }
@@ -297,7 +297,7 @@ export async function setProviderLive(patch: Partial<Provider>): Promise<void> {
   useStore.getState().setProvider(patch);
   if (USE_MOCKS) return;
   try {
-    // Map UI fields → gateway fields (never send key — it's always "")
+    // Map UI fields → gateway fields (never send key; it's always "")
     const gwPatch: Partial<GatewayProviderSettings> = {};
     if (patch.name !== undefined) gwPatch.kind = patch.name;
     if (patch.model !== undefined) gwPatch.model = patch.model;
@@ -330,7 +330,7 @@ export async function setLimitsLive(
 
 /**
  * Validate a proposed provider config without persisting.
- * Returns { ok, errors, warnings } — or a failed-safe fallback on error.
+ * Returns { ok, errors, warnings }, or a failed-safe fallback on error.
  */
 export async function validateProvider(
   patch: Partial<Provider>
@@ -366,7 +366,7 @@ export async function addFolderLive(path: string): Promise<void> {
     await apiSend<unknown>("POST", "/config/permissions/folders", { path });
     addFolderWithPath(path);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to add folder — please try again";
+    const msg = err instanceof Error ? err.message : "Failed to add folder. Try again.";
     showToast(msg, "blocked");
   }
 }
@@ -386,7 +386,7 @@ export async function addCommandLive(command: string): Promise<void> {
     await apiSend<unknown>("POST", "/config/permissions/commands", { command });
     addCommandWithText(command);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to add command — please try again";
+    const msg = err instanceof Error ? err.message : "Failed to add command. Try again.";
     showToast(msg, "blocked");
   }
 }
@@ -405,7 +405,7 @@ export async function removeFolderLive(path: string): Promise<void> {
     await apiSend<unknown>("DELETE", "/config/permissions/folders", { path });
     removeFolder(path);
   } catch {
-    showToast("Could not update permissions — nothing was changed", "blocked");
+    showToast("Could not update permissions. Nothing was changed.", "blocked");
   }
 }
 
@@ -423,7 +423,7 @@ export async function removeCommandLive(command: string): Promise<void> {
     await apiSend<unknown>("DELETE", "/config/permissions/commands", { command });
     removeCommand(command);
   } catch {
-    showToast("Could not update permissions — nothing was changed", "blocked");
+    showToast("Could not update permissions. Nothing was changed.", "blocked");
   }
 }
 
@@ -445,7 +445,7 @@ export async function toggleOpToolLive(id: string): Promise<void> {
     await apiSend<unknown>("PUT", `/capabilities/${id}/enabled`, { enabled });
     toggleOpTool(id);
   } catch {
-    showToast("Could not update permissions — nothing was changed", "blocked");
+    showToast("Could not update permissions. Nothing was changed.", "blocked");
   }
 }
 

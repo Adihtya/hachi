@@ -1,4 +1,4 @@
-"""P4-03: Parallel tool execution inside ExecutionLoop.
+"""Parallel tool execution inside ExecutionLoop.
 
 Tests:
   1. ExecutionLoop has a _tool_pool ThreadPoolExecutor.
@@ -115,7 +115,7 @@ def test_execute_single_tool_error() -> None:
 
 
 def test_execute_single_tool_error_preserves_traceback_in_log(caplog) -> None:
-    """The original exception + traceback must reach the logs (not just the
+    """The original exception + traceback must reach the logs (as well as the
     stringified message returned to the model), so operators can debug the
     real failure instead of only seeing "Tool Execution Error: ...".
     """
@@ -131,7 +131,7 @@ def test_execute_single_tool_error_preserves_traceback_in_log(caplog) -> None:
     assert len(caplog.records) >= 1
     record = caplog.records[-1]
     assert "browse_web" in record.getMessage()
-    # exc_info must be attached so the traceback (not just str(exc)) is preserved.
+    # exc_info must be attached so the full traceback, beyond str(exc), is preserved.
     assert record.exc_info is not None
     assert record.exc_info[1] is not None
     assert isinstance(record.exc_info[1], RuntimeError)
@@ -144,7 +144,7 @@ def test_execute_single_tool_error_preserves_traceback_in_log(caplog) -> None:
 
 
 def test_parallel_execution_is_faster_than_sequential() -> None:
-    """Submit 3 tools each sleeping 0.1s — concurrent = ~0.1s, sequential = ~0.3s."""
+    """Submit 3 tools each sleeping 0.1s: concurrent = ~0.1s, sequential = ~0.3s."""
 
     loop = _make_loop()
     DELAY = 0.10  # seconds per tool
@@ -206,8 +206,8 @@ def test_shutdown_does_not_raise() -> None:
 
 # ---------------------------------------------------------------------------
 # 8. Dead code: _generate_with_retry was superseded by _stream_generate
-# (P1-2, docs/DECISIONS.md) and run() no longer calls it. It must not linger
-# unreferenced in ExecutionLoop.
+# (see "Hot-path model tiering" in docs/DECISIONS.md) and run() no longer calls
+# it. It must not linger unreferenced in ExecutionLoop.
 # ---------------------------------------------------------------------------
 
 

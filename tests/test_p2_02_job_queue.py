@@ -1,4 +1,4 @@
-"""P2-02: SQLite durable job queue + resident worker tests.
+"""Tests for the durable SQLite job queue and the resident worker.
 
 Verifies:
 - SQLiteJobQueue basic enqueue/dequeue cycle
@@ -44,7 +44,7 @@ def _named_job(name: str = "test.noop") -> Job:
 
 
 # ---------------------------------------------------------------------------
-# SQLiteJobQueue — basic ops
+# SQLiteJobQueue: basic ops
 # ---------------------------------------------------------------------------
 
 
@@ -77,7 +77,7 @@ def test_update_status_running_claims_exactly_once(tmp_path: Path) -> None:
     q = _queue(tmp_path)
     jid = q.enqueue(_named_job())
     assert q.update_status(jid, JobStatus.RUNNING) is True
-    # Second claim must fail — job is already RUNNING
+    # Second claim must fail: the job is already RUNNING
     assert q.update_status(jid, JobStatus.RUNNING) is False
 
 
@@ -130,7 +130,7 @@ def test_boot_recovery_resets_running_to_pending(tmp_path: Path) -> None:
     q1.update_status(jid, JobStatus.RUNNING)
     q1.shutdown()
 
-    # Phase 2: new queue instance on the same DB — simulates process restart
+    # Phase 2: new queue instance on the same DB simulates a process restart
     q2 = SQLiteJobQueue(db_path=db)
     job = q2.get_job(jid)
     assert job is not None
@@ -241,7 +241,7 @@ def test_resident_worker_is_running_property(tmp_path: Path) -> None:
 
 def test_drain_job_queue_noop_when_resident_worker_active() -> None:
     """AgentSession._drain_job_queue must not synchronously execute jobs when
-    a ResidentWorkerThread is alive — this is the core latency guard.
+    a ResidentWorkerThread is alive. This is the core latency guard.
 
     Simulates the guard condition without spinning up a real thread so the mock
     counter is not incremented by background activity.
@@ -269,7 +269,7 @@ def test_drain_job_queue_noop_when_resident_worker_active() -> None:
     def _drain() -> None:
         nonlocal execute_count
         if fake_rt.is_running:
-            return  # no-op — resident worker handles it
+            return  # no-op: the resident worker handles it
         execute_count += 1
 
     _drain()
@@ -303,10 +303,10 @@ def test_worker_raises_on_missing_func_and_registry(tmp_path: Path) -> None:
             name="orphan",
             handler_name="not.registered",
             payload={},
-            max_retries=1,  # fail immediately — no backoff retries
+            max_retries=1,  # fail immediately, no backoff retries
         )
     )
-    # Worker has no registry — must fail the job, not silently skip
+    # Worker has no registry, so it must fail the job, not silently skip
     worker = JobWorker(q)
     ran = worker.execute_one()
     assert ran
@@ -315,7 +315,7 @@ def test_worker_raises_on_missing_func_and_registry(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Callable (func) jobs on SQLiteJobQueue — in-process dispatch via side-table
+# Callable (func) jobs on SQLiteJobQueue: in-process dispatch via side-table
 # ---------------------------------------------------------------------------
 
 
@@ -331,7 +331,7 @@ def test_func_based_job_executes_in_process(tmp_path: Path) -> None:
     ran: list[str] = []
     jid = q.enqueue(Job(job_id="", name="in_proc", func=lambda x: ran.append(x), args=("hello",)))
 
-    worker = JobWorker(q)  # no registry — func dispatch must still work
+    worker = JobWorker(q)  # no registry; func dispatch must still work
     assert worker.execute_one() is True
 
     stored = q.get_job(jid)
@@ -343,11 +343,11 @@ def test_func_based_job_executes_in_process(tmp_path: Path) -> None:
 
 
 def test_func_only_job_not_runnable_by_foreign_instance(tmp_path: Path) -> None:
-    """A func-only job is never dispatched — nor false-failed — by another instance.
+    """A func-only job is never dispatched (nor false-failed) by another instance.
 
     A second SQLiteJobQueue over the same DB has an empty func-table, so it must
     not offer the orphaned func row to its worker (it cannot dispatch the
-    callable). Crucially it must NOT mark the row FAILED either — that "no callable
+    callable). It must NOT mark the row FAILED either: that "no callable
     func ..." false-failure was the bug that spammed prefetch_recall /
     fact_extraction / session_title into "Needs attention". The owner_id filter
     keeps the row invisible to the foreign instance instead.

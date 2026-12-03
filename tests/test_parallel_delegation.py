@@ -1,4 +1,4 @@
-"""Tests for delegate_parallel_tasks — concurrent sub-agent dispatch.
+"""Tests for delegate_parallel_tasks: concurrent sub-agent dispatch.
 
 Covers:
 1.  Empty tasks list → returns empty results immediately
@@ -111,7 +111,7 @@ def test_single_task_dispatched() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. Multiple tasks — all indexed correctly
+# 3. Multiple tasks, all indexed correctly
 # ---------------------------------------------------------------------------
 
 
@@ -148,7 +148,7 @@ def test_cap_at_10_tasks() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. Worker cap (timing invariant — just ensure ≤3 dispatched simultaneously)
+# 5. Worker cap (timing invariant: ensure ≤3 dispatched simultaneously)
 # ---------------------------------------------------------------------------
 
 

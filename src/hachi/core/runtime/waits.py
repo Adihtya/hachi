@@ -1,4 +1,4 @@
-"""WaitConditionRegistry — arms and resolves wait conditions for durable runs.
+"""WaitConditionRegistry: arms and resolves wait conditions for durable runs.
 
 Generalises PendingApprovalRegistry to all WaitKind values.
 resolve() is idempotent via a single-use key set (guards against double-wake).
@@ -64,7 +64,7 @@ class WaitConditionRegistry:
         with self._lock:
             if key in self._resolved:
                 logger.debug(
-                    "WaitConditionRegistry: key %r already resolved — ignoring double-wake", key
+                    "WaitConditionRegistry: key %r already resolved; ignoring double-wake", key
                 )
                 return None
             run_id = self._armed.pop(key, None)

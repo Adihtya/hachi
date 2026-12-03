@@ -43,10 +43,10 @@ interface FocusLayout {
 /**
  * Focused dependency view (matches the OG Explorer design): the selected node
  * (default: a root) sits on the left, the nodes it depends on form the middle
- * column, and *their* dependencies form the right column — a clean three-tier,
+ * column, and *their* dependencies form the right column: a three-tier,
  * left-to-right graph instead of dumping all N nodes at once. Click any node to
- * re-centre on it. A node with no dependencies instead shows the nodes that
- * depend on it, so selecting anything always reveals its neighbourhood.
+ * re-center on it. A node with no dependencies instead shows the nodes that
+ * depend on it, so selecting anything always reveals its neighborhood.
  * Deterministic (no RNG); each tier is distributed evenly down its column.
  */
 function computeFocusedLayout(nodes: OgNode[], centerId: string): FocusLayout {
@@ -63,12 +63,12 @@ function computeFocusedLayout(nodes: OgNode[], centerId: string): FocusLayout {
   const byFullDesc = (a: string, b: string) => (byId.get(b)?.full ?? 0) - (byId.get(a)?.full ?? 0)
 
   // Tier 1: the node's dependencies; if it has none (a leaf), the nodes that
-  // depend on it — so the view is never just a lonely dot.
+  // depend on it, so the view is never a lone dot.
   let tier1 = depsOf(centerNode.id)
   if (tier1.length === 0) tier1 = parentsOf(centerNode.id)
   tier1 = [...new Set(tier1)].sort(byFullDesc).slice(0, TIER_CAP)
 
-  // Tier 2: dependencies of the tier-1 nodes (excluding the centre + tier 1).
+  // Tier 2: dependencies of the tier-1 nodes (excluding the center + tier 1).
   const seen = new Set<string>([centerNode.id, ...tier1])
   const tier2: string[] = []
   for (const t1 of tier1) {
@@ -163,7 +163,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
   // clamp to 1 so rOf never divides by zero (avoids NaN radius when all full===0)
   const maxFull = Math.max(1, ...nodes.map((n) => n.full))
 
-  // Focused three-tier layout around the selected node; re-centres when the
+  // Focused three-tier layout around the selected node; re-centers when the
   // selection changes (click a node to focus on it), but not on hover.
   const { pos, shown, edges } = useMemo(
     () => computeFocusedLayout(nodes, ogSel),
@@ -200,7 +200,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
       return
     }
     const idx = orderedIds.indexOf(nodeId)
-    if (idx === -1) return  // node not in the ordered list (unknown kind) — bail
+    if (idx === -1) return  // node not in the ordered list (unknown kind), so bail
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault()
       const next = orderedIds[idx + 1]
@@ -311,7 +311,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
               data-id={n.id}
               tabIndex={0}
               role="button"
-              aria-label={`${n.name} (${n.kind}) — index ${n.index} tokens, full ${n.full} tokens${sel ? ', selected' : ''}`}
+              aria-label={`${n.name} (${n.kind}): index ${n.index} tokens, full ${n.full} tokens${sel ? ', selected' : ''}`}
               aria-pressed={sel}
               style={{ cursor: 'pointer', outline: 'none' }}
               onClick={() => setOgSel(n.id)}
@@ -321,7 +321,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
               onBlur={() => setOgHover(null)}
               onKeyDown={(e) => handleNodeKeyDown(e, n.id)}
             >
-              {/* focus ring — visible when keyboard-focused */}
+              {/* focus ring: visible when keyboard-focused */}
               <circle
                 cx={p.x}
                 cy={p.y}
@@ -370,7 +370,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
               >
                 {n.index}
               </text>
-              {/* WCAG 1.4.1 — node kind is currently color-only (amber/slate/navy);
+              {/* WCAG 1.4.1: node kind is currently color-only (amber/slate/navy);
                   this small badge repeats it as a shape so it doesn't rely on hue alone. */}
               <g
                 transform={`translate(${p.x + r * 0.5}, ${p.y - r * 0.5 - 6})`}
@@ -609,7 +609,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-          {/* pass 1 — index */}
+          {/* pass 1: index */}
           <div
             style={{
               border: '0.5px solid var(--hachi-brand)',
@@ -658,7 +658,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
             </div>
           </div>
 
-          {/* pass 2 — dense */}
+          {/* pass 2: dense */}
           <div
             style={{
               border: '0.5px solid var(--hachi-line)',
@@ -707,7 +707,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
             </div>
           </div>
 
-          {/* pass 3 — full */}
+          {/* pass 3: full */}
           <div
             style={{
               border: '0.5px solid var(--hachi-line)',
@@ -899,7 +899,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
           </div>
         ) : (
           <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-            Leaf node — no dependencies. Cheapest to load.
+            Leaf node with no dependencies. Cheapest to load.
           </div>
         )}
 
@@ -963,8 +963,8 @@ function OgExplorer() {
 
   // Default the focused graph to the most useful starting node once skills load.
   // Real skill graphs are sparse and often have no single root, so prefer a root
-  // node if one exists, else centre on the most-connected node for a meaningful
-  // (non-empty) neighbourhood instead of an isolated dot.
+  // node if one exists, else center on the most-connected node for a meaningful
+  // (non-empty) neighborhood instead of an isolated dot.
   useEffect(() => {
     if (ogNodes.length > 0 && !ogNodes.some((n) => n.id === ogSel)) {
       const conn = new Map(ogNodes.map((n) => [n.id, n.deps?.length ?? 0]))
@@ -1082,8 +1082,8 @@ function OgExplorer() {
               maxWidth: 760,
             }}
           >
-            The .og library is an object graph, read in three passes — index, then
-            dense, then full — so Hachi loads only what a task needs instead of
+            The .og library is an object graph, read in three passes (index, then
+            dense, then full), so Hachi loads only what a task needs instead of
             whole files.
           </div>
 
@@ -1188,7 +1188,7 @@ function OgExplorer() {
                 </div>
               </div>
 
-              {/* HACHI-016: branch empty state copy — disconnected vs. connected-but-empty index */}
+              {/* Branch empty state copy: disconnected vs. connected-but-empty index */}
               {ogNodes.length === 0 ? (
                 <div
                   style={{
@@ -1211,7 +1211,7 @@ function OgExplorer() {
                         Not connected
                       </div>
                       <div style={{ fontSize: 13, maxWidth: 320, lineHeight: '20px' }}>
-                        Connect to a running Hachi gateway — the .og graph will
+                        Connect to a running Hachi gateway. The .og graph will
                         populate once the gateway is reachable.
                       </div>
                     </>

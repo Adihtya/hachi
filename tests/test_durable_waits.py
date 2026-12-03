@@ -1,4 +1,4 @@
-"""Tests for WaitConditionRegistry — arm/resolve/disarm, idempotency (GATE-RESUME)."""
+"""Tests for WaitConditionRegistry: arm, resolve, disarm, and idempotency."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class TestArmResolve:
 
 
 # ---------------------------------------------------------------------------
-# Idempotency (GATE-RESUME: double-wake is no-op)
+# Idempotency (a double wake is a no-op)
 # ---------------------------------------------------------------------------
 
 
@@ -117,7 +117,7 @@ class TestDisarm:
         wait = _wait(key="k2")
         reg.arm("run-D", wait)
         reg.resolve("k2", {})
-        reg.disarm("run-D")  # already gone — must not raise
+        reg.disarm("run-D")  # already gone; must not raise
 
 
 # ---------------------------------------------------------------------------

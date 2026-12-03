@@ -1,4 +1,4 @@
-"""Search provider contract (Initiative A — Search Platform).
+"""Search provider contract for the search platform.
 
 Defines the pydantic result types and SearchProvider Protocol used throughout
 the search stack.  Concrete adapters live in sibling modules (e.g.
@@ -66,7 +66,7 @@ class SearchProvider(Protocol):
     The agent selects providers by capability, not by name, so concrete
     implementations must advertise ``{WEB_SEARCH}`` in :meth:`capabilities`.
 
-    ``crawl`` is optional — providers that do not support deep crawling MUST
+    ``crawl`` is optional. Providers that do not support deep crawling MUST
     raise :exc:`NotImplementedError` and MUST NOT include a crawl capability
     in :meth:`capabilities` so the router never routes crawl requests to them.
     """

@@ -1,8 +1,8 @@
 """Tests for `hachi schedule show`.
 
 Covers:
-  1. Human-readable output — shows name, id, kind, task, next_run, run_count
-  2. --json output — full dict round-trips through json.loads
+  1. Human-readable output shows name, id, kind, task, next_run, run_count
+  2. --json output: full dict round-trips through json.loads
   3. Not found → exit 1 with error message
   4. Cron schedule → shows cron field
   5. Interval schedule → shows interval_seconds field

@@ -2,8 +2,8 @@
 Google Service Interface
 
 Defines the strict base class contract for all Google Workspace plugins.
-Every module (Gmail, Drive, Docs) must inherit from this class to ensure
-seamless mounting into the LLM ToolRegistry.
+Every module (Gmail, Drive, Docs) must inherit from this class so it can
+register its tools in the LLM ToolRegistry.
 """
 
 from abc import ABC, abstractmethod

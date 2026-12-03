@@ -3,10 +3,10 @@
 The ``.og`` format *is* an object graph, so make it visible. These pure
 functions turn the structure from :meth:`SkillEngine.get_skill_graph` into:
 
-- **Mermaid** — renders inline on GitHub/GitLab/Obsidian/most Markdown viewers
+- **Mermaid**: renders inline on GitHub/GitLab/Obsidian/most Markdown viewers
   with no tooling; paste it straight into a README.
-- **Graphviz DOT** — pipe to ``dot -Tsvg`` for a publication-quality diagram.
-- **HTML** — a self-contained, interactive force-directed graph (drag / zoom /
+- **Graphviz DOT**: pipe to ``dot -Tsvg`` for a publication-quality diagram.
+- **HTML**: a self-contained, interactive force-directed graph (drag / zoom /
   hover) for exploring a large skill library in the browser.
 
 All color nodes by role and highlight entry-point roots, dependency cycles, and
@@ -19,13 +19,13 @@ import json
 import re
 from typing import Any
 
-# Role → fill color (GitHub-dark friendly). Unknown roles fall back to grey.
+# Role → fill color (GitHub-dark friendly). Unknown roles fall back to gray.
 _ROLE_COLORS: dict[str, str] = {
     "skill": "#238636",  # green
     "rule": "#8957e5",  # purple
     "integration": "#1f6feb",  # blue
     "env": "#9e6a03",  # amber
-    "general": "#30363d",  # grey
+    "general": "#30363d",  # gray
 }
 _FALLBACK_COLOR = "#30363d"
 _ROOT_COLOR = "#1f6feb"

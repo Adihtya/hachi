@@ -1,5 +1,5 @@
 """
-Durable Job Queue — Replaces background daemon threads with visible work tracking
+Durable job queue that runs background work as tracked, visible jobs instead of daemon threads.
 
 This module provides a job queue interface and backends:
     - InMemoryJobQueue: fast, no persistence (default for tests)
@@ -64,12 +64,12 @@ class Job:
     name: str
     status: JobStatus = JobStatus.PENDING
 
-    # Callable-based dispatch (in-memory only — not persisted to SQLite)
+    # Callable-based dispatch (in-memory only, not persisted to SQLite)
     func: Callable | None = field(default=None, repr=False)
     args: tuple = field(default_factory=tuple)
     kwargs: dict[str, Any] = field(default_factory=dict)
 
-    # Registry-based dispatch (serializable — used by SQLiteJobQueue)
+    # Registry-based dispatch (serializable, used by SQLiteJobQueue)
     handler_name: str = ""
     payload: dict[str, Any] = field(default_factory=dict)
 
@@ -172,7 +172,7 @@ class JobQueue(ABC):
     def cleanup_completed(self, older_than_hours: int = 24) -> int:
         """Remove completed/failed jobs older than N hours. Returns count removed.
 
-        DEAD_LETTER jobs are NOT removed by this method — they persist until
+        DEAD_LETTER jobs are NOT removed by this method. They persist until
         explicitly re-driven or purged.
         """
         pass
@@ -194,10 +194,10 @@ class JobQueue(ABC):
 
 class InMemoryJobQueue(JobQueue):
     """
-    Simple in-memory job queue for MVP.
+    In-memory job queue with no persistence.
 
-    Note: Jobs are lost on process restart. Durable SQLite backend
-    comes in Phase 1 upgrade v1.0.
+    Jobs are lost on process restart. Use ``SQLiteJobQueue`` for jobs that
+    must survive a restart.
     """
 
     def __init__(self):
@@ -292,7 +292,7 @@ class InMemoryJobQueue(JobQueue):
     def cleanup_completed(self, older_than_hours: int = 24) -> int:
         """Remove old completed or terminal-structural-failed jobs.
 
-        DEAD_LETTER jobs are intentionally preserved — they hold state needed for
+        DEAD_LETTER jobs are intentionally preserved. They hold state needed for
         re-drive and must only be removed by explicit purge or ``redrive_dead_letter``.
         """
         with self._lock:
@@ -345,8 +345,8 @@ class JobWorker:
     Executes jobs from the queue with retry logic and event emission.
 
     Dispatch order:
-      1. ``job.func`` — live callable (in-memory only, not durable across restarts).
-      2. ``job.handler_name`` resolved via ``registry`` — used by SQLiteJobQueue; the
+      1. ``job.func``: a live callable (in-memory only, not durable across restarts).
+      2. ``job.handler_name`` resolved via ``registry``: used by SQLiteJobQueue; the
          handler is called with ``**job.payload``.
 
     Typically driven by a ``ResidentWorkerThread`` in production.
@@ -403,7 +403,7 @@ class JobWorker:
                 assert handler is not None  # guaranteed by the `in` check above
                 output = handler(**job.payload)
             else:
-                # No callable and no registered handler — structurally unexecutable.
+                # No callable and no registered handler, so the job can never run.
                 # Fail immediately without retrying (retries would all hit the same wall).
                 duration = (datetime.now(UTC) - start_time).total_seconds()
                 result = JobResult(
@@ -413,7 +413,7 @@ class JobWorker:
                     duration_seconds=duration,
                 )
                 logger.warning(
-                    "Job %r is unexecutable (no func, no handler) — failing without retry",
+                    "Job %r is unexecutable (no func, no handler); failing without retry",
                     job.name,
                 )
                 self.on_job_event(
@@ -481,9 +481,9 @@ class JobWorker:
                     },
                 )
             else:
-                # Retries exhausted and the handler exists — route to dead-letter so
+                # Retries exhausted and the handler exists: route to dead-letter so
                 # the job is preserved for re-drive rather than silently discarded.
-                # (Structurally-unexecutable jobs — no handler — stay terminal FAILED.)
+                # (Jobs with no handler can never run, so they stay terminal FAILED.)
                 result = JobResult(
                     status=JobStatus.DEAD_LETTER,
                     error=str(e),
@@ -517,7 +517,7 @@ class JobWorker:
 
 
 # ---------------------------------------------------------------------------
-# JobRegistry — maps handler names to callable implementations
+# JobRegistry: maps handler names to callable implementations
 # ---------------------------------------------------------------------------
 
 
@@ -543,7 +543,7 @@ class JobRegistry:
 
 
 # ---------------------------------------------------------------------------
-# SQLiteJobQueue — durable backend using a local SQLite file
+# SQLiteJobQueue: durable backend using a local SQLite file
 # ---------------------------------------------------------------------------
 
 _SCHEMA_SQL = """
@@ -602,9 +602,9 @@ class SQLiteJobQueue(JobQueue):
     callable lives only in another instance's in-process side-table and then
     false-failing it with "no callable func and handler_name '' is not in registry".
 
-    HIGH-016: A single persistent ``sqlite3.Connection`` is opened in ``__init__``
-    and reused for all operations, eliminating the 2+ open/close cycles per second
-    caused by the resident worker's 0.5 s poll interval.  All access is serialised
+    A single persistent ``sqlite3.Connection`` is opened in ``__init__`` and
+    reused for all operations, which avoids 2+ open/close cycles per second from
+    the resident worker's 0.5 s poll interval.  All access is serialized
     through ``self._lock`` (a re-entrant lock so nested acquisitions within the same
     thread, e.g. ``enqueue`` → ``_conn``, are safe).  Call ``shutdown()`` to close
     the connection cleanly.
@@ -615,7 +615,7 @@ class SQLiteJobQueue(JobQueue):
         # Per-instance identity used to scope func-based jobs to their enqueuing
         # instance (see class docstring). Handler-name jobs are left unowned.
         self._instance_id = uuid.uuid4().hex
-        # HIGH-016: single persistent connection; all access serialised via _lock.
+        # A single persistent connection; all access serialized via _lock.
         # check_same_thread=False is safe because _lock guarantees mutual exclusion.
         self._lock = threading.RLock()
         self._db_conn: sqlite3.Connection = sqlite3.connect(
@@ -625,7 +625,7 @@ class SQLiteJobQueue(JobQueue):
         # WAL mode: allows readers to run concurrently with a writer, which
         # matters because the resident worker thread and the main thread both
         # access the queue.  SET HERE before _init_db so the pragma takes effect
-        # before any schema writes.  Safe to call on an existing DB — WAL is
+        # before any schema writes.  Safe to call on an existing DB: WAL is
         # sticky and survives restarts.
         self._db_conn.execute("PRAGMA journal_mode=WAL")
         # NORMAL durability: can lose the last committed transaction on an OS
@@ -633,7 +633,7 @@ class SQLiteJobQueue(JobQueue):
         # that are meaningless after a restart anyway (see _recover_running).
         self._db_conn.execute("PRAGMA synchronous=NORMAL")
         # In-process side-table for callable (``func``) jobs. SQLite cannot persist a
-        # live callable, so func-based jobs are dispatched in-process only — the same
+        # live callable, so func-based jobs are dispatched in-process only, the same
         # model InMemoryJobQueue already uses. The SQLite row still records the job for
         # visibility/audit; the callable is re-attached from here when the worker reads
         # the (func-less) row back. Keyed by job_id, cleared on terminal state, and not
@@ -654,8 +654,8 @@ class SQLiteJobQueue(JobQueue):
     def _conn(self) -> Generator[sqlite3.Connection, None, None]:
         """Yield the persistent connection under the queue lock.
 
-        Commits on clean exit; rolls back on exception — identical semantics to
-        the former per-call open/close pattern, but without the connection overhead.
+        Commits on clean exit and rolls back on exception, without the overhead of
+        opening a connection per call.
         The lock is re-entrant (RLock) so callers that already hold it (e.g.
         ``enqueue``) can call ``_conn()`` without deadlocking.
         """
@@ -679,7 +679,7 @@ class SQLiteJobQueue(JobQueue):
     def _recover_running(self) -> int:
         with self._conn() as conn:
             # Reset jobs that were mid-execution when the process died so a worker
-            # re-runs them — but ONLY handler-name jobs, which any worker can
+            # re-runs them, but ONLY handler-name jobs, which any worker can
             # dispatch via the shared JobRegistry. Func-only jobs cannot resume
             # (their callable lived only in the dead process) so they are swept
             # below instead of being reset into an unrunnable PENDING state.
@@ -692,7 +692,7 @@ class SQLiteJobQueue(JobQueue):
             # Sweep crash-orphaned func-only rows. Live func jobs run in
             # milliseconds, so any func-only row still pending/running after an
             # hour belongs to a process that is gone. Deleting (not failing) keeps
-            # the job header and "Needs attention" list clean — these are internal
+            # the job header and "Needs attention" list clean; these are internal
             # background jobs with no user action. Fresh sibling-instance func jobs
             # are younger than the cutoff AND invisible to us via the owner_id
             # filter in get_pending(), so they are never touched here.
@@ -769,7 +769,7 @@ class SQLiteJobQueue(JobQueue):
             # can dispatch it after reading the (func-less) row back from SQLite.
             # Func jobs are stamped with this instance's owner_id so a sibling
             # instance over the same DB never claims a callable it does not hold.
-            # Handler-name jobs stay unowned ('') — any worker may run them.
+            # Handler-name jobs stay unowned (''), so any worker may run them.
             if job.func is not None:
                 self._func_table[job.job_id] = (job.func, job.args, job.kwargs)
                 owner_id = self._instance_id
@@ -917,7 +917,7 @@ class SQLiteJobQueue(JobQueue):
     def cleanup_completed(self, older_than_hours: int = 24) -> int:
         """Remove completed or terminal-structural-failed jobs older than N hours.
 
-        DEAD_LETTER jobs are intentionally excluded — they hold state needed for
+        DEAD_LETTER jobs are intentionally excluded. They hold state needed for
         re-drive and must only be removed by explicit purge or ``redrive_dead_letter``.
         """
         cutoff = (datetime.now(UTC) - timedelta(hours=older_than_hours)).isoformat()
@@ -983,7 +983,7 @@ class SQLiteJobQueue(JobQueue):
 
 
 # ---------------------------------------------------------------------------
-# ResidentWorkerThread — continuous background queue drainer
+# ResidentWorkerThread: continuous background queue drainer
 # ---------------------------------------------------------------------------
 
 
@@ -1024,7 +1024,7 @@ class ResidentWorkerThread:
         self._idempotency_key_retention_hours = idempotency_key_retention_hours
         self._daily_spend_retention_days = daily_spend_retention_days
         self._checkpoint_retention_days = checkpoint_retention_days
-        self._last_sweep: float = 0.0  # initialised in _run so first idle fires the sweep
+        self._last_sweep: float = 0.0  # initialized in _run so first idle fires the sweep
         self._stop_event = threading.Event()
         self._thread = threading.Thread(
             target=self._run,

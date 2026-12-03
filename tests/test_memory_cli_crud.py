@@ -1,18 +1,18 @@
 """Tests for `hachi memory add` and `hachi memory forget` commands.
 
 Covers:
-  1.  memory add  — stores to core_memory, prints ID prefix
-  2.  memory add --json — returns JSON with id/collection/category
-  3.  memory add --to user — routes to user_profile
-  4.  memory add --to agent --category directive — routes to agent_profile
-  5.  memory add unknown collection — exits 1
-  6.  memory add blocked by guard — exits 1
-  7.  memory add LIMIT_REACHED — exits 1 with hint
-  8.  memory forget — deletes from core, prints confirmation
-  9.  memory forget --json — returns JSON {deleted, id, collection}
-  10. memory forget not found — exits 1
-  11. memory forget --from user — routes to user collection
-  12. memory forget unknown collection — exits 1
+  1.  memory add: stores to core_memory, prints ID prefix
+  2.  memory add --json: returns JSON with id/collection/category
+  3.  memory add --to user: routes to user_profile
+  4.  memory add --to agent --category directive: routes to agent_profile
+  5.  memory add unknown collection: exits 1
+  6.  memory add blocked by guard: exits 1
+  7.  memory add LIMIT_REACHED: exits 1 with hint
+  8.  memory forget: deletes from core, prints confirmation
+  9.  memory forget --json: returns JSON {deleted, id, collection}
+  10. memory forget not found: exits 1
+  11. memory forget --from user: routes to user collection
+  12. memory forget unknown collection: exits 1
 """
 
 from __future__ import annotations

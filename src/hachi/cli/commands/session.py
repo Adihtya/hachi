@@ -11,7 +11,7 @@ from rich.console import Console
 console = Console()
 
 session_app = typer.Typer(
-    help="Inspect past agent sessions — list, show transcripts, and search history.",
+    help="Inspect past agent sessions: list them, show transcripts, and search history.",
     no_args_is_help=True,
 )
 
@@ -169,8 +169,7 @@ def session_search(
         role = r.get("role", "?")
         snippet = r.get("snippet", "")
         console.print(
-            f"  [cyan]{sid}[/cyan] [dim]{date}  {model}[/dim]"
-            f"  [magenta]{role}[/magenta]  {snippet}"
+            f"  [cyan]{sid}[/cyan] [dim]{date}  {model}[/dim]  [magenta]{role}[/magenta]  {snippet}"
         )
 
 
@@ -253,7 +252,7 @@ def session_export(
     from hachi.core.session_store import SessionStore
 
     if fmt not in ("md", "json"):
-        console.print(f"[red]Unknown format:[/red] {fmt!r} — choose 'md' or 'json'.")
+        console.print(f"[red]Unknown format:[/red] {fmt!r}. Choose 'md' or 'json'.")
         raise typer.Exit(1)
 
     store = SessionStore()
@@ -382,14 +381,14 @@ def session_stats(
     table.add_row("Avg turns/session", str(avg_turns))
     table.add_row(
         "Total API spend",
-        f"{total_tokens:,} tokens  ~${total_cost_usd:.4f}" if total_tokens else "—",
+        f"{total_tokens:,} tokens  ~${total_cost_usd:.4f}" if total_tokens else "-",
     )
-    table.add_row("Date range", f"{first_session} → {last_session}" if first_session else "—")
+    table.add_row("Date range", f"{first_session} → {last_session}" if first_session else "-")
     table.add_row(
         "Most active day",
-        f"{most_active_date} ({most_active_count} sessions)" if most_active_date else "—",
+        f"{most_active_date} ({most_active_count} sessions)" if most_active_date else "-",
     )
-    table.add_row("Most-used model", most_used_model or "—")
+    table.add_row("Most-used model", most_used_model or "-")
     console.print(table)
 
 
@@ -422,7 +421,7 @@ def session_clean(
             print(_json.dumps({"deleted": 0, "cutoff": cutoff_iso[:10], "dry_run": dry_run}))
         else:
             console.print(
-                f"[yellow]Nothing to clean[/yellow] — no sessions older than {older_than} day(s)."
+                f"[yellow]Nothing to clean[/yellow]: no sessions older than {older_than} day(s)."
             )
         raise typer.Exit(0)
 
@@ -574,7 +573,7 @@ def session_retitle(
 
     if not results:
         console.print(
-            "[dim]Nothing to retitle — targeted sessions are already titled "
+            "[dim]Nothing to retitle: targeted sessions are already titled "
             "(use --force to overwrite).[/dim]"
         )
         return

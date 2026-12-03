@@ -1,5 +1,5 @@
 // ============================================================
-// ReconnectingBanner — calm top status pill shown while socket
+// ReconnectingBanner: calm top status pill shown while socket
 // reconnects. Auto-recovers via simulateReconnect in the store.
 // Prototype markup: Hachi Web App.dc.html lines 1453–1459
 // ============================================================

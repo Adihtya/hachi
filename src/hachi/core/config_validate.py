@@ -72,7 +72,7 @@ def validate_config(
     )
 
     # The model guardrail: if an allowlist is configured, the active model must be
-    # in it — otherwise the configured model can never actually be selected.
+    # in it. Otherwise the configured model can never actually be selected.
     model = getattr(provider, "model", "")
     allowed = list(getattr(provider, "allowed_models", []) or [])
     if allowed:
@@ -84,7 +84,7 @@ def validate_config(
                 f"model '{model}' is in allowed_models"
                 if in_list
                 else f"configured model '{model}' is NOT in allowed_models {allowed} "
-                "— it would be blocked",
+                "(it would be blocked)",
             )
         )
 

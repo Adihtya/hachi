@@ -18,7 +18,7 @@ from hachi.core.routing.registry import ModelRegistry
 
 
 class TestPricingParity:
-    """Assert registry pricing == MODEL_PRICING — both are computed from model-registry.json."""
+    """Assert registry pricing == MODEL_PRICING; both are computed from model-registry.json."""
 
     def _registry_price(self, registry: ModelRegistry, prefix: str) -> tuple[float, float] | None:
         pricing = registry.pricing_for_model(prefix)

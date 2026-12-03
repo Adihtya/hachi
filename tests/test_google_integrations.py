@@ -1,7 +1,7 @@
 """Offline tests for Gmail and Google Calendar service layer + tool classification.
 
 HTTP is replaced by a FakeGoogleClient that captures calls and returns canned
-responses — no real OAuth or network access required.
+responses, so no real OAuth or network access required.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class FakeGoogleClient:
         self._record("DELETE", endpoint, params=params)
 
     def require_approval(self, action: str, summary: str, detail: str = "") -> tuple[bool, str]:
-        """Always approve in unit tests — approval gating is tested in hardening suite."""
+        """Always approve in unit tests; the hardening suite tests approval gating."""
         return (True, "auto-approved in test")
 
 
@@ -474,7 +474,7 @@ def test_calendar_register_tools_names():
 
 
 # ---------------------------------------------------------------------------
-# classify() prefix_groups — google_* tools land in "google" group
+# classify() prefix_groups: google_* tools land in "google" group
 # ---------------------------------------------------------------------------
 
 

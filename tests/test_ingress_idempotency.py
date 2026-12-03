@@ -1,4 +1,4 @@
-"""Ingress idempotency for POST /sessions/{id}/messages (AUDIT P0-3 / Theme A).
+"""Ingress idempotency for POST /sessions/{id}/messages.
 
 Two layers:
   * the durable SessionStore key→response table (survives a gateway restart), and

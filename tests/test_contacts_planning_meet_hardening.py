@@ -1,13 +1,13 @@
-"""Hardening tests — UC-CONTACT-001/002, UC-PLAN-001, UC-MEET-001.
+"""Hardening tests for contacts, planning, and the Meet monitor.
 
 Covers:
-  - contact delete is gated behind require_approval (UC-CONTACT-002)
-  - invalid email rejected on create/update (UC-CONTACT-001)
-  - invalid phone rejected on update (UC-CONTACT-001)
-  - planning surfaces a failure reason instead of bare "(unavailable)" (UC-PLAN-001)
-  - meet monitor does not print to stdout (UC-MEET-001)
-  - meet monitor surfaces a timeout as an explicit RuntimeError (UC-MEET-001)
-  - meet monitor surfaces API errors instead of swallowing them (UC-MEET-001)
+  - contact delete is gated behind require_approval
+  - invalid email rejected on create/update
+  - invalid phone rejected on update
+  - planning surfaces a failure reason instead of bare "(unavailable)"
+  - meet monitor does not print to stdout
+  - meet monitor surfaces a timeout as an explicit RuntimeError
+  - meet monitor surfaces API errors instead of swallowing them
 
 All Google HTTP calls and the MemoryVault are replaced by mocks.
 """
@@ -47,7 +47,7 @@ def _make_registry():
 
 
 # ---------------------------------------------------------------------------
-# UC-CONTACT-002: delete must pass through require_approval
+# Contact delete must pass through require_approval
 # ---------------------------------------------------------------------------
 
 
@@ -89,7 +89,7 @@ class TestContactDeleteApproval:
 
 
 # ---------------------------------------------------------------------------
-# UC-CONTACT-001: email / phone validation on create and update
+# Contacts: email / phone validation on create and update
 # ---------------------------------------------------------------------------
 
 
@@ -155,7 +155,7 @@ class TestContactValidation:
 
 
 # ---------------------------------------------------------------------------
-# UC-PLAN-001: planning surfaces failure reason in unavailable messages
+# Planning surfaces failure reason in unavailable messages
 # ---------------------------------------------------------------------------
 
 
@@ -244,7 +244,7 @@ class TestPlanningErrorSurfacing:
 
 
 # ---------------------------------------------------------------------------
-# UC-MEET-001: meet monitor — no stdout, explicit timeout, errors surfaced
+# Meet monitor: no stdout, explicit timeout, errors surfaced
 # ---------------------------------------------------------------------------
 
 
@@ -369,7 +369,7 @@ class TestMeetMonitorNoStdout:
             assert "transcri" in result.lower()
 
     def test_google_monitor_meeting_surfaces_auth_error(self):
-        """A 403 probe response returns a clear error string — no exception leaks."""
+        """A 403 probe response returns a clear error string and no exception leaks."""
         from hachi.integrations.google.meet import MeetService
 
         client = _make_mock_client()
