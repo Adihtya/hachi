@@ -85,8 +85,8 @@ Multi-tenant isolation is a long-term roadmap item.
 | Static analysis, medium severity and up | `bandit -ll` | push and pull request | Reports only, until the existing findings in `src/` are resolved |
 | Application audit | `hachi security-audit` | push and pull request | Blocks on high and medium findings |
 
-`scripts/preflight.py` also scans every tracked file for committed credentials with `hachi security-audit --scan-tree`.
-CI doesn't run that scan yet, and neither covers git history.
+The application audit also scans every tracked file for committed credentials (`hachi security-audit --scan-tree`), in CI and in `scripts/preflight.py`.
+It doesn't cover git history.
 
 ### Dependency advisories
 
