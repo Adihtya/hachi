@@ -9,13 +9,11 @@ repos:
   - repo: local
     hooks:
       # Writing style for staged files (docs/style-guide.md).
-      # Warn-only until the existing docs and code are cleaned up.
       - id: prose
         name: writing style
-        entry: python scripts/check_prose.py --warn-only
+        entry: python scripts/check_prose.py
         language: python
         types: [text]
-        verbose: true
 
       # Commit messages: Conventional Commits plus the writing rules.
       - id: prose-commit-msg

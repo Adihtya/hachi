@@ -211,10 +211,8 @@ jobs:
         continue-on-error: true
 
       # Writing style (docs/style-guide.md), the same check pre-commit runs.
-      # Advisory until the existing text is cleaned up, then blocking.
-      - name: Writing style (advisory)
-        run: uv run python scripts/check_prose.py --stats
-        continue-on-error: true
+      - name: Writing style
+        run: uv run python scripts/check_prose.py
 
   skill-lint:
     runs-on: ubuntu-latest

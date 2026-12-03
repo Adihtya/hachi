@@ -39,7 +39,7 @@ You don't inherit `AGENTS.md`, the project's rules file; the contract you enforc
   - any committed secret or `.env`
 - Writing: text added or changed in the diff follows `docs/style-guide.md`.
   That means no em dashes; no hype, filler, or internal jargon; American spelling; sentence-case headings; one sentence per line in Markdown; and docstrings that describe current behavior without audit ids or line numbers.
-  Run `uv run python scripts/check_prose.py <changed files>` and flag findings on the changed lines as a WARNING (the check is advisory until the repo-wide cleanup is done).
+  Run `uv run python scripts/check_prose.py <changed files>` and flag any finding as a BLOCKER, because pre-commit, preflight, and CI all block on it.
 - `tokoboros`: the old name is fully removed.
   Flag any reintroduced `tokoboros` shim, import, or reference in tracked code or docs.
 

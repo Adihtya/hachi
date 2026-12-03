@@ -116,13 +116,9 @@ STEPS: list[Step] = [
     # NNNN-kebab names, required sections). The baseline is clean, so this can ratchet to
     # blocking; kept advisory for one cycle like the other checks. See scripts/check_adrs.py.
     Step("adr-lint (docs)", [["uv", "run", "python", "scripts/check_adrs.py"]], blocking=False),
-    # Writing style (docs/style-guide.md). Advisory until the existing text is cleaned up,
-    # then blocking. Prints counts per rule; run the script without --stats for details.
-    Step(
-        "prose (style guide)",
-        [["uv", "run", "python", "scripts/check_prose.py", "--stats"]],
-        blocking=False,
-    ),
+    # Writing style (docs/style-guide.md). Prints counts per rule; run the script
+    # without --stats for the full list.
+    Step("prose (style guide)", [["uv", "run", "python", "scripts/check_prose.py", "--stats"]]),
     Step("eval regression", [["uv", "run", "hachi", "eval", "run"]]),
     # CI parity. CI had a blocking `benchmark` job (removed on 2026-11-23; see the note
     # in .github/workflows/ci.yml) that was missing from this gate, so `preflight.py`

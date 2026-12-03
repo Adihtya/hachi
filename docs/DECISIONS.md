@@ -2326,3 +2326,4 @@ We wrote our own stdlib check instead of adopting Vale so it needs no new binary
 Rollout.
 The commit message check blocks from the start.
 The file check is advisory while the existing text is cleaned up in separate pull requests, and becomes blocking in pre-commit, preflight, and CI once the whole repo passes.
+The cleanup finished on 2026-12-04, and the file check now blocks in all three places.
