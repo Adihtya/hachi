@@ -21,6 +21,18 @@ CLEAN_FILES = [
     "AGENTS.md",
     "CLAUDE.md",
     ".pre-commit-config.yaml",
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "TRADEMARK.md",
+    "CHANGELOG.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/ISSUE_TEMPLATE/feature_request.md",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/workflows/pr.yml",
+    "scripts/check_pr.py",
+    "tests/test_check_pr.py",
 ]
 
 # prose: off
@@ -237,6 +249,11 @@ def test_sentence_per_line_and_lists_are_not_wrapped(tmp_path: Path) -> None:
 def test_lowercase_continuation_is_wrapped_even_after_a_period(tmp_path: Path) -> None:
     text = "The limit is 0.5.\nof the budget, roughly.\n"
     assert _rules(_check(tmp_path, "a.md", text)) == ["md-wrapped"]
+
+
+def test_badge_lines_are_not_prose(tmp_path: Path) -> None:
+    text = "[![A](https://a.io/a.svg)](https://a.io)\n[![B](https://b.io/b.svg)](LICENSE)\n"
+    assert _check(tmp_path, "a.md", text, extra=("LICENSE",)) == []
 
 
 def test_hard_line_break_is_allowed(tmp_path: Path) -> None:

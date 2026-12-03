@@ -1,283 +1,201 @@
-<p align="center">
-  <img src="docs/assets/hachi-blink-contributing.svg" alt="CONTRIBUTING.md - Hachi the dog blinking" width="480">
-</p>
-
 # Contributing to Hachi
 
-Thanks for being here. Hachi is pre-release and the surface is still moving, which means
-contributions land fast and the maintainers are motivated to review them quickly.
+Thanks for helping.
+Hachi is pre-release, so the code moves quickly and reviews come back fast.
+This page covers how to set up, what we expect in a pull request, and how we review.
 
----
+## Set up
 
-## First fifteen minutes
-
-No API key is needed to develop or to run the test suite. Everything below works offline.
+You don't need an API key to develop or to run the tests.
 
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
-uv sync --extra dev                      # Python 3.11+; uv provisions it for you
-uv run pre-commit install                # commit checks: writing style, commit message, ruff
-uv run pytest -q                         # ~4,300 tests, a couple of minutes
-uv run python scripts/preflight.py --quick   # the fast gate: ruff, mypy, skill lint, eval
+uv sync --extra dev                         # Python 3.11+; uv installs it if needed
+uv run pre-commit install                   # checks each commit: writing style, message, ruff
+uv run pytest -q                            # about 4,700 tests, a few minutes
+uv run python scripts/preflight.py --quick  # the fast gate: ruff, mypy, skill lint, eval
 ```
 
-That last command is the loop you will actually live in. The **full** gate — which CI runs — is
-`uv run python scripts/preflight.py`.
+You'll run the quick gate most often.
+CI runs the full gate, `uv run python scripts/preflight.py`.
 
-You only need a provider key if you want to *use* the agent:
-`uv run hachi quickstart` walks you through it.
+To use the agent itself, run `uv run hachi quickstart` and add a model provider key.
+The [README](README.md) explains what Hachi is.
 
-See [README.md](README.md) for what the project actually is.
+## Before you start
 
----
+Check the [issues](https://github.com/OpenGigantic/hachi/issues) first, so two people don't build the same thing.
 
-## Before you start: check the issues first
+1. Search open issues and pull requests for your bug or idea, including different wordings.
+2. If someone is already on it, comment on their issue and offer to help instead of starting a parallel one.
+3. If nothing exists, open an issue that describes the problem or the plan, and say you're working on it.
+4. Link your pull request to the issue with `Closes #123`.
+5. If you stop working on it, say so on the issue so someone else can pick it up.
 
-Hachi is growing, and the more contributors we have, the easier it is for two people to
-quietly build the same thing. A few minutes in the
-[issues tab](https://github.com/OpenGigantic/hachi/issues) up front prevents that.
+A pull request needs a linked issue, and CI checks for one.
+Maintainers can add the `trivial` label to skip the check for typo fixes and small doc corrections.
 
-**Before you write any code, docs or skills:**
+Don't open a public issue for a security vulnerability.
+Follow [SECURITY.md](SECURITY.md) instead.
 
-1. **Search the open issues and PRs.** Look for your bug, idea or change, including similar wording.
-2. **If someone already has an issue or PR for it,** don't start a parallel one. Comment on it,
-   say you'd like to help, and coordinate with them, whether that means splitting the work,
-   reviewing, or testing.
-3. **If nothing exists,** open an issue first describing what you found or what you plan to
-   build, and say you're working on it. This claims the work and lets others see it.
-4. **Link your PR to the issue** (for example, `Closes #123`) so the trail stays clear.
-5. **If you stop working on it,** say so on the issue so someone else can pick it up.
+## Using AI tools
 
-This keeps work visible, avoids duplicated effort, and makes collaboration the default.
+You can use AI tools to write code, tests, and docs.
+You are responsible for every line you submit, as if you had typed it yourself.
 
-> **Security vulnerabilities are the exception.** Do **not** open a public issue for them.
-> Follow [SECURITY.md](SECURITY.md) instead.
+- Say how you used AI in the pull request description; the template has a section for it.
+- Read and understand all of the change, and be ready to explain any line in review.
+- Run the gate yourself and paste the real output.
+- Keep the change small and focused on the issue.
+
+We close pull requests that look unreviewed without a full review.
+Signs include code the author can't explain, APIs that don't exist, unrelated edits, and descriptions that don't match the diff.
+One careful pull request is worth more to us than ten generated ones.
 
 ## Where to ask
 
-- **Questions / ideas** → GitHub Discussions (once enabled) or an issue with the `question` label
-- **Bugs** → [bug report template](.github/ISSUE_TEMPLATE/bug_report.md)
-- **Security vulnerabilities** → **do not open an issue**; use [SECURITY.md](SECURITY.md)
-- **Conduct concerns** → <conduct@opengigantic.com>
-
----
+- Questions and ideas: an issue with the `question` label.
+- Bugs: the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md).
+- Security vulnerabilities: [SECURITY.md](SECURITY.md), not an issue.
+- Conduct concerns: <conduct@opengigantic.com>.
 
 ## Finding something to work on
 
-The lowest-friction contribution is a **new `.og` skill** — around 30 lines, no Python, linted
-in CI. Look at `src/hachi/default_skills/` for the shape, then `docs/reference/objectgraph-spec.md`
-for the tag reference.
+A new `.og` skill is the easiest first contribution: about 30 lines, no Python, and linted in CI.
+Look at `src/hachi/default_skills/` for examples and at the [format reference](docs/reference/objectgraph-spec.md) for the tags.
 
-Issues labelled `good first issue` are scoped and have a file path plus an acceptance criterion.
-If you want to take something larger, open an issue first so we can agree the shape before you
-write a lot of code.
-
----
+Issues labeled `good first issue` are scoped and include a file path and an acceptance criterion.
+For anything larger, agree on the approach in the issue before you write a lot of code.
 
 ## Your first pull request
 
-Follow these steps to contribute a change to Hachi and submit it for review.
+1. Fork the [repository](https://github.com/OpenGigantic/hachi) on GitHub.
+2. Clone your fork and add the original as `upstream`:
 
-### 1. Fork the repository
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/hachi.git
+   cd hachi
+   git remote add upstream https://github.com/OpenGigantic/hachi.git
+   ```
 
-Open the [Hachi repository](https://github.com/OpenGigantic/hachi) on GitHub and click **Fork**. This creates your own copy of the repository under your GitHub account.
+3. Update `main` and create a branch:
 
-### 2. Clone your fork
+   ```bash
+   git fetch upstream
+   git switch main
+   git merge --ff-only upstream/main
+   git switch -c fix/short-description
+   ```
 
-Open a terminal and clone your fork. Replace `YOUR_USERNAME` with your GitHub username.
+4. Make your change, then run the checks:
 
-```bash
-git clone https://github.com/YOUR_USERNAME/hachi.git
-cd hachi
-```
+   ```bash
+   uv sync --extra dev
+   uv run python scripts/preflight.py
+   ```
 
-### 3. Connect the original repository
+5. Stage only the files your change needs, then commit and push:
 
-Add the original Hachi repository as a remote named `upstream`.
+   ```bash
+   git add path/to/changed-file
+   git commit -m "fix(scope): describe the change"
+   git push -u origin fix/short-description
+   ```
 
-```bash
-git remote add upstream https://github.com/OpenGigantic/hachi.git
-git remote -v
-```
+6. Open a pull request against `OpenGigantic/hachi` `main`, fill in the template with real test output, and link the issue.
 
-You should now have:
-- `origin` pointing to your fork.
-- `upstream` pointing to the original Hachi repository.
+## Branches and pull requests
 
-### 4. Create a branch
-
-Fetch the latest changes and update your local main branch.
-
-```bash
-git fetch upstream
-git switch main
-git merge --ff-only upstream/main
-```
-
-Create a separate branch for your contribution.
-
-```bash
-git switch -c docs/describe-your-change
-```
-
-Use a descriptive branch name that follows the naming conventions below.
-
-### 5. Make and test your changes
-
-Edit the relevant files and inspect your changes.
-
-```bash
-git status
-git diff
-```
-
-Run the project's tests and checks:
-
-```bash
-uv sync --extra dev
-uv run pytest -q
-uv run python scripts/preflight.py
-```
-
-Make sure the checks pass before submitting your contribution.
-
-### 6. Commit and push your changes
-
-Stage only the files related to your contribution.
-
-```bash
-git add path/to/changed-file
-git commit -m "docs: describe your change"
-git push -u origin docs/describe-your-change
-```
-
-Replace the example file path and branch name with your actual values.
-
-### 7. Open a pull request
-
-Visit your fork on GitHub. Click **Compare & pull request** for the branch you just pushed.
-
-Before submitting, check that:
-- The base repository is `OpenGigantic/hachi`.
-- The base branch is `main`.
-- The compare branch is your contribution branch.
-
-Complete the pull request template with a clear summary and actual test results. Link any related issues and respond to reviewer feedback.
-
-Keep your pull request focused on one logical change. See the Branch and PR model section below for the full contribution rules.
-
-
-## Branch and PR model
-
-**Branch from `main`. Every PR is one logical change.**
+Branch from `main`, and keep each pull request to one logical change.
 
 ```
-main                     protected; never commit to it directly
-feat/<short-name>        new capability
-fix/<short-name>         bug fix
-docs/<short-name>        documentation only
-chore/<short-name>       tooling, deps, CI
+main                 protected; never commit to it directly
+feat/<short-name>    a new capability
+fix/<short-name>     a bug fix
+docs/<short-name>    documentation only
+chore/<short-name>   tooling, dependencies, CI
 ```
 
-- **Conventional Commits**, imperative mood: `fix(net-guard): reject CGNAT addresses`.
-- Keep the diff to what the title says. Drive-by refactors, renames and reformats make review
-  harder and will usually be asked to split.
-- **One PR = one thing a reviewer can hold in their head.** If your change needs three unrelated
-  paragraphs in the description, it is three PRs.
+- Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/) in the imperative mood, such as `fix(net-guard): reject CGNAT addresses`.
+  The commit hook checks the format.
+- Keep the diff to what the title says.
+  Drive-by refactors, renames, and reformatting make review harder, and we'll ask you to split them out.
+- A reviewer should be able to hold the whole change in their head.
+  If the description needs three unrelated paragraphs, it's three pull requests.
 
-Before opening a PR:
+## Tests
 
-```bash
-uv run python scripts/preflight.py     # must be green
-```
+Tests are a contract.
 
----
+- A bug fix starts with a failing test.
+  Write the test, watch it fail for the right reason, and then fix the code.
+- Don't weaken, skip, or delete a test to make CI pass.
+  If a test is wrong, say so in the pull request and change it on purpose.
+- Run the full suite with `uv run pytest -q` before you say you're done.
+  Regressions that cross modules are the usual way things break here.
+- A passing test proves what it asserts and nothing more.
+  If your commit message says the gate now catches something, a test has to exercise exactly that.
 
-## Tests are the contract
+The [bug bank](docs/bug-bank.md) has several entries where the code change was right but the sentence describing it was wrong.
 
-- **Bug fixes start with a failing test.** Write the test, watch it fail for the right reason,
-  then fix the code. A fix without a regression test will be asked for one.
-- **Do not weaken, skip or delete a test to make CI green.** If a test is wrong, say so in the PR
-  and change it deliberately.
-- **Run the full suite before claiming done** — `uv run pytest -q`, not a subset. Cross-module
-  regressions are the normal failure mode here.
-- **Verify the claim, not the intent.** A green test proves what it asserts, nothing more. If your
-  commit message says "the gate now catches X", the test must actually exercise X.
+## Module layers
 
-That last point is not theoretical — see `docs/bug-bank.md`, where several entries exist because a
-correct code change was described by an incorrect sentence.
-
----
-
-## The Rails
-
-`import-linter` enforces module layering and is **blocking**:
+`import-linter` enforces the module layers and blocks the gate on a violation:
 
 ```
-edges    cli, tui, channels            (entry adapters)
-service  gateway, client, sdk          (REST surface)
-engine   core, og_engine, tools, jobs  (foundation)
+edges    cli, tui, channels            entry points
+service  gateway, client, sdk          the REST surface
+engine   core, og_engine, tools, jobs  the foundation
 ```
 
-Higher layers may import lower ones, never the reverse. A new cross-layer import that is not on
-the allowlist fails the gate. Route the call through an existing seam — or, if a genuinely new
-boundary is justified, add a commented `ignore_imports` entry in `pyproject.toml` and explain why
-in the PR.
+A layer may import the layers below it, never the ones above.
+A new import across layers that isn't on the allowlist fails the gate.
+Route the call through an existing seam, or, if the new dependency is justified, add a commented `ignore_imports` entry in `pyproject.toml` and explain it in the pull request.
 
-`deptry`, `vulture` and the ruff complexity counts are advisory for now. Fix what you can.
-
----
+`deptry`, `vulture`, and the ruff complexity counts are advisory for now, so fix what you can.
 
 ## Code style
 
-- PEP 8, 100-character lines, enforced by `ruff`.
-- Type hints on all function signatures; public functions and classes get docstrings.
-- `pathlib.Path` for filesystem paths, never raw strings.
+- PEP 8 with 100-character lines, enforced by ruff.
+- Type hints on every function signature.
+- Docstrings on public functions and classes, in Google style.
+- `pathlib.Path` for filesystem paths instead of plain strings.
 - One responsibility per module.
-- **Never run repo-wide `ruff format`** — it reflows ~100 files and buries the real diff. Format
-  the files you touched (`uv run ruff format <paths>`).
 
----
+Format only the files you touched, with `uv run ruff format <paths>`.
+Don't run `ruff format` on the whole repo; it reflows about 100 files and buries the real change.
+
+## Writing
+
+Docs, docstrings, comments, commit messages, pull requests, and user-facing text follow the [writing style guide](docs/style-guide.md).
+In short: write for the reader, use plain words, skip em dashes and selling words, use American spelling, and put each sentence on its own line in Markdown.
+`scripts/check_prose.py` checks the mechanical rules on every commit and in CI.
 
 ## Contributing `.og` skills
 
-1. Use the full tag set (`::meta`, `::index`, `::dense`, `::full`, `::steps`, `::assertion`, …).
-2. Every node needs `keywords` for search indexing.
-3. Include `::assertion` blocks where the skill has preconditions — they are executed before the
-   skill runs.
-4. Keep `::dense` inside the budget; lint rejects an over-long summary.
-5. Lint it: `uv run hachi skill lint src/hachi/default_skills/`.
+1. Use the full tag set, such as `::meta`, `::index`, `::dense`, `::full`, `::steps`, and `::assertion`.
+2. Give every node `keywords`, so search can find it.
+3. Add `::assertion` blocks for a skill's preconditions; they run before the skill does.
+4. Keep `::dense` within its budget, because the linter rejects an over-long summary.
+5. Lint the skill with `uv run hachi skill lint src/hachi/default_skills/`.
 
-See [docs/reference/objectgraph-spec.md](docs/reference/objectgraph-spec.md).
+## Decisions and the bug bank
 
----
+Record settled decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+A major architectural choice that needs a comparison of alternatives gets a numbered ADR in [`docs/architecture/adr/`](docs/architecture/adr/README.md): copy `0000-template.md` and add it to the index.
 
-## Architecture decisions
+When you fix a bug worth remembering, add an entry to the [bug bank](docs/bug-bank.md) with the symptom, the root cause, a one-line rule, and the test that locks it.
 
-Settled decisions go in [`docs/DECISIONS.md`](docs/DECISIONS.md). A major architectural choice
-that warrants alternatives analysis gets a numbered ADR under
-[`docs/architecture/adr/`](docs/architecture/adr/) — copy `0000-template.md` and add it to the
-index.
+## AI agent files
 
-If you find a bug worth remembering, add an entry to [`docs/bug-bank.md`](docs/bug-bank.md):
-symptom, root cause, the one-line rule, and the test that locks it.
-
----
-
-## About this repository's tooling
-
-This project is developed with AI agents, so `CLAUDE.md`, `AGENTS.md` and `.claude/` are tracked
-on purpose. They describe how the maintainers work, and the hooks in `.claude/` (push-lock, secret
-scan) apply to maintainer workflows. You do **not** need any of it to contribute — `preflight.py`
-is the gate that matters.
+Maintainers work with AI coding agents, so `AGENTS.md`, `CLAUDE.md`, and `.claude/` are tracked on purpose.
+`AGENTS.md` holds the rules every agent follows, and `.claude/` holds hooks that apply to maintainer sessions.
+You don't need any of them to contribute; the gate is what counts.
 
 ## License
 
-By contributing you agree that your contributions are licensed under the **Apache License 2.0**
-— see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE); see also [NOTICE](NOTICE).
+Section 5 of the license covers contributions, so there is no separate CLA.
 
-Section 5 of the licence means no separate CLA is required: a contribution intentionally
-submitted for inclusion is licensed under the same terms, automatically.
-
-Contributing code does not grant any rights in the project's **name or logo** — the Apache
-licence explicitly withholds trademark rights (§6). See [TRADEMARK.md](TRADEMARK.md).
+Contributing doesn't grant rights to the project's name or logo, which the license withholds in section 6.
+See [TRADEMARK.md](TRADEMARK.md).

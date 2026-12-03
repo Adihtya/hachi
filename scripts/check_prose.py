@@ -256,6 +256,8 @@ def markdown_segments(lines: list[str]) -> list[Segment]:
             segs.append(Segment(n, raw, "table"))
         elif stripped.startswith("<") and not stripped.startswith("<http"):
             segs.append(Segment(n, raw, "html"))
+        elif stripped.startswith(("![", "[![")):  # images and badges
+            segs.append(Segment(n, raw, "html"))
         elif HR.match(raw):
             segs.append(Segment(n, raw, "hr"))
         elif LINK_DEF.match(raw):

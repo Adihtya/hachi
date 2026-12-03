@@ -1,0 +1,31 @@
+name: Pull request
+
+# Checks the pull request itself: the title, the description, a linked issue, and every
+# commit message. The rules are in CONTRIBUTING.md and docs/style-guide.md.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-checks:
+    name: Title, description, issue, and commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # The script reads the title and description from the event file, never from
+      # interpolated expressions, so text in a pull request can't inject shell commands.
+      - name: Check the pull request
+        run: python scripts/check_pr.py "$GITHUB_EVENT_PATH" --commits

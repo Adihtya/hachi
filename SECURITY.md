@@ -1,167 +1,130 @@
-<p align="center">
-  <img src="docs/assets/hachi-blink-security.svg" alt="SECURITY.md - Hachi the last agent" width="480">
-</p>
+# Security policy
 
-# Security Policy
-
-## Supported Versions
+## Supported versions
 
 | Version | Supported |
-|---------|-----------|
+|:--|:--|
 | Latest on `main` | Yes |
 
-Hachi is currently pre-1.0 (development release). Security fixes are applied
-to the `main` branch only; no backport branches exist yet.
+Hachi is pre-1.0.
+We fix security issues on `main` only, and there are no backport branches yet.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Do not report security issues in public GitHub issues.**
+Don't report security issues in public GitHub issues.
+Email security@opengigantic.com instead, and include:
 
-Email: **security@opengigantic.com**
+- A description of the vulnerability.
+- Steps to reproduce it, or a minimal proof of concept.
+- The affected component, such as `src/hachi/gateway/fastapi_app.py`, the permission gate, or the credential store.
+- The impact you expect.
 
-Please include:
-- A clear description of the vulnerability
-- Steps to reproduce (or a minimal proof-of-concept)
-- The affected component (e.g., `gateway/fastapi_app.py`, permission gate, credential store)
-- The potential impact
+We acknowledge reports within 48 hours and send a triage decision within 7 days.
+Remote code execution, credential leaks, and permission-gate bypasses are critical, and we fix them first.
 
-We aim to acknowledge reports within **48 hours** and will communicate a triage
-decision within **7 days**. Critical issues (remote code execution, credential leak,
-permission-gate bypass) are treated as P0 and patched on an accelerated track.
+## Disclosure
 
-## Responsible Disclosure
-
-We follow coordinated disclosure. Please give us **90 days** to investigate and ship
-a fix before public disclosure. We will credit researchers (by name or alias, your
-choice) in the release notes unless you request anonymity.
+We follow coordinated disclosure.
+Please give us 90 days to investigate and ship a fix before you disclose publicly.
+We credit researchers by name or alias in the release notes, unless you'd rather stay anonymous.
 
 ## Scope
 
-Security issues we consider in-scope:
+In scope:
 
-- **Permission gate bypass** — any path that executes an OS command or filesystem
-  write outside the declared roots in `device-permissions.og`
-  (`src/hachi/tools/permissions.py`)
-- **Credential/secret exposure** — credentials leaking via logs, API responses,
-  error messages, or the session transcript (`src/hachi/core/session_store.py`)
-- **Gateway authentication bypass** — `src/hachi/gateway/fastapi_app.py`
-  bearer-token gate skipped under any condition
-- **Session isolation failures** — one user's session data readable by another
-  session or by the gateway's event stream
-- **Sub-agent privilege escalation** — a delegated sub-agent exceeding its declared
-  scope (`src/hachi/core/sub_agent.py` `PermissionScope`)
-- **Dependency confusion / supply-chain** — malicious `.ogpack` installable without
-  user consent (when the pack marketplace ships in P2)
+- Permission gate bypass: any way to run an OS command or write to the filesystem outside the roots declared in `device-permissions.og` (`src/hachi/core/permissions.py`).
+- Credential exposure: secrets leaking through logs, API responses, error messages, or the session transcript (`src/hachi/core/session_store.py`).
+- Gateway authentication bypass: any condition that skips the bearer-token check in `src/hachi/gateway/fastapi_app.py`.
+- Session isolation failures: one session's data readable from another session or from the gateway's event stream.
+- Sub-agent privilege escalation: a delegated sub-agent using tools outside the scoped tool registry it was given (`src/hachi/core/sub_agent.py`).
+- Supply chain: a skill pack that installs without the user's consent, once pack installation ships.
 
-Out of scope (use regular GitHub issues):
+Out of scope (open a regular issue for these):
 
-- Rate limiting / DoS against a locally-hosted gateway
-- Issues requiring physical access to the machine
-- Social-engineering attacks against the user (Hachi is a local-first tool)
+- Rate limiting or denial of service against a gateway you host locally.
+- Attacks that need physical access to the machine.
+- Social engineering of the user.
 
 ## Trust model
 
-**Hachi is a single-operator product.** One trusted operator per machine / VPS. It is NOT
-multi-tenant. Do NOT expose a shared Hachi gateway to multiple distinct users or tenants.
+Hachi is built for a single operator: one trusted person per machine or server.
+It is not multi-tenant, so don't expose one Hachi gateway to several users.
 
-### Memory isolation (AUDIT P1-1)
+### Memory isolation
 
-All ChromaDB collections (`core_memory`, `user_profile`, `agent_profile`, `delegation_log`) are
-shared per install. The `MemoryVault` accepts an `account_id` parameter that namespaces
-collections with a per-account prefix (ADV-023), but this parameter is **intentionally unplumbed**
-in the current release — `boot_agent` constructs the vault with no `account_id`, and the
-`principal` field in `TraceContext` is a hardcoded `"session"` placeholder
-(`src/hachi/gateway/orchestrator.py`).
+Every ChromaDB collection (`core_memory`, `user_profile`, `agent_profile`, and `delegation_log`) is shared across the whole install.
+`MemoryVault` accepts an `account_id` that prefixes collection names per account, but nothing passes one yet.
+`boot_agent` creates the vault without an `account_id`, and the `principal` in `TraceContext` is a fixed placeholder (`src/hachi/gateway/orchestrator.py`).
 
-**Under the single-operator trust model this is safe** because only one authenticated principal
-exists in a normal install.
+With one operator, this is safe, because a normal install has only one authenticated principal.
+With a second user, it isn't: both would share one `user_profile` and `core_memory`, so each could recall the other's personal data.
 
-**It becomes unsafe the moment a second user is added.** Two principals sharing one install would
-share one `user_profile` / `core_memory` collection, enabling cross-user PII recall and profile
-contamination.
+Before adding a second user or tenant:
 
-**Do NOT add a second principal/tenant without:**
-1. Plumbing the authenticated principal → `account_id` into `MemoryVault` construction.
-2. Updating the `ProcessSharedServices` fingerprint to include the account key so each account
-   gets a separate shared-vault singleton.
+1. Pass the authenticated principal through to `MemoryVault` as its `account_id`.
+2. Add the account to the `ProcessSharedServices` fingerprint, so each account gets its own shared vault.
 
-The `account_id` seam is already built into `MemoryVault.__init__` — it just needs to be wired
-from the authentication layer. See `src/hachi/core/memory_vault.py` docstring (ADV-023) and
-`DECISIONS.md` "P1-1 — document the single-tenant constraint" for the full design note.
+The `MemoryVault` docstring in `src/hachi/core/memory_vault.py` and the single-tenant entry in [docs/DECISIONS.md](docs/DECISIONS.md) explain the design.
+Multi-tenant isolation is a long-term roadmap item.
 
-Multi-tenant account isolation is tracked as a 12-month roadmap item (AUDIT P1-1 action b).
+## How Hachi is built for security
 
-## Security Architecture Notes
+- Installing a skill never runs code.
+  `.og` files are data, read by a pure-Python parser.
+- The permission gate (`src/hachi/core/permissions.py`) checks filesystem roots and shell allowlists when each call happens, not in the prompt.
+- Credentials live in the system keyring through `keyring`.
+  Reading a key from a project `.env` file is a fallback for development only (`src/hachi/core/llm.py`).
+- Writes to memory from untrusted content are scanned by `src/hachi/core/memory_guard.py` and quarantined until the user approves them.
+- The container image runs as an unprivileged `hachi` user (UID 10001, no extra groups), and the gateway never needs root.
 
-- **No remote code execution path in skill install** — `.og` files are data files parsed
-  by a pure-Python parser; they do not execute code at install time. This is a
-  deliberate design constraint.
-- **PermissionGate** enforces filesystem roots and shell-command allowlists at
-  call time, not at prompt time (`src/hachi/tools/permissions.py`).
-- **Credentials** are stored in the system keyring via `keyring`; the `.env`
-  fallback path is documented as development-only (`src/hachi/core/llm.py:50–52`).
-- **Memory quarantine** — writes from untrusted content are quarantined and require
-  explicit user approval before entering long-term storage
-  (`src/hachi/core/memory_vault.py` `MemoryGuard`).
-- **Docker non-root runtime** — the published container image runs as UID 10001
-  (`hachi` user, no supplementary groups). The gateway process never requires root
-  and has no `sudo`/`setuid` paths.
+## Security checks in CI
 
-## CI Security Gates
+| Check | Tool | Runs on | When it fails |
+|:--|:--|:--|:--|
+| Dependency advisories | `pip-audit` | push and pull request | Blocks pull requests, and only warns on `main` |
+| Static analysis, medium severity and up | `bandit -ll` | push and pull request | Reports only, until the existing findings in `src/` are resolved |
+| Application audit | `hachi security-audit` | push and pull request | Blocks on high and medium findings |
 
-Every push and pull request runs the following automated security checks:
+`scripts/preflight.py` also scans every tracked file for committed credentials with `hachi security-audit --scan-tree`.
+CI doesn't run that scan yet, and neither covers git history.
 
-| Check | Tool | Trigger | Failure behaviour |
-|-------|------|---------|-------------------|
-| Dependency CVE scan | `pip-audit` | push + PR | Advisory on `main`; **blocking on PRs** |
-| SAST (medium+ severity) | `bandit -ll` | push + PR | Advisory until src/ medium findings resolved |
-| Application security audit | `hachi security-audit` | push + PR | Blocking on `--fail-on-high`; `--fail-on-medium` on PRs |
+### Dependency advisories
 
-### Dependency CVE posture (last audited 2026-11-16)
+Last audited on 2026-11-16.
 
-| Package | Version | Advisory status |
-|---------|---------|-----------------|
-| `aiohttp` | **3.14.5** (was 3.13.5) | Resolved — OSV reports 31 advisories against 3.13.5 (12 HIGH, 14 moderate, 5 low); the high-severity class is fixed in 3.14.x |
-| `cryptography` | **50.0.2** (was 49.0.0) | Resolved — `CVE-2026-69247` (HIGH, PKCS#7 Bleichenbacher) fixed in 50.0.0 |
-| `starlette` | **1.3.1** | No outstanding advisories reported for this version |
-| `chromadb` | **1.5.9 — no fixed release exists** | Four unpatched advisories; see scope analysis below |
+| Package | Version | Status |
+|:--|:--|:--|
+| `aiohttp` | 3.14.5 (was 3.13.5) | Fixed. 3.13.5 had 31 advisories (12 high, 14 moderate, 5 low), and 3.14 fixes the high-severity ones. |
+| `cryptography` | 50.0.2 (was 49.0.0) | Fixed. `CVE-2026-69247` (high, PKCS#7 Bleichenbacher) is fixed in 50.0.0. |
+| `starlette` | 1.3.1 | No open advisories for this version. |
+| `chromadb` | 1.5.9 | No fixed release exists. Four open advisories; see below. |
 
-`aiohttp` is transitive (chromadb → kubernetes) and is held by `uv.lock`; Hachi
-never imports it. `cryptography` is a direct dependency and its declared floor
-was raised to `>=50.0.0` so the **published metadata** excludes the vulnerable
-version, not merely our own lock file.
+`aiohttp` comes in through chromadb and kubernetes, Hachi never imports it, and `uv.lock` holds its version.
+`cryptography` is a direct dependency, so its minimum was raised to 50.0.0 in the published package metadata, not only in the lock file.
 
-#### chromadb advisory scope — scoped acceptance, not dismissal
+#### chromadb advisories
 
-`chromadb` 1.5.9 is the newest release on PyPI and carries four unpatched
-advisories, two of them critical:
+chromadb 1.5.9 is the newest release and has four open advisories, two of them critical:
 
 | Advisory | What it is |
-|---|---|
-| `CVE-2026-45829` | Pre-auth code injection via a model repository supplied to a **server** endpoint with `trust_remote_code` |
-| `CVE-2026-45833` | Code injection via the same **server** endpoint (authenticated) |
-| `CVE-2026-45830` | Cross-**tenant** read/write/delete on a server deployment |
-| `CVE-2026-45831` | `SimpleRBACAuthorizationProvider` does not scope permissions by tenant/database/collection |
+|:--|:--|
+| `CVE-2026-45829` | Code injection before authentication, through a model repository sent to a server endpoint with `trust_remote_code` |
+| `CVE-2026-45833` | Code injection through the same server endpoint, after authentication |
+| `CVE-2026-45830` | Reads, writes, and deletes across tenants on a server deployment |
+| `CVE-2026-45831` | `SimpleRBACAuthorizationProvider` doesn't scope permissions by tenant, database, or collection |
 
-**All four are defects in chromadb's HTTP server API (`/api/v2/...`).** Hachi
-does not use that surface:
+All four are defects in chromadb's HTTP server API (`/api/v2/...`), which Hachi doesn't use:
 
-- it constructs **`chromadb.PersistentClient` only** — embedded, in-process, no
-  listener, and no `/api/v2` route ever exposed;
-- it never imports `chromadb.HttpClient` and never runs `chroma run`;
-- it never sets `trust_remote_code`;
-- it is **single-tenant** by design, so the two tenant-isolation advisories have
-  no subject here.
+- Hachi creates only `chromadb.PersistentClient`, which runs in-process with no listener and no `/api/v2` routes.
+- It never imports `chromadb.HttpClient` and never runs `chroma run`.
+- It never sets `trust_remote_code`.
+- It is single-tenant, so the two tenant-isolation advisories don't apply.
 
-`tests/test_dependency_policy.py` locks the first three properties
-structurally — adding server mode, an HTTP client, or `trust_remote_code` fails
-CI rather than silently widening exposure.
+`tests/test_dependency_policy.py` locks in the first three points, so adding server mode, an HTTP client, or `trust_remote_code` fails CI.
 
-This does not mean the dependency is safe in general: the vulnerable code is
-still present in the tree, and an advisory affecting **embedded** mode would
-apply immediately. Re-audit on every chromadb release, and prefer moving it
-behind an optional extra if an embedded-mode advisory ever lands.
+That doesn't make the dependency safe in general.
+The vulnerable code is still installed, and an advisory that affects the embedded client would apply right away.
+Re-audit on every chromadb release, and move chromadb behind an optional extra if an embedded-mode advisory appears.
 
-To suppress a CVE in CI once a justified exception is needed, add
-`--ignore-vuln <ID>` to the `pip-audit` step in `.github/workflows/ci.yml` with a
-comment that references the tracking issue. Do not add ignores without a public issue.
+To ignore an advisory in CI, add `--ignore-vuln <ID>` to the `pip-audit` step in `.github/workflows/ci.yml`, with a comment that links the public tracking issue.
+Don't add an ignore without one.
