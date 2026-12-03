@@ -34,6 +34,7 @@ from textual.widgets import Input, Static
 from textual.worker import Worker, get_current_worker
 
 from hachi.client.sse import RuntimeEvent
+from hachi.core.display import EMPTY_VALUE
 from hachi.core.runtime_events import (
     PERMISSION_REQUESTED,
     SESSION_CANCELLED,
@@ -525,8 +526,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
         active_sid = self._session_id or (sess.id if sess else None)
         turns = sess.turns if sess else 0
 
-        model_name = cfg.model if cfg else "—"  # prose: ignore[em-dash]
-        sess_id_display = (active_sid[:6] if active_sid else "—").upper()  # prose: ignore[em-dash]
+        model_name = cfg.model if cfg else EMPTY_VALUE
+        sess_id_display = (active_sid[:6] if active_sid else EMPTY_VALUE).upper()
 
         total_cost = 0.0
         if self._data:

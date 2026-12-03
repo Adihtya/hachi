@@ -17,6 +17,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
+from hachi.core.display import EMPTY_VALUE
 from hachi.core.permissions import permissions_hint
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.theme import (
@@ -150,7 +151,7 @@ def _integrations_text(capabilities: list) -> Text:  # type: ignore[type-arg]
         elif cap.status == "degraded":
             status_col, status_glyph = AMBER, "~"
         else:
-            status_col, status_glyph = MUTED, "—"  # prose: ignore[em-dash]
+            status_col, status_glyph = MUTED, EMPTY_VALUE
         t.append(f"  {status_glyph} ", style=status_col)
         t.append(f"{cap.name:<20}", style=FOREGROUND if cap.configured else MUTED)
         t.append(f"  {cap.can[:34]}", style=MUTED)

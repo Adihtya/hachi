@@ -10,6 +10,8 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 
+from hachi.core.display import EMPTY_VALUE
+
 console = Console()
 
 skill_app = typer.Typer(help="Manage and import agent skills (.og / SKILL.md).")
@@ -688,7 +690,7 @@ def skill_report(
     if top:
         console.print("[bold]Most used[/bold]")
         for item in top:
-            last = item.get("last_used") or "-"
+            last = item.get("last_used") or EMPTY_VALUE
             console.print(
                 f"  [green]{item['use_count']:>4}x[/green]  {item['name']}  [dim]{last}[/dim]"
             )

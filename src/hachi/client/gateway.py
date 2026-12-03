@@ -26,6 +26,8 @@ from typing import Any
 
 import httpx
 
+from hachi.core.display import EMPTY_VALUE
+
 from .models import (
     ActivityEvent,
     AgentRow,
@@ -558,9 +560,9 @@ def _derive_tool_calls(events: list[dict[str, Any]]) -> list[ToolCallRow]:
         out = (
             comp_payload.get("result_preview")
             or comp_payload.get("detail")
-            or "—"  # prose: ignore[em-dash]
+            or EMPTY_VALUE
         )
-        dur = "—"  # prose: ignore[em-dash]
+        dur = EMPTY_VALUE
         if comp and s["ts"]:
             try:
                 t_start = _dt.datetime.fromisoformat(s["ts"].replace("Z", "+00:00"))
@@ -587,7 +589,7 @@ def _format_ts_local(iso_ts: str) -> str:
     import datetime as _dt
 
     if not iso_ts:
-        return "—"  # prose: ignore[em-dash]
+        return EMPTY_VALUE
     try:
         d = _dt.datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
         return d.strftime("%H:%M:%S")

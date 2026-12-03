@@ -42,6 +42,8 @@ EM_DASH = "\u2014"  # prose: ignore[em-dash]
 # The same character written as an escape in Python or TypeScript source.
 EM_DASH_ESCAPE = "\\u2014"  # prose: ignore[em-dash]
 SPACED_EN_DASH = re.compile(" \u2013 ")
+# UTF-8 text decoded as Windows-1252, such as an em dash that turned into three characters.
+MOJIBAKE = re.compile("\u00e2\u20ac|\u00c3[\u0080-\u00bf]|\u00c2[\u00a0-\u00bf]")
 EMOJI = re.compile("[\u2600-\u27bf\U0001f000-\U0001faff\ufe0f]")
 URL = re.compile(r"(?:https?|mailto):[^\s)>\]\"']+")
 INLINE_CODE = re.compile(r"`[^`]*`")
@@ -327,6 +329,10 @@ def text_findings(
     text = seg.text
     if EM_DASH in text or EM_DASH_ESCAPE in text.lower():
         yield Finding(path, seg.line, "em-dash", "use a period, comma, colon, or parentheses")
+    if MOJIBAKE.search(text):
+        yield Finding(
+            path, seg.line, "mojibake", "garbled text from a wrong encoding; restore the character"
+        )
     if seg.kind == "code":
         return
     words = _words_view(text, markdown)
@@ -424,6 +430,7 @@ def _normalize(p: PurePosixPath) -> str | None:
 
 def _strip_for_structure(text: str) -> str:
     """Prose with code spans, link targets, and list or quote markers removed."""
+    text = re.sub(r"<!--.*?-->", "", text)  # such as a trailing prose pragma
     text = BLOCKQUOTE.sub("", text)
     text = LIST_MARKER.sub("", text)
     text = INLINE_CODE.sub("CODE", text)

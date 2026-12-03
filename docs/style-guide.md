@@ -105,6 +105,8 @@ Use a period to split the thought, a comma or parentheses for an aside, or a col
 <!-- prose: on -->
 
 A spaced en dash counts as an em dash.
+The one exception is the marker for an empty value in tables and fields.
+Use the `EMPTY_VALUE` constant for it (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend) instead of writing the character.
 An unspaced en dash or a hyphen in a number range, such as 2-3, is fine.
 
 Use straight quotes in code and Markdown source.
@@ -208,6 +210,7 @@ CI and `scripts/preflight.py` run it on the whole repo.
 | Rule | What it flags |
 |:--|:--|
 | `em-dash`, `en-dash` | Em dashes, and spaced en dashes used as em dashes. |
+| `mojibake` | Garbled text from a wrong encoding, such as an em dash saved as three characters. |
 | `hype`, `filler`, `jargon`, `drama` | The word lists in `scripts/prose_rules.toml`. |
 | `spelling` | British spellings. |
 | `tracking-id` | Internal audit and task ids. |

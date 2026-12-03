@@ -15,8 +15,7 @@ import type { AgentInteraction } from '../lib/data/types';
 import { loadInteractions, rateInteraction } from '../lib/data/domains/interactions';
 import { extractInjectedAttachments } from '../lib/data/domains/chat';
 import { PendingCard } from '../components/ui/PendingCard';
-import { fmtUSD, fmtTokens } from '../lib/ui/format';
-
+import { fmtUSD, fmtTokens, EMPTY_VALUE } from '../lib/ui/format';
 // ---- sub-component: a single interaction card ----
 
 function InteractionCard({ ix }: { ix: AgentInteraction }) {
@@ -60,13 +59,13 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
         {ix.tokenCost != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokenCost != null ? fmtUSD(ix.tokenCost) : '—'}</span>{/* prose: ignore[em-dash] */}
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokenCost != null ? fmtUSD(ix.tokenCost) : EMPTY_VALUE}</span>
           </>
         )}
         {ix.tokens != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokens != null ? fmtTokens(ix.tokens) : '—'} tok</span>{/* prose: ignore[em-dash] */}
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokens != null ? fmtTokens(ix.tokens) : EMPTY_VALUE} tok</span>
           </>
         )}
         <div style={{ flex: 1 }} />

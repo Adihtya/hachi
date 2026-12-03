@@ -22,8 +22,7 @@ import { loadOperator } from '../lib/data/domains/operator'
 import { useFocusTrap } from '../lib/hooks/useFocusTrap'
 import { PendingCard } from '../components/ui/PendingCard'
 import { statusMeta } from '../lib/ui/status'
-import { fmtUSD } from '../lib/ui/format'
-
+import { fmtUSD, EMPTY_VALUE } from '../lib/ui/format'
 function stepMeta(state: string): { icon: string; color: string } {
   const m: Record<string, { icon: string; color: string }> = {
     done: { icon: 'circle-check', color: 'var(--hachi-success)' },
@@ -397,7 +396,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
                         </span>
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--hachi-muted)', marginTop: '2px' }}>{p.task}</div>
-                      {p.outcome && p.outcome !== '—' && ( // prose: ignore[em-dash]
+                      {p.outcome && p.outcome !== EMPTY_VALUE && (
                         <div style={{ fontSize: '12px', color: 'var(--hachi-success-fg)', marginTop: '3px' }}>→ {p.outcome}</div>
                       )}
                     </div>
