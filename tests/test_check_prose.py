@@ -167,6 +167,17 @@ def test_dead_path_in_python_comment(tmp_path: Path) -> None:
     assert [(f.line, f.rule) for f in findings] == [(1, "dead-path")]
 
 
+def test_gitignored_directory_counts_as_existing_even_when_absent(tmp_path: Path) -> None:
+    # CI checks out a clean tree, so build folders such as dist/ don't exist there.
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitignore").write_text("dist/" + chr(10), encoding="utf-8")
+    text = "Build output goes to `src/dist` and `src/real.py`." + chr(10)
+    findings = _check(tmp_path, "a.md", text, extra=("src/real.py",))
+    assert findings == []
+
+
 # Markdown structure
 
 
