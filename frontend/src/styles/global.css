@@ -1,10 +1,10 @@
-/* global.css — keyframes + scrollbar + resets ported from prototype <style> block (lines 14–29) */
+/* global.css: keyframes + scrollbar + resets ported from prototype <style> block (lines 14–29) */
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--hachi-canvas); font-family: var(--font-body); }
 
-/* Global keyboard focus indicator — WCAG 2.4.7 Focus Visible (AA) */
+/* Global keyboard focus indicator: WCAG 2.4.7 Focus Visible (AA) */
 :focus-visible {
   outline: 2px solid var(--hachi-brand);
   outline-offset: 2px;
@@ -86,7 +86,7 @@ body { background: var(--hachi-canvas); font-family: var(--font-body); }
   border: 0;
 }
 
-/* WCAG 2.3.3 / 2.2.2 — stop all animation/transition/scroll motion for users who ask for it */
+/* WCAG 2.3.3 / 2.2.2: stop all animation/transition/scroll motion for users who ask for it */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
