@@ -12,6 +12,7 @@ Until 1.0, a minor version can include breaking changes.
 - `pre-commit` hooks for writing style, commit messages, and ruff.
 - Pull request checks for the title, the description, a linked issue, and commit messages.
 - A policy for AI-assisted contributions in `CONTRIBUTING.md`.
+- A docstring layout check (Google style) for files a change touches under `src/`.
 
 ### Changed
 

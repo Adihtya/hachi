@@ -148,6 +148,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -209,6 +211,13 @@ jobs:
       - name: ADR docs, adr-lint (advisory)
         run: uv run python scripts/check_adrs.py
         continue-on-error: true
+
+      # Docstring layout (Google style) in the files a pull request changes.
+      - name: Docstrings in changed files
+        if: github.event_name == 'pull_request'
+        run: uv run python scripts/check_docstrings.py --base "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
 
       # Writing style (docs/style-guide.md), the same check pre-commit runs.
       - name: Writing style

@@ -159,6 +159,7 @@ Route the call through an existing seam, or, if the new dependency is justified,
 - PEP 8 with 100-character lines, enforced by ruff.
 - Type hints on every function signature.
 - Docstrings on public functions and classes, in Google style.
+  The commit hook and CI check the layout of every docstring in a file you change under `src/`.
 - `pathlib.Path` for filesystem paths instead of plain strings.
 - One responsibility per module.
 

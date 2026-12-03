@@ -155,6 +155,9 @@ def compact_history(messages: list[Message], budget: int) -> list[Message]:
     """
 ```
 
+`scripts/check_docstrings.py` checks the layout in every file a change touches under `src/`, and the whole file has to pass.
+Public classes and functions need a docstring; methods, modules, and `__init__` don't.
+
 A docstring describes what the code does now.
 History belongs in git, in the bug bank, and in ADRs, so don't write "Phase 1 update" or a list of past fixes.
 

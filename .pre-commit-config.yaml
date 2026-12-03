@@ -22,6 +22,14 @@ repos:
         language: python
         stages: [commit-msg]
 
+      # Docstring layout (Google style) for staged files under src/.
+      - id: docstrings
+        name: docstring layout
+        entry: uv run python scripts/check_docstrings.py
+        language: system
+        types: [python]
+        files: ^src/
+
       # Same scope as the ruff step in CI.
       - id: ruff
         name: ruff check
