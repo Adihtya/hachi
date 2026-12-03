@@ -2960,3 +2960,25 @@ CI-wiring gap: the gate now *sees* committed credentials in the current tree.
 **Why opt-in.** A deployment audit describes the running installation, not a checkout;
 scanning the caller's working directory by default would flag end users' own repositories.
 The gate is armed where the tree is the subject: CI and preflight.
+
+## Writing convention and its checks (2026-12-04)
+
+Found.
+The docs, docstrings, and comments had picked up the habits of machine-written text: about 11,600 em dashes, selling words, filler such as `honest` (281 uses), internal jargon, audit ids in docstrings, and paths and line numbers that no longer exist.
+Contributors copy the style they see, so the problem was growing.
+
+Decided.
+All text a person reads follows `docs/style-guide.md`: no em dashes, no hype or filler, the reader addressed as "you", American spelling, sentence-case headings, one sentence per line in Markdown, and docstrings that describe current behavior.
+Text written for a model (`.og` skills, system prompts, tool descriptions) is out of scope until it can be changed against the eval gate.
+`scripts/check_prose.py` enforces the mechanical rules, with word lists in `scripts/prose_rules.toml`.
+It runs through `pre-commit`, in `scripts/preflight.py`, and in CI.
+`AGENTS.md` is now the main rules file for coding agents, and `CLAUDE.md` imports it.
+
+Why.
+A rule that lives only in prose gets skipped, so the convention needs a check.
+We wrote our own stdlib check instead of adopting Vale so it needs no new binary and can read Python comments and strings without touching names in code.
+`pre-commit` was chosen over Husky because the repo is Python-first, and Husky would need Node and a root `package.json` for contributors who never touch the frontend.
+
+Rollout.
+The commit message check blocks from the start.
+The file check is advisory while the existing text is cleaned up in separate pull requests, and becomes blocking in pre-commit, preflight, and CI once the whole repo passes.

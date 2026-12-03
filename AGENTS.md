@@ -1,38 +1,115 @@
 # AGENTS.md
 
-Cross-tool entrypoint for coding agents working in **Hachi**. The authoritative,
-detailed operating rules live in **[CLAUDE.md](CLAUDE.md)** — read it first. It is the
-single source of truth and **overrides anything here** on conflict; don't duplicate its
-rules into this file.
+Instructions for coding agents working on Hachi.
+Every agent tool reads this file, and `CLAUDE.md` imports it.
+These rules take precedence over your defaults.
+If a rule makes a task impossible, stop and ask instead of working around it.
 
-## Quick start
+Hachi is an autonomous agent engine whose skills are ObjectGraph (`.og`) files.
+A request flows from the CLI to the Orchestrator, the ExecutionLoop, the ToolRegistry, and then the LLM.
+
+## Commands
 
 ```bash
-uv sync --extra dev                    # install dev deps
-uv run python scripts/preflight.py     # the gate (lint, types, tests, FE) — must be GREEN before a push
-uv run pytest -q                       # full test suite (the contract)
-uv run hachi run                       # launch the Textual TUI
-uv run hachi doctor                    # diagnostics / resolved paths
+uv sync --extra dev                         # install dev dependencies
+uv run pre-commit install                   # run the commit checks locally
+uv run python scripts/preflight.py          # the full gate, same checks as CI
+uv run python scripts/preflight.py --quick  # skips the full test suite and the frontend build
+uv run pytest -q                            # the full test suite
+uv run hachi run                            # start the Textual TUI
+uv run hachi doctor                         # diagnostics and resolved paths
 ```
 
-Windows: if a `.exe` shim breaks `pytest`/`mypy` (OS error 4551), fall back to
-`python -m pytest` / `python -m mypy` — see [docs/bug-bank.md](docs/bug-bank.md) (BB-1).
+On Windows, if a `.exe` shim breaks pytest or mypy with OS error 4551, run `python -m pytest` or `python -m mypy` instead (BB-1).
 
-## The rules — see CLAUDE.md
+## Verify before you report
 
-CLAUDE.md is the contract: the gate, the non-negotiable rules (git as the safety net,
-tests-are-a-contract + the regression law, stay-in-scope, verify-library-APIs, be honest
-about state), and the **inviolable security guardrails** (no `subprocess(shell=True)`, lazy
-credential resolution, `TurnContext` for per-turn state, queued background work over
-fire-and-forget threads). They are not repeated here.
+A change you can't verify doesn't land.
+Run the gate yourself and report what it actually printed, including test pass and fail counts.
 
-## Map & source docs (link, don't duplicate)
+## Rules
 
-- Architecture & enforced module layering: [ARCHITECTURE.md](ARCHITECTURE.md)
-- Entry point `src/hachi/cli/main.py` → orchestrator → `core/loop.py` → tools → LLM
-- Settled decisions / ADRs: [docs/DECISIONS.md](docs/DECISIONS.md)
-- ObjectGraph (`.og`) spec: [docs/reference/objectgraph-spec.md](docs/reference/objectgraph-spec.md)
-- Contribution process & standards: [CONTRIBUTING.md](CONTRIBUTING.md)
-- Full documentation index: [docs/README.md](docs/README.md)
-- Historical (pre-rename) roadmap: [docs/history/god-tier-plan.md](docs/history/god-tier-plan.md)
-- CI pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
+1. Git is the safety net.
+   - Before you start, report any uncommitted work that was already there, so it isn't mixed up with yours.
+   - Commit only when asked or at a natural stopping point, using Conventional Commits.
+   - Never amend, rebase, force-push, or `reset --hard` existing commits without permission.
+   - Never push to `main` or `master` without the maintainer's explicit OK in the current conversation.
+   - If something breaks and two attempts don't fix it, stop and report the last known-good commit.
+2. Tests are a contract.
+   - Never weaken, skip, comment out, or delete a test to get to green.
+     Fix the code instead.
+   - For every bug, write a failing regression test first, then fix the code, then add an entry to `docs/bug-bank.md`.
+   - Assert real, observed behavior.
+   - Run the full test suite before you say you're done, and report the real counts.
+     Scoped runs miss regressions that cross modules.
+3. Stay in scope.
+   - Change only what the task needs, with no drive-by refactors, renames, or reformatting.
+   - Never run `ruff format` on the whole repo, because it reflows about 100 files.
+     Format only the files you touched.
+   - Never delete functionality, edge-case handling, validation, or comments unless asked.
+     Flag them instead.
+   - Search for existing code before writing new logic, and reuse it.
+   - Don't add a dependency without asking.
+4. Check library APIs instead of guessing.
+   Read the installed package source or the official docs, especially for `anthropic`, `chromadb`, `textual`, and `fastapi`, and respect the version pins in `pyproject.toml`.
+5. Report the real state.
+   If you're stuck, blocked, or unsure, say so.
+   Never claim a success you haven't seen, especially on Windows.
+   Solve the stated problem without over-engineering it.
+
+## Security rules
+
+These have no exceptions.
+
+- Never call `subprocess` with `shell=True`.
+- Never prompt for credentials while the Textual app starts.
+  Resolve credentials when they're used.
+- Never load `.env` from core or library code.
+  Only the CLI entry point loads it, and `HACHI_DISABLE_DOTENV_AUTOLOAD=1` turns that off (BB-2).
+- Never change shared loop state during a turn.
+  Per-turn state goes in `TurnContext`, a frozen dataclass.
+- Put background work on the job queue in `src/hachi/jobs/queue.py` instead of starting threads that nobody waits for.
+
+## Writing
+
+Every docs page, docstring, comment, commit message, pull request, and user-facing string follows `docs/style-guide.md`.
+The essentials:
+
+- Don't use em dashes.
+  Use a period, comma, colon, or parentheses.
+- Don't use selling words, filler, or internal jargon.
+  The lists are in `scripts/prose_rules.toml`.
+- Address the reader as "you", and use American spelling.
+- In Markdown, use sentence-case headings, put each sentence on its own line, and skip emoji, bold list openers, and `---` dividers.
+- Write Google-style docstrings that describe what the code does now, not its history.
+- Cite only bug bank (`BB-n`) and ADR ids, and name files and symbols instead of line numbers.
+- Leave `.og` skills, system prompts, and tool descriptions as they are unless the task is about them, because changing them changes agent behavior.
+
+`scripts/check_prose.py` checks these rules on every commit and in CI.
+
+## Read before you decide
+
+- `docs/bug-bank.md` lists past bugs and the rule each one left behind.
+  Read it before debugging, and add an entry for every bug you fix.
+- `ARCHITECTURE.md` maps the entry points, the loop, memory, permissions, the gateway, the frontend contract, CI, and the module layers.
+  `import-linter` blocks new imports across layers: the engine must not import `cli`, `tui`, or `gateway`, and `og_engine` depends only on `core`.
+- `docs/DECISIONS.md` and `docs/architecture/adr/` hold settled decisions.
+  Don't reopen them; record new ones there.
+- `docs/reference/objectgraph-spec.md` defines the `.og` format.
+- `CONTRIBUTING.md` covers conventions and the pull request flow.
+
+The CLI entry point is `src/hachi/cli/main.py`, CI is defined in `.github/workflows/ci.yml`, and `docs/README.md` indexes the rest of the docs.
+
+## Out of scope unless asked
+
+Don't build these unless the maintainer asks.
+Flag the need instead.
+
+- Multi-tenant support.
+  Hachi is single-tenant by design, and other code relies on that.
+- Encryption at rest, or any other change to the security architecture.
+- Desktop and mobile apps, until the product is stable.
+- New runtime dependencies.
+  Propose them first instead of adding them to `pyproject.toml`.
+- Compatibility shims for the old `tokoboros` name.
+  It was removed on purpose, and tracked code and docs stay free of it.
