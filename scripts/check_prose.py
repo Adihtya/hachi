@@ -62,6 +62,7 @@ HR = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 LINK_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s+(\S+)")
 MD_LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 HTML_TARGET = re.compile(r"\b(?:src|href)=\"([^\"]+)\"")
+SECTION_NUMBER = re.compile(r"(?:§)?\d+(?:\.\d+)*[a-z]?[.):]?")
 SENTENCE_BREAK = re.compile(r"[.!?][\"')\]*_]*\s+(?=[\"'(*_\[]*[A-Z])")
 COMMIT_HEADER = re.compile(
     r"^(feat|fix|docs|refactor|test|chore|perf|build|ci|style|revert)"
@@ -441,9 +442,13 @@ def heading_case_findings(path: str, seg: Segment, rules: Rules) -> Iterator[Fin
         if " " in name:  # multi-word names such as "Claude Code"
             text = text.replace(name, " ")
     words = text.split()
+    # Section numbers such as "1.", "11b.", or "2.3" come before the first real word.
+    start = 0
+    while start < len(words) and SECTION_NUMBER.fullmatch(words[start]):
+        start += 1
     after_colon = False
     bad = []
-    for i, word in enumerate(words):
+    for i, word in enumerate(words[start:]):
         core = word.strip(".,;:!?()\"'")
         for j, part in enumerate(core.split("-")):
             first = i == 0 and j == 0

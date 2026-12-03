@@ -1,31 +1,28 @@
-# Hachi Cookbook
+# Hachi cookbook
 
 Practical, copy-paste recipes for the most common tasks.
 Each recipe shows the exact commands to run and what you will see.
 
----
+## Contents
 
-## Table of Contents
+- [First-time setup](#first-time-setup)
+- [Chat with the agent (TUI)](#chat-with-the-agent-tui)
+- [Run a one-shot task from the CLI](#run-a-one-shot-task-from-the-cli)
+- [Switch model providers](#switch-model-providers)
+- [Google Workspace integration](#google-workspace-integration)
+- [Generate a PowerPoint presentation](#generate-a-powerpoint-presentation)
+- [Import conversation history](#import-conversation-history)
+- [Work with sessions](#work-with-sessions)
+- [Write and load a custom skill (.og)](#write-and-load-a-custom-skill-og)
+- [Delegate to a sub-agent](#delegate-to-a-sub-agent)
+- [Schedule recurring tasks](#schedule-recurring-tasks)
+- [Run the agent as an always-on background daemon](#run-the-agent-as-an-always-on-background-daemon)
+- [Chat with Hachi on WhatsApp](#chat-with-hachi-on-whatsapp)
+- [Voice: transcribe and speak](#voice-transcribe-and-speak)
+- [Permissions & security tiers](#permissions--security-tiers)
+- [Diagnose problems](#diagnose-problems)
 
-1. [First-time setup](#1-first-time-setup)
-2. [Chat with the agent (TUI)](#2-chat-with-the-agent-tui)
-3. [Run a one-shot task from the CLI](#3-run-a-one-shot-task-from-the-cli)
-4. [Switch model providers](#4-switch-model-providers)
-5. [Google Workspace integration](#5-google-workspace-integration)
-6. [Generate a PowerPoint presentation](#6-generate-a-powerpoint-presentation)
-7. [Import conversation history](#7-import-conversation-history)
-8. [Work with sessions](#8-work-with-sessions)
-9. [Write and load a custom skill (.og)](#9-write-and-load-a-custom-skill-og)
-10. [Delegate to a sub-agent](#10-delegate-to-a-sub-agent)
-11. [Schedule recurring tasks](#11-schedule-recurring-tasks)
-11b. [Run the agent as an always-on background daemon](#11b-run-the-agent-as-an-always-on-background-daemon)
-12. [Voice — transcribe and speak](#12-voice--transcribe-and-speak)
-13. [Permissions & security tiers](#13-permissions--security-tiers)
-14. [Diagnose problems](#14-diagnose-problems)
-
----
-
-## 1. First-time setup
+## First-time setup
 
 ```bash
 # Install with uv (Python 3.11+ required)
@@ -36,25 +33,23 @@ uv tool install hachi-og
 hachi setup --tier lightning
 ```
 
-The wizard asks for your API key (Anthropic by default), writes
-`~/.config/hachi/settings.toml`, and verifies the connection.
+The wizard asks for your API key (Anthropic by default), writes `~/.config/hachi/settings.toml`, and verifies the connection.
 
-**Skip the wizard** — set env vars instead:
+To skip the wizard, set env vars instead:
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...
 hachi run          # starts immediately
 ```
 
----
-
-## 2. Chat with the agent (TUI)
+## Chat with the agent (TUI)
 
 ```bash
 hachi run
 ```
 
-The Textual TUI opens. Type your message and press **Enter**.
+The Textual TUI opens.
+Type your message and press **Enter**.
 
 | Shortcut | Action |
 |----------|--------|
@@ -64,7 +59,7 @@ The Textual TUI opens. Type your message and press **Enter**.
 | `/tools` | Show loaded tool groups |
 | `/skills`| List available .og skills |
 
-**Resume a previous session:**
+Resume a previous session:
 
 ```bash
 # Interactively pick a past session to resume (numbered list):
@@ -77,9 +72,7 @@ hachi run --continue
 hachi session list
 ```
 
----
-
-## 3. Run a one-shot task from the CLI
+## Run a one-shot task from the CLI
 
 ```bash
 # Pipe a prompt in
@@ -89,12 +82,10 @@ echo "Summarise CHANGELOG.md in three bullet points" | hachi run --once
 hachi run --once "What files changed in the last git commit?"
 ```
 
-`--once` runs a single turn, prints the response, and exits — no TUI.
-Useful in shell scripts and CI.
+`--once` runs a single turn, prints the response, and exits, with no TUI.
+It's useful in shell scripts and CI.
 
----
-
-## 4. Switch model providers
+## Switch model providers
 
 Edit `~/.config/hachi/settings.toml`:
 
@@ -104,7 +95,7 @@ kind  = "anthropic"
 model = "claude-opus-4-8"
 ```
 
-**OpenAI:**
+OpenAI:
 
 ```toml
 [provider]
@@ -113,7 +104,7 @@ model = "gpt-4o"
 # set OPENAI_API_KEY in your environment
 ```
 
-**Local Ollama:**
+Local Ollama:
 
 ```bash
 ollama pull llama3
@@ -126,7 +117,7 @@ model = "llama3"
 # OLLAMA_HOST defaults to http://127.0.0.1:11434/v1
 ```
 
-**OpenRouter (200+ models, one key):**
+OpenRouter (200+ models, one key):
 
 ```toml
 [provider]
@@ -137,14 +128,12 @@ model = "anthropic/claude-opus-4"
 
 Restart the agent after changing the config.
 
----
-
-## 5. Google Workspace integration
+## Google Workspace integration
 
 ### Prerequisites
 
-No extra install needed — the Google integration authenticates via OAuth over
-`httpx`, which is a base dependency.
+No extra install is needed.
+The Google integration authenticates via OAuth over `httpx`, which is a base dependency.
 
 Enable Google OAuth in settings:
 
@@ -155,8 +144,8 @@ client_id     = "YOUR_OAUTH_CLIENT_ID"
 client_secret = "YOUR_OAUTH_CLIENT_SECRET"
 ```
 
-First `hachi run` triggers a browser OAuth consent screen. Credentials
-are stored in the system keychain — you only authenticate once.
+The first `hachi run` triggers a browser OAuth consent screen.
+Credentials are stored in the system keychain, so you only authenticate once.
 
 ### Example prompts
 
@@ -164,7 +153,7 @@ are stored in the system keychain — you only authenticate once.
 > Check my calendar for tomorrow
 > Create a weekly standup every Monday at 10am IST with a Meet link
 > What are my pending Google Tasks?
-> Plan my day for 2026-06-10 — include calendar, email, and tasks
+> Plan my day for 2026-06-10: include calendar, email, and tasks
 > Draft an email to ops@example.com and schedule it for 9am
 ```
 
@@ -178,18 +167,16 @@ are stored in the system keychain — you only authenticate once.
 | `google_get_events_for_date` | All events on a specific date |
 | `google_list_tasks` / `google_create_task` | Google Tasks CRUD |
 | `google_complete_task` | Mark a task done |
-| `google_plan_my_day` | Synthesise calendar + Gmail + Tasks into a day plan |
+| `google_plan_my_day` | Synthesize calendar + Gmail + Tasks into a day plan |
 | `google_list_emails` | Recent inbox |
 | `google_search_emails` | Gmail search |
 | `google_send_email` | Send email |
 | `google_create_doc` | New Google Doc |
 | `google_search_drive` | Search Google Drive |
 
----
+## Generate a PowerPoint presentation
 
-## 6. Generate a PowerPoint presentation
-
-The agent can build `.pptx` files directly — no PowerPoint required.
+The agent can build `.pptx` files directly; no PowerPoint is required.
 
 ### Install the optional dependency
 
@@ -235,24 +222,21 @@ uv sync --extra presentations
 }
 ```
 
-**Available themes:** `default` · `dark` · `light` · `professional`
+Available themes: `default` · `dark` · `light` · `professional`
 
 Output defaults to `~/Downloads/<title>.pptx` when no path is given.
 
----
+## Import conversation history
 
-## 7. Import conversation history
-
-Bring your ChatGPT, Gemini, or Hermes history into Hachi so the agent
-remembers your past conversations.
+Bring your ChatGPT, Gemini, or Hermes history into Hachi so the agent remembers your past conversations.
 
 ### Export from each platform
 
 | Platform | How to export |
 |----------|---------------|
-| **ChatGPT** | Settings → Data Controls → Export data → download `conversations.json` |
-| **Gemini** | Google Takeout → select "Gemini Apps Activity" → download `conversations.json` |
-| **Hermes** | Session export in the Hermes UI → `sessions.json` |
+| ChatGPT | Settings → Data Controls → Export data → download `conversations.json` |
+| Gemini | Google Takeout → select "Gemini Apps Activity" → download `conversations.json` |
+| Hermes | Session export in the Hermes UI → `sessions.json` |
 
 ### Import
 
@@ -263,7 +247,7 @@ hachi memory import ~/Downloads/conversations.json
 # Explicit format
 hachi memory import ~/Downloads/conversations.json --format chatgpt
 
-# Dry run — shows what would be imported without writing anything
+# Dry run: shows what would be imported without writing anything
 hachi memory import ~/Downloads/conversations.json --dry-run
 
 # Import history only (skip MemoryVault semantic indexing)
@@ -274,12 +258,9 @@ hachi memory import ~/Downloads/conversations.json --json
 ```
 
 Each conversation becomes a searchable session and a MemoryVault fact.
-After import, `hachi session list` shows the imported conversations
-with their original titles.
+After import, `hachi session list` shows the imported conversations with their original titles.
 
----
-
-## 8. Work with sessions
+## Work with sessions
 
 ```bash
 # List recent sessions (most recent first)
@@ -304,15 +285,12 @@ hachi session retitle
 hachi session retitle --force
 ```
 
----
+## Write and load a custom skill (.og)
 
-## 9. Write and load a custom skill (.og)
+Skills are `.og` files that teach the agent a specialized capability.
+The agent reads them in 3 passes (index → summary → full) to minimize token usage.
 
-Skills are `.og` files that teach the agent a specialised capability.
-The agent reads them in 3 passes (index → summary → full) to minimise
-token usage.
-
-**Minimal skill template** (`my-skill.og`):
+Minimal skill template (`my-skill.og`):
 
 ```
 ::index
@@ -329,11 +307,11 @@ What this skill does and when the agent should reach for it.
 ## Detailed instructions
 
 Step-by-step guidance, tool names, example inputs/outputs.
-Place long reference content here — it is only loaded on demand.
+Place long reference content here; it is only loaded on demand.
 ::
 ```
 
-**Install the skill:**
+Install the skill:
 
 ```bash
 # Copy to the skills directory
@@ -343,19 +321,16 @@ cp my-skill.og "$(hachi doctor --json | jq -r '.skills_dir')/my-skill.og"
 # > Save the following as a skill called my-skill: ...
 ```
 
-**Load the skill in a session:**
+Load the skill in a session:
 
 ```
 > load skill my-skill
 > [now the agent has access to everything in ::full]
 ```
 
----
+## Delegate to a sub-agent
 
-## 10. Delegate to a sub-agent
-
-Sub-agents run in isolation with their own tool registry and a specialised
-brain loaded from a matching `brain-<role>.og` skill.
+Sub-agents run in isolation with their own tool registry and a specialized brain loaded from a matching `brain-<role>.og` skill.
 
 ```
 > Delegate to the researcher role:
@@ -367,18 +342,15 @@ brain loaded from a matching `brain-<role>.og` skill.
 ```
 
 Results come back to the main session via `delegation_log`.
-The main context stays clean — the sub-agent's tool calls don't pollute
-your history.
+The main context stays clean: the sub-agent's tool calls don't pollute your history.
 
-**Available built-in roles** (add more by creating `brain-<role>.og` skills):
+Available built-in roles (add more by creating `brain-<role>.og` skills):
 
-- `researcher` — web search + summarisation
-- `coder` — write and test code
-- `analyst` — data analysis and charting
+- `researcher`: web search + summarization
+- `coder`: write and test code
+- `analyst`: data analysis and charting
 
----
-
-## 11. Schedule recurring tasks
+## Schedule recurring tasks
 
 ```
 > Every weekday at 8am, check my Google Tasks and send me a morning briefing
@@ -386,23 +358,19 @@ your history.
 > Run the test suite every hour and notify me if it fails
 ```
 
-Schedules are persisted in `~/.local/share/hachi/schedules.db` and
-survive restarts.
+Schedules are persisted in `~/.local/share/hachi/schedules.db` and survive restarts.
 
-**CLI management:**
+CLI management:
 
 ```bash
 hachi schedule list
 hachi schedule remove <schedule-id>
 ```
 
----
+## Run the agent as an always-on background daemon
 
-## 11b. Run the agent as an always-on background daemon
-
-By default, scheduled tasks only fire when you manually run
-`hachi schedule run-due`. Install the daemon so they fire automatically
-24/7, even when no terminal is open.
+By default, scheduled tasks only fire when you manually run `hachi schedule run-due`.
+Install the daemon so they fire automatically 24/7, even when no terminal is open.
 
 ```bash
 # Install the gateway as a background service (auto-starts on login)
@@ -419,26 +387,23 @@ hachi daemon start
 hachi daemon uninstall
 ```
 
-The daemon binds to `127.0.0.1:8787` by default. Use `--host`/`--port` to
-change:
+The daemon binds to `127.0.0.1:8787` by default.
+Use `--host`/`--port` to change it:
 
 ```bash
 hachi daemon install --host 0.0.0.0 --port 8888
 ```
 
-Logs go to `{state_dir}/gateway.log` — find the path with
-`hachi doctor --json | jq -r '.state_dir'`.
+Logs go to `{state_dir}/gateway.log`.
+Find the path with `hachi doctor --json | jq -r '.state_dir'`.
 
-**Platform:** macOS (launchd) · Linux (systemd --user) · Windows (Task Scheduler).
+Platforms: macOS (launchd) · Linux (systemd --user) · Windows (Task Scheduler).
 
----
+## Chat with Hachi on WhatsApp
 
-## 11c. Chat with Hachi on WhatsApp
+Hachi can receive and reply to WhatsApp messages via a local webhook server compatible with both the Meta Cloud API and Twilio.
 
-Hachi can receive and reply to WhatsApp messages via a local webhook server
-compatible with both the **Meta Cloud API** and **Twilio**.
-
-### Quick start (Meta Cloud API)
+### Quick start: Meta Cloud API
 
 ```bash
 # 1. Set credentials (Meta App Dashboard → WhatsApp → API Setup)
@@ -454,7 +419,7 @@ ngrok http 8080
 # → copy the HTTPS URL into Meta App Dashboard → Webhooks → Edit → Callback URL
 ```
 
-### Quick start (Twilio)
+### Quick start: Twilio
 
 ```bash
 export TWILIO_ACCOUNT_SID=ACxxx
@@ -472,9 +437,7 @@ hachi channel whatsapp --port 8080
 hachi channel whatsapp --allow "+447911123456,+14155238886"
 ```
 
----
-
-## 12. Voice — transcribe and speak
+## Voice: transcribe and speak
 
 ### Transcribe audio
 
@@ -505,9 +468,7 @@ tts_provider = "openai"
 tts_voice    = "nova"   # alloy | echo | fable | onyx | nova | shimmer
 ```
 
----
-
-## 13. Permissions & security tiers
+## Permissions & security tiers
 
 Hachi ships three tiers that gate what the agent can do:
 
@@ -515,9 +476,9 @@ Hachi ships three tiers that gate what the agent can do:
 |------|---------------|
 | `sandbox` | Read files only; no shell, no network, no writes |
 | `standard` | Read + write within `allowed_paths`; shell commands from allowlist |
-| `lightning` | Full access — trusted environment (dev box, local only) |
+| `lightning` | Full access: trusted environment (dev box, local only) |
 
-**Set the tier** in `settings.toml`:
+Set the tier in `settings.toml`:
 
 ```toml
 [permissions]
@@ -525,7 +486,7 @@ tier = "standard"
 allowed_paths = ["~/projects", "~/Downloads"]
 ```
 
-**Audit what the agent can access:**
+Audit what the agent can access:
 
 ```bash
 hachi security-audit
@@ -533,19 +494,17 @@ hachi security-audit --json          # machine-readable output
 hachi security-audit --fail-on-high  # exit 1 if any HIGH findings
 ```
 
----
-
-## 14. Diagnose problems
+## Diagnose problems
 
 ```bash
-# Full diagnostics — checks API keys, paths, DB, permissions
+# Full diagnostics: checks API keys, paths, DB, permissions
 hachi doctor
 
 # JSON output for scripting
 hachi doctor --json
 ```
 
-**Common issues:**
+Common issues:
 
 | Symptom | Fix |
 |---------|-----|
@@ -555,8 +514,6 @@ hachi doctor --json
 | `Google OAuth failed` | Check `client_id`/`client_secret` in settings.toml |
 | TUI won't start on Windows | Ensure Windows Terminal or a VT100-capable console |
 | Tests fail with `OSError: [Errno 4551]` | Use `uv run python -m pytest` (not bare `pytest`) |
-
----
 
 ## Getting help
 

@@ -206,6 +206,9 @@ def test_title_case_heading(tmp_path: Path) -> None:
         "## Step 1: Fork the repo",
         "## `uv` setup",
         "## Claude Code notes",
+        "## 1. Stack",
+        "### 11b. Send a WhatsApp message",
+        "## 2.3 Data layer",
     ],
 )
 def test_sentence_case_headings_pass(tmp_path: Path, heading: str) -> None:

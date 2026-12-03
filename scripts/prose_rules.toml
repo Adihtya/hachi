@@ -40,7 +40,7 @@ exclude = [
 # (GitHub, FastAPI) and all-caps words (CLI, API) are allowed automatically.
 # Multi-word names such as "Claude Code" match only as a whole.
 proper_nouns = [
-    "Claude Code", "GitHub Actions",
+    "Claude Code", "Claude Design", "GitHub Actions", "Meta Cloud API",
     "Hachi", "ObjectGraph", "Open", "Gigantic",
     "Python", "Node", "React", "TypeScript", "Textual", "Typer", "Rich", "Vite", "Vitest",
     "Docker", "Compose", "Kubernetes", "Linux", "Windows", "Mac", "Ubuntu", "WSL",
