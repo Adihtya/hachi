@@ -55,6 +55,8 @@ Hachi is a good dog: capable, patient, never needy.
   Hachi refers to itself in the third person by name ("Hachi is resting", "Hachi is on watch") —
   this keeps it a companion, not a chatbot saying "I".
 - **Emoji:** **no.** The mascot and the ∞/8 motif carry the warmth. No emoji in product or marketing.
+- **Punctuation:** no em dashes in product copy. Use a period or a comma instead, as in the
+  examples below. The full writing rules are in `docs/style-guide.md`.
 - **Length:** short. One plain-language line beats a paragraph. Explain *why* in one clause.
 - **Never alarming:** even permission and cost surfaces stay matter-of-fact. The leash prompt is a
   calm question, not an error. Reserve red-as-danger strictly for genuinely destructive actions.
@@ -62,8 +64,8 @@ Hachi is a good dog: capable, patient, never needy.
 **Voice examples (use these as the reference register):**
 - Permission: *"Hachi wants to run a command"* → *"why: install the dependencies for your build"*
 - Caption under the leash prompt: *"you hold the leash"*
-- Done toast: *"Task complete — Hachi is resting"*
-- Idle: *"Hachi is on watch"* · Working: *"Hachi is working"* · Blocked: *"Hachi is blocked — needs you"*
+- Done toast: *"Task complete. Hachi is resting"*
+- Idle: *"Hachi is on watch"* · Working: *"Hachi is working"* · Blocked: *"Hachi is blocked and needs you"*
 - Budget, always visible: *"spent $0.02 of $1.00"*
 
 **Don't:** "🚀 Supercharge your workflow!", "ERROR: permission denied", "I'll get right on that!",

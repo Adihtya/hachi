@@ -38,7 +38,9 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parent.parent
 RULES_FILE = Path(__file__).with_name("prose_rules.toml")
 
-EM_DASH = "\u2014"
+EM_DASH = "\u2014"  # prose: ignore[em-dash]
+# The same character written as an escape in Python or TypeScript source.
+EM_DASH_ESCAPE = "\\u2014"  # prose: ignore[em-dash]
 SPACED_EN_DASH = re.compile(" \u2013 ")
 EMOJI = re.compile("[\u2600-\u27bf\U0001f000-\U0001faff\ufe0f]")
 URL = re.compile(r"(?:https?|mailto):[^\s)>\]\"']+")
@@ -313,7 +315,7 @@ def text_findings(
 ) -> Iterator[Finding]:
     """Rules shared by every file type: dashes, phrases, ids, line refs, emoji."""
     text = seg.text
-    if EM_DASH in text:
+    if EM_DASH in text or EM_DASH_ESCAPE in text.lower():
         yield Finding(path, seg.line, "em-dash", "use a period, comma, colon, or parentheses")
     if seg.kind == "code":
         return

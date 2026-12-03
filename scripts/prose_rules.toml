@@ -31,6 +31,8 @@ exclude = [
     "openapi/*",
     # This file lists the words it bans.
     "scripts/prose_rules.toml",
+    # A skill bundle read by design tools. Its voice section agrees with docs/style-guide.md.
+    "design-system/*",
 ]
 
 [headings]

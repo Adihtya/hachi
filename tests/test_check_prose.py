@@ -133,6 +133,11 @@ def test_python_multiline_string_reports_the_right_line(tmp_path: Path) -> None:
     assert [(f.line, f.rule) for f in _check(tmp_path, "m.py", source)] == [(4, "em-dash")]
 
 
+def test_escaped_em_dash_in_source_is_flagged(tmp_path: Path) -> None:
+    source = 'LABEL = "Done \\u2014 next"\n'
+    assert _rules(_check(tmp_path, "m.py", source)) == ["em-dash"]
+
+
 def test_python_that_does_not_tokenize_is_checked_line_by_line(tmp_path: Path) -> None:
     assert _rules(_check(tmp_path, "m.py", f'x = """unterminated {EM}\n')) == ["em-dash"]
 

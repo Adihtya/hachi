@@ -21,6 +21,8 @@ It does not apply to:
   Changes there change agent behavior, so they go through the eval and benchmark gates in their own pull requests.
 - Standard texts we reuse word for word: `LICENSE` and `CODE_OF_CONDUCT.md`.
 - Generated files such as `uv.lock` and the OpenAPI client.
+- The `design-system/` bundle, which design tools read.
+  Its voice section agrees with this guide.
 
 ## The short version
 
@@ -177,6 +179,10 @@ Paste the real test results, not a summary of them.
 ## Text users see
 
 CLI output, UI copy, errors, and log messages follow the same rules.
+
+Product copy also follows the brand voice in `design-system/readme.md`: calm, plain, and never alarming.
+Hachi refers to itself by name in the third person, as in "Hachi is resting", and never as "I".
+Use sentence case for every label and button.
 
 An error message says what went wrong and what to do next.
 For example: `No API key found. Run hachi quickstart to add one.`.
