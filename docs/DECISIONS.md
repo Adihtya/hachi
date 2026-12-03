@@ -2327,3 +2327,18 @@ Rollout.
 The commit message check blocks from the start.
 The file check is advisory while the existing text is cleaned up in separate pull requests, and becomes blocking in pre-commit, preflight, and CI once the whole repo passes.
 The cleanup finished on 2026-12-04, and the file check now blocks in all three places.
+
+## Stop reading the old TOKOBOROS_ environment variables (2026-12-04)
+
+Found.
+`hachi.cli.main` still copied seven `TOKOBOROS_*` variables (the STT and TTS keys and the SMTP settings) to their `HACHI_*` names at import, though the old name was otherwise removed and `AGENTS.md` says its compatibility shims are gone.
+
+Decided.
+Remove the shim.
+A test now imports the CLI with a `TOKOBOROS_` variable set and checks that nothing copies it.
+
+Why.
+The shim kept a second name alive for settings that hold credentials, and it already logged a deprecation warning whenever it copied a value.
+Anyone still using the old names gets an entry in `CHANGELOG.md` telling them to rename the variables.
+The brain.og migration in `hachi/gateway/workspace.py`, which renames an old identity in a user's workspace, is a separate data migration and stays.
+

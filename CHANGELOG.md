@@ -23,3 +23,5 @@ Until 1.0, a minor version can include breaking changes.
 ### Removed
 
 - Internal audit, strategy, and planning documents.
+- The old `TOKOBOROS_*` environment variables are no longer read.
+  Rename any you still set to their `HACHI_*` names, such as `HACHI_SMTP_USER`.
