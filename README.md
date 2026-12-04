@@ -198,7 +198,7 @@ Paper: [arXiv:2604.27820](https://arxiv.org/abs/2604.27820) _(first-party — ou
 
 Module layering is enforced by `import-linter`, not convention: `cli`/`tui`/`channels` →
 `gateway`/`client` → `core`/`og_engine`/`tools`. The engine cannot import the gateway; CI fails
-if it tries. See [ARCHITECTURE.md](ARCHITECTURE.md).
+if it tries. See the [architecture overview](docs/architecture/README.md).
 
 ---
 

@@ -95,7 +95,7 @@ Multi-tenant account isolation is tracked as a 12-month roadmap item (AUDIT P1-1
 
 - **No remote code execution path in skill install** — `.og` files are data files parsed
   by a pure-Python parser; they do not execute code at install time. This is a
-  deliberate design constraint (`docs/strategy/05-agent-platform.md` §6).
+  deliberate design constraint.
 - **PermissionGate** enforces filesystem roots and shell-command allowlists at
   call time, not at prompt time (`src/hachi/tools/permissions.py`).
 - **Credentials** are stored in the system keyring via `keyring`; the `.env`

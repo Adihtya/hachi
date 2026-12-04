@@ -1,106 +1,261 @@
-# Hachi Architecture Investigation — Phase 1 (Gate A)
+# Architecture
 
-> **Status:** Gates A & B passed; **Phase 3 (REVIEW) complete — Gate C ready** (2026-06-21). Phase 4 (implementation) pending go-ahead.
-> **Scope:** Forward-looking architecture of Hachi against the nine platform initiatives
-> (Search, Model Routing, Events, Long-running Agents, Files, Voice, Vision, Observability,
-> Multi-provider).
-> **Baseline:** `main` @ `3d4fbe2`. All claims carry `file:line` evidence.
-> **Approved scope decisions:** B-first sequencing · contract+one-impl+seam per initiative ·
-> Langfuse as config-driven opt-in (console default) · single-node/single-user target.
+Hachi is a local-first autonomous agent engine. This document describes the
+major components and how they interact.
 
-This is **assessment only**. No design decisions are made here — those belong to
-Phase 2 (Gate B). The purpose of these reports is to establish, in durable form,
-*what exists, how good the seams are, and what the gap is* before any architecture
-is proposed.
+---
 
-## Method
+## Overview
 
-Eight focused, **read-only** investigators ran in parallel over the codebase
-(architecture spine; provider/model routing; events/jobs/long-running execution;
-memory/storage/persistence; gateway API/config/reliability; search/HTTP/ingestion;
-multimodal files/vision/voice; observability/cost). Their findings were synthesized
-and the highest-leverage / most surprising claims were **re-verified directly in
-source** by the architect (not accepted from the subagents):
+```
+User input
+    │
+    ▼
+┌─────────────────────────────────────────────────┐
+│  Entry points (CLI / TUI / Gateway / Channels)  │
+│  src/hachi/cli/main.py                          │
+│  src/hachi/tui/cockpit/app.py                   │
+│  src/hachi/gateway/fastapi_app.py               │
+└──────────────────────┬──────────────────────────┘
+                       │ session.chat()
+                       ▼
+          ┌────────────────────────┐
+          │  Orchestrator          │  src/hachi/gateway/orchestrator.py
+          │  (session boot, wiring)│
+          └────────────┬───────────┘
+                       │ run()
+                       ▼
+          ┌────────────────────────┐
+          │  ExecutionLoop (ReAct) │  src/hachi/core/loop.py
+          │  tool calls ↔ LLM     │
+          └────────────┬───────────┘
+              ┌────────┴────────┐
+              ▼                 ▼
+    ┌──────────────┐   ┌─────────────────┐
+    │ ToolRegistry │   │ BaseLLMClient   │  src/hachi/core/llm.py
+    │ (tools./)    │   │ (Anthropic API) │
+    └──────────────┘   └─────────────────┘
+```
 
-- `core_suspend_workflow` is a no-op "false promise" — verified at `tools/workflow_tools.py:15-21`.
-- Sub-agent delegation hardwires Anthropic — verified at `core/sub_agent.py:617-630`.
-- Background-job durability is inert — verified at `jobs/queue.py:617-626`.
+---
 
-## Reports
+## Key entry points
 
-| # | Report | What it answers |
-|---|--------|-----------------|
-| 01 | [Architecture Analysis](01-architecture-analysis.md) | The system as it is: modules, dependency graph, abstractions, DI/wiring, patterns, integration points. |
-| 02 | [Current State Assessment](02-current-state.md) | Existing vs missing abstractions, and a **readiness scorecard for each of the nine initiatives (A–I)**. |
-| 03 | [Technical Debt Assessment](03-tech-debt.md) | Coupling, duplication, false-promise code, and the debt that will block the initiatives. |
-| 04 | [Extension Point Analysis](04-extension-points.md) | Every seam where new capability lands, mapped to the initiatives. |
-| 05 | [Risk Assessment](05-risk-assessment.md) | Architectural / operational / security / reliability / performance / migration risks, each with severity · likelihood · mitigation. |
+| Path | Role |
+|------|------|
+| `src/hachi/cli/main.py` | Typer CLI + in-process gateway runtime |
+| `src/hachi/gateway/orchestrator.py` | Session boot: wires workspace, tools, LLM, memory |
+| `src/hachi/core/loop.py` | ReAct execution loop — drives tool calling |
+| `src/hachi/core/turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |
+| `src/hachi/og_engine/` | ObjectGraph (`.og`) parser and skill indexer |
+| `src/hachi/tools/` | All LLM-callable tool implementations |
+| `src/hachi/tui/cockpit/app.py` | Textual UI ("Hachi Cockpit") |
+| `src/hachi/gateway/fastapi_app.py` | FastAPI control plane (REST + SSE) |
+| `src/hachi/core/runtime_events.py` | Typed event contract consumed by TUI and gateway |
 
-## Phase 2 — Design set (toward Gate B)
+---
 
-Locked numbering. ✅ done · ⏳ pending. Each doc states: the contract, one concrete
-implementation, the extension point, what it touches, and what could break.
+## Core loop (`src/hachi/core/loop.py`)
 
-| # | Doc | Initiative | Status |
-|---|-----|-----------|--------|
-| 06 | [Gap Analysis](06-gap-analysis.md) | all | ✅ |
-| 10 | [Target Architecture](10-target-architecture.md) | all | ✅ |
-| 11 | [Domain Boundaries](11-domain-boundaries.md) | all | ✅ |
-| 12 | [Event Architecture](12-event-architecture.md) | C | ✅ |
-| 13 | [Provider Architecture](13-provider-architecture.md) | B, I | ✅ |
-| 14 | [Model & Capability Registry](14-capability-registry.md) | B | ✅ |
-| 15 | [Model Routing](15-model-routing.md) | B → G, I | ✅ |
-| 16 | [Durable Execution & Agent Runtime](16-durable-execution.md) | D | ✅ |
-| 17 | [Search Platform](17-search-platform.md) | A | ✅ |
-| 18 | [File / Attachment Platform](18-attachment-platform.md) | E | ✅ |
-| 19 | [Voice Platform](19-voice-platform.md) | F | ✅ |
-| 20 | [Vision Platform](20-vision-platform.md) | G | ✅ |
-| 21 | [Observability (Langfuse)](21-observability.md) | H | ✅ |
-| 22 | [Database Changes](22-database-changes.md) | cross-cutting | ✅ |
-| 23 | [API Changes](23-api-changes.md) | cross-cutting | ✅ |
-| 24 | [Configuration Changes](24-configuration-changes.md) | cross-cutting | ✅ |
-| 25 | [Migration Strategy](25-migration-strategy.md) | cross-cutting | ✅ |
-| 26 | [Backward Compatibility](26-backward-compatibility.md) | cross-cutting | ✅ |
-| 27 | [Testing Strategy](27-testing-strategy.md) | cross-cutting | ✅ |
-| 28 | [Rollout Plan](28-rollout-plan.md) | cross-cutting | ✅ |
+The loop implements the **ReAct** (reason + act) pattern:
 
-**ADRs:** [0001 — Capability-based model routing](adr/0001-capability-based-model-routing.md) ✅ ·
-[0002 — `AIProvider` capability interface](adr/0002-aiprovider-capability-interface.md) ✅ ·
-[0003 — Event bus over the emit funnel](adr/0003-event-bus-over-emit-funnel.md) ✅ ·
-[0004 — Durable run-state on the SQLite job substrate](adr/0004-durable-run-state-on-sqlite-job-substrate.md) ✅ ·
-[0005 — Observability correlation + injected exporter](adr/0005-observability-correlation-and-injected-exporter.md) ✅
+1. Build a `TurnContext` — a frozen snapshot of the current turn state.
+2. Call the LLM with the full message history + tool specs.
+3. For each tool call in the response: validate via `PermissionGate`, dispatch to the
+   matching `ToolSpec`, append the result.
+4. If the response is a final text message, emit `session.chat.completed` and return.
+5. If the iteration limit is reached, return a partial summary with `status=incomplete`.
 
-**Phase 3 (REVIEW) is complete — [29 Design Review & Justification](29-design-review.md) is the
-Gate-C artifact and the binding amendment overlay:** it challenges the design against itself, and
-its 13 findings forced 9 concrete amendments (turn-granular resume, smart-default routing, async
-span export, `JobContext`, wait-timeout sweep, honest vendor boundary, …). Where 29 amends a detail
-in docs 06–28, **29 governs**; the material changes were also applied inline (docs 15, 16, 21,
-ADR-0004).
+**No shared mutable state per turn.** `TurnContext` is a frozen dataclass; all
+accumulation happens in local lists that are flushed to the shared history only on
+a clean turn exit.
 
-**Gate C: the design survives its own critique as amended — ready for Phase 4** (implementation in
-small, flag-gated, tested, backward-compatible slices per the [rollout plan](28-rollout-plan.md),
-starting with slice 2.1).
+---
 
-## Headline
+## ObjectGraph (.og) skill system (`src/hachi/og_engine/`)
 
-**The spine is genuinely well-factored.** The execution loop is provider-agnostic, the
-`anthropic` SDK is confined to one file (`core/llm.py`), tools register through a
-declarative manifest, memory and secrets sit behind real interfaces, and the module
-graph has exactly one layering violation. Hachi is *not* a greenfield — several
-initiatives (Voice, Vision, Search-infra, Events-taxonomy, Memory-provider) already
-have partial seams.
+Skills are `.og` files, not markdown. Each file is a graph of typed nodes. The agent
+reads skills in three ranked passes, stopping as soon as it has what it needs:
 
-**The gap is concentrated, not diffuse.** Four structural absences gate the ambitious
-half of the backlog: (1) there is **no model registry or capability router** — one model
-per session, hardcoded names in business logic, and the one multi-model path is
-provider-locked; (2) there is **no event bus and no durable agent run-state** — events are
-a one-way in-memory log, and `core_suspend_workflow` lies about persistence; (3) there is
-**no resilience layer** — zero retry/backoff/circuit-breaking anywhere; (4) there is **no
-end-to-end correlation id**, so Langfuse-grade tracing has no spine to hang on. None of
-these require a rewrite — each has a clean, identified insertion seam.
+| Pass | Content | Cost |
+|------|---------|------|
+| **Pass 1 — index** | `::index` routing table (~30 tok / file) | Very cheap |
+| **Pass 2 — dense** | `::dense` summaries for matching candidates | Cheap |
+| **Pass 3 — full** | `::full` content for the single best node | Exact skill size |
 
-**Scope note (carried into Gate B):** the brief asks for nine platforms; building all the
-speculative machinery at once (replay, dead-letter queues, multi-region, eight providers,
-real-time voice) would be over-reach for Hachi's current single-node, single-user posture.
-The recommended posture is *contract + one implementation + a documented seam* per
-initiative, phased — argued in report 05 and to be made concrete at Gate B.
+Key components:
+
+- **`SkillEngine`** (`engine.py`) — indexes `.og` files; provides `search()` (BM25),
+  `peek()` (Pass 2), `resolve_node()` (Pass 3), and persistent usage tracking
+  (`state_dir/skill_usage.json` via `get_hachi_paths()`).
+- **`parse_og_file()`** (`parser.py`) — pure-Python parser; `.og` is data, never code.
+- **`lint_og_file()`** (`engine.py`) — structural linter; `missing-index` and
+  `dense-over-budget` are errors for skill-role nodes, blocking in CI.
+- **Qualified node IDs** — nodes are indexed as `<file-stem>:<node>` to prevent
+  silent shadowing between user, community, and built-in skill files.
+
+Default skill library: `src/hachi/default_skills/**/*.og`
+
+---
+
+## Memory (`src/hachi/core/`)
+
+Three-layer split:
+
+| Layer | Location | Purpose |
+|-------|----------|---------|
+| **Active context** | In-memory message history | Managed per-turn by `MemoryManager`; compacted asynchronously via the jobs queue |
+| **SessionStore** | `state_dir/sessions.db` (SQLite) | Per-session transcript; every turn appended |
+| **MemoryVault** | `state_dir/chroma_vault/` (ChromaDB) | Long-lived semantic facts, split into `core_memory`, `user_profile`, `agent_profile`, `delegation_log` |
+
+Memory writes go through the jobs queue (`src/hachi/jobs/queue.py`) — never
+inline during the turn. `MemoryGuard` quarantines writes from untrusted content.
+Failed writes surface in the `jobs/failed` read-model (visible in the TUI badge).
+
+---
+
+## Permission gating (`src/hachi/core/permissions.py`)
+
+`device-permissions.og` (in the platformdirs config dir) declares:
+- Allowed filesystem roots (reads and writes)
+- Allowed / blocked shell commands
+- MCP server toggles
+- Integration scopes
+
+`PermissionGate` wraps every OS-touching tool call and checks the gate **at call
+time**, not as a prompt. Denials emit `tool.call.denied` runtime events.
+
+---
+
+## Sub-agent delegation (`src/hachi/core/sub_agent.py`)
+
+`delegate_task(role="...", task="...")` creates a scoped `ToolRegistry`, loads the
+matching `brain-<role>.og` via `RoleResolver`, and runs a child `ExecutionLoop` in
+isolation. Results return via `delegation_log` in `MemoryVault`.
+
+`RoleResolver` looks up role files in order:
+1. `<platformdirs data_dir>/skills/roles/<role>.og` (user-defined overrides)
+2. Legacy `~/.hachi/skills/roles/<role>.og` (read shim, for migration)
+3. `src/hachi/default_skills/roles/<role>.og` (built-in)
+
+---
+
+## Runtime events (`src/hachi/core/runtime_events.py`)
+
+All significant lifecycle moments emit typed events following `<domain>.<noun>.<verb>`
+(e.g. `tool.call.started`, `session.chat.completed`, `jobs.write.failed`).
+The TUI and gateway consume these via `RuntimeReadModels` — no direct coupling
+between the loop and the display layer.
+
+---
+
+## Gateway / REST API (`src/hachi/gateway/fastapi_app.py`)
+
+FastAPI control plane exposing:
+- `POST /sessions` — create a session (lazy-boots the agent)
+- `POST /sessions/{id}/messages` — send a message; returns JSON
+- `GET  /sessions/{id}/events` — JSON snapshot of past events (paginated via `after`/`limit`)
+- `GET  /sessions/{id}/stream` — SSE event stream (the real live-update channel; auto-reconnects)
+- `GET  /health` — liveness probe
+- `POST /v1/chat/completions` — OpenAI-compat facade
+
+Start standalone: `uv run hachi gateway --host 127.0.0.1 --port 8787 --runtime`
+
+---
+
+## Frontend contract
+
+The `frontend/` app generates TypeScript API types into
+`frontend/src/lib/data/schema.d.ts` from `openapi/hachi-openapi.json` via
+`openapi-typescript`. After **any** gateway route change, regenerate both:
+
+```bash
+uv run hachi gateway-openapi --output openapi/hachi-openapi.json
+npm run --prefix frontend generate:api
+```
+
+CI enforces this via the `frontend-contract` job: `check:api` re-exports the schema and
+`git diff --exit-code`s `schema.d.ts`, then `typecheck`. The hand-authored UI types live
+in `frontend/src/lib/data/types.ts`; `schema.d.ts` is the generated transport contract
+(`paths` / `components["schemas"]`). See **BB-4** in `docs/bug-bank.md`.
+
+---
+
+## Platform paths
+
+All user data goes through `get_hachi_paths()` (`src/hachi/core/paths.py`),
+which returns platformdirs-based paths:
+
+| Directory | Contents |
+|-----------|---------|
+| `config_dir` | `settings.toml`, `device-permissions.og`, `brain.og` |
+| `data_dir`   | `skills/` (user skill library) |
+| `state_dir`  | `sessions.db`, `skill_usage.json`, `schedules.json`, `checkpoints/` |
+| `cache_dir`  | Transient caches |
+
+---
+
+## Architecture decisions (ADRs)
+
+Settled decisions live in [`DECISIONS.md`](../DECISIONS.md) — the running log, newest at the
+bottom. A *major* architectural choice that needs alternatives analysis and a long-lived
+reference is promoted to a numbered ADR under [`docs/architecture/adr/`](adr/)
+(`0001…`) and linked from its `DECISIONS.md` entry. The two-tier convention, the copy-me
+template, and the index are in the [ADR README](adr/README.md);
+`scripts/check_adrs.py` (advisory in the gate) keeps every ADR well-formed and indexed.
+
+---
+
+## CI pipeline (`.github/workflows/ci.yml`)
+
+| Job | What it checks |
+|-----|---------------|
+| `test` | `pytest -q` — full suite, on Linux + macOS + Windows |
+| `security` | `hachi security-audit --fail-on-high` (PRs add `--fail-on-medium`); pip-audit; bandit |
+| `lint` | `ruff check src tests` (blocking); full-tree `mypy` (advisory); `mypy-strict-gate.ini` (blocking on PRs); **the Rails** — `import-linter` layering (blocking) + `deptry`/`vulture`/complexity (advisory) |
+| `skill-lint` | `python scripts/lint_skills.py` — 0 errors across shipped `.og` files |
+| `benchmark` | `hachi skill benchmark --json --threshold 0.80` — token savings ≥ 80% |
+| `eval` | `hachi eval run` — replays the eval corpus through the real loop; blocks loop regressions |
+| `frontend-contract` | re-export OpenAPI, `check:api` diff on `schema.d.ts`, frontend `typecheck` |
+| `docker-smoke` | `docker compose config` + build the backend & frontend images |
+
+`scripts/preflight.py` runs these same checks locally in one command — get it green
+before proposing a push.
+
+### Enforced layering (the architectural rail)
+
+`import-linter` (config in `pyproject.toml` `[tool.importlinter]`) makes the layering
+below a **mechanical contract**, not a convention — a new import that crosses a forbidden
+boundary fails the gate:
+
+```mermaid
+flowchart TB
+    subgraph edges["edges · entry adapters / transports"]
+        direction LR
+        cli; tui; channels
+    end
+    subgraph service["service · the REST surface and its consumers"]
+        direction LR
+        gateway; client; sdk
+    end
+    subgraph engine["engine · the pure foundation"]
+        direction LR
+        core; og_engine; tools; jobs; integrations
+    end
+    edges --> service --> engine
+    edges --> engine
+    engine -. "forbidden by import-linter" .-> service
+    engine -. "forbidden by import-linter" .-> edges
+    linkStyle 3,4 stroke:#d9534f,stroke-width:2px,stroke-dasharray:6 4
+```
+
+Solid arrows are the **allowed** direction of dependency; the red dashed arrows are what
+`import-linter` **blocks** — the engine reaching back up into the service or the edges.
+
+- `og_engine` is **pure** — it may depend on `core` and nothing else in the tree.
+- The engine must not import the UI edges (`cli`, `tui`) or the `gateway` service.
+
+A handful of pre-existing inversion **seams** (e.g. `core.runtime.resume → cli.main`,
+`core.onboarding → gateway.workspace`) are frozen as commented `ignore_imports` entries —
+visible debt to retire behind a `core`-owned control-plane protocol, not new couplings to
+copy. Removing a seam makes its frozen entry error (so the allowlist self-cleans).

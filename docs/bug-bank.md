@@ -766,7 +766,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-44 — `_history` mutated/read without consistently holding `_history_lock` — background compaction races a live turn
 
-- **Symptom:** audit finding H1 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md` §4 H1).
+- **Symptom:** audit finding H1.
   `MemoryManager._history` is protected by a `_history_lock`, but that lock was only
   ever taken inside `_sliding_window_compact()`'s reassignment and
   `_apply_summary_to_history()`'s placeholder scan. `add_message()` (the append on
@@ -815,8 +815,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-46 — Resilience/routing subsystem was decorative: breaker never re-opened, router health never updated, stream failover could double-bill, provider inference was hardcoded
 
-- **Symptom:** audit finding H7 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md` §4 H7;
-  DETAILED_FINDINGS.md core-agent M1/L2). Four related but distinct correctness gaps in
+- **Symptom:** audit finding H7 (DETAILED_FINDINGS.md core-agent M1/L2). Four related but distinct correctness gaps in
   `core/resilience.py` / `core/routing/router.py`:
   1. A circuit breaker that transitioned `open` → `half_open` after cooldown and then
      failed its recovery probe stayed stuck in `half_open` forever instead of reopening
@@ -942,8 +941,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-45 — Per-session `Scheduler` over one shared file: double-fires and clobbers writes
 
-- **Symptom:** audit finding H3 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md` §4
-  H3). `orchestrator.boot_agent` built a brand-new `Scheduler(ScheduleStore(...))` on
+- **Symptom:** audit finding H3. `orchestrator.boot_agent` built a brand-new `Scheduler(ScheduleStore(...))` on
   **every** call (`src/hachi/gateway/orchestrator.py:2871`, old code) and a brand-new
   `ScheduleRunner` (`~L3487`) to tick it — one of each per gateway session — but all of
   them pointed at the exact same on-disk `get_hachi_paths().schedules_file`. Two
@@ -1006,8 +1004,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-48 — Facade sessions (OpenAI-compat / channel-inbound) and `/runs/*` skipped ownership
 
-- **Symptom:** audit finding H6 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 H6). Sessions auto-created via `POST /v1/chat/completions` and
+- **Symptom:** audit finding H6. Sessions auto-created via `POST /v1/chat/completions` and
   `POST /channels/{channel}/inbound` were readable/postable by ANY bearer holder
   (not just whoever triggered their creation) — unlike sessions created through
   the normal `POST /sessions` flow, which stamps an owner immediately. Separately,
@@ -1063,8 +1060,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-49 — "Notion/Slack via OAuth" was a facade; the real mechanism is pasted API tokens
 
-- **Symptom:** audit finding H5 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 H5). README claimed "Google Workspace, Notion, Slack — all via OAuth", and the
+- **Symptom:** audit finding H5. README claimed "Google Workspace, Notion, Slack — all via OAuth", and the
   `connector_registry.py` / integrations UI present Notion and Slack with a
   "Connect with OAuth" button (full authorize/token/callback flow, tokens stored
   in `OAuthTokenStore` under `oauth2.<connector>`). Connecting either through
@@ -1131,8 +1127,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-50 — ~85% of advertised slash commands didn't exist; truth-pass implemented 2, deleted the rest
 
-- **Symptom:** audit finding H4 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 H4). README advertised 13 slash commands (`/clear /compact /new /sessions
+- **Symptom:** audit finding H4. README advertised 13 slash commands (`/clear /compact /new /sessions
   /model /memory /remember /forget /plan /deep-research /settings /setup
   /quit`); `fastapi_app.py`'s `_handle_slash_command` (the ONLY in-chat
   slash-command parser in the codebase — grepped, confirmed the TUI has no
@@ -1208,8 +1203,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-52 — `move`/`copy` terminal builtins bypassed the write/delete permission tier; `ren`/`rename` were missing from `_EXFIL_STEMS`
 
-- **Symptom:** audit finding M3 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M3, with a correction in `DETAILED_FINDINGS.md` downgrading it from the
+- **Symptom:** audit finding M3 (with a correction in `DETAILED_FINDINGS.md` downgrading it from the
   original agent's HIGH). The `mv`/`move` and `cp`/`copy` builtins inside
   `_raw_run_terminal_command` (`src/hachi/tools/os_tools.py`) resolved their
   own `src`/`dst` paths and called `shutil.move`/`shutil.copy2` directly,
@@ -1270,8 +1264,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-53 — REST tool allowlist failed OPEN by default; resident scheduler's webhook delivery had no SSRF guard at all
 
-- **Symptom:** audit finding M4 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M4). (1) With `HACHI_REST_ALLOWLIST` unset — the out-of-the-box state on
+- **Symptom:** audit finding M4. (1) With `HACHI_REST_ALLOWLIST` unset — the out-of-the-box state on
   every fresh install — `UniversalRestAdapter` let an `.og` skill's
   `::api`-defined REST tool call **any** public host; an unset allowlist was
   silently treated as "no restriction" rather than "nothing permitted". (2)
@@ -1328,8 +1321,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-55 — Snapshot/recent-facts read paths injected stored memory into the system prompt without MemoryGuard redaction
 
-- **Symptom:** audit finding M8 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M8). `MemoryVault.get_user_snapshot()`, `get_agent_snapshot()`, and
+- **Symptom:** audit finding M8. `MemoryVault.get_user_snapshot()`, `get_agent_snapshot()`, and
   `get_recent_facts()` read raw documents straight out of ChromaDB and inject
   them verbatim into the system prompt (user profile snapshot, agent persona
   directives, and the session-start recency probe respectively) — none of the
@@ -1384,8 +1376,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-51 — JSON state stores self-wiped on a torn write; corrupt reads could cascade into an overwrite of good data
 
-- **Symptom:** audit finding M1 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M1). None of `secret_store.py`'s `_MetadataStore`/`EncryptedFileSecretStore`,
+- **Symptom:** audit finding M1. None of `secret_store.py`'s `_MetadataStore`/`EncryptedFileSecretStore`,
   `onboarding.py`'s `OnboardingService.save_state`, or the OG engine's
   `skill_usage.json` writer (`SkillEngine._save_usage`) wrote atomically — each
   called `Path.write_text(...)` directly on the live file. A crash/kill/full-disk
@@ -1442,8 +1433,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-54 — Malformed/truncated tool-arg JSON silently executed with `input={}`; streamed tool_use_ids could collide
 
-- **Symptom:** audit finding M7 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M7; `DETAILED_FINDINGS.md` core-agent M3/M4). When an OpenAI-compatible
+- **Symptom:** audit finding M7 (`DETAILED_FINDINGS.md` core-agent M3/M4). When an OpenAI-compatible
   provider's tool-call `arguments` JSON arrived malformed or was cut off
   mid-object (e.g. a `max_tokens` stop landing inside a tool call), both
   `OpenAICompatibleClient._parse_tool_calls` (non-streaming) and
@@ -1550,8 +1540,7 @@ Keep **Avoid:** to a single imperative line: it is what gets injected at session
 
 ### BB-56 — Cost-accounting edges: fictional pricing for unrecognised/local models, local-vs-UTC date skew, silently dropped negative deltas
 
-- **Symptom:** audit finding M14 (`docs/audit/2026-07-03/PRODUCTION_READINESS.md`
-  §4 M14). Three independent, compounding correctness gaps in
+- **Symptom:** audit finding M14. Three independent, compounding correctness gaps in
   `src/hachi/core/cost.py` (and its one call site in
   `src/hachi/gateway/orchestrator.py`):
   1. Any model id with no entry in `MODEL_PRICING` and no matching registry

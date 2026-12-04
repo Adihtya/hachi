@@ -40,7 +40,7 @@ from typing import Any
 os.environ.setdefault("HACHI_DISABLE_DOTENV_AUTOLOAD", "1")
 
 _REPO_ROOT = Path(__file__).parent.parent
-_BASELINE_FILE = _REPO_ROOT / "docs" / "audit" / "2026-06-28" / "COST_BASELINE.json"
+_BASELINE_FILE = _REPO_ROOT / "benchmarks" / "COST_BASELINE.json"
 CANONICAL_QUERY = "What is my name? My name is Aditya"
 
 
