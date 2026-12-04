@@ -21,6 +21,9 @@ Promote it to a numbered ADR only when the decision is large enough that people 
 | [0003](0003-event-bus-over-emit-funnel.md) | Event bus over the existing emit funnel | Proposed |
 | [0004](0004-durable-run-state-on-sqlite-job-substrate.md) | Durable run-state on the SQLite job substrate | Proposed |
 | [0005](0005-observability-correlation-and-injected-exporter.md) | Observability via correlation-id + injected exporter | Proposed |
+| [0006](0006-lock-the-tech-stack.md) | Lock the tech stack to one tool per job | Accepted |
+| [0007](0007-keep-the-engine-synchronous.md) | Keep the engine synchronous and use asyncio only at the edges | Accepted |
+| [0008](0008-version-the-gateway-api.md) | Version the gateway API under /api/v1 | Accepted |
 
 > Statuses are point-in-time and may lag implementation.
 > Several of these designs have since shipped; the outcome of record for a shipped decision is its `DECISIONS.md` entry, not the ADR's `Status:` line.

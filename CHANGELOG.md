@@ -14,6 +14,7 @@ Until 1.0, a minor version can include breaking changes.
 - A policy for AI-assisted contributions in `CONTRIBUTING.md`.
 - CI scans every tracked file for committed credentials and fails the build on a match.
 - A docstring layout check (Google style) for files a change touches under `src/`.
+- A code standard in `docs/engineering/` for structure, Python, TypeScript, the gateway API, and tests, with ADRs that lock the tech stack, keep the engine synchronous, and version the gateway API.
 
 ### Changed
 

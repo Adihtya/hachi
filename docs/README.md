@@ -24,6 +24,7 @@ Start with the [README](../README.md) for what Hachi is and how to install it.
 - [Decisions](DECISIONS.md): the running log of settled decisions, newest at the bottom.
 - [ADRs](architecture/adr/README.md): numbered records for major architectural choices.
 - [Bug bank](bug-bank.md): past bugs and the rule each one left behind, worth reading before you debug.
+- [Code standard](engineering/README.md): how code is organized and written, in Python and TypeScript, with the gateway API and test rules.
 - [Writing style guide](style-guide.md): how to write docs, comments, commit messages, and UI text.
 
 ## Design

@@ -44,6 +44,7 @@ Run the gate yourself and report what it actually printed, including test pass a
      Scoped runs miss regressions that cross modules.
 3. Stay in scope.
    - Change only what the task needs, with no drive-by refactors, renames, or reformatting.
+     Type and docstring fixes that the code standard requires for a file you touch are part of the task.
    - Never run `ruff format` on the whole repo, because it reflows about 100 files.
      Format only the files you touched.
    - Never delete functionality, edge-case handling, validation, or comments unless asked.
@@ -70,6 +71,34 @@ These have no exceptions.
   Per-turn state goes in `TurnContext`, a frozen dataclass.
 - Put background work on the job queue in `src/hachi/jobs/queue.py` instead of starting threads that nobody waits for.
 
+## Code
+
+The code standard is in `docs/engineering/README.md`.
+Read the page for the area you change before you write code, and the rules file in that folder if there is one (`src/hachi/core`, `src/hachi/gateway`, and `frontend` have their own `AGENTS.md`).
+The rules agents break most often:
+
+- Put code in the package for its domain.
+  Once a subpackage declares `__all__`, import it only through its `__init__.py`.
+  Don't name a module `utils`, `helpers`, `misc`, `common`, `shared`, or `manager`, or end its name with one of those words.
+- Keep files under 600 lines and functions within ruff's complexity limits.
+  Don't make a file or function that is already over a limit bigger, except for up to 10 lines in a file for an import, a call into new code, or a registration line.
+- Don't move or split existing modules inside a feature or a fix.
+  That happens in the cleanup issues under #238.
+- Write a plain function by default, and a class only when it owns state or a lifecycle.
+  Pass dependencies in, and don't keep mutable state at module level.
+- Use Pydantic where data enters Hachi and frozen dataclasses inside the engine.
+  Don't pass `dict[str, Any]` between functions.
+- Raise exceptions derived from `HachiError`, and catch `Exception` only at a documented boundary.
+- Log with `logging.getLogger(__name__)`.
+  Only `cli` and `tui` print.
+- Read environment variables only in the settings layer, with the exceptions listed in `docs/engineering/python.md`.
+- Keep the engine synchronous; asyncio belongs in the gateway and channels (ADR-0007).
+- Use the approved tool for each job (ADR-0006), and don't add a second one.
+- Annotate every signature.
+  A file you change under `src/hachi` must pass strict mypy unless it is over the 600-line limit or you only changed its imports.
+- Don't write speculative code, checks the types already rule out, comments that restate the code or record history, or a near copy of an existing helper.
+- Test through public APIs, and mock only what Hachi doesn't control: the network, the model, the clock, randomness, subprocesses, and the OS keyring.
+
 ## Writing
 
 Every docs page, docstring, comment, commit message, pull request, and user-facing string follows `docs/style-guide.md`.
@@ -82,7 +111,7 @@ The essentials:
 - Address the reader as "you", and use American spelling.
 - In Markdown, use sentence-case headings, put each sentence on its own line, and skip emoji, bold list openers, and `---` dividers.
 - Write Google-style docstrings that describe what the code does now, not its history.
-- Cite only bug bank (`BB-n`) and ADR ids, and name files and symbols instead of line numbers.
+- In code, cite only bug bank (`BB-n`) and ADR ids, and name files and symbols instead of line numbers.
 - Leave `.og` skills, system prompts, and tool descriptions as they are unless the task is about them, because changing them changes agent behavior.
 
 `scripts/check_prose.py` checks these rules on every commit and in CI.
@@ -93,6 +122,7 @@ The essentials:
   Read it before debugging, and add an entry for every bug you fix.
 - `docs/architecture/README.md` maps the entry points, the loop, memory, permissions, the gateway, the frontend contract, CI, and the module layers.
   `import-linter` blocks new imports across layers: the engine must not import `cli`, `tui`, or `gateway`, and `og_engine` depends only on `core`.
+- `docs/engineering/` is the code standard: structure, Python, TypeScript, the gateway API, and tests.
 - `docs/DECISIONS.md` and `docs/architecture/adr/` hold settled decisions.
   Don't reopen them; record new ones there.
 - `docs/reference/objectgraph-spec.md` defines the `.og` format.

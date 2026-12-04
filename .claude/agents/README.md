@@ -9,16 +9,19 @@ Claude Code delegates to them automatically based on their `description`, or you
 |-------|-------------|-----------|-------|
 | [`regression-guard`](regression-guard.md) | Fixing a bug or regression | yes | sonnet |
 | [`scope-sentinel`](scope-sentinel.md) | Reviewing a diff before commit | no (read-only) | inherit |
+| [`code-standard-reviewer`](code-standard-reviewer.md) | Reviewing code against the code standard before commit | no (read-only) | inherit |
 | [`gate-keeper`](gate-keeper.md) | Checking the preflight gate before a push | no | sonnet |
 
-## Why these three
+## Why these agents
 
-They map to the three disciplines that can't be a one-shot hook:
+They map to the disciplines that can't be a one-shot hook:
 
 - The regression law (failing test, then fix, then bug bank entry) needs judgment and code, so it can't be a Stop hook.
   `regression-guard` carries the whole sequence, so a fix never lands with the test step skipped.
 - Scope and contract review is a reading and judgment task.
   `scope-sentinel` reads the diff against the rules in `AGENTS.md` (scope, tests as a contract, dependencies, layering, security) without touching it.
+- The code standard in `docs/engineering/` covers structure, style, and the anti-slop rules, and most of it needs judgment.
+  `code-standard-reviewer` reads the diff against it, so `scope-sentinel` can stay focused on the contract.
 - The gate takes several minutes and is easy to fake.
   `gate-keeper` runs `scripts/preflight.py` and reports the real result, never an assumed green.
   (`stop_guard.py` only blocks on a red `ruff check`; the full gate is bigger than a hook should run.)
