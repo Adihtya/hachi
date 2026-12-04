@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS mem_nodes (
     updated_at  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mem_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts USING fts5(
     node_id,
     text,
@@ -103,12 +108,14 @@ class MemoryIndex:
                 logger.warning("MemoryIndex: og_engine parser not available; index is empty")
                 return 0
 
+        refreshed_at = datetime.now(UTC).isoformat()
         nodes: list[dict[str, str]] = []
         for og_file in og_files:
             rel = og_file.relative_to(self._memory_dir)
             file_stem = rel.stem  # e.g. "profile" from "profile.og"
             try:
                 parsed = parse_og_file(str(og_file))
+                written = _node_write_times(og_file.read_text(encoding="utf-8"))
             except Exception as exc:
                 logger.debug("MemoryIndex: skipping %s: %s", og_file, exc)
                 continue
@@ -125,7 +132,7 @@ class MemoryIndex:
                         "name": node.name,
                         "keywords": kw_text,
                         "dense": node.dense or "",
-                        "updated_at": datetime.now(UTC).isoformat(),
+                        "updated_at": written.get(node.name, refreshed_at),
                         "searchable": searchable,
                     }
                 )
@@ -133,6 +140,10 @@ class MemoryIndex:
         with self._conn() as conn:
             conn.execute("DELETE FROM mem_fts")
             conn.execute("DELETE FROM mem_nodes")
+            conn.execute(
+                "INSERT OR REPLACE INTO mem_meta (key, value) VALUES ('refreshed_at', ?)",
+                (refreshed_at,),
+            )
             if nodes:
                 conn.executemany(
                     "INSERT OR REPLACE INTO mem_nodes"
@@ -191,10 +202,47 @@ class MemoryIndex:
         return self._db_path
 
     def read_refresh_time(self) -> str:
-        """Return when the index was last rebuilt, or an empty string when it is empty."""
+        """Return when the index was last rebuilt, or an empty string if it never was."""
         with self._conn() as conn:
-            row = conn.execute("SELECT MAX(updated_at) FROM mem_nodes").fetchone()
-            return str(row[0] or "")
+            row = conn.execute("SELECT value FROM mem_meta WHERE key = 'refreshed_at'").fetchone()
+            return str(row[0]) if row else ""
+
+    def read_file_nodes(self, file_name: str, limit: int) -> list[dict[str, str]]:
+        """Return the newest nodes of one top-level memory file, such as ``profile``.
+
+        Args:
+            file_name: The file's name without ``.og``; files in subfolders don't match.
+            limit: The most nodes to return.
+
+        Returns:
+            Nodes shaped like search results, newest first.
+        """
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT node_id, node_type, dense, name FROM mem_nodes"
+                " WHERE node_id LIKE ? ORDER BY updated_at DESC LIMIT ?",
+                (f"{file_name}:%", limit),
+            ).fetchall()
+        return [_result(row) for row in rows]
+
+    def read_recent_facts(self, limit: int) -> list[dict[str, str]]:
+        """Return the newest fact and task nodes, outside the profile and agent files.
+
+        Args:
+            limit: The most nodes to return.
+
+        Returns:
+            Nodes shaped like search results, newest first.
+        """
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT node_id, node_type, dense, name FROM mem_nodes"
+                " WHERE node_type IN ('fact', 'task')"
+                " AND node_id NOT LIKE 'profile:%' AND node_id NOT LIKE 'agent:%'"
+                " ORDER BY updated_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [_result(row) for row in rows]
 
     def read_node_texts(self) -> dict[str, str]:
         """Return each node's text, the fact itself or else its name, by node id."""
@@ -297,6 +345,25 @@ _STOPWORDS = frozenset(
     }
 )
 _WORD = re.compile(r"[A-Za-z0-9]+")
+
+
+_NODE_HEADER = re.compile(r"^::node\[([^\]]+)\]", re.MULTILINE)
+_UPDATED = re.compile(r"->\[:updated=([^\]]+)\]")
+
+
+def _node_write_times(text: str) -> dict[str, str]:
+    """Map each node in an ``.og`` file to the ``updated`` time MemoryWriter stamped on it.
+
+    The ``.og`` parser keeps no edge attributes, so the times are read from the text.
+    """
+    headers = list(_NODE_HEADER.finditer(text))
+    times: dict[str, str] = {}
+    for header, following in zip(headers, [*headers[1:], None], strict=True):
+        block = text[header.end() : following.start() if following else len(text)]
+        updated = _UPDATED.search(block)
+        if updated:
+            times[header.group(1)] = updated.group(1).strip()
+    return times
 
 
 def _result(row: sqlite3.Row) -> dict[str, str]:
