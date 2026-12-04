@@ -50,18 +50,13 @@ jobs:
     # terminal allow-all, or exporting a real GOOGLE_CLIENT_SECRET to the runner
     # still fails.
     #
-    # What this gate does not do: `security-audit` reads the process environment
-    # and the resolved config, and never opens a file. It can't catch a credential
-    # committed to the tree: `oauth.google_client_secret_embedded` fires on an
-    # exported env var, not on a secret in a source file. There is currently no tree
-    # secret-scan step in this workflow, so a pull request that commits an API key
-    # passes. (`docs/reference/og-security.md` used to say otherwise; it has been
-    # corrected.)
-    # Planned fix: run `hachi/core/secret_scanner.py` over the tracked files, with
-    # an allowlist for the deliberate fixtures under tests/ (AWS's documentation
-    # example key, the sk-ant-api03 fixture, and others), so the scan can be a hard
-    # gate. This comment names the fixture values instead of quoting them, because
-    # a credential-shaped literal here once tripped the tree scan on this file.
+    # The posture checks read the process environment and the resolved config, and
+    # never open a file, so on their own they can't catch a credential committed to
+    # the tree. `--scan-tree` covers that: it runs `hachi/core/secret_scanner.py` over
+    # every tracked file and fails on `tree.committed_secret`. Deliberate test
+    # fixtures are allowlisted by fingerprint in `.secret-scan-allowlist`. This comment
+    # names the fixture values instead of quoting them, because a credential-shaped
+    # literal here once tripped the scan on this file.
     env:
       GOOGLE_CLIENT_ID: ci-posture-placeholder.apps.googleusercontent.com
       HACHI_REST_ALLOWLIST: api.example.com
@@ -83,7 +78,7 @@ jobs:
       - name: Run security audit
         run: |
           uv run python -m hachi.cli.main security-audit --json --fail-on-high \
-            --ignore-checks sandbox.process_backend
+            --ignore-checks sandbox.process_backend --scan-tree
         continue-on-error: true
 
       # Runs on push and pull_request. When it ran on PRs only, the strict gate
@@ -92,7 +87,7 @@ jobs:
       - name: Strict security audit (fail on medium)
         run: |
           uv run python -m hachi.cli.main security-audit --json --fail-on-high --fail-on-medium \
-            --ignore-checks sandbox.process_backend
+            --ignore-checks sandbox.process_backend --scan-tree
 
       # ---------------------------------------------------------------------------
       # Dependency CVE scan

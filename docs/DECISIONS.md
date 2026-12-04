@@ -10,18 +10,6 @@ Method for the hardening pass: 8 parallel read-only audits (one per issue cluste
 Sonnet 4.6 subagents did the audits and fixes; Opus did the orchestration, decisions, and verification.
 "Minimal-safe" means the smallest correct fix now, with deeper refactors recorded as `# TODO(issueN)`.
 
-## Operational findings (need human action, not code fixes)
-
-1. Live secrets in `.env`.
-   `D:\OpenGigantic\hachi\.env` holds real, plaintext production credentials (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GOOGLE_CLIENT_SECRET`, `NOTION_API_KEY`, Discord/Slack tokens, STT/TTS keys).
-   The file is gitignored (verified) so it is not in git history, but these keys should be rotated because they have been stored in cleartext.
-   We did not modify `.env` (it is the user's live secret store).
-
-2. Stale `.env` comment.
-   The header comment in `.env` claims "the app does NOT auto-load this file."
-   That is now false: `cli/main.py::_load_dotenv_into_environ()` loads it at import time.
-   Documented in `docs/guides/configuration.md`; the user should update/remove the misleading comment.
-
 ## Issue 1: "Unknown session id" on page refresh (ADR)
 
 Found.
