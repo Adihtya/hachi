@@ -204,7 +204,8 @@ The [architecture overview](docs/architecture/README.md) covers the rest.
 
 ### Memory
 
-- A ChromaDB vault for facts and a bounded user profile.
+- Facts in `.og` files you can read and edit, with keyword search, and semantic search with the `memory` extra (`pip install 'hachi-og[memory]'`).
+- A bounded user profile.
 - Episodic recall and a knowledge graph.
 - A nightly gardener that only appends.
 

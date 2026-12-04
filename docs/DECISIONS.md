@@ -2426,3 +2426,21 @@ The suite runs with `--import-mode=importlib`, and `pytest-cov` is a dev depende
 Why.
 One Linux job costs a few minutes per pull request, a fraction of the three-platform matrix.
 It brings back the one check that caught the keyless-boot bug (BB-96), since CI has no provider key, and it makes the coverage floor enforceable.
+
+## Make chromadb optional, on the way to SQLite memory (2026-12-05) (ADR)
+
+Found.
+The chromadb package was a dependency of every install, though Hachi uses it only for semantic memory, skill ranking by embedding, and attachment search, all loaded lazily.
+It brings in 54 packages Hachi doesn't otherwise need, and version 1.5.9, the newest, has two critical and two high advisories with no fix.
+
+Decided.
+[ADR-0009](architecture/adr/0009-store-memory-in-sqlite.md) moves long-lived memory to SQLite: the `.og` memory files stay the source of truth, and one SQLite index holds FTS5 keywords and `sqlite-vec` vectors.
+As its first step, chromadb moves from the base dependencies to the `memory` extra.
+When the settings ask for the `chroma` backend and chromadb isn't installed, `resolve_provider` uses `fts5_only` and logs a warning, and `hachi doctor` reports `memory_backend`.
+The fallback lives in one place, `effective_backend` in `src/hachi/core/memory_provider.py`.
+The dev extra includes `memory`, so the tests still cover ChromaDB, and a test checks in a fresh interpreter that Hachi works without it.
+The Docker image takes a `HACHI_EXTRAS` build argument for installs that want the extra.
+
+Why.
+The base install drops from 112 packages to 58 and loses the open advisories.
+Installs without the extra keep keyword recall over the same `.og` files instead of failing, and nobody's stored memories are deleted.

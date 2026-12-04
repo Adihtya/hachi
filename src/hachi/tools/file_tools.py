@@ -18,7 +18,14 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from hachi.core.memory_provider import SEMANTIC_MEMORY_INSTALL
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from hachi.core.files.store import FileMeta, FilePipeline
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +148,7 @@ def _infer_media_type(path: Path) -> str:
     return _MIME_BY_SUFFIX.get(path.suffix.lower(), "application/octet-stream")
 
 
-def _get_pipeline() -> Any:
+def _get_pipeline() -> FilePipeline:
     """Lazily build a FilePipeline using paths from ``get_hachi_paths``."""
     from hachi.core.files.store import (
         FileMetaStore,
@@ -197,7 +204,7 @@ def _attach_file(path: str, media_type: str | None = None, **_: Any) -> str:
     try:
         pipeline = _get_pipeline()
         with p.open("rb") as fh:
-            meta = pipeline.ingest(name=p.name, media_type=mime, data=fh)
+            meta: FileMeta = pipeline.ingest(name=p.name, media_type=mime, data=fh)
         return meta.model_dump_json()
     except ValueError as exc:
         return json.dumps({"error": str(exc)})
@@ -257,7 +264,7 @@ def _search_attachments(query: str, top_k: int = 5, **_: Any) -> str:
     """Semantic search over the ``attachments`` Chroma collection."""
     top_k = min(max(int(top_k), 1), 20)
     try:
-        import chromadb  # type: ignore[import-untyped]
+        import chromadb
 
         from hachi.core.paths import get_hachi_paths
 
@@ -269,9 +276,9 @@ def _search_attachments(query: str, top_k: int = 5, **_: Any) -> str:
             return json.dumps({"results": [], "message": "No attachments indexed yet."})
 
         results = coll.query(query_texts=[query], n_results=top_k)
-        docs = results.get("documents", [[]])[0]
-        metas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
+        docs = (results.get("documents") or [[]])[0]
+        metas = (results.get("metadatas") or [[]])[0]
+        distances = (results.get("distances") or [[]])[0]
 
         out = []
         for doc, meta, dist in zip(docs, metas, distances, strict=False):
@@ -286,7 +293,12 @@ def _search_attachments(query: str, top_k: int = 5, **_: Any) -> str:
             )
         return json.dumps({"results": out})
     except ImportError:
-        return json.dumps({"error": "chromadb not installed; search_attachments unavailable."})
+        return json.dumps(
+            {
+                "error": "Searching attachments needs chromadb, which isn't installed. "
+                f"Run: {SEMANTIC_MEMORY_INSTALL}"
+            }
+        )
     except Exception as exc:
         logger.error("search_attachments: error: %s", exc, exc_info=True)
         return json.dumps({"error": f"Search failed: {exc}"})
@@ -305,7 +317,9 @@ def register_file_tools(registry: Any, gate: Any) -> None:
         gate:     :class:`~hachi.core.permissions.PermissionGate` instance.
     """
 
-    def _gated(fn: Any, action: str, resource_key: str = "path") -> Any:
+    def _gated(
+        fn: Callable[..., str], action: str, resource_key: str = "path"
+    ) -> Callable[..., str]:
         """Wrap *fn* with a permission gate check."""
 
         def _inner(**kwargs: Any) -> str:

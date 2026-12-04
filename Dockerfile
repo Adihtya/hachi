@@ -25,7 +25,10 @@ WORKDIR /app
 # hand ownership of the working directory to the non-root user.
 COPY pyproject.toml README.md /app/
 COPY src /app/src
-RUN pip install --no-cache-dir . && chown -R hachi:hachi /app
+# Optional extras, such as "[memory]" for semantic memory (ADR-0009):
+#   docker build --build-arg HACHI_EXTRAS="[memory]" .
+ARG HACHI_EXTRAS=""
+RUN pip install --no-cache-dir ".${HACHI_EXTRAS}" && chown -R hachi:hachi /app
 
 # Switch to the non-root user for all subsequent layers and at runtime.
 USER hachi

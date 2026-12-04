@@ -48,16 +48,6 @@ dependencies = [
     "uvicorn[standard]>=0.48.0",
     "anthropic>=0.105.2",
     "httpx>=0.28.0",
-    # CVE-2026-45829: pin to >=1.5.9 (latest available; no patched release yet).
-    # 1.5.9 is the newest release on PyPI and carries four unpatched advisories:
-    # CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830 (high),
-    # and CVE-2026-45831 (high). That is why chromadb is a candidate for moving to
-    # an optional extra instead of a further bump (see SECURITY.md).
-    #
-    # aiohttp is transitive (chromadb -> kubernetes, which allows <4.0.0), so it is
-    # held at >=3.14.5 by uv.lock only. Hachi never imports aiohttp; if chromadb moves
-    # to an optional extra, this constraint moves with it.
-    "chromadb>=1.5.9",
     "platformdirs>=4.3.0",
     "keyring>=25.5.0",
     # The floor was 48.0.1 while the lock resolved 49.0.0, so the declared metadata
@@ -91,7 +81,16 @@ dev = [
     "vulture>=2.11",
     "pre-commit>=4.0",
     "pytest-cov>=6.0",
+    # The tests cover the chroma memory backend, so development installs include it.
+    "hachi-og[memory]",
 ]
+# Semantic memory on ChromaDB (ADR-0009). Without this extra, the chroma backend falls
+# back to keyword search over the .og memory files.
+# chromadb 1.5.9 is the newest release and carries four unpatched advisories:
+# CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830 (high), and
+# CVE-2026-45831 (high), all in its HTTP server, which Hachi doesn't run (SECURITY.md).
+# aiohttp comes in through chromadb -> kubernetes and is held at >=3.14.5 by uv.lock;
+# Hachi never imports it.
 memory = [
     "chromadb>=1.5.9",
 ]

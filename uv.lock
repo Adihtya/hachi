@@ -1368,7 +1368,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
-    { name = "chromadb" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -1391,6 +1390,7 @@ browser = [
     { name = "playwright" },
 ]
 dev = [
+    { name = "chromadb" },
     { name = "deptry" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -1436,11 +1436,11 @@ tracing = [
 requires-dist = [
     { name = "anthropic", specifier = ">=0.105.2" },
     { name = "bandit", extras = ["toml"], marker = "extra == 'security'", specifier = ">=1.7.0" },
-    { name = "chromadb", specifier = ">=1.5.9" },
     { name = "chromadb", marker = "extra == 'memory'", specifier = ">=1.5.9" },
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "deptry", marker = "extra == 'dev'", specifier = ">=0.20.0" },
     { name = "fastapi", specifier = ">=0.136.3" },
+    { name = "hachi-og", extras = ["memory"], marker = "extra == 'dev'" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "httpx", marker = "extra == 'local-models'", specifier = ">=0.28.0" },
     { name = "import-linter", marker = "extra == 'dev'", specifier = ">=2.0" },
