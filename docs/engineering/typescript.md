@@ -100,6 +100,8 @@ Biome lints and formats the frontend, configured in `frontend/biome.json`: singl
 - Run `npm run --prefix frontend lint` to see lint findings.
   `scripts/check_standard.py` fails when a change adds findings to the files it touches, and existing findings are cleaned up area by area.
 - Frontend files are checked out with LF line endings on every platform (`.gitattributes`), which is what Biome writes.
+  A Windows clone made before that rule keeps CRLF in files that haven't changed since, and the format check fails on them.
+  Run `npm run --prefix frontend format` once: it rewrites them with LF, which is what git already stores, so nothing shows as changed.
 
 ## Naming
 

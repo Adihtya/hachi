@@ -475,7 +475,7 @@ def _render(
         ]
     ]
     meta_text = json.dumps(metadata, indent=2, sort_keys=True, default=str)
-    generated_label = generated_at.astimezone().strftime("%d-%m-%Y %H:%M:%S %Z")
+    generated_label = generated_at.strftime("%d-%m-%Y %H:%M:%S %Z")
     report_heading = _e(report_type.replace("_", " "))
     run_id = _e(run.get("run_id"))
     started = _time(run.get("started_at"))
@@ -922,7 +922,8 @@ def generate_qa_report(
     timestamp = generated_at or datetime.now().astimezone()
     if timestamp.tzinfo is None:
         raise ValueError("generated_at must be timezone-aware")
-    filename_time = timestamp.astimezone().strftime("%d%m%Y_%H%M%S")
+    # Keep the caller's timezone so the name doesn't depend on the machine (BB-130).
+    filename_time = timestamp.strftime("%d%m%Y_%H%M%S")
     filename = f"Hachi_{report_type}_Test_Report_{filename_time}.html"
     directory = Path(output_dir) if output_dir is not None else Path.cwd() / ".qa" / "reports"
     directory.mkdir(parents=True, exist_ok=True)
