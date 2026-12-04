@@ -97,14 +97,15 @@ Last audited on 2026-11-16.
 | `aiohttp` | 3.14.5 (was 3.13.5) | Fixed. 3.13.5 had 31 advisories (12 high, 14 moderate, 5 low), and 3.14 fixes the high-severity ones. |
 | `cryptography` | 50.0.2 (was 49.0.0) | Fixed. `CVE-2026-69247` (high, PKCS#7 Bleichenbacher) is fixed in 50.0.0. |
 | `starlette` | 1.3.1 | No open advisories for this version. |
-| `chromadb` | 1.5.9 | No fixed release exists. Four open advisories; see below. |
+| `chromadb` | 1.5.9 | Optional, in the `memory` extra. No fixed release exists. Four open advisories; see below. |
 
-`aiohttp` comes in through chromadb and kubernetes, Hachi never imports it, and `uv.lock` holds its version.
+`aiohttp` comes in through chromadb and kubernetes, so only with the `memory` extra; Hachi never imports it, and `uv.lock` holds its version.
 `cryptography` is a direct dependency, so its minimum was raised to 50.0.0 in the published package metadata, not only in the lock file.
 
 #### chromadb advisories
 
-chromadb 1.5.9 is the newest release and has four open advisories, two of them critical:
+The chromadb package is installed only with the optional `memory` extra (`pip install 'hachi-og[memory]'`), so a default install doesn't include it.
+Version 1.5.9 is the newest release and has four open advisories, two of them critical:
 
 | Advisory | What it is |
 |:--|:--|
@@ -123,8 +124,9 @@ All four are defects in chromadb's HTTP server API (`/api/v2/...`), which Hachi 
 `tests/test_dependency_policy.py` locks in the first three points, so adding server mode, an HTTP client, or `trust_remote_code` fails CI.
 
 That doesn't make the dependency safe in general.
-The vulnerable code is still installed, and an advisory that affects the embedded client would apply right away.
-Re-audit on every chromadb release, and move chromadb behind an optional extra if an embedded-mode advisory appears.
+With the `memory` extra, the vulnerable code is still installed, and an advisory that affects the embedded client would apply right away.
+Re-audit on every chromadb release.
+ADR-0009 replaces chromadb with SQLite, which removes it entirely.
 
 To ignore an advisory in CI, add `--ignore-vuln <ID>` to the `pip-audit` step in `.github/workflows/ci.yml`, with a comment that links the public tracking issue.
 Don't add an ignore without one.

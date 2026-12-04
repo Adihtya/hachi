@@ -159,7 +159,7 @@ All values default to `null` (no cap).
 |-----|------|---------|--------|
 | `enable_session_history` | bool | `true` | Persist transcripts in SQLite |
 | `enable_semantic_memory` | bool | `true` | Index facts into ChromaDB |
-| `backend` | str | `"chroma"` | Vector store: `"chroma"` \| `"in_memory"` \| `"fts5_only"` |
+| `backend` | str | `"chroma"` | Memory backend: `"chroma"` \| `"in_memory"` \| `"fts5_only"`. `"chroma"` needs the `memory` extra; without it, Hachi uses `"fts5_only"`. |
 | `graph` | bool | `false` | FTS5 + Chroma RRF fusion (experimental) |
 
 ### [voice]

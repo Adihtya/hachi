@@ -158,11 +158,13 @@ max_turn_tokens = null             # e.g. 8192
 enable_session_history = true
 
 # type: bool, default: true
-# effect: index facts into ChromaDB for semantic recall.
+# effect: index facts for semantic recall (needs the `memory` extra).
 enable_semantic_memory = true
 
 # type: str, default: "chroma"
-# effect: vector store backend.
+# effect: memory backend. "chroma" needs the `memory` extra
+#   (pip install 'hachi-og[memory]'); without it, Hachi uses "fts5_only"
+#   (keyword search over the .og memory files) and says so in `hachi doctor`.
 # choices: "chroma" | "in_memory" | "fts5_only"
 backend = "chroma"
 

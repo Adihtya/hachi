@@ -1,17 +1,16 @@
-"""
-Memory Provider Interface
+"""The memory provider interface, and the factory that picks a backend.
 
-Abstract base class that defines the contract for all memory backends.
-Enables swapping ChromaDB for alternative backends (Qdrant, Pinecone, Honcho)
-without touching core agent code.
+Every memory backend implements :class:`MemoryProvider`:
 
-The default implementation (ChromaMemoryProvider) wraps the existing MemoryVault,
-ensuring zero behavioral change while enabling future extensibility.
+- ``chroma``: semantic search on ChromaDB, from the optional ``memory`` extra.
+  Without chromadb installed, Hachi uses ``fts5_only`` instead (ADR-0009).
+- ``fts5_only``: keyword search over the ``.og`` memory files.
+- ``in_memory``: an in-process store for tests and throwaway sessions.
 
 Lifecycle hooks:
     initialize()     Called once at boot.
     upsert()         Store a fact.
-    search()         Semantic retrieval.
+    search()         Retrieve facts for a query.
     delete()         Remove a fact.
     sync_turn()      Called after every completed turn (optional).
     on_session_end() Called at shutdown (optional).
@@ -20,12 +19,19 @@ Lifecycle hooks:
 
 from __future__ import annotations
 
+import importlib.util
+import logging
 import uuid
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from hachi.core.settings import MemorySettings
+
+logger = logging.getLogger(__name__)
+
+# How to get semantic memory back when chromadb isn't installed (ADR-0009).
+SEMANTIC_MEMORY_INSTALL = "pip install 'hachi-og[memory]'"
 
 
 class MemoryProvider(ABC):
@@ -281,6 +287,52 @@ class FTS5MemoryProvider(MemoryProvider):
         """No resources to release."""
 
 
+def semantic_memory_available() -> bool:
+    """Return True when chromadb, which the ``chroma`` backend needs, is installed.
+
+    chromadb comes with the optional ``memory`` extra (ADR-0009).
+    """
+    return importlib.util.find_spec("chromadb") is not None
+
+
+def _requested_backend(memory_settings: MemorySettings) -> str:
+    return (memory_settings.backend or "chroma").strip().lower()
+
+
+def effective_backend(memory_settings: MemorySettings) -> str:
+    """Return the memory backend Hachi uses for these settings.
+
+    The ``chroma`` backend falls back to ``fts5_only`` (keyword search over the
+    ``.og`` memory files) when chromadb isn't installed, so an install without the
+    ``memory`` extra still has memory.
+
+    Args:
+        memory_settings: The ``memory`` section of the resolved config.
+
+    Returns:
+        ``chroma``, ``fts5_only``, or ``in_memory``.
+    """
+    backend = _requested_backend(memory_settings)
+    if backend == "chroma" and not semantic_memory_available():
+        return "fts5_only"
+    return backend
+
+
+def describe_backend(memory_settings: MemorySettings) -> str:
+    """Describe the memory backend in use, for ``hachi doctor``.
+
+    Args:
+        memory_settings: The ``memory`` section of the resolved config.
+
+    Returns:
+        The backend name, with the reason and the fix when ``chroma`` fell back.
+    """
+    backend = effective_backend(memory_settings)
+    if backend != _requested_backend(memory_settings):
+        return f"{backend} (keyword only; for semantic memory run: {SEMANTIC_MEMORY_INSTALL})"
+    return backend
+
+
 def resolve_provider(memory_settings: MemorySettings) -> MemoryProvider:
     """Factory: return the correct MemoryProvider for the configured backend.
 
@@ -294,7 +346,13 @@ def resolve_provider(memory_settings: MemorySettings) -> MemoryProvider:
         An *uninitialized* provider.  The caller must call ``initialize()``
         before the first ``upsert()`` / ``search()`` call.
     """
-    backend = (memory_settings.backend or "chroma").strip().lower()
+    backend = effective_backend(memory_settings)
+    if backend != _requested_backend(memory_settings):
+        logger.warning(
+            "Semantic memory needs chromadb, which isn't installed, so Hachi is using "
+            "keyword-only memory. To keep semantic recall, run: %s",
+            SEMANTIC_MEMORY_INSTALL,
+        )
     if backend == "in_memory":
         return InMemoryProvider()
     if backend == "fts5_only":

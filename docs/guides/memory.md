@@ -9,7 +9,7 @@ The memory system was audited and hardened under issue 10 (see `docs/DECISIONS.m
 |---|---|---|---|
 | Active context | in-process message history | current session, compacted | `core/memory.py` (`MemoryManager`) |
 | SessionStore | SQLite transcript (`sessions.db`) | durable, per session | `core/session_store.py` |
-| MemoryVault | ChromaDB vectors | durable, long-lived facts | `core/memory_vault.py` |
+| MemoryVault | ChromaDB vectors, with the `memory` extra | durable, long-lived facts | `core/memory_vault.py` |
 
 The MemoryVault is split into four collections:
 
@@ -19,6 +19,20 @@ The MemoryVault is split into four collections:
 - `delegation_log`: sub-agent delegation outcomes
 
 All writes are routed through the durable jobs queue (`jobs/queue.py`) so a turn is never blocked on embedding/IO; a resident worker drains it.
+
+## Semantic memory and the memory extra
+
+The MemoryVault runs on ChromaDB, which comes with the optional `memory` extra:
+
+```bash
+pip install 'hachi-og[memory]'   # or, from a clone: uv sync --extra memory
+```
+
+Without it, the default `chroma` backend falls back to `fts5_only`: keyword search over the `.og` memory files, merged into recall the same way.
+Hachi logs a warning at startup, and `hachi doctor` shows the backend in use as `memory_backend`.
+Facts already stored in ChromaDB stay on disk, and Hachi uses them again once the extra is installed.
+
+[ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md) moves semantic memory to SQLite, with the `.og` files as the source of truth, so that semantic recall no longer needs ChromaDB.
 
 ## Writing
 

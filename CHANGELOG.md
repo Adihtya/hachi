@@ -22,6 +22,10 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Changed
 
+- chromadb is optional: install it with `pip install 'hachi-og[memory]'` (or `uv sync --extra memory`) for semantic memory.
+  Without it, the default `chroma` memory backend falls back to keyword search over the `.og` memory files, and `hachi doctor` says so.
+  Existing semantic memories stay on disk and come back when the extra is installed.
+  A default install has about half as many dependencies and none of chromadb's open advisories.
 - `CODEOWNERS` lists owners by area (core, the `.og` engine, the gateway, the web UI, CI and tooling, and the standard), so assigning an area is a one-line change.
 - The session start hook reminds coding agents of the code standard and the command that checks it.
 - `AGENTS.md` is now the main rules file for coding agents, and `CLAUDE.md` imports it.

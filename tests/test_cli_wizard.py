@@ -21,6 +21,7 @@ from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, s
 from hachi.core.config_loader import load_effective_config
 from hachi.core.onboarding import OnboardingService, ProviderProbeResult
 from hachi.core.paths import HachiPaths
+from hachi.core.settings import MemorySettings
 
 runner = CliRunner()
 
@@ -696,6 +697,7 @@ def test_cli_doctor_fix_triggers_wizard_when_setup_needed(
     fake_config = SimpleNamespace(
         provider=SimpleNamespace(kind="anthropic", model="claude-haiku-4-5", api_key_env=None),
         permissions=SimpleNamespace(tier="guided"),
+        memory=MemorySettings(),
     )
 
     class FakeService:

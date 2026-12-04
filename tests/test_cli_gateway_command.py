@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typer.testing import CliRunner
 
 from hachi.cli.main import _apply_quick_setup_if_needed, app
+from hachi.core.settings import MemorySettings
 
 runner = CliRunner()
 
@@ -301,6 +302,7 @@ def test_doctor_command_reports_environment(monkeypatch, tmp_path: Path) -> None
     fake_config = SimpleNamespace(
         provider=SimpleNamespace(kind="anthropic", model="claude-haiku-4-5", api_key_env=None),
         permissions=SimpleNamespace(tier="guided"),
+        memory=MemorySettings(),
     )
 
     class FakeOnboardingService:
@@ -369,6 +371,7 @@ def test_doctor_json_is_parseable(monkeypatch, tmp_path: Path) -> None:
     fake_config = SimpleNamespace(
         provider=SimpleNamespace(kind="anthropic", model="claude-haiku-4-5", api_key_env=None),
         permissions=SimpleNamespace(tier="guided"),
+        memory=MemorySettings(),
     )
 
     class FakeOnboardingService:
@@ -404,6 +407,8 @@ def test_doctor_json_is_parseable(monkeypatch, tmp_path: Path) -> None:
     assert "safety_and_limits" in payload
     assert payload["safety_and_limits"]["tracing"] in ("off", "true", "false")
     assert "mcp_servers_declared" in payload
+    # The test environment installs chromadb (the dev extra includes `memory`).
+    assert payload["memory_backend"] == "chroma"
 
 
 def test_security_audit_json_reports_findings_and_exit_code(monkeypatch, tmp_path: Path) -> None:

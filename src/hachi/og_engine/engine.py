@@ -1,19 +1,15 @@
-"""
-ObjectGraph Skill Engine
+"""The ObjectGraph skill engine: index .og skills and find the node a query needs.
 
-This module is the brain indexer for Hachi. On boot, it scans the user's ~/.hachi/skills/
-directory, parses every .og file, and builds a fast in-memory index. When the agent receives
-a user query, it uses this engine to find the exact skill node it needs without loading
-all skills into the context window.
+On boot it scans the user's skills folder, parses every .og file, and builds an
+in-memory index. When the agent receives a query, the engine finds the matching skill
+node with a keyword lookup, so only that node goes into the context window instead of
+every skill.
 
-Phase 4 additions:
-    - Usage Tracking: Every load_skill call records a timestamp and increments the
-      use_count in a persistent JSON file (~/.hachi/brain/skill_usage.json).
-    - Stale Detection: get_stale_skills() returns skills not used in N days.
-    - Analytics: get_usage_report() returns full lifecycle stats for all skills.
-
-Instead of putting every skill into the system prompt (which bloats tokens and causes
-hallucination), the engine retrieves only the matching nodes with O(1) keyword lookup.
+It also tracks how skills are used:
+    - Usage tracking: every load_skill call records a timestamp and increments the
+      use_count in a persistent JSON file (skill_usage.json in the brain folder).
+    - Stale detection: get_stale_skills() returns skills not used in N days.
+    - Analytics: get_usage_report() returns lifecycle stats for all skills.
 """
 
 import bisect
@@ -537,8 +533,7 @@ class SkillEngine:
         return view
 
     def load_directory(self, skills_dir: Path):
-        """
-        Scan a directory for .og files and index all nodes found within them.
+        """Scan a directory for .og files and index all nodes found within them.
 
         Args:
             skills_dir: The path to the skills directory (e.g., ~/.hachi/skills/).
@@ -557,8 +552,7 @@ class SkillEngine:
             self.enable_embedding_rank()
 
     def load_file(self, filepath: Path):
-        """
-        Parse a single .og file and add its nodes and file-level metadata to the index.
+        """Parse a single .og file and add its nodes and file-level metadata to the index.
 
         Stores the full OGFile object (with ::meta, ::index, ::schema, ::changelog)
         alongside individual nodes for granular retrieval.
@@ -734,8 +728,8 @@ class SkillEngine:
         return [{"file": str(p), "reason": r} for p, r in self._failed_files]
 
     def search(self, query: str) -> list[dict[str, str]]:
-        """
-        Search the skill index by keyword matching against a natural language query.
+        """Search the skill index by keyword matching against a natural language query.
+
         Returns a lightweight list of matching node summaries (name + role + keywords)
         so the agent can decide which skill to load in full.
 
@@ -859,8 +853,8 @@ class SkillEngine:
         """Build (or refresh) a ChromaDB cosine-similarity collection over all loaded nodes.
 
         Off by default. Call explicitly or set ``HACHI_EMBEDDING_RANK=1``.
-        ChromaDB is already a transitive dependency (via memory_vault) so no
-        new packages are required.
+        Needs chromadb, from the optional ``memory`` extra; without it, this logs a
+        warning and keyword ranking stays in use.
 
         Each node's document is ``"<name> <keywords> <dense_summary>"``.
         """
@@ -922,8 +916,7 @@ class SkillEngine:
             return {}
 
     def list_all_skills(self) -> list[dict[str, str]]:
-        """
-        Return a summary of every loaded skill node visible to this engine's role.
+        """Return a summary of every loaded skill node visible to this engine's role.
 
         Nodes whose scope does not match the engine's ``agent_role`` are silently
         omitted, so the caller only sees skills it is allowed to use.
@@ -946,8 +939,7 @@ class SkillEngine:
         return results
 
     def get_node(self, name: str) -> OGNode | None:
-        """
-        Retrieve the full OGNode by its exact name.
+        """Retrieve the full OGNode by its exact name.
 
         Nodes outside the engine's agent role scope are treated as if they
         do not exist (returns ``None``), so RBAC enforcement is consistent
@@ -1154,10 +1146,10 @@ class SkillEngine:
 
     @staticmethod
     def _slugify(name: str) -> str:
-        """Turn an arbitrary skill name into a safe snake_case identifier.
+        r"""Turn an arbitrary skill name into a safe snake_case identifier.
 
         Also doubles as path-traversal defense: every non-alphanumeric character
-        (including ``/``, ``\\`` and ``.``) is collapsed to ``_``, so the result
+        (including ``/``, ``\`` and ``.``) is collapsed to ``_``, so the result
         can never escape the target directory when used as a filename.
         """
         slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
@@ -1675,9 +1667,9 @@ class SkillEngine:
         }
 
     def get_nodes_by_role(self, role: str) -> list[OGNode]:
-        """
-        Retrieve all nodes matching a specific role that are visible to the engine's
-        agent role.  Used by the IntegrationRuntime to find 'env' and 'integration'
+        """Return the nodes with a given role that the engine's agent role can see.
+
+        Used by the IntegrationRuntime to find 'env' and 'integration'
         nodes; also used by the doctor command to count MCP server declarations.
 
         Args:

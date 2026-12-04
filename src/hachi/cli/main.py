@@ -1,5 +1,4 @@
-"""
-Hachi CLI entry point.
+"""Hachi CLI entry point.
 
 Provides the terminal interface for talking to the Hachi agent.
 Uses Rich to render each step of a turn, including every tool call and its result.
@@ -38,6 +37,7 @@ from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
 from hachi.core.config_loader import load_effective_config, write_global_config
 from hachi.core.credential_vault import CredentialVault
+from hachi.core.memory_provider import describe_backend
 from hachi.core.onboarding import (
     OnboardingService,
     default_api_key_env_for,
@@ -1071,9 +1071,9 @@ class _InProcessGatewayRuntime:
         return targets
 
     def _resolve_authoring_target_path(self, name: str) -> Path:
-        """Resolve a target name to a filesystem path, enforcing security constraints.
+        r"""Resolve a target name to a filesystem path, enforcing security constraints.
 
-        SECURITY: reject any name containing ``/``, ``\\``, or ``..`` to prevent
+        SECURITY: reject any name containing ``/``, ``\``, or ``..`` to prevent
         path-traversal attacks. Only names present in the allowed target list are
         accepted.
 
@@ -3209,9 +3209,9 @@ def _pre_flight_check() -> bool:
 
 
 def _render_event(event_type: str, data: dict):
-    """
-    Callback invoked by the ExecutionLoop on every significant action.
-    Renders a real-time log of the turn in the terminal.
+    """Render each significant action of a turn in the terminal as it happens.
+
+    The ExecutionLoop calls this for every event.
     """
     if event_type in ("thinking", "thinking.step"):
         iteration = data.get("iteration", "?")
@@ -3300,8 +3300,8 @@ def _render_event(event_type: str, data: dict):
 
 @app.command()
 def onboard():
-    """
-    Initialize the ~/.hachi/ workspace.
+    """Initialize the ~/.hachi/ workspace.
+
     Run this when installing the agent for the first time.
     """
     try:
@@ -3455,8 +3455,7 @@ def permissions(
     allow: str | None = typer.Option(None, "--allow", help="Add a folder path to allowed_paths."),
     block: str | None = typer.Option(None, "--block", help="Add a folder path to blocked_paths."),
 ):
-    """
-    View or modify device permissions.
+    """View or modify device permissions.
 
     Without flags, shows the current permission configuration.
     Use --reset to re-run the wizard, --tier to switch tiers,
@@ -3514,8 +3513,7 @@ def _modify_permissions_path(
     action: str,
     console,
 ):
-    """
-    Modify a path field (allowed_paths or blocked_paths) in device-permissions.og.
+    """Modify a path field (allowed_paths or blocked_paths) in device-permissions.og.
 
     Reads the current file, finds the filesystem node's config, appends the path,
     and rewrites the file cleanly.
@@ -3571,9 +3569,7 @@ def _modify_permissions_path(
 
 @app.command()
 def reauth():
-    """
-    Clear stored API credentials (like Slack/Notion tokens) so you can update them.
-    """
+    """Clear stored API credentials (like Slack/Notion tokens) so you can update them."""
     vault = CredentialVault()
     deleted = vault.clear_all()
     if deleted > 0:
@@ -3591,9 +3587,7 @@ def reauth():
 
 
 def _run_repl() -> None:
-    """
-    Start the compatibility Rich REPL agent session.
-    """
+    """Start the compatibility Rich REPL agent session."""
     ensure_workspace()
     _apply_quick_setup_if_needed()
 
@@ -3833,8 +3827,7 @@ def run(
         help="Resume the most recent session.",
     ),
 ):
-    """
-    Start Hachi.
+    """Start Hachi.
 
     Default: Textual TUI.
     One-shot: ``hachi run --once "your task"`` (or pipe a prompt via stdin) runs a
@@ -4213,7 +4206,8 @@ def config_validate(
 
     Checks that settings.toml parses, the schema is sound (provider kind,
     permission tier, max_tokens), the configured model is consistent with the
-    allowed_models guardrail, and the provider API key resolves. CI-friendly."""
+    allowed_models guardrail, and the provider API key resolves. CI-friendly.
+    """
     import tomllib
 
     from hachi.core.config_validate import validate_config
@@ -4698,6 +4692,7 @@ def doctor(
         "safety_and_limits": safety_and_limits,
         "onboarding_needs_setup": service.needs_setup(),
         "secret_backend": store.healthcheck(),
+        "memory_backend": describe_backend(cfg.memory),
         "environment_detection": service.detect_environment(),
     }
     live_probe_msg: str | None = None
@@ -4801,8 +4796,7 @@ def security_audit(
         False, "--json", help="Output machine-readable JSON (for CI/automation)."
     ),
 ):
-    """
-    Run a security posture audit for a local Hachi deployment.
+    """Run a security posture audit for a local Hachi deployment.
 
     Options for CI:
         - --json: Output machine-readable JSON to stdout for CI/automation integration.
