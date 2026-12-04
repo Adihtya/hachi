@@ -2407,3 +2407,22 @@ The size check measures the old version of a file after formatting, so formattin
 Why.
 Formatting on touch would have mixed large formatting diffs into frontend pull requests for a long time.
 One formatting commit keeps every later diff about its real change, and `git blame` skips it.
+
+## Run the tests in CI again, on Linux, with a coverage floor (2026-12-04)
+
+Found.
+CI has run no tests since the test matrix was removed on 2026-11-23 to save runner time, and the test step in preflight became advisory to match.
+The code standard asks for a coverage floor that only goes up, which can only hold where the tests block.
+The suite passes with `--import-mode=importlib` (4,768 passed, 26 skipped), which the mirrored unit test layout needs, and line coverage over `src/hachi` is 77%.
+
+Decided.
+This partly reverses the 2026-11-23 decision.
+A single `test` job runs the suite on Linux with `pytest --cov`, and fails below the floor in `[tool.coverage.report]` in `pyproject.toml`.
+Tests on macOS and Windows stay local, and the benchmark job stays removed.
+The test step in `scripts/preflight.py` blocks again, with the same floor, so the local gate and CI agree (BB-99).
+The frontend job also runs Vitest, which takes seconds.
+The suite runs with `--import-mode=importlib`, and `pytest-cov` is a dev dependency.
+
+Why.
+One Linux job costs a few minutes per pull request, a fraction of the three-platform matrix.
+It brings back the one check that caught the keyless-boot bug (BB-96), since CI has no provider key, and it makes the coverage floor enforceable.

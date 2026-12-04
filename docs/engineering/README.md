@@ -86,8 +86,8 @@ Most of the code predates this standard, so the rules apply with a ratchet:
 | File and function size | `scripts/check_standard.py`, with ruff's complexity rules | Blocks like the docstring check. |
 | No environment reads outside the settings layer | `scripts/check_standard.py` | Blocks like the docstring check. |
 | Public APIs of subpackages | `import-linter` contracts | Added with each subpackage's cleanup. |
-| Tests pass | the full suite in `scripts/preflight.py` | You run it before every push; it is an advisory step there. CI doesn't run the tests. |
-| Coverage floor | `pytest-cov` | Comes with the checks under #238. It can only block where the tests block, which #238 decides. |
+| Tests pass | the full suite, in the `test` job in CI (Linux) and in `scripts/preflight.py` | Blocks in CI and preflight. CI also runs the frontend tests. |
+| Coverage floor | `pytest --cov` with `fail_under` in `pyproject.toml` | Blocks in CI and preflight. |
 | Frontend lint and format | Biome, with `scripts/check_standard.py --part frontend` for lint | Formatting blocks on every file in CI and preflight; new lint findings block like the docstring check. |
 | Everything else | review, and the `code-standard-reviewer` agent in `.claude/agents/` | Applies now. |
 

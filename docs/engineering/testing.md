@@ -30,9 +30,8 @@ Unit tests for the repo tooling in `scripts` and `qa` go in matching `scripts` a
 
 Today the 332 test files sit side by side in `tests/`.
 They move into this layout with the cleanup of the area they test.
-New test files go in the new layout once the checks under #238 switch pytest to `--import-mode=importlib`.
-Until then, `tests/` has no `__init__.py` files, so two test files with the same name in different folders fail collection.
-Add new test files at the top of `tests/` with a name no other test file uses.
+New test files go in the new layout.
+The suite runs with `--import-mode=importlib`, so test files in different folders may share a name, and the folders need no `__init__.py`.
 
 Frontend tests sit next to the code they test, as described on [the TypeScript page](typescript.md#tests).
 
@@ -76,9 +75,12 @@ If code is hard to test without that, pass the dependency in instead (see [the P
 
 ## Coverage
 
-Once the checks under #238 land, `pytest-cov` measures line coverage over `src/hachi` on every full run.
-The coverage floor only goes up: a change that lowers total coverage fails, and the floor rises when coverage does.
-CI doesn't run the tests today, and the test step in preflight is advisory, so #238 also decides where the floor blocks.
+`pytest --cov` measures line coverage over `src/hachi`, and fails when the total is below the floor in `[tool.coverage.report]` in `pyproject.toml`.
+The `test` job in CI runs the suite this way on Linux, and so does the blocking test step in `scripts/preflight.py`.
+
+The floor only goes up.
+When your change raises the total by a point or more, raise `fail_under` to the new total, rounded down, in the same pull request.
+Never lower it to make a change pass.
 A new module comes with its own tests in the same pull request.
 
 ## Running tests
@@ -90,4 +92,5 @@ npm run --prefix frontend test               # the frontend
 ```
 
 Run the full suite before you say a change is done, and report the real counts.
+Add `--cov` to see coverage and check the floor, as CI does.
 Preflight runs it in one process, because a few tests that measure timing fail when workers compete for the CPU.
