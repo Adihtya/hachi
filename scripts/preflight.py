@@ -17,8 +17,9 @@ Design notes for this repo:
   (see .claude/hooks/auto_format.py).
 - `mypy` runs the scoped strict gate (mypy-strict-gate.ini), not the full tree.
   The full tree has known existing errors and is advisory in CI.
-- pytest runs the full suite (the contract, CLAUDE.md Rule 2) sequentially, deliberately
-  without `-n auto`. Parallel workers starve the wall-clock timing tests
+- pytest runs the full suite (the contract, CLAUDE.md Rule 2) with the coverage floor,
+  sequentially and deliberately without `-n auto`. Parallel workers starve the
+  wall-clock timing tests
   (e.g. `test_two_sessions_run_concurrently`, the notifier non-blocking test) and make the
   gate flaky, so tests run one at a time.
 """
@@ -195,12 +196,9 @@ STEPS: list[Step] = [
         needs_frontend=True,
     ),
     # Slow steps, skipped by --quick.
-    # Deferred (2026-11-21): advisory to match CI, which first made the test matrix
-    # non-blocking and then removed it (2026-11-23). See docs/DECISIONS.md, "CI test
-    # matrix + benchmark deferred". This gate must not be stricter than CI (BB-99), so
-    # the two move together: to re-arm, restore the CI `test` job and drop
-    # `blocking=False` here.
-    Step("pytest (full suite)", [["uv", "run", "pytest", "-q"]], blocking=False, in_quick=False),
+    # Blocking, with the coverage floor, to match the CI `test` job (BB-99: this gate
+    # and CI move together).
+    Step("pytest (full suite)", [["uv", "run", "pytest", "-q", "--cov"]], in_quick=False),
     Step(
         "frontend build",
         [["npm", "run", "--prefix", "frontend", "build"]],

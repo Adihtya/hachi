@@ -173,13 +173,12 @@ The two-tier convention, the copy-me template, and the index are in the [ADR REA
 
 | Job | What it checks |
 |-----|---------------|
-| `test` | `pytest -q`: full suite, on Linux + macOS + Windows |
+| `test` | `pytest -q --cov`: the full suite on Linux, with the coverage floor from `pyproject.toml` |
 | `security` | `hachi security-audit --fail-on-high` (PRs add `--fail-on-medium`); pip-audit; bandit |
-| `lint` | `ruff check src tests` (blocking); full-tree `mypy` (advisory); `mypy-strict-gate.ini` (blocking on PRs); architecture checks: `import-linter` layering (blocking) + `deptry`/`vulture`/complexity (advisory) |
+| `lint` | `ruff check src tests` (blocking); full-tree `mypy` (advisory); `mypy-strict-gate.ini` (blocking on PRs); architecture checks: `import-linter` layering (blocking) + `deptry`/`vulture`/complexity totals (advisory); on PRs, the docstring check and the Python part of `scripts/check_standard.py` (blocking); the writing check (blocking) |
 | `skill-lint` | `python scripts/lint_skills.py`: 0 errors across shipped `.og` files |
-| `benchmark` | `hachi skill benchmark --json --threshold 0.80`: token savings ≥ 80% |
 | `eval` | `hachi eval run`: replays the eval corpus through the real loop; blocks loop regressions |
-| `frontend-contract` | re-export OpenAPI, `check:api` diff on `schema.d.ts`, frontend `typecheck` |
+| `frontend-contract` | re-export OpenAPI, `check:api` diff on `schema.d.ts`, frontend `typecheck`, Vitest, Biome formatting; on PRs, the frontend part of `scripts/check_standard.py` |
 | `docker-smoke` | `docker compose config` + build the backend & frontend images |
 
 `scripts/preflight.py` runs these same checks locally in one command.

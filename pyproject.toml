@@ -90,6 +90,7 @@ dev = [
     "deptry>=0.20.0",
     "vulture>=2.11",
     "pre-commit>=4.0",
+    "pytest-cov>=6.0",
 ]
 memory = [
     "chromadb>=1.5.9",
@@ -179,7 +180,18 @@ pythonpath = ["src", "."]
 norecursedirs = ["tokoboros", "*.egg", ".git", ".venv", "node_modules", "build", "dist"]
 # --dist=loadfile keeps all tests from the same file on the same worker, preventing
 # module-level singleton / patch.dict conflicts. Pass -n <N> or -n auto on the CLI.
-addopts = "--dist=loadfile"
+# --import-mode=importlib lets test files in different folders share a name, which the
+# tests/unit layout mirroring src/hachi needs (docs/engineering/testing.md).
+addopts = "--dist=loadfile --import-mode=importlib"
+
+# Coverage for `pytest --cov`, which CI and scripts/preflight.py run. The floor only goes
+# up: when a change raises the total by a point or more, raise fail_under with it.
+[tool.coverage.run]
+source = ["hachi"]
+
+[tool.coverage.report]
+fail_under = 77.0
+precision = 1
 
 [tool.hatch.build]
 # Keep agent/tool scratch out of published artifacts. `.anvaya/` is the scratch

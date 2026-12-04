@@ -15,6 +15,7 @@ Until 1.0, a minor version can include breaking changes.
 - CI scans every tracked file for committed credentials and fails the build on a match.
 - A docstring layout check (Google style) for files a change touches under `src/`.
 - `scripts/check_standard.py` checks each change against the code standard's ratchet (size, complexity, added ruff rules, environment reads, and strict typing) in pre-commit, preflight, and CI.
+- CI runs the Python test suite again, on Linux, with a coverage floor, and runs the frontend tests.
 - Biome lints and formats the web UI, and `scripts/check_standard.py` fails on new frontend lint findings.
 - `read_env` in `hachi.core.config_loader` for reading one environment variable outside the settings models.
 - A code standard in `docs/engineering/` for structure, Python, TypeScript, the gateway API, and tests, with ADRs that lock the tech stack, keep the engine synchronous, and version the gateway API.

@@ -66,7 +66,7 @@ Frontend:
 - No `any`, non-null assertions, or `as` casts used to quiet the compiler.
 
 Tests:
-- New test files are named for behavior, never a ticket or phase, with a name no other test file uses until pytest's import mode changes under #238.
+- New test files go in the `tests/unit` (mirroring `src/hachi`), `tests/integration`, or `tests/e2e` layout and are named for behavior, never a ticket or phase.
 - Tests go through public APIs and mock only the network, the model, the clock, randomness, subprocesses, and the keyring.
 - No sleeps, and no comparisons of values that change between calls.
 - A new module comes with its own tests.

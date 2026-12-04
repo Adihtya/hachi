@@ -7,24 +7,30 @@ on:
   pull_request:
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # The `test` job (pytest on 3 OSes) and the `benchmark` job were removed on
-  # 2026-11-23 by maintainer decision, to stop the runs. Both were green at the time
-  # (branch fix/ci-unbreak-gate passed 10/10 checks).
-  #
-  # Both checks still exist:
-  #   * The jobs can be restored from git history. docs/DECISIONS.md names the
-  #     removal commit under "CI test matrix + benchmark deferred / removed".
-  #   * Both run locally: `uv run python scripts/preflight.py` (pytest and the
-  #     benchmark, full mode) and `uv run pytest -q`.
-  #   * `main`'s required status checks no longer list them, so no PR waits on a
-  #     check that never reports.
-  #
-  # As a result, CI no longer runs the test suite. CI was the only place the
-  # keyless-boot bug (BB-96) was caught, because CI has no provider key and a
-  # developer machine usually does. That kind of bug can now land unnoticed, so run
-  # `uv run pytest -q` before every push.
-  # ---------------------------------------------------------------------------
+  # The full Python suite on Linux, with the coverage floor from pyproject.toml.
+  # CI has no model provider key, so it catches bugs that a developer machine with a
+  # key hides, such as the keyless-boot bug (BB-96). macOS and Windows run the suite
+  # locally through scripts/preflight.py. The benchmark job removed on 2026-11-23
+  # stays removed; preflight runs the benchmark as an advisory step.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Sync dependencies
+        run: uv sync --extra dev
+
+      - name: Run tests with coverage
+        run: uv run pytest -q --cov --cov-report=term:skip-covered
 
   security:
     runs-on: ubuntu-latest
@@ -305,6 +311,9 @@ jobs:
 
       - name: Frontend typecheck
         run: npm run --prefix frontend typecheck
+
+      - name: Frontend tests (Vitest)
+        run: npm run --prefix frontend test
 
       - name: Frontend format (Biome)
         run: npm run --prefix frontend check:format
