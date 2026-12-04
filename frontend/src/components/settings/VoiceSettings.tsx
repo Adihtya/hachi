@@ -108,7 +108,7 @@ export default function VoiceSettings() {
       await audio.play();
     } catch (e: unknown) {
       setPreviewError(
-        e instanceof Error ? e.message : 'Could not play. Check your API key under Advanced.'
+        e instanceof Error ? e.message : 'Could not play. Check your API key under Advanced.',
       );
       setPreviewing(null);
     }
@@ -190,7 +190,9 @@ export default function VoiceSettings() {
           </div>
           <button
             type="button"
-            onClick={() => void play('__test__', ttsProvider === 'elevenlabs' ? elVoiceId : ttsVoice)}
+            onClick={() =>
+              void play('__test__', ttsProvider === 'elevenlabs' ? elVoiceId : ttsVoice)
+            }
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -451,7 +453,12 @@ export default function VoiceSettings() {
                     placeholder="OPENAI_API_KEY"
                     helperText="Defaults to OPENAI_API_KEY."
                   />
-                  <Input label="TTS model" value={ttsModel} onChange={setTtsModel} placeholder="tts-1" />
+                  <Input
+                    label="TTS model"
+                    value={ttsModel}
+                    onChange={setTtsModel}
+                    placeholder="tts-1"
+                  />
                   <Input
                     label="TTS base URL"
                     value={ttsBaseUrl}
@@ -507,7 +514,9 @@ export default function VoiceSettings() {
             {saving ? 'Saving…' : 'Save voice settings'}
           </button>
           {saveOk && <span style={{ fontSize: 13, color: 'var(--hachi-trust)' }}>Saved</span>}
-          {saveError && <span style={{ fontSize: 13, color: 'var(--hachi-danger)' }}>{saveError}</span>}
+          {saveError && (
+            <span style={{ fontSize: 13, color: 'var(--hachi-danger)' }}>{saveError}</span>
+          )}
         </div>
       </div>
     </div>

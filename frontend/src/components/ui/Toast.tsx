@@ -14,12 +14,12 @@ export interface ToastProps {
 const TONE_STYLES: Record<ToastTone, { bg: string; color: string; dot: string }> = {
   success: {
     bg: 'var(--hachi-success-tint)',
-    color: 'var(--hachi-success-fg)',  /* -fg: text on tint bg (design-token contract) */
+    color: 'var(--hachi-success-fg)' /* -fg: text on tint bg (design-token contract) */,
     dot: 'var(--hachi-success)',
   },
   blocked: {
     bg: 'var(--hachi-danger-tint)',
-    color: 'var(--hachi-danger-fg)',   /* -fg: text on tint bg (design-token contract) */
+    color: 'var(--hachi-danger-fg)' /* -fg: text on tint bg (design-token contract) */,
     dot: 'var(--hachi-danger)',
   },
   info: {
@@ -29,7 +29,14 @@ const TONE_STYLES: Record<ToastTone, { bg: string; color: string; dot: string }>
   },
 };
 
-export function Toast({ message, tone = 'success', action, onDismiss, onMouseEnter, onMouseLeave }: ToastProps) {
+export function Toast({
+  message,
+  tone = 'success',
+  action,
+  onDismiss,
+  onMouseEnter,
+  onMouseLeave,
+}: ToastProps) {
   const { bg, color, dot } = TONE_STYLES[tone];
   // Errors are announced assertively (interrupt) and get their own alert
   // role; everything else is a polite status update.
@@ -80,17 +87,16 @@ export function Toast({ message, tone = 'success', action, onDismiss, onMouseEnt
   };
 
   return (
-    <div
-      style={toastStyle}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
+    <div style={toastStyle} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
       <span style={dotStyle} aria-hidden="true" />
       {message}
       {action && (
         <button
           type="button"
-          onClick={() => { action.onAction(); onDismiss?.(); }}
+          onClick={() => {
+            action.onAction();
+            onDismiss?.();
+          }}
           style={{
             marginLeft: 8,
             border: 'none',

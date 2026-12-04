@@ -27,31 +27,60 @@ describe('ConfirmButton: arm-then-confirm (BB-83)', () => {
 
   it('does not fire onConfirm on immediate second click within cooldownMs', () => {
     const onConfirm = vi.fn();
-    render(<ConfirmButton label="Delete" confirmLabel="Delete?" onConfirm={onConfirm} cooldownMs={400} />);
+    render(
+      <ConfirmButton
+        label="Delete"
+        confirmLabel="Delete?"
+        onConfirm={onConfirm}
+        cooldownMs={400}
+      />,
+    );
     const btn = screen.getByRole('button');
-    fireEvent.click(btn);  // arm
+    fireEvent.click(btn); // arm
     // Advance time by less than cooldown; the click should still be ignored
-    act(() => { vi.advanceTimersByTime(10); });
-    fireEvent.click(btn);  // within cooldown → ignored
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    fireEvent.click(btn); // within cooldown → ignored
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('fires onConfirm on second click after cooldownMs', () => {
     const onConfirm = vi.fn();
-    render(<ConfirmButton label="Delete" confirmLabel="Delete?" onConfirm={onConfirm} cooldownMs={400} armWindowMs={4000} />);
+    render(
+      <ConfirmButton
+        label="Delete"
+        confirmLabel="Delete?"
+        onConfirm={onConfirm}
+        cooldownMs={400}
+        armWindowMs={4000}
+      />,
+    );
     const btn = screen.getByRole('button');
-    fireEvent.click(btn);  // arm
-    act(() => { vi.advanceTimersByTime(401); });  // past cooldown, before auto-disarm
-    fireEvent.click(btn);  // confirm
+    fireEvent.click(btn); // arm
+    act(() => {
+      vi.advanceTimersByTime(401);
+    }); // past cooldown, before auto-disarm
+    fireEvent.click(btn); // confirm
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('auto-disarms after armWindowMs without a second click', () => {
     const onConfirm = vi.fn();
-    render(<ConfirmButton label="Delete" confirmLabel="Delete?" onConfirm={onConfirm} armWindowMs={4000} cooldownMs={400} />);
+    render(
+      <ConfirmButton
+        label="Delete"
+        confirmLabel="Delete?"
+        onConfirm={onConfirm}
+        armWindowMs={4000}
+        cooldownMs={400}
+      />,
+    );
     const btn = screen.getByRole('button');
-    fireEvent.click(btn);  // arm
-    act(() => { vi.advanceTimersByTime(4001); });  // disarm fires
+    fireEvent.click(btn); // arm
+    act(() => {
+      vi.advanceTimersByTime(4001);
+    }); // disarm fires
     // Next click arms again, not confirms
     fireEvent.click(btn);
     expect(onConfirm).not.toHaveBeenCalled();

@@ -1,89 +1,89 @@
-import React, { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useLocation } from '@tanstack/react-router'
-import { Icon } from '../icons/Icon'
-import { HachiMascot } from '../brand/HachiMascot'
-import { Switch } from '../ui/Switch'
-import { NavItem } from './NavItem'
-import { BudgetWidget } from './BudgetWidget'
-import { useStore } from '../../lib/store/store'
-import { useIsMobile } from '../../lib/hooks/useMediaQuery'
-import { isMac } from '../../lib/ui/platform'
-import type { Run } from '../../lib/data/types'
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useLocation } from '@tanstack/react-router';
+import { Icon } from '../icons/Icon';
+import { HachiMascot } from '../brand/HachiMascot';
+import { Switch } from '../ui/Switch';
+import { NavItem } from './NavItem';
+import { BudgetWidget } from './BudgetWidget';
+import { useStore } from '../../lib/store/store';
+import { useIsMobile } from '../../lib/hooks/useMediaQuery';
+import { isMac } from '../../lib/ui/platform';
+import type { Run } from '../../lib/data/types';
 
 interface NavEntry {
-  key: string
-  route: string
-  label: string
-  icon: string
+  key: string;
+  route: string;
+  label: string;
+  icon: string;
 }
 
 interface NavGroup {
-  label: string | null
-  items: NavEntry[]
+  label: string | null;
+  items: NavEntry[];
 }
 
 const NAV_GROUPS: NavGroup[] = [
   {
     label: null,
     items: [
-      { key: 'home',         route: '/',            label: 'Today',        icon: 'home'   },
-      { key: 'conversation', route: '/conversation', label: 'Conversation', icon: 'chat'  },
-      { key: 'work',         route: '/work',         label: 'Work',         icon: 'work'  },
-      { key: 'approvals',    route: '/approvals',    label: 'The leash',    icon: 'leash' },
-      { key: 'memory',       route: '/memory',       label: 'Memory',       icon: 'memory'},
+      { key: 'home', route: '/', label: 'Today', icon: 'home' },
+      { key: 'conversation', route: '/conversation', label: 'Conversation', icon: 'chat' },
+      { key: 'work', route: '/work', label: 'Work', icon: 'work' },
+      { key: 'approvals', route: '/approvals', label: 'The leash', icon: 'leash' },
+      { key: 'memory', route: '/memory', label: 'Memory', icon: 'memory' },
     ],
   },
   {
     label: 'Build',
     items: [
-      { key: 'skills',    route: '/skills',    label: 'The library', icon: 'skills'    },
-      { key: 'og',        route: '/og',        label: 'OG explorer', icon: 'network'   },
-      { key: 'authoring', route: '/authoring', label: 'Authoring',   icon: 'file-code' },
+      { key: 'skills', route: '/skills', label: 'The library', icon: 'skills' },
+      { key: 'og', route: '/og', label: 'OG explorer', icon: 'network' },
+      { key: 'authoring', route: '/authoring', label: 'Authoring', icon: 'file-code' },
     ],
   },
   {
     label: 'System',
     items: [
-      { key: 'integrations', route: '/integrations', label: 'Integrations', icon: 'plug'     },
-      { key: 'review',       route: '/review',       label: 'Review',       icon: 'eye'      },
-      { key: 'settings',     route: '/settings',     label: 'Settings',     icon: 'settings' },
+      { key: 'integrations', route: '/integrations', label: 'Integrations', icon: 'plug' },
+      { key: 'review', route: '/review', label: 'Review', icon: 'eye' },
+      { key: 'settings', route: '/settings', label: 'Settings', icon: 'settings' },
     ],
   },
-]
+];
 
 /** Inner sidebar contents, shared between desktop fixed sidebar and mobile drawer. */
 function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
-  const location = useLocation()
+  const location = useLocation();
 
-  const navigate = useNavigate()
-  const operator = useStore((s) => s.operator)
-  const setOperator = useStore((s) => s.setOperator)
-  const openPalette = useStore((s) => s.openPalette)
-  const spent = useStore((s) => s.spent)
-  const budget = useStore((s) => s.budget)
-  const setWorkFilter = useStore((s) => s.setWorkFilter)
-  const approvals = useStore((s) => s.approvals)
+  const navigate = useNavigate();
+  const operator = useStore((s) => s.operator);
+  const setOperator = useStore((s) => s.setOperator);
+  const openPalette = useStore((s) => s.openPalette);
+  const spent = useStore((s) => s.spent);
+  const budget = useStore((s) => s.budget);
+  const setWorkFilter = useStore((s) => s.setWorkFilter);
+  const approvals = useStore((s) => s.approvals);
 
-  const runs = useStore((s) => s.runs)
-  const pendingApprovals = (approvals as unknown[]).length
-  const activeRun = (runs as Run[]).find((r) => r.status === 'working')
-  const blockedRun = (runs as Run[]).find((r) => r.status === 'blocked')
+  const runs = useStore((s) => s.runs);
+  const pendingApprovals = (approvals as unknown[]).length;
+  const activeRun = (runs as Run[]).find((r) => r.status === 'working');
+  const blockedRun = (runs as Run[]).find((r) => r.status === 'blocked');
   const hachiState = blockedRun
     ? 'blocked'
     : pendingApprovals > 0
-    ? 'blocked'
-    : activeRun
-    ? 'working'
-    : 'on-watch'
+      ? 'blocked'
+      : activeRun
+        ? 'working'
+        : 'on-watch';
 
-  const currentPath = location.pathname
+  const currentPath = location.pathname;
 
   const handleBudgetClick = () => {
-    setWorkFilter('spend')
+    setWorkFilter('spend');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    navigate({ to: '/work' as any })
-    onNavClick?.()
-  }
+    navigate({ to: '/work' as any });
+    onNavClick?.();
+  };
 
   return (
     <>
@@ -104,7 +104,10 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
         type="button"
         className="hachi-sidebar-search-btn"
         aria-label="Open command palette (Ctrl+K)"
-        onClick={() => { openPalette(); onNavClick?.() }}
+        onClick={() => {
+          openPalette();
+          onNavClick?.();
+        }}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -155,7 +158,13 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
         {NAV_GROUPS.map((group, gi) => (
           <React.Fragment key={group.label ?? '__primary'}>
             {gi > 0 && (
-              <hr style={{ border: 'none', borderTop: '0.5px solid var(--hachi-line)', margin: '6px 0 2px' }} />
+              <hr
+                style={{
+                  border: 'none',
+                  borderTop: '0.5px solid var(--hachi-line)',
+                  margin: '6px 0 2px',
+                }}
+              />
             )}
             {group.label && (
               <span
@@ -171,8 +180,8 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
               </span>
             )}
             {group.items.map((item) => {
-              const isActive = currentPath === item.route
-              const badge = item.key === 'approvals' ? pendingApprovals : undefined
+              const isActive = currentPath === item.route;
+              const badge = item.key === 'approvals' ? pendingApprovals : undefined;
               return (
                 <NavItem
                   key={item.key}
@@ -183,7 +192,7 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
                   route={item.route}
                   onNavigate={onNavClick}
                 />
-              )
+              );
             })}
           </React.Fragment>
         ))}
@@ -208,49 +217,48 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
         <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
           <Icon name="cpu" size={17} />
         </span>
-        <span style={{ flex: 1, fontSize: '13px', color: 'var(--hachi-ink)' }}>
-          operator view
-        </span>
-        <Switch
-          checked={operator}
-          onChange={(v) => setOperator(v)}
-          ariaLabel="Operator view"
-        />
+        <span style={{ flex: 1, fontSize: '13px', color: 'var(--hachi-ink)' }}>operator view</span>
+        <Switch checked={operator} onChange={(v) => setOperator(v)} ariaLabel="Operator view" />
       </div>
 
       {/* Budget widget */}
       <BudgetWidget spent={spent} budget={budget} onClick={handleBudgetClick} />
     </>
-  )
+  );
 }
 
 export function Sidebar() {
-  const isMobile = useIsMobile()
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const location = useLocation()
+  const isMobile = useIsMobile();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const location = useLocation();
 
   // Close drawer on route change
   useEffect(() => {
-    setDrawerOpen(false)
-  }, [location.pathname])
+    setDrawerOpen(false);
+  }, [location.pathname]);
 
   // Close drawer on Escape
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false)
-  }, [drawerOpen])
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false);
+    },
+    [drawerOpen],
+  );
 
   useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyDown])
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
 
   // Prevent body scroll when drawer is open
   useEffect(() => {
     if (isMobile && drawerOpen) {
-      document.body.style.overflow = 'hidden'
-      return () => { document.body.style.overflow = '' }
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
     }
-  }, [isMobile, drawerOpen])
+  }, [isMobile, drawerOpen]);
 
   if (isMobile) {
     return (
@@ -297,7 +305,7 @@ export function Sidebar() {
           <SidebarContents onNavClick={() => setDrawerOpen(false)} />
         </aside>
       </>
-    )
+    );
   }
 
   // Desktop: original fixed sidebar, unchanged
@@ -316,5 +324,5 @@ export function Sidebar() {
     >
       <SidebarContents />
     </aside>
-  )
+  );
 }

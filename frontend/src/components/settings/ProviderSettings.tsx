@@ -45,11 +45,16 @@ const STUB_CAPABILITIES = new Set([
 // back to a neutral chip icon for capabilities we don't recognize.
 function capMeta(name: string): { icon: string; desc?: string } {
   const n = name.toLowerCase();
-  if (/(reason|think|deep|plan|complex)/.test(n)) return { icon: 'brain', desc: 'hard, multi-step problems' };
-  if (/(cod|program|dev|engineer)/.test(n)) return { icon: 'terminal', desc: 'writing & editing code' };
-  if (/(vision|image|ocr|screenshot|see)/.test(n)) return { icon: 'image', desc: 'images & screenshots' };
-  if (/(fast|quick|chat|cheap|small|light|simple)/.test(n)) return { icon: 'zap', desc: 'short, fast turns' };
-  if (/(embed|search|retriev|rank)/.test(n)) return { icon: 'search', desc: 'embeddings & retrieval' };
+  if (/(reason|think|deep|plan|complex)/.test(n))
+    return { icon: 'brain', desc: 'hard, multi-step problems' };
+  if (/(cod|program|dev|engineer)/.test(n))
+    return { icon: 'terminal', desc: 'writing & editing code' };
+  if (/(vision|image|ocr|screenshot|see)/.test(n))
+    return { icon: 'image', desc: 'images & screenshots' };
+  if (/(fast|quick|chat|cheap|small|light|simple)/.test(n))
+    return { icon: 'zap', desc: 'short, fast turns' };
+  if (/(embed|search|retriev|rank)/.test(n))
+    return { icon: 'search', desc: 'embeddings & retrieval' };
   if (/(summar|extract|write|draft|format)/.test(n)) return { icon: 'file-text' };
   return { icon: 'cpu' };
 }
@@ -86,16 +91,22 @@ function ModelSelect({
   const grouped = Object.entries(allModels).filter(([, m]) => m && m.length > 0);
   const known = new Set(grouped.flatMap(([, m]) => m));
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={{ ...selectStyleSm, ...style }}>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={{ ...selectStyleSm, ...style }}
+    >
       <option value="">{placeholder}</option>
       {value && !known.has(value) && <option value={value}>{value}</option>}
       {grouped.map(([prov, models]) => (
         <optgroup key={prov} label={prov}>
-          {Array.from(new Set(models)).sort().map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
+          {Array.from(new Set(models))
+            .sort()
+            .map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
         </optgroup>
       ))}
     </select>
@@ -118,7 +129,12 @@ function ProviderCard({
   const [testing, setTesting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    },
+    [],
+  );
 
   const isPrimary = provider.name === '__primary__';
   const noKey = NO_KEY_KINDS.has(provider.kind);
@@ -288,14 +304,28 @@ function ProviderCard({
         title={provider.base_url ? `${provider.model} · ${provider.base_url}` : provider.model}
       >
         {provider.model && (
-          <span style={{ fontFamily: 'var(--font-body)', fontWeight: 500, color: 'var(--hachi-ink)', flexShrink: 0 }}>
+          <span
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontWeight: 500,
+              color: 'var(--hachi-ink)',
+              flexShrink: 0,
+            }}
+          >
             {provider.model}
           </span>
         )}
         {provider.base_url && (
           <>
             {provider.model && <span style={{ opacity: 0.4 }}>·</span>}
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 11,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               {provider.base_url}
             </span>
           </>
@@ -318,7 +348,12 @@ function ProviderCard({
       )}
 
       <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
-        <button type="button" style={actionBtn} disabled={testing} onClick={() => void handleTest()}>
+        <button
+          type="button"
+          style={actionBtn}
+          disabled={testing}
+          onClick={() => void handleTest()}
+        >
           <Icon name="zap" size={12} />
           Test
         </button>
@@ -364,7 +399,7 @@ function RoutingPanel({
 }) {
   const [defaultModel, setDefaultModel] = useState(routing.default_model);
   const [caps, setCaps] = useState<Record<string, string[]>>(
-    Object.fromEntries(routing.capabilities.map((r) => [r.name, r.models]))
+    Object.fromEntries(routing.capabilities.map((r) => [r.name, r.models])),
   );
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -439,9 +474,15 @@ function RoutingPanel({
                     borderBottom: isLast ? undefined : '0.5px solid var(--hachi-line)',
                     opacity: isStub ? 0.5 : 1,
                   }}
-                  title={isStub ? 'Not configurable yet. Routing for this capability is not implemented.' : undefined}
+                  title={
+                    isStub
+                      ? 'Not configurable yet. Routing for this capability is not implemented.'
+                      : undefined
+                  }
                 >
-                  <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex', flexShrink: 0 }}>
+                  <span
+                    style={{ color: 'var(--hachi-muted)', display: 'inline-flex', flexShrink: 0 }}
+                  >
                     <Icon name={meta.icon} size={17} />
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>

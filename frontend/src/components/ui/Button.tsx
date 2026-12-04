@@ -13,18 +13,21 @@ export interface ButtonProps extends AriaAttributes {
   style?: CSSProperties;
 }
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
-  variant = 'primary',
-  size = 'md',
-  type = 'button',
-  onClick,
-  disabled = false,
-  loading = false,
-  className,
-  children,
-  style,
-  ...ariaProps
-}, ref) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    size = 'md',
+    type = 'button',
+    onClick,
+    disabled = false,
+    loading = false,
+    className,
+    children,
+    style,
+    ...ariaProps
+  },
+  ref,
+) {
   const isDisabled = disabled || loading;
   const height = size === 'lg' ? '44px' : '40px';
   const px = size === 'lg' ? 'var(--space-5)' : 'var(--space-4)';

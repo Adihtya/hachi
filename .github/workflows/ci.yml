@@ -217,7 +217,7 @@ jobs:
       # The code standard's ratchet in the files a pull request changes (docs/engineering).
       - name: Code standard in changed files
         if: github.event_name == 'pull_request'
-        run: uv run python scripts/check_standard.py --base HEAD^1
+        run: uv run python scripts/check_standard.py --base HEAD^1 --part python
 
       # Writing style (docs/style-guide.md), the same check pre-commit runs.
       - name: Writing style
@@ -272,6 +272,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -303,6 +305,15 @@ jobs:
 
       - name: Frontend typecheck
         run: npm run --prefix frontend typecheck
+
+      - name: Frontend format (Biome)
+        run: npm run --prefix frontend check:format
+
+      # The code standard's ratchet for frontend files: size, Biome lint findings, and
+      # formatting, compared with the base branch (HEAD^1 of the merge commit).
+      - name: Code standard in changed frontend files
+        if: github.event_name == 'pull_request'
+        run: uv run python scripts/check_standard.py --base HEAD^1 --part frontend
 
   docker-smoke:
     # Checks the Docker self-host recipe: the compose file must be valid and both images

@@ -8,10 +8,10 @@
 //   GET /runtime/events?limit=100    → RuntimeEvent[]   → ActivityEvent[] + ToolCall[]
 // ============================================================
 
-import { apiGet, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { PackMember, ActivityEvent, ToolCall } from "../types";
+import { apiGet, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { PackMember, ActivityEvent, ToolCall } from '../types';
 import { EMPTY_VALUE } from '../../ui/format';
 
 // ---- Gateway shapes ----
@@ -34,22 +34,22 @@ interface GatewayRuntimeEvent {
 // ---- Pure adapters ----
 
 function adaptSubAgentReport(raw: GatewaySubAgentReport): PackMember {
-  const statusMap: Record<string, PackMember["status"]> = {
-    running: "working",
-    active: "working",
-    working: "working",
-    completed: "done",
-    done: "done",
-    success: "done",
-    idle: "pending",
-    pending: "pending",
-    waiting: "pending",
+  const statusMap: Record<string, PackMember['status']> = {
+    running: 'working',
+    active: 'working',
+    working: 'working',
+    completed: 'done',
+    done: 'done',
+    success: 'done',
+    idle: 'pending',
+    pending: 'pending',
+    waiting: 'pending',
   };
 
   return {
-    role: raw.role ?? "agent",
+    role: raw.role ?? 'agent',
     task: raw.summary ?? EMPTY_VALUE,
-    status: statusMap[raw.status] ?? "pending",
+    status: statusMap[raw.status] ?? 'pending',
     outcome: raw.summary ?? raw.status ?? EMPTY_VALUE,
     tokens: 0, // no token field in the gateway report
   };
@@ -57,21 +57,21 @@ function adaptSubAgentReport(raw: GatewaySubAgentReport): PackMember {
 
 function formatTimestamp(ts: string): string {
   try {
-    return new Date(ts).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
+    return new Date(ts).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
     });
   } catch {
     return ts ?? EMPTY_VALUE;
   }
 }
 
-function eventLevel(name: string): ActivityEvent["lvl"] {
-  if (/error|fail/.test(name)) return "error";
-  if (/warn/.test(name)) return "warn";
-  if (/^tool\./.test(name)) return "info";
-  return "muted";
+function eventLevel(name: string): ActivityEvent['lvl'] {
+  if (/error|fail/.test(name)) return 'error';
+  if (/warn/.test(name)) return 'warn';
+  if (/^tool\./.test(name)) return 'info';
+  return 'muted';
 }
 
 function adaptRuntimeEvent(raw: GatewayRuntimeEvent): ActivityEvent {
@@ -82,13 +82,13 @@ function adaptRuntimeEvent(raw: GatewayRuntimeEvent): ActivityEvent {
     (payload.summary as string | undefined) ??
     (payload.name as string | undefined) ??
     (payload.detail as string | undefined) ??
-    "";
+    '';
 
   return {
     t: formatTimestamp(raw.timestamp),
-    type: raw.name ?? "event",
+    type: raw.name ?? 'event',
     d: detail,
-    lvl: eventLevel(raw.name ?? ""),
+    lvl: eventLevel(raw.name ?? ''),
   };
 }
 
@@ -107,18 +107,18 @@ function adaptToolCalls(events: GatewayRuntimeEvent[]): ToolCall[] {
   const completed = new Map<string, GatewayRuntimeEvent>(); // keyed by tool name
 
   for (const ev of events) {
-    if (ev.name === "tool.call.started") {
+    if (ev.name === 'tool.call.started') {
       const p = ev.payload ?? {};
       started.push({
-        name: (p.name as string | undefined) ?? "unknown",
+        name: (p.name as string | undefined) ?? 'unknown',
         inp: (p.input as string | undefined) ?? JSON.stringify(p),
-        ts: ev.timestamp ?? "",
+        ts: ev.timestamp ?? '',
         tsMs: ev.timestamp ? new Date(ev.timestamp).getTime() : 0,
       });
     }
-    if (ev.name === "tool.call.completed") {
+    if (ev.name === 'tool.call.completed') {
       const p = ev.payload ?? {};
-      const toolName = (p.name as string | undefined) ?? "";
+      const toolName = (p.name as string | undefined) ?? '';
       // Keep the latest completed event for each tool name
       completed.set(toolName, ev);
     }
@@ -162,8 +162,8 @@ export async function loadOperator(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
     const [rawReports, rawEvents] = await Promise.all([
-      apiGet<GatewaySubAgentReport[]>("/subagents/reports", { top_k: 10 }),
-      apiGet<GatewayRuntimeEvent[]>("/runtime/events", { limit: 100 }),
+      apiGet<GatewaySubAgentReport[]>('/subagents/reports', { top_k: 10 }),
+      apiGet<GatewayRuntimeEvent[]>('/runtime/events', { limit: 100 }),
     ]);
 
     const packRoster: PackMember[] = (rawReports ?? []).map(adaptSubAgentReport);
@@ -183,4 +183,4 @@ export async function loadOperator(): Promise<void> {
   }
 }
 
-registerLoader("operator", loadOperator);
+registerLoader('operator', loadOperator);

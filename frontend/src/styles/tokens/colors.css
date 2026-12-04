@@ -6,56 +6,56 @@
   /* #C94230: WCAG AA 4.5:1 target on --hachi-canvas (#FBF7EF). Contrast ≈ 4.61:1.
    * Darkened from original #D64933 (4.04:1, below AA). Button backgrounds use the
    * separate --hachi-brand-hover / --hachi-brand-active tokens so they are unaffected. */
-  --hachi-brand:        #C94230;  /* torii red: mark, key accents, icons (WCAG AA on canvas) */
-  --hachi-brand-hover:  #C23E2C;  /* primary button default bg (passes WCAG AA 4.84:1 on canvas) */
-  --hachi-brand-active: #A8351E;  /* primary button hover/pressed bg */
-  --hachi-brand-tint:   #FBE7E0;  /* subtle red bg / focus ring */
+  --hachi-brand: #c94230; /* torii red: mark, key accents, icons (WCAG AA on canvas) */
+  --hachi-brand-hover: #c23e2c; /* primary button default bg (passes WCAG AA 4.84:1 on canvas) */
+  --hachi-brand-active: #a8351e; /* primary button hover/pressed bg */
+  --hachi-brand-tint: #fbe7e0; /* subtle red bg / focus ring */
 
   /* ink + neutrals */
-  --hachi-ink:          #1C1A20;  /* text, the dog's eyes */
-  --hachi-muted:        #696460;  /* secondary text: darkened from #8A8580 for WCAG AA contrast (was ~3.4:1, now ~5.6:1 on canvas/surface) */
-  --hachi-line:         #E2D9C9;  /* 0.5px hairline borders */
+  --hachi-ink: #1c1a20; /* text, the dog's eyes */
+  --hachi-muted: #696460; /* secondary text: darkened from #8A8580 for WCAG AA contrast (was ~3.4:1, now ~5.6:1 on canvas/surface) */
+  --hachi-line: #e2d9c9; /* 0.5px hairline borders */
 
   /* surfaces (light) */
-  --hachi-canvas:       #FBF7EF;  /* bone: page canvas */
-  --hachi-surface:      #FFFDF8;  /* cards */
-  --hachi-cream:        #F3E9D2;  /* urajiro: warm surfaces, inline code */
+  --hachi-canvas: #fbf7ef; /* bone: page canvas */
+  --hachi-surface: #fffdf8; /* cards */
+  --hachi-cream: #f3e9d2; /* urajiro: warm surfaces, inline code */
 
   /* accent + states */
-  --hachi-trust:        #2F4B7C;  /* navy: links, secondary, idle "listening" */
-  --hachi-working:      #E0922E;  /* amber: in progress */
-  --hachi-success:      #3F9D6B;  /* green: done */
-  --hachi-danger:       #C0392B;  /* destructive dot/border: distinct from brand red */
-  --hachi-danger-fg:    #922B21;  /* danger text on --hachi-danger-tint bg (passes WCAG AA) */
-  --hachi-success-fg:   #2C7A50;  /* success/"done" text on --hachi-success-tint bg */
-  --hachi-working-fg:   #A8651A;  /* working/"needs care" text on --hachi-working-tint bg */
+  --hachi-trust: #2f4b7c; /* navy: links, secondary, idle "listening" */
+  --hachi-working: #e0922e; /* amber: in progress */
+  --hachi-success: #3f9d6b; /* green: done */
+  --hachi-danger: #c0392b; /* destructive dot/border: distinct from brand red */
+  --hachi-danger-fg: #922b21; /* danger text on --hachi-danger-tint bg (passes WCAG AA) */
+  --hachi-success-fg: #2c7a50; /* success/"done" text on --hachi-success-tint bg */
+  --hachi-working-fg: #a8651a; /* working/"needs care" text on --hachi-working-tint bg */
 
   /* status pill tints (tinted bg / same-family text) */
-  --hachi-working-tint: #FBEBD6;
-  --hachi-trust-tint:   #E4EAF3;
-  --hachi-success-tint: #DEF0E6;
-  --hachi-danger-tint:  #F6DEDB;
+  --hachi-working-tint: #fbebd6;
+  --hachi-trust-tint: #e4eaf3;
+  --hachi-success-tint: #def0e6;
+  --hachi-danger-tint: #f6dedb;
 
   /* code blocks (always dark, bg/text/icon are theme-invariant) */
-  --hachi-code-bg:         #13121A;
-  --hachi-code-text:       rgba(255,255,255,0.82);
-  --hachi-code-icon:       rgba(255,255,255,0.50);
+  --hachi-code-bg: #13121a;
+  --hachi-code-text: rgba(255, 255, 255, 0.82);
+  --hachi-code-icon: rgba(255, 255, 255, 0.5);
   /* copied feedback: green in light theme (visible on both bg and page) */
-  --hachi-code-copied:     #22c55e;
-  --hachi-code-copied-bg:  rgba(34,197,94,0.15);
+  --hachi-code-copied: #22c55e;
+  --hachi-code-copied-bg: rgba(34, 197, 94, 0.15);
 
   /* semantic aliases */
-  --text-default:       var(--hachi-ink);
-  --text-muted:         var(--hachi-muted);
-  --text-on-brand:      var(--hachi-canvas);
-  --text-link:          var(--hachi-trust);
-  --surface-page:       var(--hachi-canvas);
-  --surface-card:       var(--hachi-surface);
-  --surface-cream:      var(--hachi-cream);
-  --border-hairline:    var(--hachi-line);
-  --focus-ring:         var(--hachi-brand-tint);
-  --accent:             var(--hachi-brand);
-  --accent-hover:       var(--hachi-brand-hover);
+  --text-default: var(--hachi-ink);
+  --text-muted: var(--hachi-muted);
+  --text-on-brand: var(--hachi-canvas);
+  --text-link: var(--hachi-trust);
+  --surface-page: var(--hachi-canvas);
+  --surface-card: var(--hachi-surface);
+  --surface-cream: var(--hachi-cream);
+  --border-hairline: var(--hachi-line);
+  --focus-ring: var(--hachi-brand-tint);
+  --accent: var(--hachi-brand);
+  --accent-hover: var(--hachi-brand-hover);
 
   color-scheme: light;
 }
@@ -63,18 +63,18 @@
 /* dark mode: red stays the anchor in both modes */
 @media (prefers-color-scheme: dark) {
   :root {
-    --hachi-brand:        #E25A44;  /* red lifts on dark */
-    --hachi-brand-hover:  #D64933;
-    --hachi-brand-active: #C23E2C;
-    --hachi-brand-tint:   #3A211C;
+    --hachi-brand: #e25a44; /* red lifts on dark */
+    --hachi-brand-hover: #d64933;
+    --hachi-brand-active: #c23e2c;
+    --hachi-brand-tint: #3a211c;
 
-    --hachi-ink:          #FBF7EF;  /* ink becomes bone */
-    --hachi-muted:        #9C968C;
-    --hachi-line:         #322F38;
+    --hachi-ink: #fbf7ef; /* ink becomes bone */
+    --hachi-muted: #9c968c;
+    --hachi-line: #322f38;
 
-    --hachi-canvas:       #16151A;
-    --hachi-surface:      #201E25;
-    --hachi-cream:        #2A2730;
+    --hachi-canvas: #16151a;
+    --hachi-surface: #201e25;
+    --hachi-cream: #2a2730;
 
     /* state colors lifted for dark: dark -fg tokens are pre-tuned for dark tint bgs,
      * so reusing them as the base state colors is contrast-safe by construction.
@@ -82,22 +82,22 @@
      *   #8CA9D8 vs #16151A (canvas) ≈ 7.5:1 · vs #201E25 (surface) ≈ 6.9:1 ✓ AAA
      *   #F0B25B vs #16151A ≈ 6.4:1 ✓ AAA · #6FCB98 vs #16151A ≈ 7.1:1 ✓ AAA
      *   #E07068 vs #16151A ≈ 5.8:1 ✓ AA */
-    --hachi-trust:        #8CA9D8;
-    --hachi-working:      #F0B25B;
-    --hachi-success:      #6FCB98;
-    --hachi-danger:       #E07068;
+    --hachi-trust: #8ca9d8;
+    --hachi-working: #f0b25b;
+    --hachi-success: #6fcb98;
+    --hachi-danger: #e07068;
 
-    --hachi-working-tint: #34281A;
-    --hachi-trust-tint:   #1E2735;
-    --hachi-success-tint: #182A22;
-    --hachi-danger-tint:  #321E1C;
-    --hachi-danger-fg:    #E07068;  /* danger text on dark danger-tint bg */
-    --hachi-success-fg:   #6FCB98;  /* success text on dark success-tint bg */
-    --hachi-working-fg:   #F0B25B;  /* working text on dark working-tint bg */
+    --hachi-working-tint: #34281a;
+    --hachi-trust-tint: #1e2735;
+    --hachi-success-tint: #182a22;
+    --hachi-danger-tint: #321e1c;
+    --hachi-danger-fg: #e07068; /* danger text on dark danger-tint bg */
+    --hachi-success-fg: #6fcb98; /* success text on dark success-tint bg */
+    --hachi-working-fg: #f0b25b; /* working text on dark working-tint bg */
 
     /* copied feedback: blue in dark theme: bright enough on #13121A code-bg */
-    --hachi-code-copied:    #7aa2f7;
-    --hachi-code-copied-bg: rgba(76,110,245,0.18);
+    --hachi-code-copied: #7aa2f7;
+    --hachi-code-copied-bg: rgba(76, 110, 245, 0.18);
 
     color-scheme: dark;
   }
@@ -106,25 +106,49 @@
 /* explicit theme scopes (override the media query when set on an ancestor) */
 [data-theme="light"] {
   /* #C94230: WCAG AA 4.61:1 on canvas: matches :root light declaration above */
-  --hachi-brand: #C94230; --hachi-brand-hover: #C23E2C; --hachi-brand-active: #A8351E; --hachi-brand-tint: #FBE7E0;
-  --hachi-ink: #1C1A20; --hachi-muted: #696460; --hachi-line: #E2D9C9;
-  --hachi-canvas: #FBF7EF; --hachi-surface: #FFFDF8; --hachi-cream: #F3E9D2;
-  --hachi-working-tint:#FBEBD6; --hachi-trust-tint:#E4EAF3; --hachi-success-tint:#DEF0E6; --hachi-danger-tint:#F6DEDB;
-  --hachi-danger-fg: #922B21;
-  --hachi-success-fg: #2C7A50;
-  --hachi-working-fg: #A8651A;
+  --hachi-brand: #c94230;
+  --hachi-brand-hover: #c23e2c;
+  --hachi-brand-active: #a8351e;
+  --hachi-brand-tint: #fbe7e0;
+  --hachi-ink: #1c1a20;
+  --hachi-muted: #696460;
+  --hachi-line: #e2d9c9;
+  --hachi-canvas: #fbf7ef;
+  --hachi-surface: #fffdf8;
+  --hachi-cream: #f3e9d2;
+  --hachi-working-tint: #fbebd6;
+  --hachi-trust-tint: #e4eaf3;
+  --hachi-success-tint: #def0e6;
+  --hachi-danger-tint: #f6dedb;
+  --hachi-danger-fg: #922b21;
+  --hachi-success-fg: #2c7a50;
+  --hachi-working-fg: #a8651a;
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --hachi-brand: #E25A44; --hachi-brand-hover: #D64933; --hachi-brand-active: #C23E2C; --hachi-brand-tint: #3A211C;
-  --hachi-ink: #FBF7EF; --hachi-muted: #9C968C; --hachi-line: #322F38;
-  --hachi-canvas: #16151A; --hachi-surface: #201E25; --hachi-cream: #2A2730;
+  --hachi-brand: #e25a44;
+  --hachi-brand-hover: #d64933;
+  --hachi-brand-active: #c23e2c;
+  --hachi-brand-tint: #3a211c;
+  --hachi-ink: #fbf7ef;
+  --hachi-muted: #9c968c;
+  --hachi-line: #322f38;
+  --hachi-canvas: #16151a;
+  --hachi-surface: #201e25;
+  --hachi-cream: #2a2730;
   /* state colors: identical to @media dark block (#8CA9D8 trust ≈7.5:1 on canvas) */
-  --hachi-trust: #8CA9D8; --hachi-working: #F0B25B; --hachi-success: #6FCB98; --hachi-danger: #E07068;
-  --hachi-working-tint:#34281A; --hachi-trust-tint:#1E2735; --hachi-success-tint:#182A22; --hachi-danger-tint:#321E1C;
-  --hachi-danger-fg: #E07068;
-  --hachi-success-fg: #6FCB98;
-  --hachi-working-fg: #F0B25B;
-  --hachi-code-copied: #7aa2f7; --hachi-code-copied-bg: rgba(76,110,245,0.18);
+  --hachi-trust: #8ca9d8;
+  --hachi-working: #f0b25b;
+  --hachi-success: #6fcb98;
+  --hachi-danger: #e07068;
+  --hachi-working-tint: #34281a;
+  --hachi-trust-tint: #1e2735;
+  --hachi-success-tint: #182a22;
+  --hachi-danger-tint: #321e1c;
+  --hachi-danger-fg: #e07068;
+  --hachi-success-fg: #6fcb98;
+  --hachi-working-fg: #f0b25b;
+  --hachi-code-copied: #7aa2f7;
+  --hachi-code-copied-bg: rgba(76, 110, 245, 0.18);
   color-scheme: dark;
 }

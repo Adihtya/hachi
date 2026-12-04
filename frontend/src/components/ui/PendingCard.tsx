@@ -1,8 +1,8 @@
-import { LoyalLoop } from './LoyalLoop'
+import { LoyalLoop } from './LoyalLoop';
 
 interface PendingCardProps {
   /** Muted label shown below the spinner, e.g. "Checking…". */
-  label?: string
+  label?: string;
 }
 
 /**
@@ -31,5 +31,5 @@ export function PendingCard({ label = 'Checking…' }: PendingCardProps) {
       <LoyalLoop size={32} label={label} />
       <span>{label}</span>
     </div>
-  )
+  );
 }

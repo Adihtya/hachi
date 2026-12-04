@@ -6,18 +6,18 @@
 // ============================================================
 
 import React from 'react';
-import { CommandPalette }     from './CommandPalette';
-import { SetupWizard }        from './SetupWizard';
-import { KennelConsent }      from './KennelConsent';
+import { CommandPalette } from './CommandPalette';
+import { SetupWizard } from './SetupWizard';
+import { KennelConsent } from './KennelConsent';
 import { ReconnectingBanner } from './ReconnectingBanner';
-import { ToastHost }          from './ToastHost';
+import { ToastHost } from './ToastHost';
 
 // Re-export individual overlays for consumers who import them directly.
-export { CommandPalette }     from './CommandPalette';
-export { SetupWizard }        from './SetupWizard';
-export { KennelConsent }      from './KennelConsent';
+export { CommandPalette } from './CommandPalette';
+export { SetupWizard } from './SetupWizard';
+export { KennelConsent } from './KennelConsent';
 export { ReconnectingBanner } from './ReconnectingBanner';
-export { ToastHost }          from './ToastHost';
+export { ToastHost } from './ToastHost';
 
 /**
  * GlobalOverlays

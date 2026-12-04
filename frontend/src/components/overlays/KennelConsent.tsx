@@ -16,9 +16,9 @@ import type { KennelItem } from '../../lib/data/types';
 
 // Permission sets per skill (mirrored from prototype renderVals)
 const KENNEL_PERMS: Record<string, string[]> = {
-  GitHub:  ['Read your repositories and issues', 'Open pull requests for you', 'Comment on issues'],
-  Notion:  ['Read your workspace pages', 'Create and edit pages'],
-  Slack:   ['Read channels you choose', 'Post messages as you'],
+  GitHub: ['Read your repositories and issues', 'Open pull requests for you', 'Comment on issues'],
+  Notion: ['Read your workspace pages', 'Create and edit pages'],
+  Slack: ['Read channels you choose', 'Post messages as you'],
 };
 
 // ---- Browse mode: shows kennel list --------------------------------
@@ -76,24 +76,29 @@ function KennelBrowsePanel({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '20px 22px 16px',
-          borderBottom: '0.5px solid var(--hachi-line)',
-          flexShrink: 0,
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '20px 22px 16px',
+            borderBottom: '0.5px solid var(--hachi-line)',
+            flexShrink: 0,
+          }}
+        >
           <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}>
             <Icon name="skills" size={20} />
           </span>
-          <h2 id="kennel-browse-title" style={{
-            margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontWeight: 500,
-            fontSize: 18,
-            flex: 1,
-          }}>
+          <h2
+            id="kennel-browse-title"
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-display)',
+              fontWeight: 500,
+              fontSize: 18,
+              flex: 1,
+            }}
+          >
             Browse the kennel
           </h2>
           <button
@@ -117,12 +122,14 @@ function KennelBrowsePanel({
         {/* Kennel list */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '12px 22px 20px' }}>
           {kennel.length === 0 ? (
-            <div style={{
-              textAlign: 'center',
-              padding: '32px 0',
-              color: 'var(--hachi-muted)',
-              fontSize: 14,
-            }}>
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '32px 0',
+                color: 'var(--hachi-muted)',
+                fontSize: 14,
+              }}
+            >
               No skills in the kennel yet.
             </div>
           ) : (
@@ -190,12 +197,12 @@ function KennelBrowseRow({
 // ---- Main KennelConsent (single item consent) ----------------------
 
 export function KennelConsent() {
-  const kc            = useStore((s) => s.kennelConsent);
+  const kc = useStore((s) => s.kennelConsent);
   const kennelBrowseOpen = useStore((s) => s.kennelBrowseOpen);
-  const kennel        = useStore((s) => s.kennel);
-  const cancelKennel  = useStore((s) => s.cancelKennel);
+  const kennel = useStore((s) => s.kennel);
+  const cancelKennel = useStore((s) => s.cancelKennel);
   const confirmKennel = useStore((s) => s.confirmKennel);
-  const askKennel     = useStore((s) => s.askKennel);
+  const askKennel = useStore((s) => s.askKennel);
 
   const isOpen = kc !== null;
   const trapRef = useFocusTrap<HTMLDivElement>(isOpen);
@@ -262,26 +269,28 @@ export function KennelConsent() {
         style={panelStyle}
         onClick={(e) => e.stopPropagation()}
       >
-
         {/* Header */}
         <div style={{ padding: '22px 22px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            width: 44,
-            height: 44,
-            borderRadius: 11,
-            background: 'var(--hachi-cream)',
-            display: 'grid',
-            placeItems: 'center',
-          }}>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 11,
+              background: 'var(--hachi-cream)',
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
             <Icon name={kc.icon} size={22} />
           </div>
           <div>
-            <div id="kennel-consent-title" style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>
+            <div
+              id="kennel-consent-title"
+              style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}
+            >
               Add {kc.name}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 1 }}>
-              {kc.desc}
-            </div>
+            <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 1 }}>{kc.desc}</div>
           </div>
         </div>
 
@@ -290,12 +299,14 @@ export function KennelConsent() {
           <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginBottom: 10 }}>
             What it will be allowed to do
           </div>
-          <div style={{
-            background: 'var(--hachi-canvas)',
-            border: '0.5px solid var(--hachi-line)',
-            borderRadius: 12,
-            overflow: 'hidden',
-          }}>
+          <div
+            style={{
+              background: 'var(--hachi-canvas)',
+              border: '0.5px solid var(--hachi-line)',
+              borderRadius: 12,
+              overflow: 'hidden',
+            }}
+          >
             {perms.map((p, i) => (
               <div
                 key={i}
@@ -315,14 +326,16 @@ export function KennelConsent() {
               </div>
             ))}
           </div>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            fontSize: 12,
-            color: 'var(--hachi-muted)',
-            marginTop: 12,
-          }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 12,
+              color: 'var(--hachi-muted)',
+              marginTop: 12,
+            }}
+          >
             <Icon name="shield" size={13} />
             You can change or remove this any time. Hachi still asks before risky actions.
           </div>

@@ -13,11 +13,11 @@
 // the server and surfacing the error via the reconnecting flag.
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { invalidate } from "../cache";
-import { useStore } from "../../store/store";
-import type { MemGroup, BlockedItem, ProposedChange, RecallHit } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { invalidate } from '../cache';
+import { useStore } from '../../store/store';
+import type { MemGroup, BlockedItem, ProposedChange, RecallHit } from '../types';
 
 // ---- Gateway shapes ----
 
@@ -58,48 +58,45 @@ interface GatewayRecallHit {
 
 // ---- Pure adapters ----
 
-function adaptFact(raw: GatewayFact): MemGroup["facts"][number] {
+function adaptFact(raw: GatewayFact): MemGroup['facts'][number] {
   return {
-    id: raw.id ?? "",
-    text: raw.text ?? "",
-    source: raw.source ?? "",
+    id: raw.id ?? '',
+    text: raw.text ?? '',
+    source: raw.source ?? '',
   };
 }
 
 function adaptMemGroup(raw: GatewayMemGroup): MemGroup {
   return {
-    id: raw.id ?? "",
-    title: raw.title ?? "",
+    id: raw.id ?? '',
+    title: raw.title ?? '',
     facts: (raw.facts ?? []).map(adaptFact),
   };
 }
 
 function adaptBlockedItem(raw: GatewayBlockedItem): BlockedItem {
   return {
-    id: raw.id ?? "",
-    text: raw.text ?? "",
-    reason: raw.reason ?? "",
+    id: raw.id ?? '',
+    text: raw.text ?? '',
+    reason: raw.reason ?? '',
   };
 }
 
 function adaptProposed(raw: GatewayProposedChange | null | undefined): ProposedChange | null {
   if (!raw) return null;
   return {
-    from: raw.from ?? "",
-    to: raw.to ?? "",
+    from: raw.from ?? '',
+    to: raw.to ?? '',
   };
 }
 
 function adaptRecallHit(raw: GatewayRecallHit): RecallHit {
   // score may be a number from the gateway but the UI type expects string
-  const score =
-    raw.score === undefined || raw.score === null
-      ? ""
-      : String(raw.score);
+  const score = raw.score === undefined || raw.score === null ? '' : String(raw.score);
   return {
-    fact: raw.fact ?? "",
+    fact: raw.fact ?? '',
     score,
-    src: raw.src ?? "",
+    src: raw.src ?? '',
   };
 }
 
@@ -120,7 +117,7 @@ export async function loadMemory(): Promise<void> {
   if (_inFlight) return _inFlight;
   _inFlight = (async () => {
     try {
-      const raw = await apiGet<GatewayMemory>("/memory");
+      const raw = await apiGet<GatewayMemory>('/memory');
       useStore.getState().hydrate({
         memGroups: (raw.groups ?? []).map(adaptMemGroup),
         blocked: (raw.blocked ?? []).map(adaptBlockedItem),
@@ -136,9 +133,11 @@ export async function loadMemory(): Promise<void> {
       // Reconnecting flag is now managed centrally by client.ts via the
       // registered callback, so no per-domain setReconnecting calls needed here.
     } finally {
-      useStore.getState().setLoaded("memory");
+      useStore.getState().setLoaded('memory');
     }
-  })().finally(() => { _inFlight = null; });
+  })().finally(() => {
+    _inFlight = null;
+  });
   return _inFlight;
 }
 
@@ -149,7 +148,7 @@ export async function loadMemory(): Promise<void> {
 export async function recallMemory(query: string): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewayRecallHit[]>("/memory/recall", {
+    const raw = await apiGet<GatewayRecallHit[]>('/memory/recall', {
       query,
       top_k: 8,
     });
@@ -165,7 +164,7 @@ export async function recallMemory(query: string): Promise<void> {
   }
 }
 
-registerLoader("memory", loadMemory);
+registerLoader('memory', loadMemory);
 
 // ============================================================
 // Mutation wrappers: POST /memory/facts and DELETE /memory/facts/{id}
@@ -199,18 +198,20 @@ interface GatewayFactDeleteResponse {
  * In MOCK mode: skips the network call and resolves immediately.
  */
 export async function addFact(groupId: string, text: string): Promise<void> {
-  if (!text.trim()) throw new Error("Fact text cannot be empty");
+  if (!text.trim()) throw new Error('Fact text cannot be empty');
   if (USE_MOCKS) return; // keep seeded fixtures, nothing to POST
-  const raw = await apiSend<GatewayFactAddResponse>("POST", "/memory/facts", {
+  const raw = await apiSend<GatewayFactAddResponse>('POST', '/memory/facts', {
     group: groupId,
     text: text.trim(),
   });
   // Surface backend-level errors (e.g. BLOCKED: or LIMIT_REACHED ids)
-  if (raw?.id && (raw.id.startsWith("BLOCKED:") || raw.id === "LIMIT_REACHED")) {
-    throw new Error(raw.id === "LIMIT_REACHED" ? "Memory limit reached" : `Blocked: ${raw.id.slice(8)}`);
+  if (raw?.id && (raw.id.startsWith('BLOCKED:') || raw.id === 'LIMIT_REACHED')) {
+    throw new Error(
+      raw.id === 'LIMIT_REACHED' ? 'Memory limit reached' : `Blocked: ${raw.id.slice(8)}`,
+    );
   }
   // Bust the cache so the next route visit refetches, then reload immediately.
-  invalidate("memory");
+  invalidate('memory');
   await loadMemory();
 }
 
@@ -225,31 +226,27 @@ export async function addFact(groupId: string, text: string): Promise<void> {
  *
  * In MOCK mode: delegates entirely to the store action (optimistic-only).
  */
-export async function saveFact(
-  groupId: string,
-  factId: string,
-  newText: string
-): Promise<void> {
+export async function saveFact(groupId: string, factId: string, newText: string): Promise<void> {
   if (USE_MOCKS) return; // store action already ran optimistically
-  const isLocalTemp = factId.startsWith("fn");
+  const isLocalTemp = factId.startsWith('fn');
   try {
     if (!isLocalTemp) {
       // Step 1: delete the old fact (by its server-side content-hash id)
-      await apiSend<GatewayFactDeleteResponse>("DELETE", `/memory/facts/${factId}`);
+      await apiSend<GatewayFactDeleteResponse>('DELETE', `/memory/facts/${factId}`);
     }
     // Step 2: add the updated (or new) text
     if (newText.trim()) {
-      await apiSend<GatewayFactAddResponse>("POST", "/memory/facts", {
+      await apiSend<GatewayFactAddResponse>('POST', '/memory/facts', {
         group: groupId,
         text: newText.trim(),
       });
     }
     // Bust the cache so the next route visit refetches, then reload immediately.
-    invalidate("memory");
+    invalidate('memory');
     await loadMemory();
   } catch {
     // Network errors surface the reconnecting banner via client.ts callback.
-    invalidate("memory");
+    invalidate('memory');
     void loadMemory(); // best-effort revert to server state
   }
 }
@@ -263,13 +260,13 @@ export async function saveFact(
 export async function delFact(groupId: string, factId: string): Promise<void> {
   if (USE_MOCKS) return; // store action already ran optimistically
   try {
-    await apiSend<GatewayFactDeleteResponse>("DELETE", `/memory/facts/${factId}`);
+    await apiSend<GatewayFactDeleteResponse>('DELETE', `/memory/facts/${factId}`);
     // Bust the cache so the next route visit refetches, then reload immediately.
-    invalidate("memory");
+    invalidate('memory');
     await loadMemory();
   } catch {
     // Network errors surface the reconnecting banner via client.ts callback.
-    invalidate("memory");
+    invalidate('memory');
     void loadMemory(); // best-effort revert: puts the fact back if it still exists
   }
 }

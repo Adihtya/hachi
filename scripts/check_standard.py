@@ -5,13 +5,15 @@ Usage:
     uv run python scripts/check_standard.py               # changes since origin/main
     uv run python scripts/check_standard.py --base REF    # changes since REF
     uv run python scripts/check_standard.py PATH [...]    # report only these files
+    uv run python scripts/check_standard.py --part python # only the checks that need ruff
 
 docs/engineering/README.md explains the ratchet: new code meets the standard, and a
 change must not make existing code worse. Each changed file is compared with its
 version at the merge base, so there is no baseline file to keep up to date.
 
 - size: a file stays under 600 lines, and a file already over the limit grows by
-  at most 10 lines.
+  at most 10 lines. The old version is measured after formatting, because a change
+  formats the files it touches.
 - complexity: a function gets no new finding from ruff's size and complexity rules
   at their default limits. A function already over the statement limit may grow by
   at most 10 statements; its other measures must not grow.
@@ -19,6 +21,12 @@ version at the merge base, so there is no baseline file to keep up to date.
 - env: the change adds no environment variable reads outside the settings layer.
 - strict-typing: a changed file under src/hachi that is under the size limit is
   listed in mypy-strict-gate.ini, which CI type-checks in strict mode.
+- lint: the change adds no Biome lint findings to the frontend.
+- format: changed frontend files are formatted as Biome writes them.
+
+The size checks for frontend files and the lint and format checks need Biome, from
+`npm ci --prefix frontend`. CI runs `--part python` where ruff is installed and
+`--part frontend` where Biome is.
 
 Findings that move with code from one changed file to another still count as
 existing, so a cleanup that moves code passes. A file whose only change is an
@@ -38,20 +46,26 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 # Run as `python scripts/check_standard.py`, the repo root isn't on sys.path yet.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts import biome  # noqa: E402
 from scripts.changeset import (  # noqa: E402
     ROOT,
-    Change,
     changes,
     is_import_only,
     merge_base,
     read_at,
     read_now,
+)
+from scripts.ratchet import (  # noqa: E402
+    Finding,
+    Version,
+    compare_counts,
+    count_lines,
+    source_lines,
 )
 
 SIZE_LIMIT = 600
@@ -71,27 +85,6 @@ METRIC = re.compile(r"\((\d+) > (\d+)\)")
 # Comments that ERA001 (commented-out code) misreads as code: the repo's pragmas, such
 # as `# prose: off`, and route labels, such as `# POST /sessions/{session_id}/cancel`.
 NOT_CODE = re.compile(r"#\s*(?:(?:prose|standard):|(?:GET|POST|PUT|PATCH|DELETE)\s+/)")
-
-
-@dataclass(frozen=True, slots=True)
-class Finding:
-    """One way a change breaks the ratchet."""
-
-    path: str
-    rule: str
-    message: str
-
-    def __str__(self) -> str:
-        return f"{self.path}: {self.rule}: {self.message}"
-
-
-@dataclass(frozen=True, slots=True)
-class Version:
-    """A changed file before and after the change (None where it doesn't exist)."""
-
-    change: Change
-    before: str | None
-    after: str | None
 
 
 # Scope
@@ -116,32 +109,42 @@ def is_sized(path: str) -> bool:
     )
 
 
-def source_lines(text: str) -> list[str]:
-    """Split ``text`` into lines the way Python numbers them.
-
-    ``str.splitlines`` also splits on form feeds and other separators that Python
-    source doesn't treat as line ends, which would shift line numbers.
-    """
-    lines = re.split(r"\r\n|\r|\n", text)
-    return lines[:-1] if lines and lines[-1] == "" else lines
-
-
-def count_lines(text: str) -> int:
-    """Return the number of lines in ``text``."""
-    return len(source_lines(text))
-
-
 # Size
 
 
-def size_findings(v: Version) -> list[Finding]:
-    """Check one file against the size limit and the allowance for files over it."""
+def ruff_formatted(text: str, path: str) -> str:
+    """Return ``text`` as ``ruff format`` would write it, or unchanged if that fails."""
+    proc = subprocess.run(
+        ["ruff", "format", "--stdin-filename", path, "-"],
+        input=text.encode("utf-8"),
+        cwd=ROOT,
+        capture_output=True,
+    )
+    return proc.stdout.decode("utf-8") if proc.returncode == 0 else text
+
+
+def size_findings(v: Version, formatted_before: str | None = None) -> list[Finding]:
+    """Check one file against the size limit and the allowance for files over it.
+
+    Args:
+        v: The changed file.
+        formatted_before: The old version after formatting, if known. A change formats
+            the files it touches, so the old size is the larger of the raw and the
+            formatted line counts: formatting alone is never growth, and a file that
+            was over the limit before formatting keeps its allowance.
+
+    Returns:
+        A finding when the file is too big, or an empty list.
+    """
     if v.after is None or not is_sized(v.change.path):
         return []
     after = count_lines(v.after)
     old_path = v.change.old_path
-    in_scope_before = v.before is not None and old_path is not None and is_sized(old_path)
-    before = count_lines(v.before) if v.before is not None and in_scope_before else None
+    before = None
+    if v.before is not None and old_path is not None and is_sized(old_path):
+        before = count_lines(v.before)
+        if formatted_before is not None:
+            before = max(before, count_lines(formatted_before))
     if before is None or before <= SIZE_LIMIT:
         if after > SIZE_LIMIT:
             return [
@@ -184,7 +187,8 @@ def run_ruff(source: str, path: str, rules: str, *, isolated: bool) -> list[dict
         capture_output=True,
     )
     if proc.returncode not in (0, 1):
-        raise RuntimeError(proc.stderr.decode("utf-8", errors="replace").strip())
+        detail = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ruff failed: {detail}")
     found: list[dict[str, object]] = json.loads(proc.stdout or b"[]")
     return [f for f in found if f.get("code")]
 
@@ -336,7 +340,7 @@ def counted_findings(
     count: Callable[[str, str], Counter[str]],
     describe: Callable[[str, int], str],
 ) -> list[Finding]:
-    """Compare per-file counts, letting findings move between the changed files."""
+    """Count findings in each changed Python file before and after, then compare."""
     pairs = []
     for v in versions:
         old_path = v.change.old_path
@@ -351,21 +355,7 @@ def counted_findings(
             else Counter()
         )
         pairs.append((v.change.path, before, after))
-    moved: Counter[str] = Counter()
-    for _, before, after in pairs:
-        moved.update({k: before[k] - after[k] for k in before if before[k] > after[k]})
-    findings = []
-    for path, before, after in pairs:
-        for key in sorted(after):
-            extra = after[key] - before[key]
-            if extra <= 0:
-                continue
-            offset = min(extra, moved[key])
-            moved[key] -= offset
-            extra -= offset
-            if extra > 0:
-                findings.append(Finding(path, rule, describe(key, extra)))
-    return findings
+    return compare_counts(pairs, rule, describe)
 
 
 def describe_rule(code: str, extra: int) -> str:
@@ -421,24 +411,75 @@ def strict_findings(versions: list[Version], gate: set[str]) -> list[Finding]:
 
 # Entry point
 
+PARTS = ("all", "python", "frontend")
 
-def check(versions: list[Version], root: Path = ROOT) -> list[Finding]:
-    """Run every ratchet check on the changed files."""
+
+def check(versions: list[Version], root: Path = ROOT, part: str = "all") -> list[Finding]:
+    """Run the ratchet checks on the changed files.
+
+    Args:
+        versions: The changed files, before and after.
+        root: The repository root, which holds the strict mypy gate.
+        part: ``python`` for the checks that need ruff, ``frontend`` for the ones that
+            need Biome, or ``all``. With ``all``, the frontend checks are skipped with a
+            note when Biome isn't installed.
+
+    Returns:
+        Every finding, in check order.
+
+    Raises:
+        RuntimeError: If ``part`` is ``frontend``, frontend files changed, and Biome
+            isn't installed.
+    """
     findings: list[Finding] = []
-    for v in versions:
-        findings += size_findings(v)
-    findings += complexity_findings(versions)
-    findings += counted_findings(versions, "ruff", rule_counts, describe_rule)
-    findings += counted_findings(versions, "env", env_counts, describe_env)
-    findings += strict_findings(versions, strict_gate(root))
+    if part in ("all", "python"):
+        python = [v for v in versions if _touches(v, is_python)]
+        for v in python:
+            old_path = v.change.old_path
+            known = None
+            if v.before is not None and old_path is not None and is_python(old_path):
+                known = ruff_formatted(v.before, old_path)
+            findings += size_findings(v, known)
+        findings += complexity_findings(python)
+        findings += counted_findings(python, "ruff", rule_counts, describe_rule)
+        findings += counted_findings(python, "env", env_counts, describe_env)
+        findings += strict_findings(python, strict_gate(root))
+    frontend = [v for v in versions if _touches(v, biome.is_frontend)]
+    if part in ("all", "frontend") and frontend:
+        if biome.binary() is None:
+            if part == "frontend":
+                raise RuntimeError("Biome isn't installed; run `npm ci --prefix frontend`.")
+            print(
+                "check_standard: skipping the frontend checks; "
+                "run `npm ci --prefix frontend` to include them.",
+                file=sys.stderr,
+            )
+            return findings
+        formatted_befores = biome.format_texts(
+            {
+                v.change.old_path: v.before
+                for v in frontend
+                if v.before is not None and v.change.old_path and is_sized(v.change.old_path)
+            }
+        )
+        for v in frontend:
+            findings += size_findings(v, formatted_befores.get(v.change.old_path or ""))
+        findings += biome.lint_findings(frontend)
+        findings += biome.format_findings(frontend)
     return findings
+
+
+def _touches(v: Version, in_scope: Callable[[str], bool]) -> bool:
+    old_path = v.change.old_path
+    return in_scope(v.change.path) or (old_path is not None and in_scope(old_path))
 
 
 def load_versions(base_sha: str, root: Path = ROOT) -> list[Version]:
     """Read the before and after text of every changed file in scope."""
     versions = []
     for c in changes(base_sha, root):
-        if not (is_sized(c.path) or (c.old_path and is_sized(c.old_path))):
+        paths = [c.path] + ([c.old_path] if c.old_path else [])
+        if not any(is_sized(p) or biome.is_frontend(p) for p in paths):
             continue
         before = read_at(base_sha, c.old_path, root) if c.old_path else None
         after = read_now(c.path, root) if c.status != "D" else None
@@ -455,6 +496,12 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check a change against the code standard.")
     parser.add_argument("paths", nargs="*", help="report only these files (default: all)")
     parser.add_argument("--base", help="compare against this ref (default: origin/main)")
+    parser.add_argument(
+        "--part",
+        choices=PARTS,
+        default="all",
+        help="python needs ruff, frontend needs Biome (default: all)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     base_sha = merge_base(args.base or "origin/main")
@@ -465,12 +512,12 @@ def main(argv: Iterable[str] | None = None) -> int:
         print("check_standard: can't find origin/main; nothing to compare against.")
         return 0
     try:
-        findings = check(load_versions(base_sha))
+        findings = check(load_versions(base_sha), part=args.part)
     except FileNotFoundError:
         print("check_standard: ruff isn't on PATH; run it through `uv run`.", file=sys.stderr)
         return 2
     except RuntimeError as exc:
-        print(f"check_standard: ruff failed: {exc}", file=sys.stderr)
+        print(f"check_standard: {exc}", file=sys.stderr)
         return 2
     if args.paths:
         wanted = {p.replace("\\", "/") for p in args.paths}

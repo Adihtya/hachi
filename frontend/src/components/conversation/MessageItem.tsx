@@ -3,36 +3,41 @@
 // Wrapped in React.memo so that updating the last streaming message text does
 // NOT re-render every prior (stable) message in the list.
 
-import { memo, useState, useCallback } from 'react'
-import { Icon } from '../icons/Icon'
-import { HachiMark } from '../brand/HachiMark'
-import { Markdown } from '../ui/Markdown'
-import type { ChatMessage } from '../../lib/data/types'
-import { attMeta } from './helpers'
-import { TtsButton } from './TtsButton'
-import { StreamingCursor } from './StreamingText'
-import { ActionCardRow } from './ActionCardRow'
-import { RoutineCard } from './RoutineCard'
-import { fmtRelative } from '../../lib/ui/format'
+import { memo, useState, useCallback } from 'react';
+import { Icon } from '../icons/Icon';
+import { HachiMark } from '../brand/HachiMark';
+import { Markdown } from '../ui/Markdown';
+import type { ChatMessage } from '../../lib/data/types';
+import { attMeta } from './helpers';
+import { TtsButton } from './TtsButton';
+import { StreamingCursor } from './StreamingText';
+import { ActionCardRow } from './ActionCardRow';
+import { RoutineCard } from './RoutineCard';
+import { fmtRelative } from '../../lib/ui/format';
 
 interface MessageItemProps {
-  msg: ChatMessage
-  isLast: boolean
-  isStreaming: boolean
-  operator: boolean
-  onRetry?: () => void
-  lastUsedModel?: string | null
+  msg: ChatMessage;
+  isLast: boolean;
+  isStreaming: boolean;
+  operator: boolean;
+  onRetry?: () => void;
+  lastUsedModel?: string | null;
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    }).catch(() => {/* clipboard unavailable */})
-  }, [text])
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {
+        /* clipboard unavailable */
+      });
+  }, [text]);
 
   return (
     <button
@@ -56,32 +61,46 @@ function CopyButton({ text }: { text: string }) {
       <Icon name={copied ? 'check' : 'copy'} size={13} />
       {copied ? 'Copied' : 'Copy'}
     </button>
-  )
+  );
 }
-
 
 const ERROR_TEXTS = new Set([
   'Something went wrong. Please try again.',
   'Something went wrong — please try again.', // prose: ignore[em-dash]
-])
+]);
 
-export const MessageItem = memo(function MessageItem({ msg, isLast, isStreaming, operator, onRetry, lastUsedModel }: MessageItemProps) {
-  const isYou = msg.role === 'you'
-  const isHachi = msg.role === 'hachi'
-  const showCursor = isStreaming && isHachi && isLast
+export const MessageItem = memo(function MessageItem({
+  msg,
+  isLast,
+  isStreaming,
+  operator,
+  onRetry,
+  lastUsedModel,
+}: MessageItemProps) {
+  const isYou = msg.role === 'you';
+  const isHachi = msg.role === 'hachi';
+  const showCursor = isStreaming && isHachi && isLast;
   // Structural error flag takes precedence; fall back to text match for old persisted messages.
   // Also match the wording used before the style cleanup, for chat errors saved earlier.
-  const isError = isHachi && !isStreaming && (msg.error === true || ERROR_TEXTS.has(msg.text))
+  const isError = isHachi && !isStreaming && (msg.error === true || ERROR_TEXTS.has(msg.text));
 
   if (isYou) {
-    const hasAttachments = !!(msg.attachments && msg.attachments.length > 0)
+    const hasAttachments = !!(msg.attachments && msg.attachments.length > 0);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
         {/* attachments: chips above the bubble, right-aligned */}
         {hasAttachments && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end', maxWidth: '80%' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 7,
+              justifyContent: 'flex-end',
+              maxWidth: '80%',
+            }}
+          >
             {msg.attachments!.map((a, i) => {
-              const meta = attMeta(a.name, a.mediaType)
+              const meta = attMeta(a.name, a.mediaType);
               return (
                 <div
                   key={i}
@@ -123,7 +142,7 @@ export const MessageItem = memo(function MessageItem({ msg, isLast, isStreaming,
                     {a.name}
                   </span>
                 </div>
-              )
+              );
             })}
           </div>
         )}
@@ -147,11 +166,11 @@ export const MessageItem = memo(function MessageItem({ msg, isLast, isStreaming,
           </div>
         )}
       </div>
-    )
+    );
   }
 
   if (isHachi) {
-    const hasRoutine = !!(msg.routine && msg.routine.title)
+    const hasRoutine = !!(msg.routine && msg.routine.title);
 
     return (
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
@@ -266,22 +285,15 @@ export const MessageItem = memo(function MessageItem({ msg, isLast, isStreaming,
 
           {/* action cards */}
           {msg.cards.map((card) => (
-            <ActionCardRow
-              key={card.key}
-              card={card}
-              msgId={msg.id}
-              operator={operator}
-            />
+            <ActionCardRow key={card.key} card={card} msgId={msg.id} operator={operator} />
           ))}
 
           {/* routine proposal card */}
-          {hasRoutine && msg.routine && (
-            <RoutineCard routine={msg.routine} msgId={msg.id} />
-          )}
+          {hasRoutine && msg.routine && <RoutineCard routine={msg.routine} msgId={msg.id} />}
         </div>
       </div>
-    )
+    );
   }
 
-  return null
-})
+  return null;
+});

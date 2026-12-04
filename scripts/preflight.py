@@ -182,6 +182,11 @@ STEPS: list[Step] = [
     ),
     Step("frontend vitest", [["npm", "run", "--prefix", "frontend", "test"]], needs_frontend=True),
     Step(
+        "frontend format (Biome)",
+        [["npm", "run", "--prefix", "frontend", "check:format"]],
+        needs_frontend=True,
+    ),
+    Step(
         "openapi <-> frontend contract",
         [
             ["uv", "run", "hachi", "gateway-openapi", "--output", "openapi/hachi-openapi.json"],

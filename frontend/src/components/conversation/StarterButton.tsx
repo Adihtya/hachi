@@ -1,11 +1,11 @@
 // StarterButton: a suggested chat-starter pill shown on an empty conversation.
 
-import { Icon } from '../icons/Icon'
+import { Icon } from '../icons/Icon';
 
 interface StarterButtonProps {
-  label: string
-  icon: string
-  onClick: () => void
+  label: string;
+  icon: string;
+  onClick: () => void;
 }
 
 export function StarterButton({ label, icon, onClick }: StarterButtonProps) {
@@ -33,5 +33,5 @@ export function StarterButton({ label, icon, onClick }: StarterButtonProps) {
       </span>
       {label}
     </button>
-  )
+  );
 }

@@ -11,6 +11,8 @@ npm run dev            # dev server, proxying /api to the gateway
 npm run typecheck      # tsc in strict mode
 npm test               # Vitest
 npm run build          # typecheck and production build
+npm run format         # format with Biome; CI fails on unformatted files
+npm run lint           # Biome lint; a change must not add findings
 npm run generate:api   # regenerate the API types from the OpenAPI file
 ```
 

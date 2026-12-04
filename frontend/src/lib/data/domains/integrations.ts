@@ -12,10 +12,10 @@
 //   DELETE /runtime/mcp/{name}       → remove an MCP server
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { Integration, McpServer, McpTool } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { Integration, McpServer, McpTool } from '../types';
 import { EMPTY_VALUE } from '../../ui/format';
 
 // ============================================================
@@ -44,11 +44,11 @@ export interface CredentialFieldSpec {
 /** Raw capability entry from GET /capabilities */
 interface GatewayCapability {
   id: string;
-  kind?: string;           // always "native_integration", but tolerate omission
+  kind?: string; // always "native_integration", but tolerate omission
   enabled?: boolean;
   configured?: boolean;
-  connected?: boolean;     // real OAuth token present
-  auth_type?: "oauth2" | "apikey" | "none";
+  connected?: boolean; // real OAuth token present
+  auth_type?: 'oauth2' | 'apikey' | 'none';
   secret_ref?: string | null;
 }
 
@@ -57,13 +57,13 @@ interface GatewayIntegrationStatus {
   id: string;
   name?: string;
   category?: string;
-  auth_type?: "oauth2" | "apikey" | "none";
+  auth_type?: 'oauth2' | 'apikey' | 'none';
   configured?: boolean;
   connected?: boolean;
   status?: string;
   credential_fields?: CredentialFieldSpec[];
   /** Where the credential was loaded from (C-CREDSOURCE). */
-  source?: "vault" | "env" | null;
+  source?: 'vault' | 'env' | null;
   /**
    * When true, web search is falling back to Playwright because Tavily is
    * not configured or unreachable (C-SEARCHFALLBACK).
@@ -77,7 +77,7 @@ interface GatewayMcpServer {
   status?: string;
   tool_count?: number;
   tools?: string[];
-  transport?: string;      // "stdio" | "sse" | "http"
+  transport?: string; // "stdio" | "sse" | "http"
   uptime?: string;
   err?: string;
   /** Whether the server is enabled (new field from backend contract). */
@@ -128,7 +128,7 @@ interface GatewayCredentialResponse extends GatewayIntegrationStatus {
  * These are inline types (not touching schema.d.ts).
  */
 export interface IntegrationExtended extends Integration {
-  auth_type: "oauth2" | "apikey" | "none";
+  auth_type: 'oauth2' | 'apikey' | 'none';
   /** True when a real token is stored for this connector. */
   connected: boolean;
   /** True when the admin has configured client credentials for OAuth, or when
@@ -144,7 +144,7 @@ export interface IntegrationExtended extends Integration {
    * "vault" = user saved via credential dialog, "env" = set in env vars,
    * null = not yet configured.
    */
-  source?: "vault" | "env" | null;
+  source?: 'vault' | 'env' | null;
   /**
    * When true, this integration (Tavily/web-search) is falling back to
    * Playwright because Tavily is not reachable (C-SEARCHFALLBACK).
@@ -161,9 +161,7 @@ export interface IntegrationExtended extends Integration {
  * Handles common compound ids like "google_calendar" → "Google Calendar".
  */
 function prettyName(id: string): string {
-  return id
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return id.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 /**
@@ -172,20 +170,20 @@ function prettyName(id: string): string {
  */
 function capabilityDescription(id: string): string {
   const descriptions: Record<string, string> = {
-    google: "Read Gmail, Calendar, Drive",
-    gmail: "Read and send email",
-    google_calendar: "Read and create calendar events",
-    google_drive: "Read and write Drive files",
-    slack: "Send messages, read channels",
-    notion: "Read and write Notion pages",
-    github: "Read repos, open issues and PRs",
-    linear: "Create and update issues",
-    telegram: "Send Telegram messages",
-    discord: "Send Discord messages",
-    whatsapp: "Send WhatsApp messages",
-    tavily: "Web search via Tavily",
+    google: 'Read Gmail, Calendar, Drive',
+    gmail: 'Read and send email',
+    google_calendar: 'Read and create calendar events',
+    google_drive: 'Read and write Drive files',
+    slack: 'Send messages, read channels',
+    notion: 'Read and write Notion pages',
+    github: 'Read repos, open issues and PRs',
+    linear: 'Create and update issues',
+    telegram: 'Send Telegram messages',
+    discord: 'Send Discord messages',
+    whatsapp: 'Send WhatsApp messages',
+    tavily: 'Web search via Tavily',
   };
-  return descriptions[id.toLowerCase()] ?? "Access external service";
+  return descriptions[id.toLowerCase()] ?? 'Access external service';
 }
 
 /**
@@ -193,7 +191,7 @@ function capabilityDescription(id: string): string {
  * Keeps it simple: this is a UI hint, not a security gate.
  */
 function isRisky(id: string): boolean {
-  const riskyIds = new Set(["github", "google_drive", "google"]);
+  const riskyIds = new Set(['github', 'google_drive', 'google']);
   return riskyIds.has(id.toLowerCase());
 }
 
@@ -203,20 +201,20 @@ function isRisky(id: string): boolean {
  */
 function iconFromId(id: string): string {
   const icons: Record<string, string> = {
-    google: "google",
-    gmail: "mail",
-    google_calendar: "calendar",
-    google_drive: "folder",
-    slack: "slack",
-    notion: "notion",
-    github: "github",
-    linear: "linear",
-    telegram: "telegram",
-    discord: "discord",
-    whatsapp: "whatsapp",
-    tavily: "globe",
+    google: 'google',
+    gmail: 'mail',
+    google_calendar: 'calendar',
+    google_drive: 'folder',
+    slack: 'slack',
+    notion: 'notion',
+    github: 'github',
+    linear: 'linear',
+    telegram: 'telegram',
+    discord: 'discord',
+    whatsapp: 'whatsapp',
+    tavily: 'globe',
   };
-  return icons[id.toLowerCase()] ?? "plug";
+  return icons[id.toLowerCase()] ?? 'plug';
 }
 
 /**
@@ -231,33 +229,29 @@ function adaptCapability(raw: GatewayCapability): IntegrationExtended {
   const enabled = Boolean(raw.enabled);
   const configured = Boolean(raw.configured);
   const connected = Boolean(raw.connected);
-  const authType: IntegrationExtended["auth_type"] = raw.auth_type ?? "none";
+  const authType: IntegrationExtended['auth_type'] = raw.auth_type ?? 'none';
 
-  let status: Integration["status"];
-  if (authType === "oauth2") {
-    status = connected ? "connected" : "none";
-  } else if (authType === "apikey") {
+  let status: Integration['status'];
+  if (authType === 'oauth2') {
+    status = connected ? 'connected' : 'none';
+  } else if (authType === 'apikey') {
     // For apikey connectors, configured = all required creds present.
-    status = configured ? "connected" : "none";
+    status = configured ? 'connected' : 'none';
   } else {
-    status = configured && enabled
-      ? "connected"
-      : configured && !enabled
-      ? "degraded"
-      : "none";
+    status = configured && enabled ? 'connected' : configured && !enabled ? 'degraded' : 'none';
   }
 
   return {
-    id: raw.id ?? "unknown",
-    icon: iconFromId(raw.id ?? ""),
-    name: prettyName(raw.id ?? "unknown"),
-    can: capabilityDescription(raw.id ?? ""),
+    id: raw.id ?? 'unknown',
+    icon: iconFromId(raw.id ?? ''),
+    name: prettyName(raw.id ?? 'unknown'),
+    can: capabilityDescription(raw.id ?? ''),
     status,
-    risky: isRisky(raw.id ?? ""),
+    risky: isRisky(raw.id ?? ''),
     auth_type: authType,
     connected,
     configured,
-    credential_fields: [],  // capabilities endpoint doesn't return these
+    credential_fields: [], // capabilities endpoint doesn't return these
   };
 }
 
@@ -269,24 +263,24 @@ function adaptCapability(raw: GatewayCapability): IntegrationExtended {
 function adaptIntegrationStatus(raw: GatewayIntegrationStatus): IntegrationExtended {
   const configured = Boolean(raw.configured);
   const connected = Boolean(raw.connected);
-  const authType: IntegrationExtended["auth_type"] = raw.auth_type ?? "none";
+  const authType: IntegrationExtended['auth_type'] = raw.auth_type ?? 'none';
 
-  let status: Integration["status"];
-  if (authType === "oauth2") {
-    status = connected ? "connected" : "none";
-  } else if (authType === "apikey") {
-    status = configured ? "connected" : "none";
+  let status: Integration['status'];
+  if (authType === 'oauth2') {
+    status = connected ? 'connected' : 'none';
+  } else if (authType === 'apikey') {
+    status = configured ? 'connected' : 'none';
   } else {
-    status = "none";
+    status = 'none';
   }
 
   return {
-    id: raw.id ?? "unknown",
-    icon: iconFromId(raw.id ?? ""),
-    name: raw.name ? (prettyName(raw.id ?? raw.name)) : prettyName(raw.id ?? "unknown"),
-    can: capabilityDescription(raw.id ?? ""),
+    id: raw.id ?? 'unknown',
+    icon: iconFromId(raw.id ?? ''),
+    name: raw.name ? prettyName(raw.id ?? raw.name) : prettyName(raw.id ?? 'unknown'),
+    can: capabilityDescription(raw.id ?? ''),
     status,
-    risky: isRisky(raw.id ?? ""),
+    risky: isRisky(raw.id ?? ''),
     auth_type: authType,
     connected,
     configured,
@@ -302,30 +296,30 @@ function adaptIntegrationStatus(raw: GatewayIntegrationStatus): IntegrationExten
  * to the UI's allowed literal union; unknown values fall back to "starting".
  */
 export function adaptMcpServer(raw: GatewayMcpServer): McpServerExtended {
-  const rawStatus = (raw.status ?? "").toLowerCase();
-  const statusMap: Record<string, McpServer["status"]> = {
-    connected: "connected",
-    ready: "connected",
-    running: "connected",
-    starting: "starting",
-    loading: "loading",
-    initialising: "loading", // prose: ignore[spelling] (gateway status value)
-    initializing: "loading",
+  const rawStatus = (raw.status ?? '').toLowerCase();
+  const statusMap: Record<string, McpServer['status']> = {
+    connected: 'connected',
+    ready: 'connected',
+    running: 'connected',
+    starting: 'starting',
+    loading: 'loading',
+    initialising: 'loading', // prose: ignore[spelling] (gateway status value)
+    initializing: 'loading',
     // BB-16: backend statuses that mean "registered but not running this
     // session". These must NOT fall through to the "starting" default (a
     // misleading orange "starting…" that never resolves). They're idle, not
     // booting. "pending" renders as "needs restart".
-    pending_restart: "pending",
-    stopped: "pending",
-    pending: "pending",
-    blocked: "blocked",
-    failed: "blocked",
-    error: "blocked",
+    pending_restart: 'pending',
+    stopped: 'pending',
+    pending: 'pending',
+    blocked: 'blocked',
+    failed: 'blocked',
+    error: 'blocked',
   };
-  const status: McpServer["status"] = statusMap[rawStatus] ?? "starting";
+  const status: McpServer['status'] = statusMap[rawStatus] ?? 'starting';
 
   return {
-    name: raw.name ?? "unknown",
+    name: raw.name ?? 'unknown',
     status,
     tools: raw.tool_count ?? 0,
     transport: raw.transport ?? EMPTY_VALUE,
@@ -352,21 +346,16 @@ export interface CredentialTestResult {
  *
  * @throws ApiError on other network/server errors (caller should show the message).
  */
-export async function testCredentials(
-  id: string,
-): Promise<CredentialTestResult | null> {
-  if (USE_MOCKS) return { ok: true, message: "Mock: credentials look good" };
+export async function testCredentials(id: string): Promise<CredentialTestResult | null> {
+  if (USE_MOCKS) return { ok: true, message: 'Mock: credentials look good' };
   try {
-    return await apiSend<CredentialTestResult>(
-      "POST",
-      `/integrations/${id}/credentials/test`,
-    );
+    return await apiSend<CredentialTestResult>('POST', `/integrations/${id}/credentials/test`);
   } catch (err) {
     // 404 → endpoint not deployed yet → signal "not available"
     if (
-      typeof err === "object" &&
+      typeof err === 'object' &&
       err !== null &&
-      "status" in err &&
+      'status' in err &&
       (err as { status: number }).status === 404
     ) {
       return null;
@@ -380,7 +369,7 @@ export async function testCredentials(
  * The gateway provides tool names only (no argument schemas), so args is always [].
  */
 function adaptMcpTools(raw: GatewayMcpServer): McpTool[] {
-  const serverName = raw.name ?? "unknown";
+  const serverName = raw.name ?? 'unknown';
   return (raw.tools ?? []).map((toolName) => ({
     name: toolName,
     server: serverName,
@@ -412,20 +401,20 @@ export async function loadIntegrations(): Promise<void> {
   try {
     const [integrationStatuses, mcpInventory] = await Promise.all([
       // Prefer /integrations (has credential_fields); fall back to /capabilities.
-      apiGet<GatewayIntegrationStatus[]>("/integrations").catch(() =>
-        apiGet<GatewayCapability[]>("/capabilities").then((caps) =>
-          (Array.isArray(caps) ? caps : []) as GatewayIntegrationStatus[]
-        )
+      apiGet<GatewayIntegrationStatus[]>('/integrations').catch(() =>
+        apiGet<GatewayCapability[]>('/capabilities').then(
+          (caps) => (Array.isArray(caps) ? caps : []) as GatewayIntegrationStatus[],
+        ),
       ),
-      apiGet<GatewayMcpInventory>("/runtime/mcp/inventory"),
+      apiGet<GatewayMcpInventory>('/runtime/mcp/inventory'),
     ]);
 
     const rawStatuses = Array.isArray(integrationStatuses) ? integrationStatuses : [];
     // Prefer adaptIntegrationStatus (has credential_fields awareness).
     const integrations: Integration[] = rawStatuses.map((raw) =>
-      "credential_fields" in raw
+      'credential_fields' in raw
         ? adaptIntegrationStatus(raw as GatewayIntegrationStatus)
-        : adaptCapability(raw as GatewayCapability)
+        : adaptCapability(raw as GatewayCapability),
     );
 
     const rawServers: GatewayMcpServer[] = mcpInventory?.servers ?? [];
@@ -439,19 +428,19 @@ export async function loadIntegrations(): Promise<void> {
       hydrate({ integrations: [], mcpServers: [], mcpTools: [] });
     }
   } finally {
-    useStore.getState().setLoaded("integrations");
+    useStore.getState().setLoaded('integrations');
   }
 }
 
 // Self-register so bootstrapLiveData() picks this loader up automatically.
-registerLoader("integrations", loadIntegrations);
+registerLoader('integrations', loadIntegrations);
 
 // ============================================================
 // 5. Mutation wrappers: OAuth connect / disconnect
 // ============================================================
 
 /** Status tracked per-integration to prevent double-submission. */
-export type ActionStatus = "idle" | "loading" | "error";
+export type ActionStatus = 'idle' | 'loading' | 'error';
 
 const _connectStatus = new Map<string, ActionStatus>();
 const _disconnectStatus = new Map<string, ActionStatus>();
@@ -469,12 +458,12 @@ function _notifyListeners() {
 
 /** Get the current connect status for an integration id. */
 export function getConnectStatus(id: string): ActionStatus {
-  return _connectStatus.get(id) ?? "idle";
+  return _connectStatus.get(id) ?? 'idle';
 }
 
 /** Get the current disconnect status for an integration id. */
 export function getDisconnectStatus(id: string): ActionStatus {
-  return _disconnectStatus.get(id) ?? "idle";
+  return _disconnectStatus.get(id) ?? 'idle';
 }
 
 /**
@@ -494,7 +483,7 @@ export async function startIntegrationOAuth(id: string): Promise<void> {
   if (USE_MOCKS) return;
 
   const { authorization_url } = await apiSend<GatewayOAuthStartResponse>(
-    "POST",
+    'POST',
     `/integrations/${id}/oauth/start`,
   );
 
@@ -511,7 +500,7 @@ export async function startIntegrationOAuth(id: string): Promise<void> {
     );
 
     if (!popup) {
-      reject(new Error("Popup was blocked. Allow popups for this site and try again."));
+      reject(new Error('Popup was blocked. Allow popups for this site and try again.'));
       return;
     }
 
@@ -527,8 +516,8 @@ export async function startIntegrationOAuth(id: string): Promise<void> {
         ev.origin !== window.location.origin ||
         ev.source !== openedPopup ||
         !ev.data ||
-        typeof ev.data !== "object" ||
-        (ev.data as Record<string, unknown>).type !== "hachi_oauth_done"
+        typeof ev.data !== 'object' ||
+        (ev.data as Record<string, unknown>).type !== 'hachi_oauth_done'
       ) {
         return;
       }
@@ -548,11 +537,11 @@ export async function startIntegrationOAuth(id: string): Promise<void> {
     }, 500);
 
     function cleanup() {
-      window.removeEventListener("message", onMessage);
+      window.removeEventListener('message', onMessage);
       if (pollInterval !== null) clearInterval(pollInterval);
     }
 
-    window.addEventListener("message", onMessage);
+    window.addEventListener('message', onMessage);
   });
 
   // Refresh the integrations list so the new connected=true status shows.
@@ -571,12 +560,9 @@ export async function startIntegrationOAuth(id: string): Promise<void> {
  *
  * @throws ApiError on network failure or backend validation error.
  */
-export async function submitCredentials(
-  id: string,
-  fields: Record<string, string>,
-): Promise<void> {
+export async function submitCredentials(id: string, fields: Record<string, string>): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayCredentialResponse>("POST", `/integrations/${id}/credentials`, { fields });
+  await apiSend<GatewayCredentialResponse>('POST', `/integrations/${id}/credentials`, { fields });
   await loadIntegrations();
 }
 
@@ -593,7 +579,7 @@ export async function submitCredentials(
  */
 export async function clearCredentials(id: string): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayCredentialResponse>("DELETE", `/integrations/${id}/credentials`);
+  await apiSend<GatewayCredentialResponse>('DELETE', `/integrations/${id}/credentials`);
   await loadIntegrations();
 }
 
@@ -612,10 +598,10 @@ export async function clearCredentials(id: string): Promise<void> {
  */
 export async function connectIntegration(
   id: string,
-  authType?: "oauth2" | "apikey" | "none",
+  authType?: 'oauth2' | 'apikey' | 'none',
   credentialFields?: CredentialFieldSpec[],
-): Promise<boolean | "needs_credentials"> {
-  if (_connectStatus.get(id) === "loading") return false;
+): Promise<boolean | 'needs_credentials'> {
+  if (_connectStatus.get(id) === 'loading') return false;
 
   if (USE_MOCKS) {
     useStore.getState().connectIntegration(id);
@@ -624,30 +610,30 @@ export async function connectIntegration(
 
   // Apikey connectors with declared credential fields need a credential dialog.
   // Signal the caller to open the dialog instead of making a network call here.
-  if (authType === "apikey" && credentialFields && credentialFields.length > 0) {
-    return "needs_credentials";
+  if (authType === 'apikey' && credentialFields && credentialFields.length > 0) {
+    return 'needs_credentials';
   }
 
-  _connectStatus.set(id, "loading");
+  _connectStatus.set(id, 'loading');
   _notifyListeners();
 
   try {
-    if (authType === "oauth2") {
+    if (authType === 'oauth2') {
       await startIntegrationOAuth(id);
     } else {
       useStore.getState().connectIntegration(id);
       await apiSend<{ id: string; enabled: boolean; configured: boolean }>(
-        "PUT",
+        'PUT',
         `/capabilities/${id}/enabled`,
         { enabled: true },
       );
       await loadIntegrations();
     }
-    _connectStatus.set(id, "idle");
+    _connectStatus.set(id, 'idle');
     _notifyListeners();
     return true;
   } catch {
-    _connectStatus.set(id, "error");
+    _connectStatus.set(id, 'error');
     _notifyListeners();
     return false;
   }
@@ -665,42 +651,39 @@ export async function connectIntegration(
  */
 export async function disconnectIntegration(
   id: string,
-  authType?: "oauth2" | "apikey" | "none",
+  authType?: 'oauth2' | 'apikey' | 'none',
   credentialFields?: CredentialFieldSpec[],
 ): Promise<boolean> {
-  if (_disconnectStatus.get(id) === "loading") return false;
+  if (_disconnectStatus.get(id) === 'loading') return false;
 
   if (USE_MOCKS) {
     useStore.getState().disconnectIntegration(id);
     return true;
   }
 
-  _disconnectStatus.set(id, "loading");
+  _disconnectStatus.set(id, 'loading');
   _notifyListeners();
 
   try {
-    if (authType === "oauth2") {
-      await apiSend<GatewayDisconnectResponse>(
-        "POST",
-        `/integrations/${id}/disconnect`,
-      );
+    if (authType === 'oauth2') {
+      await apiSend<GatewayDisconnectResponse>('POST', `/integrations/${id}/disconnect`);
       await loadIntegrations();
-    } else if (authType === "apikey" && credentialFields && credentialFields.length > 0) {
-      await clearCredentials(id);  // calls DELETE /integrations/{id}/credentials + reload
+    } else if (authType === 'apikey' && credentialFields && credentialFields.length > 0) {
+      await clearCredentials(id); // calls DELETE /integrations/{id}/credentials + reload
     } else {
       useStore.getState().disconnectIntegration(id);
       await apiSend<{ id: string; enabled: boolean; configured: boolean }>(
-        "PUT",
+        'PUT',
         `/capabilities/${id}/enabled`,
         { enabled: false },
       );
       await loadIntegrations();
     }
-    _disconnectStatus.set(id, "idle");
+    _disconnectStatus.set(id, 'idle');
     _notifyListeners();
     return true;
   } catch {
-    _disconnectStatus.set(id, "error");
+    _disconnectStatus.set(id, 'error');
     _notifyListeners();
     return false;
   }
@@ -711,11 +694,11 @@ export async function disconnectIntegration(
 // ============================================================
 
 /** Allowed launcher commands for stdio transport (mirrors Python ALLOWED_MCP_COMMANDS). */
-export const ALLOWED_MCP_COMMANDS = ["npx", "uvx", "python", "python3", "node", "uv"] as const;
+export const ALLOWED_MCP_COMMANDS = ['npx', 'uvx', 'python', 'python3', 'node', 'uv'] as const;
 export type McpCommand = (typeof ALLOWED_MCP_COMMANDS)[number];
 
 /** MCP transport types supported by the register endpoint. */
-export type McpTransport = "stdio" | "sse" | "http";
+export type McpTransport = 'stdio' | 'sse' | 'http';
 
 /**
  * Input shape for adding a new MCP server.
@@ -745,37 +728,37 @@ export interface AddMcpServerInput {
 /** Validation result returned before hitting the network. */
 export type McpValidationResult =
   | { ok: true }
-  | { ok: false; field: keyof AddMcpServerInput | "envVars"; message: string }
+  | { ok: false; field: keyof AddMcpServerInput | 'envVars'; message: string };
 
 /** Client-side validation mirroring Python backend constraints. */
 export function validateMcpServerInput(input: AddMcpServerInput): McpValidationResult {
   if (!input.name.trim()) {
-    return { ok: false, field: "name", message: "Name is required." };
+    return { ok: false, field: 'name', message: 'Name is required.' };
   }
   if (!/^[\w-]+$/.test(input.name)) {
     return {
       ok: false,
-      field: "name",
-      message: "Use letters, digits, hyphens, and underscores only.",
+      field: 'name',
+      message: 'Use letters, digits, hyphens, and underscores only.',
     };
   }
 
-  if (input.transport === "stdio") {
+  if (input.transport === 'stdio') {
     if (!input.command || !ALLOWED_MCP_COMMANDS.includes(input.command)) {
       return {
         ok: false,
-        field: "command",
-        message: `Command must be one of: ${ALLOWED_MCP_COMMANDS.join(", ")}.`,
+        field: 'command',
+        message: `Command must be one of: ${ALLOWED_MCP_COMMANDS.join(', ')}.`,
       };
     }
     if (!input.args?.trim()) {
-      return { ok: false, field: "args", message: "Args are required for stdio transport." };
+      return { ok: false, field: 'args', message: 'Args are required for stdio transport.' };
     }
     if (/[;&|><`]|\$[({]|&&|\|\|/.test(input.args)) {
       return {
         ok: false,
-        field: "args",
-        message: "Args must not contain shell metacharacters (; & | > < ` ${ $(  && ||).",
+        field: 'args',
+        message: 'Args must not contain shell metacharacters (; & | > < ` ${ $(  && ||).',
       };
     }
     // BB-18: secret-looking env keys are NO LONGER rejected here. addMcpServer
@@ -786,12 +769,16 @@ export function validateMcpServerInput(input: AddMcpServerInput): McpValidationR
   } else {
     // sse or http
     if (!input.url?.trim()) {
-      return { ok: false, field: "url", message: "URL is required for SSE / HTTP transport." };
+      return { ok: false, field: 'url', message: 'URL is required for SSE / HTTP transport.' };
     }
     try {
       new URL(input.url.trim());
     } catch {
-      return { ok: false, field: "url", message: "Enter a valid URL (e.g. https://example.com/mcp)." };
+      return {
+        ok: false,
+        field: 'url',
+        message: 'Enter a valid URL (e.g. https://example.com/mcp).',
+      };
     }
   }
 
@@ -816,8 +803,17 @@ interface GatewayMcpRegisterResponse {
 
 /** Keys whose values are treated as secrets. Mirrors the gateway's _SECRET_PATTERNS. */
 const MCP_SECRET_KEY_PATTERNS = [
-  "key", "token", "secret", "password", "passwd", "credential",
-  "private", "auth", "bearer", "apikey", "api_key",
+  'key',
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'credential',
+  'private',
+  'auth',
+  'bearer',
+  'apikey',
+  'api_key',
 ];
 
 /** True when an env/header key name looks like it carries a secret value. */
@@ -828,7 +824,7 @@ export function looksLikeMcpSecretKey(key: string): boolean {
 
 /** Coerce an arbitrary string into the gateway's secret-name charset (^[\w.\-]+$). */
 function sanitizeSecretName(raw: string): string {
-  return raw.replace(/[^\w.\-]/g, "_");
+  return raw.replace(/[^\w.\-]/g, '_');
 }
 
 /**
@@ -837,7 +833,7 @@ function sanitizeSecretName(raw: string): string {
  */
 export async function storeSecret(name: string, value: string): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<{ ok: boolean; name: string }>("POST", "/runtime/secrets", { name, value });
+  await apiSend<{ ok: boolean; name: string }>('POST', '/runtime/secrets', { name, value });
 }
 
 /**
@@ -851,7 +847,7 @@ export async function storeSecret(name: string, value: string): Promise<void> {
  */
 export function extractMcpSecrets(
   serverName: string,
-  scope: "env" | "header",
+  scope: 'env' | 'header',
   pairs: Record<string, string>,
 ): {
   sanitized: Record<string, string>;
@@ -860,7 +856,7 @@ export function extractMcpSecrets(
   const sanitized: Record<string, string> = {};
   const secrets: { name: string; value: string }[] = [];
   for (const [k, v] of Object.entries(pairs)) {
-    if (typeof v === "string" && v.startsWith("secret:")) {
+    if (typeof v === 'string' && v.startsWith('secret:')) {
       sanitized[k] = v; // already a reference, so leave it
     } else if (v && looksLikeMcpSecretKey(k)) {
       const name = sanitizeSecretName(`mcp_${serverName}_${scope}_${k}`);
@@ -901,16 +897,16 @@ export async function addMcpServer(input: AddMcpServerInput): Promise<void> {
   // pre-storing the credential (the raw value never lands in settings.toml).
   const pendingSecrets: { name: string; value: string }[] = [];
 
-  if (input.transport === "stdio") {
+  if (input.transport === 'stdio') {
     payload.command = input.command;
     payload.args = input.args;
-    const { sanitized, secrets } = extractMcpSecrets(input.name, "env", input.envVars ?? {});
+    const { sanitized, secrets } = extractMcpSecrets(input.name, 'env', input.envVars ?? {});
     pendingSecrets.push(...secrets);
     payload.env_vars = sanitized;
   } else {
     payload.url = input.url;
     if (input.headers && Object.keys(input.headers).length > 0) {
-      const { sanitized, secrets } = extractMcpSecrets(input.name, "header", input.headers);
+      const { sanitized, secrets } = extractMcpSecrets(input.name, 'header', input.headers);
       pendingSecrets.push(...secrets);
       payload.headers = sanitized;
     }
@@ -922,7 +918,7 @@ export async function addMcpServer(input: AddMcpServerInput): Promise<void> {
     await storeSecret(s.name, s.value);
   }
 
-  await apiSend<GatewayMcpRegisterResponse>("POST", "/runtime/mcp/register", payload);
+  await apiSend<GatewayMcpRegisterResponse>('POST', '/runtime/mcp/register', payload);
 
   // Reload inventory so the newly registered server appears (backend hot-reloads).
   await loadIntegrations();
@@ -947,10 +943,7 @@ interface GatewayMcpOkResponse {
  */
 export async function enableMcpServer(name: string): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayMcpOkResponse>(
-    "POST",
-    `/runtime/mcp/${encodeURIComponent(name)}/enable`,
-  );
+  await apiSend<GatewayMcpOkResponse>('POST', `/runtime/mcp/${encodeURIComponent(name)}/enable`);
   await loadIntegrations();
 }
 
@@ -964,10 +957,7 @@ export async function enableMcpServer(name: string): Promise<void> {
  */
 export async function disableMcpServer(name: string): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayMcpOkResponse>(
-    "POST",
-    `/runtime/mcp/${encodeURIComponent(name)}/disable`,
-  );
+  await apiSend<GatewayMcpOkResponse>('POST', `/runtime/mcp/${encodeURIComponent(name)}/disable`);
   await loadIntegrations();
 }
 
@@ -981,9 +971,6 @@ export async function disableMcpServer(name: string): Promise<void> {
  */
 export async function deleteMcpServer(name: string): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayMcpOkResponse>(
-    "DELETE",
-    `/runtime/mcp/${encodeURIComponent(name)}`,
-  );
+  await apiSend<GatewayMcpOkResponse>('DELETE', `/runtime/mcp/${encodeURIComponent(name)}`);
   await loadIntegrations();
 }

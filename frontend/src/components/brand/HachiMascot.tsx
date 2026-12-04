@@ -1,16 +1,16 @@
-import React, { CSSProperties } from 'react'
+import React, { CSSProperties } from 'react';
 
-export type MascotState = 'on-watch' | 'working' | 'done' | 'blocked' | 'resting'
+export type MascotState = 'on-watch' | 'working' | 'done' | 'blocked' | 'resting';
 
 export interface HachiMascotProps {
-  state: MascotState
+  state: MascotState;
   /** Cell size multiplier: each pixel = scale px. @default 3 */
-  scale?: number
+  scale?: number;
   /** Show decorative overlay: loyal-loop when working, floating "z" when resting. @default false */
-  decor?: boolean
+  decor?: boolean;
   /** Suppress all CSS animations (breathe, blink, loop, z-float). @default false */
-  reduceMotion?: boolean
-  style?: CSSProperties
+  reduceMotion?: boolean;
+  style?: CSSProperties;
 }
 
 /*
@@ -39,22 +39,22 @@ const BASE_ROWS: readonly string[] = [
   'RRCCCCCNNCCCCCRR',
   'RRCCCCCNNCCCCCRR',
   'RRRCCCCCCCCCCRRR',
-]
+];
 
-type NormKey = 'watch' | 'work' | 'done' | 'blocked' | 'rest'
+type NormKey = 'watch' | 'work' | 'done' | 'blocked' | 'rest';
 
 function normState(state: MascotState): NormKey {
   switch (state) {
     case 'on-watch':
-      return 'watch'
+      return 'watch';
     case 'working':
-      return 'work'
+      return 'work';
     case 'done':
-      return 'done'
+      return 'done';
     case 'blocked':
-      return 'blocked'
+      return 'blocked';
     case 'resting':
-      return 'rest'
+      return 'rest';
   }
 }
 
@@ -63,33 +63,33 @@ function normState(state: MascotState): NormKey {
  * Matches the `spriteRows()` logic in HachiMascot.dc.html exactly.
  */
 function spriteRows(key: NormKey): string[] {
-  const rows = BASE_ROWS.map((r) => r.split(''))
+  const rows = BASE_ROWS.map((r) => r.split(''));
 
   const set = (row: number, cols: number[], ch: string) => {
     cols.forEach((c) => {
-      rows[row][c] = ch
-    })
-  }
+      rows[row][c] = ch;
+    });
+  };
 
-  const eye = [3, 4, 11, 12]
+  const eye = [3, 4, 11, 12];
 
   if (key === 'done') {
     // Content squint: top row of eyes becomes cream, bottom remains ink
-    set(7, eye, 'C')
-    set(8, eye, 'E')
+    set(7, eye, 'C');
+    set(8, eye, 'E');
   } else if (key === 'rest') {
     // Closed line: both rows go transparent/cream, only bottom ink remains
-    set(6, [3, 12], 'R')
-    set(7, eye, 'R')
-    set(8, eye, 'E')
+    set(6, [3, 12], 'R');
+    set(7, eye, 'R');
+    set(8, eye, 'E');
   } else if (key === 'blocked') {
     // Ears back + furrow brow
-    set(0, [1, 2, 13, 14], '.')
-    set(1, [0, 3, 12, 15], '.')
-    set(6, [4, 11], 'E')
+    set(0, [1, 2, 13, 14], '.');
+    set(1, [0, 3, 12, 15], '.');
+    set(6, [4, 11], 'E');
   }
 
-  return rows.map((r) => r.join(''))
+  return rows.map((r) => r.join(''));
 }
 
 /**
@@ -99,9 +99,9 @@ function spriteRows(key: NormKey): string[] {
 function cellStyle(ch: string, sz: number, blink: boolean): CSSProperties {
   switch (ch) {
     case 'R':
-      return { width: sz, height: sz, background: 'var(--hachi-brand,#D64933)', flexShrink: 0 }
+      return { width: sz, height: sz, background: 'var(--hachi-brand,#D64933)', flexShrink: 0 };
     case 'C':
-      return { width: sz, height: sz, background: '#F3E9D2', flexShrink: 0 }
+      return { width: sz, height: sz, background: '#F3E9D2', flexShrink: 0 };
     case 'E':
       return {
         width: sz,
@@ -109,26 +109,20 @@ function cellStyle(ch: string, sz: number, blink: boolean): CSSProperties {
         background: '#16151A',
         flexShrink: 0,
         ...(blink ? { animation: 'hm-blink 4.6s infinite' } : {}),
-      }
+      };
     case 'N':
     case 'M':
-      return { width: sz, height: sz, background: '#16151A', flexShrink: 0 }
+      return { width: sz, height: sz, background: '#16151A', flexShrink: 0 };
     default:
-      return { width: sz, height: sz, background: 'transparent', flexShrink: 0 }
+      return { width: sz, height: sz, background: 'transparent', flexShrink: 0 };
   }
 }
 
 /**
  * Build a 2-D array of cell styles from a sprite row array.
  */
-function buildGrid(
-  rows: string[],
-  sz: number,
-  blink: boolean
-): CSSProperties[][] {
-  return rows.map((row) =>
-    row.split('').map((ch) => cellStyle(ch, sz, blink))
-  )
+function buildGrid(rows: string[], sz: number, blink: boolean): CSSProperties[][] {
+  return rows.map((row) => row.split('').map((ch) => cellStyle(ch, sz, blink)));
 }
 
 /**
@@ -151,12 +145,12 @@ export function HachiMascot({
   reduceMotion = false,
   style,
 }: HachiMascotProps) {
-  const motion = !reduceMotion
-  const sz = Math.max(1, Math.min(16, scale))
-  const key = normState(state)
-  const blink = key === 'watch' && motion
+  const motion = !reduceMotion;
+  const sz = Math.max(1, Math.min(16, scale));
+  const key = normState(state);
+  const blink = key === 'watch' && motion;
 
-  const grid = buildGrid(spriteRows(key), sz, blink)
+  const grid = buildGrid(spriteRows(key), sz, blink);
 
   // Breathe animation durations per state (matching the prototype)
   const breatheDur: Record<NormKey, string> = {
@@ -165,27 +159,25 @@ export function HachiMascot({
     rest: '5.4s',
     done: '4s',
     blocked: '4s',
-  }
+  };
 
   const wrapStyle: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    ...(motion
-      ? { animation: `hm-breathe ${breatheDur[key]} ease-in-out infinite` }
-      : {}),
-  }
+    ...(motion ? { animation: `hm-breathe ${breatheDur[key]} ease-in-out infinite` } : {}),
+  };
 
-  const spriteW = 16 * sz
-  const spriteH = 15 * sz
-  const showLoop = decor && key === 'work'
-  const showZ = decor && key === 'rest'
-  const padTop = showLoop ? Math.round(sz * 5) : 0
-  const loopW = spriteW
-  const loopH = Math.round(spriteW * 0.56)
+  const spriteW = 16 * sz;
+  const spriteH = 15 * sz;
+  const showLoop = decor && key === 'work';
+  const showZ = decor && key === 'rest';
+  const padTop = showLoop ? Math.round(sz * 5) : 0;
+  const loopW = spriteW;
+  const loopH = Math.round(spriteW * 0.56);
 
   const loopAnimStyle: CSSProperties = motion
     ? { animation: 'hm-loop 2.6s linear infinite' }
-    : { strokeDashoffset: -90 }
+    : { strokeDashoffset: -90 };
 
   const zStyle: CSSProperties = {
     position: 'absolute',
@@ -196,7 +188,7 @@ export function HachiMascot({
     lineHeight: 1,
     color: '#9C968C',
     ...(motion ? { animation: 'hm-zfloat 2.8s ease-in-out infinite' } : {}),
-  }
+  };
 
   const boxStyle: CSSProperties = {
     position: 'relative',
@@ -206,7 +198,7 @@ export function HachiMascot({
     width: spriteW,
     height: spriteH + padTop,
     ...style,
-  }
+  };
 
   return (
     <div style={boxStyle}>
@@ -254,5 +246,5 @@ export function HachiMascot({
         ))}
       </div>
     </div>
-  )
+  );
 }

@@ -39,7 +39,7 @@ export function Terminal({ lines = [], prompt, children, style, streaming = true
     const schedule =
       typeof requestAnimationFrame === 'function'
         ? requestAnimationFrame
-        : ((cb: FrameRequestCallback) => setTimeout(cb, 16) as unknown as number);
+        : (cb: FrameRequestCallback) => setTimeout(cb, 16) as unknown as number;
     scrollRafRef.current = schedule(() => {
       const el = outputRef.current;
       if (el) el.scrollTop = el.scrollHeight;
@@ -184,9 +184,7 @@ export function Terminal({ lines = [], prompt, children, style, streaming = true
           </span>
         ) : (
           <>
-            {prompt !== undefined && (
-              <span style={promptTextStyle}>{prompt}</span>
-            )}
+            {prompt !== undefined && <span style={promptTextStyle}>{prompt}</span>}
             {/* blinking caret: className enables the reduced-motion rule */}
             <span
               className="hachi-caret"

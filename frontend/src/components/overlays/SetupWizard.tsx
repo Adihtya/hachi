@@ -10,7 +10,12 @@ import { HachiMark } from '../brand/HachiMark';
 import { Icon } from '../icons/Icon';
 import { ConnectorLogo } from '../icons/ConnectorLogo';
 import { Switch } from '../ui/Switch';
-import { loadSetup, applySetup, validateKey, type KeyValidationResult } from '../../lib/data/domains/setup';
+import {
+  loadSetup,
+  applySetup,
+  validateKey,
+  type KeyValidationResult,
+} from '../../lib/data/domains/setup';
 import { useFocusTrap } from '../../lib/hooks/useFocusTrap';
 
 /**
@@ -21,7 +26,7 @@ import { useFocusTrap } from '../../lib/hooks/useFocusTrap';
 async function startIntegrationOAuth(id: string): Promise<void> {
   try {
     // Dynamic import so this compiles even before the other agent adds the export.
-    const mod = await import('../../lib/data/domains/integrations') as Record<string, unknown>;
+    const mod = (await import('../../lib/data/domains/integrations')) as Record<string, unknown>;
     const fn = mod['startIntegrationOAuth'];
     if (typeof fn === 'function') {
       await (fn as (id: string) => Promise<void>)(id);
@@ -40,7 +45,7 @@ const SAFETY_LEVELS = [
   {
     k: 'guarded' as const,
     name: 'Guarded',
-    desc: 'Hachi asks before almost everything. Best while you\'re getting to know it.',
+    desc: "Hachi asks before almost everything. Best while you're getting to know it.",
   },
   {
     k: 'standard' as const,
@@ -55,14 +60,14 @@ const SAFETY_LEVELS = [
 ];
 
 export function SetupWizard() {
-  const setup            = useStore((s) => s.setup);
-  const integrations     = useStore((s) => s.integrations);
-  const closeSetup       = useStore((s) => s.closeSetup);
-  const setupBack        = useStore((s) => s.setupBack);
-  const setupNext        = useStore((s) => s.setupNext);
-  const setSetupKey      = useStore((s) => s.setSetupKey);
-  const toggleSetupRoutine  = useStore((s) => s.toggleSetupRoutine);
-  const setSetupField    = useStore((s) => s.setSetupField);
+  const setup = useStore((s) => s.setup);
+  const integrations = useStore((s) => s.integrations);
+  const closeSetup = useStore((s) => s.closeSetup);
+  const setupBack = useStore((s) => s.setupBack);
+  const setupNext = useStore((s) => s.setupNext);
+  const setSetupKey = useStore((s) => s.setSetupKey);
+  const toggleSetupRoutine = useStore((s) => s.toggleSetupRoutine);
+  const setSetupField = useStore((s) => s.setSetupField);
 
   // Transient validation state: local only, not in store.
   const [keyValidation, setKeyValidation] = useState<KeyValidationResult>({ status: 'idle' });
@@ -92,12 +97,15 @@ export function SetupWizard() {
   }, [setup.open, closeSetup]);
 
   // When the key changes, reset validation state to idle (unless it matches what was validated).
-  const handleKeyChange = useCallback((v: string) => {
-    setSetupKey(v);
-    if (v !== lastValidatedKey.current) {
-      setKeyValidation({ status: 'idle' });
-    }
-  }, [setSetupKey]);
+  const handleKeyChange = useCallback(
+    (v: string) => {
+      setSetupKey(v);
+      if (v !== lastValidatedKey.current) {
+        setKeyValidation({ status: 'idle' });
+      }
+    },
+    [setSetupKey],
+  );
 
   // Called on input blur OR on "Validate" click: run format check + real round-trip.
   const handleValidateKey = useCallback(async () => {
@@ -117,10 +125,13 @@ export function SetupWizard() {
   // Key border color derived from validation state.
   const keyBorder = (() => {
     switch (keyValidation.status) {
-      case 'valid':        return 'var(--hachi-success)';
+      case 'valid':
+        return 'var(--hachi-success)';
       case 'format-error':
-      case 'invalid':      return 'var(--hachi-danger)';
-      default:             return 'var(--hachi-line)';
+      case 'invalid':
+        return 'var(--hachi-danger)';
+      default:
+        return 'var(--hachi-line)';
     }
   })();
 
@@ -131,21 +142,27 @@ export function SetupWizard() {
         i === step
           ? 'var(--hachi-brand)'
           : i < step
-          ? 'var(--hachi-brand-tint)'
-          : 'var(--hachi-line)'
+            ? 'var(--hachi-brand-tint)'
+            : 'var(--hachi-line)',
       );
 
   // A key is "ok" when the user already has one configured server-side, or
   // when they typed a new key and it passed validation this session.
   const keyOk = setup.keyAlreadySet || keyValidation.status === 'valid';
 
-  const nextLabel = isEditProvider ? 'Save' : step >= 4 ? 'Finish' : step === 0 ? 'Get started' : 'Next';
+  const nextLabel = isEditProvider
+    ? 'Save'
+    : step >= 4
+      ? 'Finish'
+      : step === 0
+        ? 'Get started'
+        : 'Next';
   // Skip is hidden on the key step unless the user already has a key; then they can
   // skip past without re-entering it. On all other steps Skip advances normally.
   const showSkip = !isEditProvider && step < 4 && !(step === KEY_STEP && !setup.keyAlreadySet);
   // "Set up later" is a soft-exit only on the key step in onboard mode.
   const showSetUpLater = !isEditProvider && step === KEY_STEP;
-  const canBack   = !isEditProvider && step > 0;
+  const canBack = !isEditProvider && step > 0;
 
   // On the final step, also fire the live gateway apply call (additive to the
   // existing optimistic store flow in setupNext which closes the wizard).
@@ -153,10 +170,10 @@ export function SetupWizard() {
     if (!isEditProvider && step >= 4) {
       // Fire-and-forget: errors are handled inside applySetup (setReconnecting).
       void applySetup({
-        key:     setup.key,
-        safety:  setup.safety,
+        key: setup.key,
+        safety: setup.safety,
         routine: setup.routine,
-        google:  setup.google,
+        google: setup.google,
         channel: setup.channel,
       });
     }
@@ -224,7 +241,10 @@ export function SetupWizard() {
         {/* Header */}
         <div style={headerStyle}>
           <HachiMark size={26} />
-          <span id="setup-wizard-title" style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18, flex: 1 }}>
+          <span
+            id="setup-wizard-title"
+            style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18, flex: 1 }}
+          >
             {isEditProvider ? 'Change provider' : 'Set up Hachi'}
           </span>
           <div style={{ display: 'flex', gap: 5 }}>
@@ -247,7 +267,9 @@ export function SetupWizard() {
               keyBorder={keyBorder}
               keyValidation={keyValidation}
               onKeyChange={handleKeyChange}
-              onValidate={() => { void handleValidateKey(); }}
+              onValidate={() => {
+                void handleValidateKey();
+              }}
               keyAlreadySet={setup.keyAlreadySet}
             />
           ) : (
@@ -259,11 +281,15 @@ export function SetupWizard() {
                   keyBorder={keyBorder}
                   keyValidation={keyValidation}
                   onKeyChange={handleKeyChange}
-                  onValidate={() => { void handleValidateKey(); }}
+                  onValidate={() => {
+                    void handleValidateKey();
+                  }}
                   keyAlreadySet={setup.keyAlreadySet}
                 />
               )}
-              {step === 2 && <Step2 currentSafety={setup.safety} onPick={(v) => setSetupField('safety', v)} />}
+              {step === 2 && (
+                <Step2 currentSafety={setup.safety} onPick={(v) => setSetupField('safety', v)} />
+              )}
               {step === 3 && <Step3 integrations={integrations} />}
               {step === 4 && <Step4 routine={setup.routine} onToggle={toggleSetupRoutine} />}
             </>
@@ -272,16 +298,10 @@ export function SetupWizard() {
 
         {/* Footer */}
         <div style={footerStyle}>
-          {canBack && (
-            <GhostBtn onClick={setupBack}>Back</GhostBtn>
-          )}
+          {canBack && <GhostBtn onClick={setupBack}>Back</GhostBtn>}
           <div style={{ flex: 1 }} />
-          {showSetUpLater && (
-            <GhostBtn onClick={closeSetup}>Set up later</GhostBtn>
-          )}
-          {showSkip && (
-            <GhostBtn onClick={setupNext}>Skip</GhostBtn>
-          )}
+          {showSetUpLater && <GhostBtn onClick={closeSetup}>Set up later</GhostBtn>}
+          {showSkip && <GhostBtn onClick={setupNext}>Skip</GhostBtn>}
           <PrimaryBtn
             onClick={handleNext}
             disabled={!isEditProvider && step === KEY_STEP && !keyOk}
@@ -298,14 +318,33 @@ export function SetupWizard() {
 
 function Step0() {
   return (
-    <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '14px 0' }}>
+    <div
+      style={{
+        textAlign: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 16,
+        padding: '14px 0',
+      }}
+    >
       <HachiMark size={64} />
       <div>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 24, marginBottom: 6 }}>
+        <div
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 500,
+            fontSize: 24,
+            marginBottom: 6,
+          }}
+        >
           A good dog, on your machine
         </div>
-        <div style={{ fontSize: 15, color: 'var(--hachi-muted)', lineHeight: '23px', maxWidth: 400 }}>
-          Hachi does long, autonomous work locally, and asks before anything risky. You hold the leash. This takes about three minutes.
+        <div
+          style={{ fontSize: 15, color: 'var(--hachi-muted)', lineHeight: '23px', maxWidth: 400 }}
+        >
+          Hachi does long, autonomous work locally, and asks before anything risky. You hold the
+          leash. This takes about three minutes.
         </div>
       </div>
     </div>
@@ -331,11 +370,26 @@ function Step1({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>Connect an AI provider</div>
-      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>Hachi uses your own key. It is stored securely and never shown back to you.</div>
+      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>
+        Connect an AI provider
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
+        Hachi uses your own key. It is stored securely and never shown back to you.
+      </div>
       <div>
         <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginBottom: 6 }}>Provider</div>
-        <div style={{ display: 'flex', alignItems: 'center', height: 44, padding: '0 14px', borderRadius: 10, border: '0.5px solid var(--hachi-line)', background: 'var(--hachi-canvas)', fontSize: 14 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            height: 44,
+            padding: '0 14px',
+            borderRadius: 10,
+            border: '0.5px solid var(--hachi-line)',
+            background: 'var(--hachi-canvas)',
+            fontSize: 14,
+          }}
+        >
           Anthropic · Claude
         </div>
       </div>
@@ -343,21 +397,23 @@ function Step1({
         <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginBottom: 6 }}>API key</div>
         {/* Show a "key already configured" indicator when the env boolean is true and user hasn't started typing */}
         {keyAlreadySet && !setupKey && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            height: 44,
-            padding: '0 14px',
-            borderRadius: 10,
-            border: '0.5px solid var(--hachi-success)',
-            background: 'var(--hachi-success-tint)',
-            fontSize: 14,
-            color: 'var(--hachi-muted)',
-            marginBottom: 6,
-          }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              height: 44,
+              padding: '0 14px',
+              borderRadius: 10,
+              border: '0.5px solid var(--hachi-success)',
+              background: 'var(--hachi-success-tint)',
+              fontSize: 14,
+              color: 'var(--hachi-muted)',
+              marginBottom: 6,
+            }}
+          >
             <Icon name="check" size={15} />
-            <span>••••••••  (key configured and stored securely)</span>
+            <span>•••••••• (key configured and stored securely)</span>
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -366,7 +422,11 @@ function Step1({
             onChange={(e) => onKeyChange(e.target.value)}
             onBlur={onValidate}
             type="password"
-            placeholder={keyAlreadySet ? 'Enter a new key to replace the existing one' : 'Paste your API key here'}
+            placeholder={
+              keyAlreadySet
+                ? 'Enter a new key to replace the existing one'
+                : 'Paste your API key here'
+            }
             disabled={isChecking}
             style={{
               flex: 1,
@@ -411,31 +471,79 @@ function Step1({
 
         {/* Validation feedback */}
         {keyValidation.status === 'checking' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-muted)', marginTop: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 13,
+              color: 'var(--hachi-muted)',
+              marginTop: 8,
+            }}
+          >
             <Icon name="clock" size={15} />
             Checking with the gateway…
           </div>
         )}
         {keyValidation.status === 'valid' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-success-fg)', marginTop: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 13,
+              color: 'var(--hachi-success-fg)',
+              marginTop: 8,
+            }}
+          >
             <Icon name="check" size={15} />
             Gateway confirmed. The key is valid.
           </div>
         )}
         {keyValidation.status === 'format-error' && (
-          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-danger)', marginTop: 8 }}>
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 13,
+              color: 'var(--hachi-danger)',
+              marginTop: 8,
+            }}
+          >
             <Icon name="alert" size={15} />
             {keyValidation.message}
           </div>
         )}
         {keyValidation.status === 'invalid' && (
-          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-danger)', marginTop: 8 }}>
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 13,
+              color: 'var(--hachi-danger)',
+              marginTop: 8,
+            }}
+          >
             <Icon name="alert" size={15} />
             {keyValidation.message}
           </div>
         )}
         {keyValidation.status === 'network-error' && (
-          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-muted)', marginTop: 8 }}>
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 13,
+              color: 'var(--hachi-muted)',
+              marginTop: 8,
+            }}
+          >
             <Icon name="alert" size={15} />
             {keyValidation.message}
           </div>
@@ -445,17 +553,15 @@ function Step1({
   );
 }
 
-function Step2({
-  currentSafety,
-  onPick,
-}: {
-  currentSafety: string;
-  onPick: (v: string) => void;
-}) {
+function Step2({ currentSafety, onPick }: { currentSafety: string; onPick: (v: string) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>Choose a safety level</div>
-      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>You can change this any time. Hachi always shows what it's doing.</div>
+      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>
+        Choose a safety level
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
+        You can change this any time. Hachi always shows what it's doing.
+      </div>
       <div
         role="radiogroup"
         aria-label="Safety level"
@@ -468,7 +574,9 @@ function Step2({
           const next = SAFETY_LEVELS[(idx + dir + SAFETY_LEVELS.length) % SAFETY_LEVELS.length];
           onPick(next.k);
           requestAnimationFrame(() => {
-            (e.currentTarget.querySelector(`[data-safety-level="${next.k}"]`) as HTMLElement | null)?.focus();
+            (
+              e.currentTarget.querySelector(`[data-safety-level="${next.k}"]`) as HTMLElement | null
+            )?.focus();
           });
         }}
       >
@@ -490,12 +598,22 @@ function Step2({
   );
 }
 
-function SafetyOption({ dataKey, name, desc, selected, onClick }: {
-  dataKey: string; name: string; desc: string; selected: boolean; onClick: () => void;
+function SafetyOption({
+  dataKey,
+  name,
+  desc,
+  selected,
+  onClick,
+}: {
+  dataKey: string;
+  name: string;
+  desc: string;
+  selected: boolean;
+  onClick: () => void;
 }) {
-  const bg     = selected ? 'var(--hachi-brand-tint)' : 'var(--hachi-canvas)';
+  const bg = selected ? 'var(--hachi-brand-tint)' : 'var(--hachi-canvas)';
   const dotBorder = selected ? 'var(--hachi-brand)' : 'var(--hachi-line)';
-  const dotBg     = selected ? 'var(--hachi-brand)' : 'transparent';
+  const dotBg = selected ? 'var(--hachi-brand)' : 'transparent';
 
   return (
     <button
@@ -520,16 +638,20 @@ function SafetyOption({ dataKey, name, desc, selected, onClick }: {
         transition: 'border-color var(--dur-fast) var(--ease)',
       }}
     >
-      <span aria-hidden="true" style={{
-        flexShrink: 0,
-        width: 18,
-        height: 18,
-        borderRadius: '50%',
-        border: `2px solid ${dotBorder}`,
-        background: dotBg,
-        marginTop: 1,
-        transition: 'border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease)',
-      }} />
+      <span
+        aria-hidden="true"
+        style={{
+          flexShrink: 0,
+          width: 18,
+          height: 18,
+          borderRadius: '50%',
+          border: `2px solid ${dotBorder}`,
+          background: dotBg,
+          marginTop: 1,
+          transition:
+            'border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease)',
+        }}
+      />
       <div>
         <div style={{ fontWeight: 500, fontSize: 14 }}>{name}</div>
         <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 2 }}>{desc}</div>
@@ -540,7 +662,11 @@ function SafetyOption({ dataKey, name, desc, selected, onClick }: {
 
 // ---- Step 3: Connect accounts (real OAuth via integrations list) ----
 
-function Step3({ integrations }: { integrations: { id: string; icon: string; name: string; can: string; status: string }[] }) {
+function Step3({
+  integrations,
+}: {
+  integrations: { id: string; icon: string; name: string; can: string; status: string }[];
+}) {
   const showToast = useStore((s) => s.showToast);
 
   // Track per-integration in-flight OAuth state locally.
@@ -571,20 +697,24 @@ function Step3({ integrations }: { integrations: { id: string; icon: string; nam
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>Connect your accounts</div>
+      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>
+        Connect your accounts
+      </div>
       <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
         Optional. You can do this any time in Integrations. Hachi only ever uses what you connect.
       </div>
 
       {connectables.length === 0 ? (
-        <div style={{
-          padding: 16,
-          borderRadius: 12,
-          border: '0.5px solid var(--hachi-line)',
-          background: 'var(--hachi-canvas)',
-          fontSize: 13,
-          color: 'var(--hachi-muted)',
-        }}>
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 12,
+            border: '0.5px solid var(--hachi-line)',
+            background: 'var(--hachi-canvas)',
+            fontSize: 13,
+            color: 'var(--hachi-muted)',
+          }}
+        >
           No integrations available yet. Configure them any time in the Integrations tab.
         </div>
       ) : (
@@ -609,9 +739,19 @@ function Step3({ integrations }: { integrations: { id: string; icon: string; nam
 }
 
 function ConnectRow({
-  id, title, sub, connected, pending, onConnect,
+  id,
+  title,
+  sub,
+  connected,
+  pending,
+  onConnect,
 }: {
-  id: string; title: string; sub: string; connected: boolean; pending: boolean; onConnect: () => void;
+  id: string;
+  title: string;
+  sub: string;
+  connected: boolean;
+  pending: boolean;
+  onConnect: () => void;
 }) {
   const bg = connected ? 'var(--hachi-success-tint)' : 'var(--hachi-canvas)';
 
@@ -627,18 +767,21 @@ function ConnectRow({
         borderRadius: 12,
         border: connected ? '1px solid var(--hachi-success)' : undefined,
         background: bg,
-        transition: 'border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease)',
+        transition:
+          'border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease)',
       }}
     >
-      <div style={{
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        background: 'var(--hachi-cream)',
-        display: 'grid',
-        placeItems: 'center',
-        flexShrink: 0,
-      }}>
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          background: 'var(--hachi-cream)',
+          display: 'grid',
+          placeItems: 'center',
+          flexShrink: 0,
+        }}
+      >
         <ConnectorLogo id={id} size={22} />
       </div>
       <div style={{ flex: 1 }}>
@@ -646,7 +789,16 @@ function ConnectRow({
         <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 1 }}>{sub}</div>
       </div>
       {connected ? (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--hachi-success-fg)', fontWeight: 500 }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 13,
+            color: 'var(--hachi-success-fg)',
+            fontWeight: 500,
+          }}
+        >
           <Icon name="check" size={15} />
           connected
         </span>
@@ -675,41 +827,46 @@ function ConnectRow({
   );
 }
 
-function Step4({
-  routine,
-  onToggle,
-}: {
-  routine: boolean;
-  onToggle: () => void;
-}) {
+function Step4({ routine, onToggle }: { routine: boolean; onToggle: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>Your first routine</div>
-      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>A suggestion to get value on day one. You can edit or skip it.</div>
-      <div style={{
-        background: 'var(--hachi-cream)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 12,
-        padding: 16,
-        display: 'flex',
-        gap: 13,
-        alignItems: 'flex-start',
-      }}>
-        <div style={{
-          width: 40,
-          height: 40,
-          borderRadius: 10,
-          background: 'var(--hachi-surface)',
-          display: 'grid',
-          placeItems: 'center',
-          color: 'var(--hachi-trust)',
-        }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>
+        Your first routine
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
+        A suggestion to get value on day one. You can edit or skip it.
+      </div>
+      <div
+        style={{
+          background: 'var(--hachi-cream)',
+          border: '0.5px solid var(--hachi-line)',
+          borderRadius: 12,
+          padding: 16,
+          display: 'flex',
+          gap: 13,
+          alignItems: 'flex-start',
+        }}
+      >
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 10,
+            background: 'var(--hachi-surface)',
+            display: 'grid',
+            placeItems: 'center',
+            color: 'var(--hachi-trust)',
+          }}
+        >
           <Icon name="calendar" size={20} />
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 500, fontSize: 15 }}>Morning briefing</div>
-          <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 3, lineHeight: '20px' }}>
-            Every weekday at 8:00, Hachi summarizes your inbox and calendar and flags anything urgent. ≈ $0.04 per run.
+          <div
+            style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 3, lineHeight: '20px' }}
+          >
+            Every weekday at 8:00, Hachi summarizes your inbox and calendar and flags anything
+            urgent. ≈ $0.04 per run.
           </div>
         </div>
       </div>
@@ -768,7 +925,15 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function PrimaryBtn({ onClick, children, disabled }: { onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+function PrimaryBtn({
+  onClick,
+  children,
+  disabled,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"

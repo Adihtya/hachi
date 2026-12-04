@@ -1,18 +1,18 @@
 // TtsButton: "Listen" / "Stop" read-aloud control under a completed
 // Hachi message, backed by the browser's SpeechSynthesis API.
 
-import { useState } from 'react'
-import { Icon } from '../icons/Icon'
+import { useState } from 'react';
+import { Icon } from '../icons/Icon';
 
 export function TtsButton({ text }: { text: string }) {
-  const [speaking, setSpeaking] = useState(false)
+  const [speaking, setSpeaking] = useState(false);
 
   function handleSpeak() {
-    if (!('speechSynthesis' in window)) return
+    if (!('speechSynthesis' in window)) return;
     if (speaking) {
-      window.speechSynthesis.cancel()
-      setSpeaking(false)
-      return
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
     }
     // Strip markdown for a cleaner read-aloud experience.
     const plain = text
@@ -20,15 +20,15 @@ export function TtsButton({ text }: { text: string }) {
       .replace(/`([^`]+)`/g, '$1')
       .replace(/[*_~#>]/g, '')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .trim()
-    const utterance = new SpeechSynthesisUtterance(plain)
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-    window.speechSynthesis.speak(utterance)
-    setSpeaking(true)
+      .trim();
+    const utterance = new SpeechSynthesisUtterance(plain);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+    setSpeaking(true);
   }
 
-  if (!('speechSynthesis' in window)) return null
+  if (!('speechSynthesis' in window)) return null;
 
   return (
     <button
@@ -52,5 +52,5 @@ export function TtsButton({ text }: { text: string }) {
       <Icon name="volume-2" size={13} />
       {speaking ? 'Stop' : 'Listen'}
     </button>
-  )
+  );
 }

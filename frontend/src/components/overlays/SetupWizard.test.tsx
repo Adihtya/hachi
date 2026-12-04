@@ -142,15 +142,36 @@ describe('SetupWizard: Skip and Set-up-later (BB-82)', () => {
 describe('SetupWizard: openSetup step preservation (BB-82)', () => {
   beforeEach(() => {
     useStore.setState({
-      setup: { open: false, step: 0, key: '', safety: 'standard', routine: true, google: false, channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false },
+      setup: {
+        open: false,
+        step: 0,
+        key: '',
+        safety: 'standard',
+        routine: true,
+        google: false,
+        channel: false,
+        mode: 'onboard',
+        keyAlreadySet: false,
+        tier: 'lightning',
+        completed: false,
+      },
     } as Parameters<typeof useStore.setState>[0]);
   });
 
   it('openSetup preserves step when wizard was partially completed (step>0, not done)', () => {
     useStore.setState({
       setup: {
-        open: false, step: 2, key: '', safety: 'standard', routine: true, google: false,
-        channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false,
+        open: false,
+        step: 2,
+        key: '',
+        safety: 'standard',
+        routine: true,
+        google: false,
+        channel: false,
+        mode: 'onboard',
+        keyAlreadySet: false,
+        tier: 'lightning',
+        completed: false,
       },
     } as Parameters<typeof useStore.setState>[0]);
     useStore.getState().openSetup();
@@ -161,8 +182,17 @@ describe('SetupWizard: openSetup step preservation (BB-82)', () => {
   it('openSetup resets to step 0 when wizard was fully completed', () => {
     useStore.setState({
       setup: {
-        open: false, step: 4, key: '', safety: 'standard', routine: true, google: false,
-        channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: true,
+        open: false,
+        step: 4,
+        key: '',
+        safety: 'standard',
+        routine: true,
+        google: false,
+        channel: false,
+        mode: 'onboard',
+        keyAlreadySet: false,
+        tier: 'lightning',
+        completed: true,
       },
     } as Parameters<typeof useStore.setState>[0]);
     useStore.getState().openSetup();
@@ -172,8 +202,17 @@ describe('SetupWizard: openSetup step preservation (BB-82)', () => {
   it('openSetup resets to step 0 when wizard was at step 0 and closed', () => {
     useStore.setState({
       setup: {
-        open: false, step: 0, key: '', safety: 'standard', routine: true, google: false,
-        channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false,
+        open: false,
+        step: 0,
+        key: '',
+        safety: 'standard',
+        routine: true,
+        google: false,
+        channel: false,
+        mode: 'onboard',
+        keyAlreadySet: false,
+        tier: 'lightning',
+        completed: false,
       },
     } as Parameters<typeof useStore.setState>[0]);
     useStore.getState().openSetup();
@@ -183,8 +222,17 @@ describe('SetupWizard: openSetup step preservation (BB-82)', () => {
   it('setupNext on the final step sets completed=true', () => {
     useStore.setState({
       setup: {
-        open: true, step: 4, key: '', safety: 'standard', routine: false, google: false,
-        channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false,
+        open: true,
+        step: 4,
+        key: '',
+        safety: 'standard',
+        routine: false,
+        google: false,
+        channel: false,
+        mode: 'onboard',
+        keyAlreadySet: false,
+        tier: 'lightning',
+        completed: false,
       },
     } as Parameters<typeof useStore.setState>[0]);
     useStore.getState().setupNext();

@@ -1,43 +1,44 @@
-import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react'
-import { createPortal } from 'react-dom'
-import { createFileRoute } from '@tanstack/react-router'
-import { useStore } from '../lib/store/store'
-import { Icon } from '../components/icons/Icon'
-import type { OgNode } from '../lib/data/types'
-import { loadOg } from '../lib/data/domains/og'
-import { OgExplainer } from '../components/ui/OgExplainer'
+import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { createFileRoute } from '@tanstack/react-router';
+import { useStore } from '../lib/store/store';
+import { Icon } from '../components/icons/Icon';
+import type { OgNode } from '../lib/data/types';
+import { loadOg } from '../lib/data/domains/og';
+import { OgExplainer } from '../components/ui/OgExplainer';
 
-const OG_WHY = 'LLM context is expensive. Loading 30-token index passes for 50 skill nodes costs ~1 500 tokens; loading full files would cost ~50 000+. The agent reads deeper (dense → full) only when it confirms a node is relevant.'
+const OG_WHY =
+  'LLM context is expensive. Loading 30-token index passes for 50 skill nodes costs ~1 500 tokens; loading full files would cost ~50 000+. The agent reads deeper (dense → full) only when it confirms a node is relevant.';
 
 // ── palette constants ─────────────────────────────────────────────────────────
 const OG_KIND_ICON: Record<string, string> = {
   root: 'brain',
   skill: 'network',
   leaf: 'file',
-}
+};
 
 const OG_COLOR: Record<string, string> = {
   root: 'var(--hachi-trust)',
   skill: '#B5894E',
   leaf: '#8497B8',
-}
+};
 
 // ── graph geometry ────────────────────────────────────────────────────────────
-const GRAPH_W = 860
-const GRAPH_H = 460
+const GRAPH_W = 860;
+const GRAPH_H = 460;
 // Three columns: the focused node, its dependencies, and their dependencies.
-const COL_X = [150, 430, 720]
+const COL_X = [150, 430, 720];
 // Cap nodes shown per tier so the focused view stays readable on large graphs.
-const TIER_CAP = 16
+const TIER_CAP = 16;
 
 function rOf(n: OgNode, maxFull: number): number {
-  return 11 + (n.full / Math.max(1, maxFull)) * 15
+  return 11 + (n.full / Math.max(1, maxFull)) * 15;
 }
 
 interface FocusLayout {
-  pos: Record<string, { x: number; y: number }>
-  shown: OgNode[]
-  edges: [string, string][]
+  pos: Record<string, { x: number; y: number }>;
+  shown: OgNode[];
+  edges: [string, string][];
 }
 
 /**
@@ -50,66 +51,64 @@ interface FocusLayout {
  * Deterministic (no RNG); each tier is distributed evenly down its column.
  */
 function computeFocusedLayout(nodes: OgNode[], centerId: string): FocusLayout {
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  let center = byId.get(centerId)
-  if (!center) center = nodes.find((n) => n.kind === 'root') ?? nodes[0]
-  if (!center) return { pos: {}, shown: [], edges: [] }
-  const centerNode = center
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  let center = byId.get(centerId);
+  if (!center) center = nodes.find((n) => n.kind === 'root') ?? nodes[0];
+  if (!center) return { pos: {}, shown: [], edges: [] };
+  const centerNode = center;
 
   const depsOf = (id: string): string[] =>
-    (byId.get(id)?.deps ?? []).filter((d) => byId.has(d) && d !== id)
+    (byId.get(id)?.deps ?? []).filter((d) => byId.has(d) && d !== id);
   const parentsOf = (id: string): string[] =>
-    nodes.filter((n) => n.id !== id && (n.deps ?? []).includes(id)).map((n) => n.id)
-  const byFullDesc = (a: string, b: string) => (byId.get(b)?.full ?? 0) - (byId.get(a)?.full ?? 0)
+    nodes.filter((n) => n.id !== id && (n.deps ?? []).includes(id)).map((n) => n.id);
+  const byFullDesc = (a: string, b: string) => (byId.get(b)?.full ?? 0) - (byId.get(a)?.full ?? 0);
 
   // Tier 1: the node's dependencies; if it has none (a leaf), the nodes that
   // depend on it, so the view is never a lone dot.
-  let tier1 = depsOf(centerNode.id)
-  if (tier1.length === 0) tier1 = parentsOf(centerNode.id)
-  tier1 = [...new Set(tier1)].sort(byFullDesc).slice(0, TIER_CAP)
+  let tier1 = depsOf(centerNode.id);
+  if (tier1.length === 0) tier1 = parentsOf(centerNode.id);
+  tier1 = [...new Set(tier1)].sort(byFullDesc).slice(0, TIER_CAP);
 
   // Tier 2: dependencies of the tier-1 nodes (excluding the center + tier 1).
-  const seen = new Set<string>([centerNode.id, ...tier1])
-  const tier2: string[] = []
+  const seen = new Set<string>([centerNode.id, ...tier1]);
+  const tier2: string[] = [];
   for (const t1 of tier1) {
     for (const d of depsOf(t1)) {
       if (!seen.has(d)) {
-        seen.add(d)
-        tier2.push(d)
+        seen.add(d);
+        tier2.push(d);
       }
     }
   }
-  const tier2Capped = [...new Set(tier2)].sort(byFullDesc).slice(0, TIER_CAP)
+  const tier2Capped = [...new Set(tier2)].sort(byFullDesc).slice(0, TIER_CAP);
 
-  const columns = [[centerNode.id], tier1, tier2Capped]
-  const pos: Record<string, { x: number; y: number }> = {}
+  const columns = [[centerNode.id], tier1, tier2Capped];
+  const pos: Record<string, { x: number; y: number }> = {};
   columns.forEach((col, ci) => {
-    const gap = GRAPH_H / (col.length + 1)
+    const gap = GRAPH_H / (col.length + 1);
     col.forEach((id, i) => {
-      pos[id] = { x: COL_X[ci], y: gap * (i + 1) }
-    })
-  })
+      pos[id] = { x: COL_X[ci], y: gap * (i + 1) };
+    });
+  });
 
-  const shownIds = new Set<string>([centerNode.id, ...tier1, ...tier2Capped])
-  const edges: [string, string][] = []
+  const shownIds = new Set<string>([centerNode.id, ...tier1, ...tier2Capped]);
+  const edges: [string, string][] = [];
   for (const id of shownIds) {
     for (const d of depsOf(id)) {
-      if (shownIds.has(d)) edges.push([id, d])
+      if (shownIds.has(d)) edges.push([id, d]);
     }
   }
-  const shown = [...shownIds]
-    .map((id) => byId.get(id))
-    .filter((n): n is OgNode => n != null)
-  return { pos, shown, edges }
+  const shown = [...shownIds].map((id) => byId.get(id)).filter((n): n is OgNode => n != null);
+  return { pos, shown, edges };
 }
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
 interface StatCardProps {
-  icon: string
-  label: string
-  value: string | number
-  valueColor?: string
+  icon: string;
+  label: string;
+  value: string | number;
+  valueColor?: string;
 }
 
 function StatCard({ icon, label, value, valueColor }: StatCardProps) {
@@ -147,88 +146,79 @@ function StatCard({ icon, label, value, valueColor }: StatCardProps) {
         {value}
       </div>
     </div>
-  )
+  );
 }
 
 // ── graph SVG ─────────────────────────────────────────────────────────────────
 interface GraphPanelProps {
-  nodes: OgNode[]
-  ogSel: string
-  ogHover: string | null
-  setOgSel: (id: string) => void
-  setOgHover: (id: string | null) => void
+  nodes: OgNode[];
+  ogSel: string;
+  ogHover: string | null;
+  setOgSel: (id: string) => void;
+  setOgHover: (id: string | null) => void;
 }
 
 function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelProps) {
   // clamp to 1 so rOf never divides by zero (avoids NaN radius when all full===0)
-  const maxFull = Math.max(1, ...nodes.map((n) => n.full))
+  const maxFull = Math.max(1, ...nodes.map((n) => n.full));
 
   // Focused three-tier layout around the selected node; re-centers when the
   // selection changes (click a node to focus on it), but not on hover.
-  const { pos, shown, edges } = useMemo(
-    () => computeFocusedLayout(nodes, ogSel),
-    [nodes, ogSel],
-  )
+  const { pos, shown, edges } = useMemo(() => computeFocusedLayout(nodes, ogSel), [nodes, ogSel]);
 
-  const nodeById = (id: string) =>
-    shown.find((n) => n.id === id) ?? nodes.find((n) => n.id === id)
+  const nodeById = (id: string) => shown.find((n) => n.id === id) ?? nodes.find((n) => n.id === id);
 
   // ordered flat list (left-to-right, then top-down) for arrow-key navigation
   const orderedIds = shown
     .slice()
     .sort(
       (a, b) =>
-        (pos[a.id]?.x ?? 0) - (pos[b.id]?.x ?? 0) ||
-        (pos[a.id]?.y ?? 0) - (pos[b.id]?.y ?? 0),
+        (pos[a.id]?.x ?? 0) - (pos[b.id]?.x ?? 0) || (pos[a.id]?.y ?? 0) - (pos[b.id]?.y ?? 0),
     )
-    .map((n) => n.id)
+    .map((n) => n.id);
 
-  const active = ogHover ?? ogSel
+  const active = ogHover ?? ogSel;
 
   const isLit = (id: string): boolean => {
-    if (!ogHover && !ogSel) return true
+    if (!ogHover && !ogSel) return true;
     return (
       id === active ||
       edges.some(([a, b]) => (a === active && b === id) || (b === active && a === id))
-    )
-  }
+    );
+  };
 
   function handleNodeKeyDown(e: React.KeyboardEvent, nodeId: string) {
     if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      setOgSel(nodeId)
-      return
+      e.preventDefault();
+      setOgSel(nodeId);
+      return;
     }
-    const idx = orderedIds.indexOf(nodeId)
-    if (idx === -1) return  // node not in the ordered list (unknown kind), so bail
+    const idx = orderedIds.indexOf(nodeId);
+    if (idx === -1) return; // node not in the ordered list (unknown kind), so bail
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      e.preventDefault()
-      const next = orderedIds[idx + 1]
+      e.preventDefault();
+      const next = orderedIds[idx + 1];
       if (next) {
-        setOgSel(next)
+        setOgSel(next);
         // move focus to the next node's <g> via the SVG foreignObject workaround
-        const svgEl = (e.currentTarget as SVGElement).closest('svg')
+        const svgEl = (e.currentTarget as SVGElement).closest('svg');
         if (svgEl) {
-          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]')
-          const nextEl = Array.from(gEls).find(
-            (g) => g.getAttribute('data-id') === next
-          )
-          nextEl?.focus()
+          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]');
+          const nextEl = Array.from(gEls).find((g) => g.getAttribute('data-id') === next);
+          nextEl?.focus();
         }
       }
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      const prev = orderedIds[idx - 1]
+      e.preventDefault();
+      const prev = orderedIds[idx - 1];
       if (prev) {
-        setOgSel(prev)
-        const svgEl = (e.currentTarget as SVGElement).closest('svg')
+        setOgSel(prev);
+        const svgEl = (e.currentTarget as SVGElement).closest('svg');
         if (svgEl) {
-          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]')
-          const prevEl = Array.from(gEls).find(
-            (g) => g.getAttribute('data-id') === prev
-          )
-          prevEl?.focus()
+          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]');
+          const prevEl = Array.from(gEls).find((g) => g.getAttribute('data-id') === prev);
+          prevEl?.focus();
         }
       }
     }
@@ -243,14 +233,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
         role="img"
       >
         <defs>
-          <marker
-            id="ogarrow"
-            markerWidth={7}
-            markerHeight={7}
-            refX={6}
-            refY={3.5}
-            orient="auto"
-          >
+          <marker id="ogarrow" markerWidth={7} markerHeight={7} refX={6} refY={3.5} orient="auto">
             <path d="M0 0 L7 3.5 L0 7 z" fill="var(--hachi-line)" />
           </marker>
           <marker
@@ -267,18 +250,18 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
 
         {/* edges */}
         {edges.map(([a, b], i) => {
-          const pa = pos[a]
-          const pb = pos[b]
-          const na = nodeById(a)
-          const nb = nodeById(b)
-          if (!pa || !pb || !na || !nb) return null
-          const ra = rOf(na, maxFull)
-          const rb = rOf(nb, maxFull)
-          const x1 = pa.x + ra
-          const x2 = pb.x - rb
-          const mx = (x1 + x2) / 2
-          const act = active && (a === active || b === active)
-          const d = `M ${x1} ${pa.y} C ${mx} ${pa.y}, ${mx} ${pb.y}, ${x2} ${pb.y}`
+          const pa = pos[a];
+          const pb = pos[b];
+          const na = nodeById(a);
+          const nb = nodeById(b);
+          if (!pa || !pb || !na || !nb) return null;
+          const ra = rOf(na, maxFull);
+          const rb = rOf(nb, maxFull);
+          const x1 = pa.x + ra;
+          const x2 = pb.x - rb;
+          const mx = (x1 + x2) / 2;
+          const act = active && (a === active || b === active);
+          const d = `M ${x1} ${pa.y} C ${mx} ${pa.y}, ${mx} ${pb.y}, ${x2} ${pb.y}`;
           return (
             <path
               key={'e' + i}
@@ -292,18 +275,18 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
               markerEnd={act ? 'url(#ogarrowOn)' : 'url(#ogarrow)'}
               style={act ? { animation: 'ogflow .7s linear infinite' } : undefined}
             />
-          )
+          );
         })}
 
         {/* nodes */}
         {shown.map((n) => {
-          const p = pos[n.id]
-          if (!p) return null
-          const r = rOf(n, maxFull)
-          const sel = ogSel === n.id
-          const lit = isLit(n.id)
-          const color = OG_COLOR[n.kind] ?? 'var(--hachi-muted)'
-          const nameY = p.y + r + 13
+          const p = pos[n.id];
+          if (!p) return null;
+          const r = rOf(n, maxFull);
+          const sel = ogSel === n.id;
+          const lit = isLit(n.id);
+          const color = OG_COLOR[n.kind] ?? 'var(--hachi-muted)';
+          const nameY = p.y + r + 13;
 
           return (
             <g
@@ -334,13 +317,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
                 style={{ pointerEvents: 'none' }}
               />
               {/* selection glow ring */}
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={r + 6}
-                fill={color}
-                opacity={sel ? 0.18 : 0}
-              />
+              <circle cx={p.x} cy={p.y} r={r + 6} fill={color} opacity={sel ? 0.18 : 0} />
               {/* node circle */}
               <circle
                 cx={p.x}
@@ -350,11 +327,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
                 stroke={color}
                 strokeWidth={sel ? 2.5 : 1.6}
                 opacity={lit ? 1 : 0.35}
-                style={
-                  sel
-                    ? { filter: `drop-shadow(0 0 7px ${color})` }
-                    : undefined
-                }
+                style={sel ? { filter: `drop-shadow(0 0 7px ${color})` } : undefined}
               />
               {/* index token count */}
               <text
@@ -397,7 +370,7 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
                 {n.name.replace('.og', '')}
               </text>
             </g>
-          )
+          );
         })}
       </svg>
 
@@ -451,24 +424,23 @@ function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: GraphPanelP
         <span style={{ marginLeft: 'auto' }}>label = index-pass tokens · size = full size</span>
       </div>
     </div>
-  )
+  );
 }
 
 // ── tree view ─────────────────────────────────────────────────────────────────
 interface TreePanelProps {
-  nodes: OgNode[]
-  ogSel: string
-  setOgSel: (id: string) => void
+  nodes: OgNode[];
+  ogSel: string;
+  setOgSel: (id: string) => void;
 }
 
 function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
-  const depthOf = (kind: string) =>
-    kind === 'root' ? 0 : kind === 'skill' ? 1 : 2
+  const depthOf = (kind: string) => (kind === 'root' ? 0 : kind === 'skill' ? 1 : 2);
 
   return (
     <div style={{ padding: 12 }}>
       {nodes.map((n) => {
-        const isSel = ogSel === n.id
+        const isSel = ogSel === n.id;
 
         return (
           <div
@@ -478,7 +450,12 @@ function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
             tabIndex={0}
             aria-current={isSel ? 'true' : undefined}
             onClick={() => setOgSel(n.id)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOgSel(n.id); } }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setOgSel(n.id);
+              }
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -491,9 +468,7 @@ function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
               transition: 'background var(--dur-fast) var(--ease)',
             }}
           >
-            <span
-              style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}
-            >
+            <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
               <Icon name={OG_KIND_ICON[n.kind] ?? 'file'} size={13} />
             </span>
             <span
@@ -505,37 +480,33 @@ function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
             >
               {n.name}
             </span>
-            <span style={{ fontSize: 12, color: 'var(--hachi-muted)' }}>
-              {n.full}t
-            </span>
+            <span style={{ fontSize: 12, color: 'var(--hachi-muted)' }}>{n.full}t</span>
           </div>
-        )
+        );
       })}
     </div>
-  )
+  );
 }
 
 // ── detail panel ──────────────────────────────────────────────────────────────
 interface DetailPanelProps {
-  dn: OgNode
-  nodes: OgNode[]
-  setOgSel: (id: string) => void
+  dn: OgNode;
+  nodes: OgNode[];
+  setOgSel: (id: string) => void;
 }
 
 function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
-  const savedPct = Math.round((1 - dn.index / dn.full) * 100)
-  const barWidth = Math.round((dn.index / dn.full) * 100)
+  const savedPct = Math.round((1 - dn.index / dn.full) * 100);
+  const barWidth = Math.round((dn.index / dn.full) * 100);
 
-  const nodeById = (id: string) => nodes.find((n) => n.id === id)
+  const nodeById = (id: string) => nodes.find((n) => n.id === id);
 
-  const deps = (dn.deps ?? [])
-    .map((d) => nodeById(d))
-    .filter((d): d is OgNode => Boolean(d))
+  const deps = (dn.deps ?? []).map((d) => nodeById(d)).filter((d): d is OgNode => Boolean(d));
 
-  const usedBy = nodes.filter((n) => (n.deps ?? []).includes(dn.id))
+  const usedBy = nodes.filter((n) => (n.deps ?? []).includes(dn.id));
 
-  const kindColor = OG_COLOR[dn.kind] ?? 'var(--hachi-muted)'
-  const kindIcon = OG_KIND_ICON[dn.kind] ?? 'file'
+  const kindColor = OG_COLOR[dn.kind] ?? 'var(--hachi-muted)';
+  const kindIcon = OG_KIND_ICON[dn.kind] ?? 'file';
 
   return (
     <>
@@ -557,9 +528,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
             marginBottom: 16,
           }}
         >
-          <span
-            style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}
-          >
+          <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
             <Icon name={kindIcon} size={16} />
           </span>
           <span
@@ -767,16 +736,15 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
               marginBottom: 7,
             }}
           >
-            <span style={{ color: 'var(--hachi-muted)' }}>
-              Index-pass vs the whole node
-            </span>
+            <span style={{ color: 'var(--hachi-muted)' }}>Index-pass vs the whole node</span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 color: 'var(--hachi-success)',
               }}
             >
-              {'−'}{savedPct}% tokens
+              {'−'}
+              {savedPct}% tokens
             </span>
           </div>
           <div
@@ -850,9 +818,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
             marginBottom: 14,
           }}
         >
-          <span
-            style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}
-          >
+          <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
             <Icon name="network" size={16} />
           </span>
           <span style={{ fontWeight: 500, fontSize: 14 }}>Connections</span>
@@ -892,8 +858,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
                 }}
               >
                 <Icon name="network" size={12} />
-                {d.name}{' '}
-                <span style={{ color: 'var(--hachi-muted)' }}>{d.index}t</span>
+                {d.name} <span style={{ color: 'var(--hachi-muted)' }}>{d.index}t</span>
               </button>
             ))}
           </div>
@@ -945,21 +910,23 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
         )}
       </div>
     </>
-  )
+  );
 }
 
 // ── main screen component ─────────────────────────────────────────────────────
 function OgExplorer() {
-  const ogNodes = useStore((s) => s.ogNodes)
-  const ogSel = useStore((s) => s.ogSel)
-  const ogView = useStore((s) => s.ogView)
-  const setOgSel = useStore((s) => s.setOgSel)
-  const setOgView = useStore((s) => s.setOgView)
+  const ogNodes = useStore((s) => s.ogNodes);
+  const ogSel = useStore((s) => s.ogSel);
+  const ogView = useStore((s) => s.ogView);
+  const setOgSel = useStore((s) => s.setOgSel);
+  const setOgView = useStore((s) => s.setOgView);
   // HACHI-016: distinguish disconnected vs. connected-but-empty skill index
-  const reconnecting = useStore((s) => s.reconnecting)
+  const reconnecting = useStore((s) => s.reconnecting);
 
   // fetch live data on mount (idempotent; bootstrapLiveData also fires on app mount)
-  useEffect(() => { void loadOg() }, [])
+  useEffect(() => {
+    void loadOg();
+  }, []);
 
   // Default the focused graph to the most useful starting node once skills load.
   // Real skill graphs are sparse and often have no single root, so prefer a root
@@ -967,39 +934,34 @@ function OgExplorer() {
   // (non-empty) neighborhood instead of an isolated dot.
   useEffect(() => {
     if (ogNodes.length > 0 && !ogNodes.some((n) => n.id === ogSel)) {
-      const conn = new Map(ogNodes.map((n) => [n.id, n.deps?.length ?? 0]))
-      ogNodes.forEach((n) =>
-        (n.deps ?? []).forEach((d) => conn.set(d, (conn.get(d) ?? 0) + 1)),
-      )
+      const conn = new Map(ogNodes.map((n) => [n.id, n.deps?.length ?? 0]));
+      ogNodes.forEach((n) => (n.deps ?? []).forEach((d) => conn.set(d, (conn.get(d) ?? 0) + 1)));
       const start =
         ogNodes.find((n) => n.kind === 'root') ??
-        [...ogNodes].sort((a, b) => (conn.get(b.id) ?? 0) - (conn.get(a.id) ?? 0))[0]
-      if (start) setOgSel(start.id)
+        [...ogNodes].sort((a, b) => (conn.get(b.id) ?? 0) - (conn.get(a.id) ?? 0))[0];
+      if (start) setOgSel(start.id);
     }
-  }, [ogSel, ogNodes, setOgSel])
+  }, [ogSel, ogNodes, setOgSel]);
 
   // hover is screen-local (store.setOgHover is a no-op shim per contract)
-  const [ogHover, setOgHover] = useState<string | null>(null)
+  const [ogHover, setOgHover] = useState<string | null>(null);
 
   // computed stats
-  const totalFull = ogNodes.reduce((a, n) => a + n.full, 0)
-  const totalIndex = ogNodes.reduce((a, n) => a + n.index, 0)
+  const totalFull = ogNodes.reduce((a, n) => a + n.full, 0);
+  const totalIndex = ogNodes.reduce((a, n) => a + n.index, 0);
   const ogStats = {
     nodes: ogNodes.length,
     fullK: (totalFull / 1000).toFixed(1) + 'K',
     indexCost: totalIndex,
     // guard against NaN when ogNodes is empty (totalFull === 0)
-    avoidedPct:
-      totalFull > 0
-        ? Math.round((1 - totalIndex / totalFull) * 100) + '%'
-        : '0%',
-  }
+    avoidedPct: totalFull > 0 ? Math.round((1 - totalIndex / totalFull) * 100) + '%' : '0%',
+  };
 
   // selected node (fallback to first)
-  const dn = ogNodes.find((n) => n.id === ogSel) ?? ogNodes[0]
+  const dn = ogNodes.find((n) => n.id === ogSel) ?? ogNodes[0];
 
-  const isGraph = ogView === 'graph'
-  const isTree = ogView === 'tree'
+  const isGraph = ogView === 'graph';
+  const isTree = ogView === 'tree';
 
   const tabBtnStyle = (active: boolean): React.CSSProperties => ({
     height: 28,
@@ -1011,7 +973,7 @@ function OgExplorer() {
     background: active ? 'var(--hachi-surface)' : 'transparent',
     color: active ? 'var(--hachi-ink)' : 'var(--hachi-muted)',
     transition: 'background var(--dur-fast) var(--ease)',
-  })
+  });
 
   return (
     <div
@@ -1045,9 +1007,7 @@ function OgExplorer() {
         >
           OG explorer
         </h1>
-        <span
-          style={{ fontSize: 13, color: 'var(--hachi-muted)' }}
-        >
+        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
           how Hachi reads only what a task needs
         </span>
       </div>
@@ -1082,9 +1042,8 @@ function OgExplorer() {
               maxWidth: 760,
             }}
           >
-            The .og library is an object graph, read in three passes (index, then
-            dense, then full), so Hachi loads only what a task needs instead of
-            whole files.
+            The .og library is an object graph, read in three passes (index, then dense, then full),
+            so Hachi loads only what a task needs instead of whole files.
           </div>
 
           {/* stat cards */}
@@ -1096,16 +1055,8 @@ function OgExplorer() {
               gap: 12,
             }}
           >
-            <StatCard
-              icon="network"
-              label="Nodes"
-              value={ogStats.nodes}
-            />
-            <StatCard
-              icon="hash"
-              label="If fully loaded"
-              value={ogStats.fullK}
-            />
+            <StatCard icon="network" label="Nodes" value={ogStats.nodes} />
+            <StatCard icon="hash" label="If fully loaded" value={ogStats.fullK} />
             <StatCard
               icon="zap"
               label="Index-pass cost"
@@ -1159,11 +1110,7 @@ function OgExplorer() {
                 >
                   <Icon name="network" size={16} />
                 </span>
-                <span
-                  style={{ fontWeight: 500, fontSize: 14, flex: 1 }}
-                >
-                  Object graph
-                </span>
+                <span style={{ fontWeight: 500, fontSize: 14, flex: 1 }}>Object graph</span>
                 {/* view toggle */}
                 <div
                   style={{
@@ -1173,16 +1120,10 @@ function OgExplorer() {
                     padding: 2,
                   }}
                 >
-                  <button
-                    onClick={() => setOgView('graph')}
-                    style={tabBtnStyle(isGraph)}
-                  >
+                  <button onClick={() => setOgView('graph')} style={tabBtnStyle(isGraph)}>
                     Graph
                   </button>
-                  <button
-                    onClick={() => setOgView('tree')}
-                    style={tabBtnStyle(isTree)}
-                  >
+                  <button onClick={() => setOgView('tree')} style={tabBtnStyle(isTree)}>
                     Tree
                   </button>
                 </div>
@@ -1211,8 +1152,8 @@ function OgExplorer() {
                         Not connected
                       </div>
                       <div style={{ fontSize: 13, maxWidth: 320, lineHeight: '20px' }}>
-                        Connect to a running Hachi gateway. The .og graph will
-                        populate once the gateway is reachable.
+                        Connect to a running Hachi gateway. The .og graph will populate once the
+                        gateway is reachable.
                       </div>
                     </>
                   ) : (
@@ -1221,8 +1162,8 @@ function OgExplorer() {
                         Skill index is empty
                       </div>
                       <div style={{ fontSize: 13, maxWidth: 320, lineHeight: '20px' }}>
-                        The gateway is connected but no .og skills have been indexed yet.
-                        Run a task or trigger a skill index build to populate the graph.
+                        The gateway is connected but no .og skills have been indexed yet. Run a task
+                        or trigger a skill index build to populate the graph.
                       </div>
                     </>
                   )}
@@ -1241,13 +1182,7 @@ function OgExplorer() {
                   )}
 
                   {/* tree view */}
-                  {isTree && (
-                    <TreePanel
-                      nodes={ogNodes}
-                      ogSel={ogSel}
-                      setOgSel={setOgSel}
-                    />
-                  )}
+                  {isTree && <TreePanel nodes={ogNodes} ogSel={ogSel} setOgSel={setOgSel} />}
                 </>
               )}
             </div>
@@ -1263,21 +1198,17 @@ function OgExplorer() {
                   gap: 16,
                 }}
               >
-                <DetailPanel
-                  dn={dn}
-                  nodes={ogNodes}
-                  setOgSel={setOgSel}
-                />
+                <DetailPanel dn={dn} nodes={ogNodes} setOgSel={setOgSel} />
               </div>
             )}
           </div>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 // ── route export (TanStack Router file-based) ─────────────────────────────────
 export const Route = createFileRoute('/og')({
   component: OgExplorer,
-})
+});

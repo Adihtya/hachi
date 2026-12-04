@@ -5,10 +5,10 @@
 //   PUT  /interactions/{id}/rating  body {rating, notes?}  → {ok: boolean}
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { AgentInteraction } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { AgentInteraction } from '../types';
 
 // ---- Gateway shapes (mirrors InteractionRecord in schema.d.ts) ----
 
@@ -41,12 +41,12 @@ function humanizeTs(iso: string): string {
     const now = Date.now();
     const diffMs = now - d.getTime();
     const diffMin = Math.floor(diffMs / 60_000);
-    if (diffMin < 1) return "just now";
+    if (diffMin < 1) return 'just now';
     if (diffMin < 60) return `${diffMin}m ago`;
     const diffHr = Math.floor(diffMin / 60);
     if (diffHr < 24) return `${diffHr}h ago`;
     const diffDays = Math.floor(diffHr / 24);
-    if (diffDays === 1) return "yesterday";
+    if (diffDays === 1) return 'yesterday';
     if (diffDays < 7) return `${diffDays}d ago`;
     return d.toLocaleDateString();
   } catch {
@@ -54,9 +54,9 @@ function humanizeTs(iso: string): string {
   }
 }
 
-function adaptRating(raw: string | null | undefined): "up" | "down" | null {
-  if (raw === "up") return "up";
-  if (raw === "down") return "down";
+function adaptRating(raw: string | null | undefined): 'up' | 'down' | null {
+  if (raw === 'up') return 'up';
+  if (raw === 'down') return 'down';
   return null;
 }
 
@@ -67,11 +67,11 @@ function adapt(raw: GatewayInteractionRecord): AgentInteraction {
     turnId: raw.turn_id ?? null,
     ts: raw.ts,
     tsHuman: humanizeTs(raw.ts),
-    userInput: raw.user_input ?? "",
-    agentOutput: raw.agent_output ?? "",
+    userInput: raw.user_input ?? '',
+    agentOutput: raw.agent_output ?? '',
     toolCalls: raw.tool_calls ?? [],
     memoryHits: raw.memory_hits ?? [],
-    modelUsed: raw.model_used ?? "",
+    modelUsed: raw.model_used ?? '',
     tokenCost: raw.token_cost ?? null,
     tokens: raw.tokens ?? null,
     rating: adaptRating(raw.rating),
@@ -93,7 +93,7 @@ export async function loadInteractions(): Promise<void> {
 async function _loadInteractionsImpl(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewayInteractionListResponse>("/interactions", { limit: 100 });
+    const raw = await apiGet<GatewayInteractionListResponse>('/interactions', { limit: 100 });
     const interactions: AgentInteraction[] = (raw.interactions ?? []).map(adapt);
     useStore.getState().hydrate({ interactions });
     _hasEverSucceeded = true;
@@ -104,7 +104,7 @@ async function _loadInteractionsImpl(): Promise<void> {
       useStore.getState().hydrate({ interactions: [] });
     }
   } finally {
-    useStore.getState().setLoaded("review");
+    useStore.getState().setLoaded('review');
   }
 }
 
@@ -119,29 +119,29 @@ async function _loadInteractionsImpl(): Promise<void> {
  */
 export async function rateInteraction(
   id: string,
-  rating: "up" | "down",
-  notes?: string
+  rating: 'up' | 'down',
+  notes?: string,
 ): Promise<void> {
   if (USE_MOCKS) {
     // In mock mode, mutate local state directly (no gateway available).
     const current = useStore.getState().interactions as AgentInteraction[];
     const updated = current.map((ix) =>
-      ix.id === id ? { ...ix, rating, notes: notes ?? null } : ix
+      ix.id === id ? { ...ix, rating, notes: notes ?? null } : ix,
     );
     useStore.getState().hydrate({ interactions: updated });
     return;
   }
   try {
-    await apiSend<{ ok: boolean }>("PUT", `/interactions/${id}/rating`, {
+    await apiSend<{ ok: boolean }>('PUT', `/interactions/${id}/rating`, {
       rating,
       notes: notes ?? undefined,
     });
-    useStore.getState().showToast("Rating saved", "success");
+    useStore.getState().showToast('Rating saved', 'success');
     // Re-fetch to reflect authoritative server state (not only local optimism).
     await loadInteractions();
   } catch {
-    useStore.getState().showToast("Failed to save rating", "info");
+    useStore.getState().showToast('Failed to save rating', 'info');
   }
 }
 
-registerLoader("interactions", loadInteractions);
+registerLoader('interactions', loadInteractions);

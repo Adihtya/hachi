@@ -1,0 +1,5 @@
+# Commits that only reformat code. GitHub's blame view skips them automatically.
+# Locally, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(frontend): format the web UI with Biome
+f50c8449b3fe74886a160039aa589560cb3a7d2f

@@ -88,7 +88,12 @@ function RunCardHome({ title, status, progress, meta, spent, budget, onClick }: 
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       style={{
         background: 'var(--hachi-surface)',
         border: '0.5px solid var(--hachi-line)',
@@ -102,7 +107,14 @@ function RunCardHome({ title, status, progress, meta, spent, budget, onClick }: 
       }}
     >
       {/* title + status pill */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+        }}
+      >
         <span style={{ fontWeight: 500, fontSize: '15px' }}>{title}</span>
         <span
           style={{
@@ -204,7 +216,7 @@ function Home() {
   const connectedIntegrationIds = new Set<string>(
     integrations
       .filter((i: Integration) => i.status === 'connected' || i.status === 'degraded')
-      .map((i: Integration) => i.id)
+      .map((i: Integration) => i.id),
   );
 
   const today = new Date().toLocaleDateString('en-GB', {
@@ -215,8 +227,7 @@ function Home() {
 
   const pendingCount = approvals.length;
   const hasPending = pendingCount > 0;
-  const pendingCountStr =
-    pendingCount === 1 ? '1 thing' : `${pendingCount} things`;
+  const pendingCountStr = pendingCount === 1 ? '1 thing' : `${pendingCount} things`;
 
   const hasDoing = runs.length > 0;
   const noDoing = !hasDoing;
@@ -257,7 +268,7 @@ function Home() {
 
   // Only show starters whose integration is connected (or has no requirement)
   const starters = allStarters.filter(
-    (s) => s.requiredIntegration === null || connectedIntegrationIds.has(s.requiredIntegration)
+    (s) => s.requiredIntegration === null || connectedIntegrationIds.has(s.requiredIntegration),
   );
 
   function handleHomeSubmit(e: FormEvent<HTMLFormElement>) {
@@ -428,9 +439,7 @@ function Home() {
                     transition: 'background var(--dur-fast) var(--ease)',
                   }}
                 >
-                  <span
-                    style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}
-                  >
+                  <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
                     <Icon name={s.icon} size={14} />
                   </span>
                   {s.label}
@@ -450,9 +459,7 @@ function Home() {
                   marginBottom: '14px',
                 }}
               >
-                <span
-                  style={{ color: 'var(--hachi-brand)', display: 'inline-flex' }}
-                >
+                <span style={{ color: 'var(--hachi-brand)', display: 'inline-flex' }}>
                   <Icon name="leash" size={17} />
                 </span>
                 <h2
@@ -541,11 +548,14 @@ function Home() {
 
             {/* First-run guidance panel */}
             {noDoing && isFirstRun && (
-              <FirstRunPanel onSetup={openSetup} onStart={() => {
-                startTask('Give me a quick tour of what you can do');
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                navigate({ to: '/conversation' as any });
-              }} />
+              <FirstRunPanel
+                onSetup={openSetup}
+                onStart={() => {
+                  startTask('Give me a quick tour of what you can do');
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  navigate({ to: '/conversation' as any });
+                }}
+              />
             )}
           </div>
 
@@ -589,9 +599,7 @@ function Home() {
                     No routines on watch yet.
                   </div>
                 ) : (
-                  routines.map((w) => (
-                    <RoutineRow key={w.id} routine={w} />
-                  ))
+                  routines.map((w) => <RoutineRow key={w.id} routine={w} />)
                 )}
                 <button
                   className="hachi-ghost-icon-btn-bg"
@@ -645,14 +653,11 @@ function Home() {
                     Nothing finished yet today.
                   </div>
                 ) : (
-                  finished.map((f) => (
-                    <FinishedRow key={f.id} item={f} />
-                  ))
+                  finished.map((f) => <FinishedRow key={f.id} item={f} />)
                 )}
               </div>
             </div>
           </div>
-
         </div>
       </div>
     </div>
@@ -682,9 +687,7 @@ function RoutineRow({ routine: w }: RoutineRowProps) {
         borderBottom: '0.5px solid var(--hachi-line)',
       }}
     >
-      <span
-        style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}
-      >
+      <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}>
         <Icon name="repeat" size={17} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -727,9 +730,7 @@ function FinishedRow({ item: f }: FinishedRowProps) {
         borderBottom: '0.5px solid var(--hachi-line)',
       }}
     >
-      <span
-        style={{ color: 'var(--hachi-success)', display: 'inline-flex' }}
-      >
+      <span style={{ color: 'var(--hachi-success)', display: 'inline-flex' }}>
         <Icon name="circle-check" size={17} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>

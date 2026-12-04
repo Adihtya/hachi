@@ -2390,3 +2390,20 @@ The relaxed thresholds in `[tool.ruff.lint.pylint]` are gone, so ruff's defaults
 Why.
 A check that needs no upkeep stays correct, and contributors see findings only for code they changed.
 The check runs where the docstring check runs: blocking in pre-commit and in CI on pull requests, and advisory in preflight, whose `origin/main` may be stale.
+
+## Format the web UI once, then check lint with the ratchet (2026-12-04)
+
+Found.
+ADR-0006 names Biome for the frontend, which had no linter or formatter.
+The code had no consistent style: formatting with any settings changed nearly every file, about 9,800 lines in 126 of 127 files with the closest match (single quotes and semicolons).
+Biome's recommended lint rules report 516 findings, many of them real, such as buttons without a `type`, array indexes as keys, unused imports, and explicit `any`.
+
+Decided.
+The frontend is formatted once, in a commit that changes nothing else and is listed in `.git-blame-ignore-revs`, and CI then fails on any unformatted frontend file.
+Lint findings use the same ratchet as Python: `scripts/check_standard.py --part frontend` compares Biome's counts per rule with the merge base, and the existing findings are cleaned up area by area.
+The size check measures the old version of a file after formatting, so formatting a file isn't counted as growth.
+`.gitattributes` checks frontend sources out with LF on every platform, because Biome writes LF.
+
+Why.
+Formatting on touch would have mixed large formatting diffs into frontend pull requests for a long time.
+One formatting commit keeps every later diff about its real change, and `git blame` skips it.

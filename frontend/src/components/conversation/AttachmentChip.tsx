@@ -1,19 +1,19 @@
 // AttachmentChip: a pending/uploaded attachment pill in the composer.
 
-import { Icon } from '../icons/Icon'
-import type { PendingAttachment } from '../../lib/data/types'
-import { openFileContent } from '../../lib/data/domains/files'
-import { attMeta, sizeStr } from './helpers'
+import { Icon } from '../icons/Icon';
+import type { PendingAttachment } from '../../lib/data/types';
+import { openFileContent } from '../../lib/data/domains/files';
+import { attMeta, sizeStr } from './helpers';
 
 interface AttachmentChipProps {
-  attachment: PendingAttachment
-  onRemove: () => void
+  attachment: PendingAttachment;
+  onRemove: () => void;
 }
 
 export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
-  const meta = attMeta(attachment.name, attachment.mediaType)
-  const hasError = !!attachment.error
-  const canOpen = !attachment.uploading && !hasError && !attachment.fileId.startsWith('local-')
+  const meta = attMeta(attachment.name, attachment.mediaType);
+  const hasError = !!attachment.error;
+  const canOpen = !attachment.uploading && !hasError && !attachment.fileId.startsWith('local-');
 
   // Second line: error → upload status → "Type · size".
   const sub = hasError
@@ -22,7 +22,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
       : 'Upload failed. Hover for details'
     : attachment.uploading
       ? 'Uploading…'
-      : meta.label + (attachment.size ? ' · ' + sizeStr(attachment.size) : '')
+      : meta.label + (attachment.size ? ' · ' + sizeStr(attachment.size) : '');
 
   return (
     <div
@@ -75,7 +75,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
       <button
         type="button"
         onClick={() => {
-          if (canOpen) void openFileContent(attachment.fileId)
+          if (canOpen) void openFileContent(attachment.fileId);
         }}
         disabled={!canOpen}
         style={{
@@ -103,7 +103,9 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
         >
           {attachment.name}
         </span>
-        <span style={{ fontSize: 11, color: hasError ? 'var(--hachi-danger)' : 'var(--hachi-muted)' }}>
+        <span
+          style={{ fontSize: 11, color: hasError ? 'var(--hachi-danger)' : 'var(--hachi-muted)' }}
+        >
           {sub}
         </span>
       </button>
@@ -131,5 +133,5 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
         <Icon name="x" size={13} />
       </button>
     </div>
-  )
+  );
 }

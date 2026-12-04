@@ -1,18 +1,18 @@
-import { Link } from '@tanstack/react-router'
-import { Icon } from '../icons/Icon'
+import { Link } from '@tanstack/react-router';
+import { Icon } from '../icons/Icon';
 
 export interface NavItemProps {
-  label: string
-  icon: string
-  active: boolean
-  badge?: number
-  route: string
-  onNavigate?: () => void
+  label: string;
+  icon: string;
+  active: boolean;
+  badge?: number;
+  route: string;
+  onNavigate?: () => void;
 }
 
 export function NavItem({ label, icon, active, badge, route, onNavigate }: NavItemProps) {
-  const iconColor = active ? 'var(--hachi-brand)' : 'var(--hachi-muted)'
-  const fontWeight = active ? '500' : '400'
+  const iconColor = active ? 'var(--hachi-brand)' : 'var(--hachi-muted)';
+  const fontWeight = active ? '500' : '400';
 
   return (
     <Link
@@ -64,5 +64,5 @@ export function NavItem({ label, icon, active, badge, route, onNavigate }: NavIt
         </span>
       )}
     </Link>
-  )
+  );
 }

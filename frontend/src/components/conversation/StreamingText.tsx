@@ -2,7 +2,7 @@
 // rendering path, split out and memoized so a growing response doesn't
 // force the whole message list to re-render on every flush.
 
-import { memo } from 'react'
+import { memo } from 'react';
 
 // ---- StreamingCursor -----------------------------------------------
 // Isolated so its CSS animation doesn't force the whole message list to
@@ -21,8 +21,8 @@ export const StreamingCursor = memo(function StreamingCursor() {
         animation: 'hachiBlink 1s steps(1) infinite',
       }}
     />
-  )
-})
+  );
+});
 
 // ---- StreamingText -------------------------------------------------
 // Renders the actively-streaming assistant text as append-only, memoized
@@ -33,16 +33,16 @@ export const StreamingCursor = memo(function StreamingCursor() {
 // fixed-size chunks, every chunk except the last is a stable string: memo()
 // skips re-rendering them, so React touches no DOM and the browser re-flows only
 // the final (small) chunk. Streaming cost becomes O(size) total.
-const STREAM_CHUNK_SIZE = 2048
+const STREAM_CHUNK_SIZE = 2048;
 
 const StreamingChunk = memo(function StreamingChunk({ text }: { text: string }) {
-  return <>{text}</>
-})
+  return <>{text}</>;
+});
 
 export const StreamingText = memo(function StreamingText({ text }: { text: string }) {
-  const chunks: string[] = []
+  const chunks: string[] = [];
   for (let i = 0; i < text.length; i += STREAM_CHUNK_SIZE) {
-    chunks.push(text.slice(i, i + STREAM_CHUNK_SIZE))
+    chunks.push(text.slice(i, i + STREAM_CHUNK_SIZE));
   }
   return (
     <span style={{ whiteSpace: 'pre-wrap' }}>
@@ -50,5 +50,5 @@ export const StreamingText = memo(function StreamingText({ text }: { text: strin
         <StreamingChunk key={i} text={c} />
       ))}
     </span>
-  )
-})
+  );
+});

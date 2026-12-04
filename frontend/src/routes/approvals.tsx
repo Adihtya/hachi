@@ -3,26 +3,26 @@
 // Pending approvals queue with countdown + history + operator audit log.
 // ============================================================
 
-import React, { useState, useEffect, useRef } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useStore } from "../lib/store/store";
-import { useCountdown } from "../lib/hooks/useCountdown";
-import { Icon } from "../components/icons/Icon";
-import { HachiMark } from "../components/brand/HachiMark";
-import { LeashPrompt } from "../components/brand/LeashPrompt";
-import type { Approval, HistoryItem, AuditEntry } from "../lib/data/types";
-import { fmtRelative } from "../lib/ui/format";
-import { PendingCard } from "../components/ui/PendingCard";
+import React, { useState, useEffect, useRef } from 'react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useStore } from '../lib/store/store';
+import { useCountdown } from '../lib/hooks/useCountdown';
+import { Icon } from '../components/icons/Icon';
+import { HachiMark } from '../components/brand/HachiMark';
+import { LeashPrompt } from '../components/brand/LeashPrompt';
+import type { Approval, HistoryItem, AuditEntry } from '../lib/data/types';
+import { fmtRelative } from '../lib/ui/format';
+import { PendingCard } from '../components/ui/PendingCard';
 
 // localStorage key for dismissing the "What is the leash?" info band
-const LEASH_INFO_KEY = "hachi.leash-info-dismissed";
+const LEASH_INFO_KEY = 'hachi.leash-info-dismissed';
 import {
   loadApprovals,
   approve,
   allowAlways,
   decline,
   declineAll as declineAllMutation,
-} from "../lib/data/domains/approvals";
+} from '../lib/data/domains/approvals';
 
 // ============================================================
 // LeashInfoBand: "What is the leash?" dismissible info band
@@ -30,12 +30,12 @@ import {
 // ============================================================
 function LeashInfoBand() {
   const [visible, setVisible] = useState<boolean>(
-    () => localStorage.getItem(LEASH_INFO_KEY) !== "1"
+    () => localStorage.getItem(LEASH_INFO_KEY) !== '1',
   );
 
   const dismiss = () => {
     try {
-      localStorage.setItem(LEASH_INFO_KEY, "1");
+      localStorage.setItem(LEASH_INFO_KEY, '1');
     } catch {
       // Storage unavailable (e.g. private browsing quota): still hide the band.
     }
@@ -49,20 +49,20 @@ function LeashInfoBand() {
       role="status"
       aria-label="What is the leash?"
       style={{
-        display: "flex",
-        alignItems: "flex-start",
+        display: 'flex',
+        alignItems: 'flex-start',
         gap: 12,
-        padding: "13px 16px",
-        background: "var(--hachi-trust-tint)",
-        border: "0.5px solid var(--hachi-line)",
+        padding: '13px 16px',
+        background: 'var(--hachi-trust-tint)',
+        border: '0.5px solid var(--hachi-line)',
         borderRadius: 12,
         marginBottom: 4,
       }}
     >
       <span
         style={{
-          color: "var(--hachi-trust)",
-          display: "inline-flex",
+          color: 'var(--hachi-trust)',
+          display: 'inline-flex',
           flexShrink: 0,
           marginTop: 2,
         }}
@@ -72,19 +72,19 @@ function LeashInfoBand() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{
-            fontFamily: "var(--font-body)",
+            fontFamily: 'var(--font-body)',
             fontWeight: 500,
             fontSize: 13,
-            color: "var(--hachi-ink)",
+            color: 'var(--hachi-ink)',
             marginBottom: 3,
           }}
         >
           What is the leash?
         </div>
-        <div style={{ fontSize: 13, color: "var(--hachi-muted)", lineHeight: "20px" }}>
-          The leash is how you stay in control. Before Hachi runs anything risky or
-          irreversible, it pauses here and asks. You decide: allow once, always allow,
-          or decline. Hachi never acts without your say-so on gated actions.
+        <div style={{ fontSize: 13, color: 'var(--hachi-muted)', lineHeight: '20px' }}>
+          The leash is how you stay in control. Before Hachi runs anything risky or irreversible, it
+          pauses here and asks. You decide: allow once, always allow, or decline. Hachi never acts
+          without your say-so on gated actions.
         </div>
       </div>
       <button
@@ -93,15 +93,15 @@ function LeashInfoBand() {
         onClick={dismiss}
         style={{
           flexShrink: 0,
-          border: "none",
-          background: "transparent",
-          color: "var(--hachi-muted)",
-          cursor: "pointer",
-          padding: "2px 4px",
-          display: "inline-flex",
-          alignItems: "center",
+          border: 'none',
+          background: 'transparent',
+          color: 'var(--hachi-muted)',
+          cursor: 'pointer',
+          padding: '2px 4px',
+          display: 'inline-flex',
+          alignItems: 'center',
           borderRadius: 6,
-          font: "16px/1 var(--font-body)",
+          font: '16px/1 var(--font-body)',
         }}
       >
         ×
@@ -119,22 +119,22 @@ function riskMeta(r: string): {
 } {
   const map: Record<string, { label: string; fg: string; bg: string; cd: string }> = {
     low: {
-      label: "low risk",
-      fg: "var(--hachi-success-fg)",
-      bg: "var(--hachi-success-tint)",
-      cd: "var(--hachi-success)",
+      label: 'low risk',
+      fg: 'var(--hachi-success-fg)',
+      bg: 'var(--hachi-success-tint)',
+      cd: 'var(--hachi-success)',
     },
     medium: {
-      label: "needs care",
-      fg: "var(--hachi-working-fg)",
-      bg: "var(--hachi-working-tint)",
-      cd: "var(--hachi-working)",
+      label: 'needs care',
+      fg: 'var(--hachi-working-fg)',
+      bg: 'var(--hachi-working-tint)',
+      cd: 'var(--hachi-working)',
     },
     high: {
-      label: "high risk",
-      fg: "var(--hachi-danger-fg)",
-      bg: "var(--hachi-danger-tint)",
-      cd: "var(--hachi-danger)",
+      label: 'high risk',
+      fg: 'var(--hachi-danger-fg)',
+      bg: 'var(--hachi-danger-tint)',
+      cd: 'var(--hachi-danger)',
     },
   };
   return map[r] ?? map.medium;
@@ -142,29 +142,27 @@ function riskMeta(r: string): {
 
 // ---- audit decision color map ----
 const auditDColor: Record<string, string> = {
-  allowed: "var(--hachi-success)",
-  "allowed once": "var(--hachi-trust)",
-  declined: "var(--hachi-danger)",
-  automatic: "var(--hachi-muted)",
+  allowed: 'var(--hachi-success)',
+  'allowed once': 'var(--hachi-trust)',
+  declined: 'var(--hachi-danger)',
+  automatic: 'var(--hachi-muted)',
 };
 
 // ---- unchecked actions per safety level ----
 // Backend has no canonical list; these are typical for each level.
 const UNCHECKED_BY_LEVEL: Record<string, string[]> = {
-  guarded: [
-    "Reading files inside your project folder",
-  ],
+  guarded: ['Reading files inside your project folder'],
   standard: [
-    "Reading files inside your project folder",
-    "Searching the web to answer a question",
-    "Reading your calendar and inbox (not sending)",
+    'Reading files inside your project folder',
+    'Searching the web to answer a question',
+    'Reading your calendar and inbox (not sending)',
   ],
   open: [
-    "Reading files inside your project folder",
-    "Searching the web to answer a question",
-    "Reading your calendar and inbox (not sending)",
-    "Running shell commands in folders you approved",
-    "Sending drafts you pre-approved",
+    'Reading files inside your project folder',
+    'Searching the web to answer a question',
+    'Reading your calendar and inbox (not sending)',
+    'Running shell commands in folders you approved',
+    'Sending drafts you pre-approved',
   ],
 };
 function uncheckedActionsFor(level: string): string[] {
@@ -181,12 +179,7 @@ interface ApprovalCardProps {
   onDecline: () => void;
 }
 
-function ApprovalCard({
-  approval,
-  onAllowOnce,
-  onAlwaysAllow,
-  onDecline,
-}: ApprovalCardProps) {
+function ApprovalCard({ approval, onAllowOnce, onAlwaysAllow, onDecline }: ApprovalCardProps) {
   const { ms, label: countdownLabel } = useCountdown(approval.expiresAt);
   const rm = riskMeta(approval.risk);
   const cdPct = Math.max(0, Math.min(100, (ms / approval.totalMs) * 100));
@@ -209,22 +202,29 @@ function ApprovalCard({
     <>
       <span
         aria-live="polite"
-        style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap' }}
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0,0,0,0)',
+          whiteSpace: 'nowrap',
+        }}
       >
         {announcement}
       </span>
       <LeashPrompt
-      request={approval.request}
-      why={approval.why}
-      action={approval.action}
-      riskPill={rm}
-      touches={approval.touches}
-      countdown={approval.totalMs > 0 ? countdownLabel : null}
-      countdownBar={approval.totalMs > 0 ? { pct: cdPct, color: rm.cd } : undefined}
-      onAllowOnce={onAllowOnce}
-      onAlwaysAllow={onAlwaysAllow}
-      onDecline={onDecline}
-    />
+        request={approval.request}
+        why={approval.why}
+        action={approval.action}
+        riskPill={rm}
+        touches={approval.touches}
+        countdown={approval.totalMs > 0 ? countdownLabel : null}
+        countdownBar={approval.totalMs > 0 ? { pct: cdPct, color: rm.cd } : undefined}
+        onAllowOnce={onAllowOnce}
+        onAlwaysAllow={onAlwaysAllow}
+        onDecline={onDecline}
+      />
     </>
   );
 }
@@ -236,14 +236,14 @@ function HistoryRow({ item }: { item: HistoryItem }) {
   return (
     <div
       style={{
-        display: "flex",
-        alignItems: "center",
+        display: 'flex',
+        alignItems: 'center',
         gap: 12,
-        padding: "13px 16px",
-        borderBottom: "0.5px solid var(--hachi-line)",
+        padding: '13px 16px',
+        borderBottom: '0.5px solid var(--hachi-line)',
       }}
     >
-      <span style={{ color: item.color, display: "inline-flex" }}>
+      <span style={{ color: item.color, display: 'inline-flex' }}>
         <Icon name={item.icon} size={16} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -251,7 +251,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
         <div
           style={{
             fontSize: 12,
-            color: "var(--hachi-muted)",
+            color: 'var(--hachi-muted)',
             marginTop: 2,
           }}
         >
@@ -266,16 +266,16 @@ function HistoryRow({ item }: { item: HistoryItem }) {
 // AuditRow (operator-only)
 // ============================================================
 function AuditRow({ entry }: { entry: AuditEntry }) {
-  const dColor = auditDColor[entry.decision] ?? "var(--hachi-muted)";
+  const dColor = auditDColor[entry.decision] ?? 'var(--hachi-muted)';
   return (
     <div
       role="row"
       style={{
-        display: "flex",
-        alignItems: "center",
+        display: 'flex',
+        alignItems: 'center',
         gap: 13,
-        padding: "11px 16px",
-        borderBottom: "0.5px solid var(--hachi-line)",
+        padding: '11px 16px',
+        borderBottom: '0.5px solid var(--hachi-line)',
         fontSize: 13,
       }}
     >
@@ -283,9 +283,9 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         role="cell"
         aria-label={`Time: ${entry.ts}`}
         style={{
-          fontFamily: "var(--font-mono)",
+          fontFamily: 'var(--font-mono)',
           fontSize: 12,
-          color: "var(--hachi-muted)",
+          color: 'var(--hachi-muted)',
           flexShrink: 0,
         }}
       >
@@ -295,7 +295,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         role="cell"
         aria-label={`Operation: ${entry.op}`}
         style={{
-          color: "var(--hachi-ink)",
+          color: 'var(--hachi-ink)',
           minWidth: 110,
           flexShrink: 0,
         }}
@@ -306,14 +306,14 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         role="cell"
         aria-label={`Target: ${entry.target}`}
         style={{
-          fontFamily: "var(--font-mono)",
+          fontFamily: 'var(--font-mono)',
           fontSize: 12,
-          color: "var(--hachi-muted)",
+          color: 'var(--hachi-muted)',
           flex: 1,
           minWidth: 0,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
         }}
       >
         {entry.target}
@@ -323,7 +323,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         aria-label={`Policy: ${entry.policy}`}
         style={{
           fontSize: 12,
-          color: "var(--hachi-muted)",
+          color: 'var(--hachi-muted)',
           flexShrink: 0,
         }}
       >
@@ -338,7 +338,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           color: dColor,
           flexShrink: 0,
           minWidth: 78,
-          textAlign: "right",
+          textAlign: 'right',
         }}
       >
         {entry.decision}
@@ -378,36 +378,37 @@ function Approvals() {
   }, [approvals.length]);
 
   // Refresh gateway data on navigate-to this screen
-  useEffect(() => { void loadApprovals(); }, []);
+  useEffect(() => {
+    void loadApprovals();
+  }, []);
 
   const pendingCount = approvals.length;
   const hasPending = pendingCount > 0;
   const noPending = pendingCount === 0;
   const manyPending = pendingCount > 1;
-  const pendingCountStr =
-    pendingCount === 1 ? "1 thing" : pendingCount + " things";
+  const pendingCountStr = pendingCount === 1 ? '1 thing' : pendingCount + ' things';
 
-  const goSettings = () => navigate({ to: "/settings" });
+  const goSettings = () => navigate({ to: '/settings' });
 
   return (
     <div
       style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
       }}
     >
       {/* Header */}
       <div
         className="hachi-approvals-header"
         style={{
-          display: "flex",
-          alignItems: "center",
+          display: 'flex',
+          alignItems: 'center',
           gap: 16,
-          padding: "0 32px",
+          padding: '0 32px',
           height: 68,
           flexShrink: 0,
-          borderBottom: "0.5px solid var(--hachi-line)",
+          borderBottom: '0.5px solid var(--hachi-line)',
         }}
       >
         <h1
@@ -415,15 +416,15 @@ function Approvals() {
           tabIndex={-1}
           style={{
             margin: 0,
-            fontFamily: "var(--font-display)",
+            fontFamily: 'var(--font-display)',
             fontWeight: 500,
             fontSize: 22,
-            lineHeight: "26px",
+            lineHeight: '26px',
           }}
         >
           The leash
         </h1>
-        <span style={{ fontSize: 13, color: "var(--hachi-muted)" }}>
+        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
           you hold it · {pendingCountStr} waiting
         </span>
         <div style={{ flex: 1 }} />
@@ -431,17 +432,19 @@ function Approvals() {
           <button
             type="button"
             className="hachi-cancel-btn"
-            onClick={() => { void declineAllMutation(); }}
+            onClick={() => {
+              void declineAllMutation();
+            }}
             style={{
               height: 36,
-              padding: "0 14px",
+              padding: '0 14px',
               borderRadius: 10,
-              border: "1px solid var(--hachi-trust)",
-              background: "transparent",
-              color: "var(--hachi-trust)",
-              font: "500 13px var(--font-body)",
-              cursor: "pointer",
-              transition: "background var(--dur-fast) var(--ease)",
+              border: '1px solid var(--hachi-trust)',
+              background: 'transparent',
+              color: 'var(--hachi-trust)',
+              font: '500 13px var(--font-body)',
+              cursor: 'pointer',
+              transition: 'background var(--dur-fast) var(--ease)',
             }}
           >
             Decline all
@@ -452,14 +455,14 @@ function Approvals() {
       {/* Scrollable content */}
       <div
         className="hachi-scroll hachi-approvals-body"
-        style={{ flex: 1, overflow: "auto", padding: "28px 32px 64px" }}
+        style={{ flex: 1, overflow: 'auto', padding: '28px 32px 64px' }}
       >
         <div
           style={{
             maxWidth: 720,
-            margin: "0 auto",
-            display: "flex",
-            flexDirection: "column",
+            margin: '0 auto',
+            display: 'flex',
+            flexDirection: 'column',
             gap: 28,
           }}
         >
@@ -468,14 +471,20 @@ function Approvals() {
 
           {/* Pending approvals */}
           {hasPending && (
-            <div ref={queueRef} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div ref={queueRef} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {approvals.map((a) => (
                 <ApprovalCard
                   key={a.id}
                   approval={a}
-                  onAllowOnce={() => { void approve(a.id); }}
-                  onAlwaysAllow={() => { void allowAlways(a.id); }}
-                  onDecline={() => { void decline(a.id); }}
+                  onAllowOnce={() => {
+                    void approve(a.id);
+                  }}
+                  onAlwaysAllow={() => {
+                    void allowAlways(a.id);
+                  }}
+                  onDecline={() => {
+                    void decline(a.id);
+                  }}
                 />
               ))}
             </div>
@@ -487,28 +496,28 @@ function Approvals() {
           ) : noPending ? (
             <div
               style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                textAlign: "center",
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
                 gap: 14,
-                padding: "40px 0",
-                background: "var(--hachi-surface)",
-                border: "0.5px solid var(--hachi-line)",
+                padding: '40px 0',
+                background: 'var(--hachi-surface)',
+                border: '0.5px solid var(--hachi-line)',
                 borderRadius: 16,
               }}
             >
               <HachiMark size={48} />
               <div
                 style={{
-                  fontFamily: "var(--font-display)",
+                  fontFamily: 'var(--font-display)',
                   fontWeight: 500,
                   fontSize: 18,
                 }}
               >
                 Nothing pending
               </div>
-              <div style={{ fontSize: 14, color: "var(--hachi-muted)" }}>
+              <div style={{ fontSize: 14, color: 'var(--hachi-muted)' }}>
                 Hachi is on watch. It will ask here before doing anything risky.
               </div>
             </div>
@@ -518,8 +527,8 @@ function Approvals() {
           <div>
             <h2
               style={{
-                margin: "0 0 12px",
-                fontFamily: "var(--font-display)",
+                margin: '0 0 12px',
+                fontFamily: 'var(--font-display)',
                 fontWeight: 500,
                 fontSize: 16,
               }}
@@ -528,18 +537,18 @@ function Approvals() {
             </h2>
             <div
               style={{
-                background: "var(--hachi-surface)",
-                border: "0.5px solid var(--hachi-line)",
+                background: 'var(--hachi-surface)',
+                border: '0.5px solid var(--hachi-line)',
                 borderRadius: 16,
                 padding: 18,
                 fontSize: 13,
-                color: "var(--hachi-muted)",
+                color: 'var(--hachi-muted)',
               }}
             >
               <div
                 style={{
                   marginBottom: 10,
-                  color: "var(--hachi-ink)",
+                  color: 'var(--hachi-ink)',
                 }}
               >
                 Typical for the <strong>{safety}</strong> level. These run without asking.
@@ -548,16 +557,16 @@ function Approvals() {
                 <div
                   key={i}
                   style={{
-                    display: "flex",
-                    alignItems: "center",
+                    display: 'flex',
+                    alignItems: 'center',
                     gap: 9,
-                    padding: "6px 0",
+                    padding: '6px 0',
                   }}
                 >
                   <span
                     style={{
-                      color: "var(--hachi-success)",
-                      display: "inline-flex",
+                      color: 'var(--hachi-success)',
+                      display: 'inline-flex',
                     }}
                   >
                     <Icon name="check" size={15} />
@@ -573,8 +582,8 @@ function Approvals() {
           <div>
             <h2
               style={{
-                margin: "0 0 12px",
-                fontFamily: "var(--font-display)",
+                margin: '0 0 12px',
+                fontFamily: 'var(--font-display)',
                 fontWeight: 500,
                 fontSize: 16,
               }}
@@ -583,10 +592,10 @@ function Approvals() {
             </h2>
             <div
               style={{
-                background: "var(--hachi-surface)",
-                border: "0.5px solid var(--hachi-line)",
+                background: 'var(--hachi-surface)',
+                border: '0.5px solid var(--hachi-line)',
                 borderRadius: 16,
-                overflow: "hidden",
+                overflow: 'hidden',
               }}
             >
               {!loadedApprovals ? (
@@ -596,10 +605,10 @@ function Approvals() {
               ) : (
                 <div
                   style={{
-                    padding: "24px 20px",
+                    padding: '24px 20px',
                     fontSize: 13.5,
-                    color: "var(--hachi-muted)",
-                    textAlign: "center",
+                    color: 'var(--hachi-muted)',
+                    textAlign: 'center',
                   }}
                 >
                   No decisions yet. Approvals you resolve will show up here.
@@ -613,8 +622,8 @@ function Approvals() {
             <div>
               <div
                 style={{
-                  display: "flex",
-                  alignItems: "center",
+                  display: 'flex',
+                  alignItems: 'center',
                   gap: 9,
                   marginBottom: 12,
                 }}
@@ -622,7 +631,7 @@ function Approvals() {
                 <h2
                   style={{
                     margin: 0,
-                    fontFamily: "var(--font-display)",
+                    fontFamily: 'var(--font-display)',
                     fontWeight: 500,
                     fontSize: 16,
                   }}
@@ -633,9 +642,9 @@ function Approvals() {
                   style={{
                     fontSize: 11,
                     fontWeight: 500,
-                    color: "var(--hachi-trust)",
-                    background: "var(--hachi-trust-tint)",
-                    padding: "3px 9px",
+                    color: 'var(--hachi-trust)',
+                    background: 'var(--hachi-trust-tint)',
+                    padding: '3px 9px',
                     borderRadius: 999,
                   }}
                 >
@@ -646,10 +655,10 @@ function Approvals() {
                 role="table"
                 aria-label="Permission audit log"
                 style={{
-                  background: "var(--hachi-surface)",
-                  border: "0.5px solid var(--hachi-line)",
+                  background: 'var(--hachi-surface)',
+                  border: '0.5px solid var(--hachi-line)',
                   borderRadius: 16,
-                  overflow: "hidden",
+                  overflow: 'hidden',
                 }}
               >
                 {auditLog.map((a, i) => (
@@ -673,13 +682,13 @@ function GoSettingsLink({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       style={{
         marginTop: 8,
-        border: "none",
-        background: "transparent",
-        color: "var(--hachi-trust)",
-        font: "500 13px var(--font-body)",
-        cursor: "pointer",
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--hachi-trust)',
+        font: '500 13px var(--font-body)',
+        cursor: 'pointer',
         padding: 0,
-        transition: "opacity var(--dur-fast) var(--ease)",
+        transition: 'opacity var(--dur-fast) var(--ease)',
       }}
     >
       Tighten the leash in settings →
@@ -690,6 +699,6 @@ function GoSettingsLink({ onClick }: { onClick: () => void }) {
 // ============================================================
 // Route registration
 // ============================================================
-export const Route = createFileRoute("/approvals")({
+export const Route = createFileRoute('/approvals')({
   component: Approvals,
 });

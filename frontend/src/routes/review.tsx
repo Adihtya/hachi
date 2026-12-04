@@ -59,25 +59,43 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
         {ix.tokenCost != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokenCost != null ? fmtUSD(ix.tokenCost) : EMPTY_VALUE}</span>
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {ix.tokenCost != null ? fmtUSD(ix.tokenCost) : EMPTY_VALUE}
+            </span>
           </>
         )}
         {ix.tokens != null && (
           <>
             <span style={{ opacity: 0.4 }}>·</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{ix.tokens != null ? fmtTokens(ix.tokens) : EMPTY_VALUE} tok</span>
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {ix.tokens != null ? fmtTokens(ix.tokens) : EMPTY_VALUE} tok
+            </span>
           </>
         )}
         <div style={{ flex: 1 }} />
         {/* current rating badge */}
         {ix.rating === 'up' && (
-          <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+          <span
+            style={{
+              color: 'var(--hachi-trust)',
+              display: 'inline-flex',
+              gap: 4,
+              alignItems: 'center',
+            }}
+          >
             <Icon name="arrow-up" size={13} />
             thumbs up
           </span>
         )}
         {ix.rating === 'down' && (
-          <span style={{ color: 'var(--hachi-danger, #c0392b)', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+          <span
+            style={{
+              color: 'var(--hachi-danger, #c0392b)',
+              display: 'inline-flex',
+              gap: 4,
+              alignItems: 'center',
+            }}
+          >
             <Icon name="arrow-up" size={13} style={{ transform: 'rotate(180deg)' }} />
             thumbs down
           </span>
@@ -87,7 +105,15 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
       {/* user input */}
       {ix.userInput && (
         <div>
-          <div style={{ fontSize: 11, color: 'var(--hachi-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div
+            style={{
+              fontSize: 11,
+              color: 'var(--hachi-muted)',
+              marginBottom: 4,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+            }}
+          >
             You
           </div>
           <div
@@ -111,7 +137,15 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
       {/* agent output */}
       {ix.agentOutput && (
         <div>
-          <div style={{ fontSize: 11, color: 'var(--hachi-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div
+            style={{
+              fontSize: 11,
+              color: 'var(--hachi-muted)',
+              marginBottom: 4,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+            }}
+          >
             Hachi
           </div>
           <div
@@ -194,12 +228,14 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
             height: 32,
             padding: '0 12px',
             borderRadius: 10,
-            border: ix.rating === 'up' ? '1px solid var(--hachi-trust)' : '0.5px solid var(--hachi-line)',
+            border:
+              ix.rating === 'up' ? '1px solid var(--hachi-trust)' : '0.5px solid var(--hachi-line)',
             background: ix.rating === 'up' ? 'var(--hachi-trust-tint)' : undefined,
             color: ix.rating === 'up' ? 'var(--hachi-trust)' : 'var(--hachi-muted)',
             font: '500 12px var(--font-body)',
             cursor: 'pointer',
-            transition: 'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease)',
+            transition:
+              'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease)',
           }}
         >
           <Icon name="arrow-up" size={13} />
@@ -219,14 +255,19 @@ function InteractionCard({ ix }: { ix: AgentInteraction }) {
             height: 32,
             padding: '0 12px',
             borderRadius: 10,
-            border: ix.rating === 'down' ? '1px solid var(--hachi-danger, #c0392b)' : '0.5px solid var(--hachi-line)',
-            background: ix.rating === 'down'
-              ? 'color-mix(in srgb, var(--hachi-danger, #c0392b) 10%, transparent)'
-              : undefined,
+            border:
+              ix.rating === 'down'
+                ? '1px solid var(--hachi-danger, #c0392b)'
+                : '0.5px solid var(--hachi-line)',
+            background:
+              ix.rating === 'down'
+                ? 'color-mix(in srgb, var(--hachi-danger, #c0392b) 10%, transparent)'
+                : undefined,
             color: ix.rating === 'down' ? 'var(--hachi-danger, #c0392b)' : 'var(--hachi-muted)',
             font: '500 12px var(--font-body)',
             cursor: 'pointer',
-            transition: 'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease)',
+            transition:
+              'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease)',
           }}
         >
           <Icon name="arrow-up" size={13} style={{ transform: 'rotate(180deg)' }} />
@@ -328,7 +369,9 @@ function Review() {
   const interactions = useStore((s) => s.interactions) as AgentInteraction[];
   const loadedReview = useStore((s) => s.loaded.review);
 
-  useEffect(() => { void loadInteractions(); }, []);
+  useEffect(() => {
+    void loadInteractions();
+  }, []);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -369,7 +412,15 @@ function Review() {
         className="hachi-scroll"
         style={{ flex: 1, overflow: 'auto', padding: '24px 32px 64px' }}
       >
-        <div style={{ maxWidth: 880, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div
+          style={{
+            maxWidth: 880,
+            margin: '0 auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
           {!loadedReview ? (
             <PendingCard label="Loading interactions…" />
           ) : interactions.length === 0 ? (
@@ -390,9 +441,7 @@ function Review() {
               No interactions to review yet. Start a conversation with Hachi.
             </div>
           ) : (
-            interactions.map((ix) => (
-              <InteractionCard key={ix.id} ix={ix} />
-            ))
+            interactions.map((ix) => <InteractionCard key={ix.id} ix={ix} />)
           )}
         </div>
       </div>

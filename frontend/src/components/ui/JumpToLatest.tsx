@@ -2,8 +2,8 @@
 // Clicking it snaps back to the bottom and resumes auto-follow.
 
 interface JumpToLatestProps {
-  onClick: () => void
-  label?: string
+  onClick: () => void;
+  label?: string;
 }
 
 export function JumpToLatest({ onClick, label = '↓ Latest' }: JumpToLatestProps) {
@@ -41,5 +41,5 @@ export function JumpToLatest({ onClick, label = '↓ Latest' }: JumpToLatestProp
         {label}
       </button>
     </div>
-  )
+  );
 }

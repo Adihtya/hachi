@@ -3,3 +3,10 @@
 # right semantic for a chronological log.
 docs/bug-bank.md merge=union
 docs/DECISIONS.md merge=union
+
+# Biome formats the web UI with LF line endings, so check these files out with LF on
+# every platform. A CRLF checkout on Windows would otherwise fail the format check.
+frontend/**/*.ts text eol=lf
+frontend/**/*.tsx text eol=lf
+frontend/**/*.css text eol=lf
+frontend/biome.json text eol=lf

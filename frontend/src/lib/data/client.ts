@@ -24,10 +24,10 @@
 const env = import.meta.env as Record<string, string | undefined>;
 
 /** Base path/origin for every gateway call. Defaults to the proxied `/api`. */
-export const API_BASE: string = (env.VITE_HACHI_GATEWAY_URL || "/api").replace(/\/$/, "");
+export const API_BASE: string = (env.VITE_HACHI_GATEWAY_URL || '/api').replace(/\/$/, '');
 
 /** When true, wired domains keep fixtures instead of calling the gateway. */
-export const USE_MOCKS: boolean = String(env.VITE_HACHI_USE_MOCKS).toLowerCase() === "true";
+export const USE_MOCKS: boolean = String(env.VITE_HACHI_USE_MOCKS).toLowerCase() === 'true';
 
 /** Optional bearer token for direct (non-proxied) mode. Dev proxy injects its own. */
 const DIRECT_TOKEN: string | undefined = env.VITE_HACHI_TOKEN || undefined;
@@ -49,7 +49,7 @@ export class ApiError extends Error {
   details?: unknown;
   constructor(message: string, status: number, code?: string, details?: unknown) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
@@ -72,7 +72,7 @@ export class ApiError extends Error {
  */
 export function isNetworkError(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
-  if (err.status === 0 && err.code === "network_error") return true;
+  if (err.status === 0 && err.code === 'network_error') return true;
   // Vite-proxy-down heuristic: 502 Bad Gateway, 503 Service Unavailable,
   // 504 Gateway Timeout all indicate the upstream gateway is unreachable.
   if (err.status === 502 || err.status === 503 || err.status === 504) return true;
@@ -80,7 +80,7 @@ export function isNetworkError(err: unknown): boolean {
 }
 
 function buildUrl(path: string, params?: Record<string, unknown>): string {
-  const base = path.startsWith("/") ? API_BASE + path : `${API_BASE}/${path}`;
+  const base = path.startsWith('/') ? API_BASE + path : `${API_BASE}/${path}`;
   if (!params) return base;
   const usp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -95,7 +95,7 @@ export function authHeaders(extra?: HeadersInit): HeadersInit {
   const headers: Record<string, string> = {};
   if (extra) Object.assign(headers, extra as Record<string, string>);
   // Direct mode only: the dev proxy injects auth server-side.
-  if (DIRECT_TOKEN && !("Authorization" in headers)) {
+  if (DIRECT_TOKEN && !('Authorization' in headers)) {
     headers.Authorization = `Bearer ${DIRECT_TOKEN}`;
   }
   return headers;
@@ -108,10 +108,10 @@ async function parseError(res: Response, method: string, path: string): Promise<
   try {
     const body = await res.json();
     // Gateway ErrorResponse: { code, message, details }
-    if (body && typeof body === "object") {
+    if (body && typeof body === 'object') {
       code = (body as Record<string, unknown>).code as string | undefined;
       const m = (body as Record<string, unknown>).message;
-      if (typeof m === "string" && m) message = m;
+      if (typeof m === 'string' && m) message = m;
       details = (body as Record<string, unknown>).details;
     }
   } catch {
@@ -138,10 +138,10 @@ export function registerReconnectCallback(cb: ReconnectCallback): void {
 async function request<T>(
   method: string,
   path: string,
-  opts?: { body?: unknown; params?: Record<string, unknown>; signal?: AbortSignal }
+  opts?: { body?: unknown; params?: Record<string, unknown>; signal?: AbortSignal },
 ): Promise<T> {
   const headers = authHeaders(
-    opts?.body !== undefined ? { "Content-Type": "application/json" } : undefined
+    opts?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
   );
 
   let res: Response;
@@ -156,8 +156,8 @@ async function request<T>(
     // fetch() rejected: the server is unreachable (connection refused,
     // DNS failure, offline, CORS preflight rejection). Signal reconnecting.
     _setReconnecting?.(true);
-    const msg = fetchErr instanceof Error ? fetchErr.message : "Network error";
-    throw new ApiError(msg, 0, "network_error");
+    const msg = fetchErr instanceof Error ? fetchErr.message : 'Network error';
+    throw new ApiError(msg, 0, 'network_error');
   }
 
   // We reached the server (any HTTP response, including 5xx): clear reconnecting.
@@ -172,16 +172,16 @@ async function request<T>(
 export function apiGet<T>(
   path: string,
   params?: Record<string, unknown>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<T> {
-  return request<T>("GET", path, { params, signal });
+  return request<T>('GET', path, { params, signal });
 }
 
 export function apiSend<T>(
-  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<T> {
   return request<T>(method, path, { body, signal });
 }

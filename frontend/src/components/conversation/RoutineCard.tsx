@@ -1,25 +1,25 @@
 // RoutineCard: the "create a recurring routine" proposal card rendered
 // under a Hachi message.
 
-import React from 'react'
-import { useStore } from '../../lib/store/store'
-import { Icon } from '../icons/Icon'
-import type { ChatMessage } from '../../lib/data/types'
-import { fmtUSD } from './helpers'
+import React from 'react';
+import { useStore } from '../../lib/store/store';
+import { Icon } from '../icons/Icon';
+import type { ChatMessage } from '../../lib/data/types';
+import { fmtUSD } from './helpers';
 
 interface RoutineCardProps {
-  routine: NonNullable<ChatMessage['routine']>
-  msgId: number
+  routine: NonNullable<ChatMessage['routine']>;
+  msgId: number;
 }
 
 export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: RoutineCardProps) {
-  const dryRunRoutine = useStore((s) => s.dryRunRoutine)
-  const createRoutine = useStore((s) => s.createRoutine)
+  const dryRunRoutine = useStore((s) => s.dryRunRoutine);
+  const createRoutine = useStore((s) => s.createRoutine);
 
-  const steps = routine.steps ?? []
-  const needs = routine.needs ?? []
-  const created = !!routine.created
-  const notCreated = !created
+  const steps = routine.steps ?? [];
+  const needs = routine.needs ?? [];
+  const created = !!routine.created;
+  const notCreated = !created;
 
   return (
     <div
@@ -68,9 +68,7 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
       {/* steps */}
       {steps.length > 0 && (
         <div>
-          <div style={{ fontSize: 12, color: 'var(--hachi-muted)', marginBottom: 7 }}>
-            Steps
-          </div>
+          <div style={{ fontSize: 12, color: 'var(--hachi-muted)', marginBottom: 7 }}>Steps</div>
           {steps.map((step, i) => (
             <div
               key={i}
@@ -204,5 +202,5 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
         </div>
       )}
     </div>
-  )
-})
+  );
+});

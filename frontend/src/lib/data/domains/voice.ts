@@ -8,7 +8,7 @@
 // (Vite proxy in dev, VITE_HACHI_GATEWAY_URL in prod).
 // ============================================================
 
-import { API_BASE, authHeaders, ApiError } from "../client";
+import { API_BASE, authHeaders, ApiError } from '../client';
 
 // ---- Types ----
 
@@ -48,7 +48,7 @@ export interface TranscribeResult {
 export interface SpeakOptions {
   voice?: string;
   model?: string;
-  format?: "mp3" | "opus" | "aac" | "flac" | "wav";
+  format?: 'mp3' | 'opus' | 'aac' | 'flac' | 'wav';
   provider?: string;
 }
 
@@ -67,27 +67,29 @@ export interface SpeakOptions {
 export async function transcribeAudio(blob: Blob): Promise<TranscribeResult> {
   const ext = _blobExt(blob.type);
   const form = new FormData();
-  form.append("audio", blob, `recording.${ext}`);
+  form.append('audio', blob, `recording.${ext}`);
 
   const url = `${API_BASE}/voice/transcribe`;
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "POST",
+      method: 'POST',
       headers: authHeaders(),
       body: form,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    throw new ApiError(msg, 0, "network_error");
+    const msg = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(msg, 0, 'network_error');
   }
 
   if (!res.ok) {
     let message = `POST /voice/transcribe → ${res.status}`;
     try {
-      const body = await res.json() as Record<string, unknown>;
-      if (typeof body.message === "string") message = body.message;
-    } catch { /* ignore */ }
+      const body = (await res.json()) as Record<string, unknown>;
+      if (typeof body.message === 'string') message = body.message;
+    } catch {
+      /* ignore */
+    }
     throw new ApiError(message, res.status);
   }
 
@@ -111,7 +113,7 @@ export async function transcribeAudio(blob: Blob): Promise<TranscribeResult> {
  * @throws ApiError on gateway/network errors.
  */
 export async function speakText(text: string, opts: SpeakOptions = {}): Promise<string> {
-  const fmt = opts.format ?? "mp3";
+  const fmt = opts.format ?? 'mp3';
   const url = `${API_BASE}/voice/speak`;
   const body = {
     text,
@@ -124,25 +126,27 @@ export async function speakText(text: string, opts: SpeakOptions = {}): Promise<
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    throw new ApiError(msg, 0, "network_error");
+    const msg = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(msg, 0, 'network_error');
   }
 
   if (!res.ok) {
     let message = `POST /voice/speak → ${res.status}`;
     try {
-      const errBody = await res.json() as Record<string, unknown>;
-      if (typeof errBody.message === "string") message = errBody.message;
-    } catch { /* ignore */ }
+      const errBody = (await res.json()) as Record<string, unknown>;
+      if (typeof errBody.message === 'string') message = errBody.message;
+    } catch {
+      /* ignore */
+    }
     throw new ApiError(message, res.status);
   }
 
-  const contentType = res.headers.get("Content-Type") ?? "audio/mpeg";
+  const contentType = res.headers.get('Content-Type') ?? 'audio/mpeg';
 
   // --- P1: Try MediaSource streaming path first ---
   const mediaSourceUrl = _tryStreamViaMediaSource(res, contentType);
@@ -167,9 +171,9 @@ export async function speakText(text: string, opts: SpeakOptions = {}): Promise<
 function _tryStreamViaMediaSource(res: Response, contentType: string): string | null {
   // Guard: MediaSource must exist and the response must have a readable body.
   if (
-    typeof MediaSource === "undefined" ||
+    typeof MediaSource === 'undefined' ||
     !res.body ||
-    typeof MediaSource.isTypeSupported !== "function"
+    typeof MediaSource.isTypeSupported !== 'function'
   ) {
     return null;
   }
@@ -177,15 +181,15 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
   // Map gateway content-type to a MediaSource-compatible MIME string.
   // MediaSource needs a codec hint for some formats.
   const mimeMap: Record<string, string> = {
-    "audio/mpeg": "audio/mpeg",
-    "audio/mp3": "audio/mpeg",
-    "audio/ogg": "audio/ogg; codecs=opus",
-    "audio/ogg; codecs=opus": "audio/ogg; codecs=opus",
-    "audio/aac": "audio/aac",
-    "audio/flac": "audio/flac",
-    "audio/wav": "audio/wav",
+    'audio/mpeg': 'audio/mpeg',
+    'audio/mp3': 'audio/mpeg',
+    'audio/ogg': 'audio/ogg; codecs=opus',
+    'audio/ogg; codecs=opus': 'audio/ogg; codecs=opus',
+    'audio/aac': 'audio/aac',
+    'audio/flac': 'audio/flac',
+    'audio/wav': 'audio/wav',
   };
-  const baseType = contentType.split(";")[0].trim().toLowerCase();
+  const baseType = contentType.split(';')[0].trim().toLowerCase();
   const mimeType = mimeMap[baseType] ?? mimeMap[contentType.toLowerCase()] ?? contentType;
 
   if (!MediaSource.isTypeSupported(mimeType)) {
@@ -198,7 +202,7 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
 
     // Pipe the stream asynchronously; the caller gets the URL immediately.
     ms.addEventListener(
-      "sourceopen",
+      'sourceopen',
       () => {
         let sb: SourceBuffer;
         try {
@@ -206,8 +210,10 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
         } catch {
           // If addSourceBuffer fails (e.g. quota / codec mismatch) abandon the MS.
           try {
-            ms.endOfStream("decode");
-          } catch { /* ignore */ }
+            ms.endOfStream('decode');
+          } catch {
+            /* ignore */
+          }
           return;
         }
 
@@ -219,8 +225,10 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
         function maybeEndStream() {
           if (streamDone && appendQueue.length === 0 && !appending) {
             try {
-              if (ms.readyState === "open") ms.endOfStream();
-            } catch { /* ignore */ }
+              if (ms.readyState === 'open') ms.endOfStream();
+            } catch {
+              /* ignore */
+            }
           }
         }
 
@@ -239,7 +247,7 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
           }
         }
 
-        sb.addEventListener("updateend", () => {
+        sb.addEventListener('updateend', () => {
           appending = false;
           drainQueue();
           maybeEndStream();
@@ -261,8 +269,10 @@ function _tryStreamViaMediaSource(res: Response, contentType: string): string | 
             .catch(() => {
               streamDone = true;
               try {
-                if (ms.readyState === "open") ms.endOfStream("network");
-              } catch { /* ignore */ }
+                if (ms.readyState === 'open') ms.endOfStream('network');
+              } catch {
+                /* ignore */
+              }
             });
         }
 
@@ -288,12 +298,12 @@ export async function getVoiceConfig(): Promise<VoiceConfig> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "GET",
+      method: 'GET',
       headers: authHeaders(),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    throw new ApiError(msg, 0, "network_error");
+    const msg = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(msg, 0, 'network_error');
   }
   if (!res.ok) throw new ApiError(`GET /voice/config → ${res.status}`, res.status);
   return res.json() as Promise<VoiceConfig>;
@@ -311,13 +321,13 @@ export async function setVoiceConfig(patch: VoiceConfigPatch): Promise<VoiceConf
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "PUT",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(patch),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    throw new ApiError(msg, 0, "network_error");
+    const msg = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(msg, 0, 'network_error');
   }
   if (!res.ok) throw new ApiError(`PUT /voice/config → ${res.status}`, res.status);
   return res.json() as Promise<VoiceConfig>;
@@ -327,15 +337,15 @@ export async function setVoiceConfig(patch: VoiceConfigPatch): Promise<VoiceConf
 
 function _blobExt(mimeType: string): string {
   const map: Record<string, string> = {
-    "audio/webm": "webm",
-    "audio/webm;codecs=opus": "webm",
-    "audio/ogg": "ogg",
-    "audio/wav": "wav",
-    "audio/wave": "wav",
-    "audio/mpeg": "mp3",
-    "audio/mp4": "m4a",
-    "audio/flac": "flac",
+    'audio/webm': 'webm',
+    'audio/webm;codecs=opus': 'webm',
+    'audio/ogg': 'ogg',
+    'audio/wav': 'wav',
+    'audio/wave': 'wav',
+    'audio/mpeg': 'mp3',
+    'audio/mp4': 'm4a',
+    'audio/flac': 'flac',
   };
-  const base = mimeType.split(";")[0].trim().toLowerCase();
-  return map[base] ?? "webm";
+  const base = mimeType.split(';')[0].trim().toLowerCase();
+  return map[base] ?? 'webm';
 }

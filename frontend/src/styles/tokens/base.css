@@ -1,6 +1,10 @@
 /* Hachi · base reset & element defaults
  * Sets the warm canvas, body type, link color, selection, focus ring. */
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -11,7 +15,10 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-h1, h2, h3, h4 {
+h1,
+h2,
+h3,
+h4 {
   font-family: var(--font-display);
   font-weight: var(--weight-medium);
   color: var(--text-default);
@@ -22,9 +29,14 @@ a {
   color: var(--text-link);
   text-decoration: none;
 }
-a:hover { text-decoration: underline; }
+a:hover {
+  text-decoration: underline;
+}
 
-code, kbd, pre, samp {
+code,
+kbd,
+pre,
+samp {
   font-family: var(--font-mono);
   font-size: var(--type-mono-size);
 }

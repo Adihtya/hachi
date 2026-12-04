@@ -10,17 +10,17 @@ import { useFocusTrap } from '../../lib/hooks/useFocusTrap';
 
 // ---- nav route map ----
 const navRoutes: Record<string, string> = {
-  home:         '/',
-  chat:         '/conversation',
-  work:         '/work',
-  approvals:    '/approvals',
-  memory:       '/memory',
-  skills:       '/skills',
-  og:           '/og',
-  authoring:    '/authoring',
+  home: '/',
+  chat: '/conversation',
+  work: '/work',
+  approvals: '/approvals',
+  memory: '/memory',
+  skills: '/skills',
+  og: '/og',
+  authoring: '/authoring',
   integrations: '/integrations',
-  review:       '/review',
-  settings:     '/settings',
+  review: '/review',
+  settings: '/settings',
 };
 
 function safeRoute(key: string): string {
@@ -32,17 +32,17 @@ function safeRoute(key: string): string {
 }
 
 const navMeta = [
-  { key: 'home',         label: 'Today',         icon: 'home' },
-  { key: 'chat',         label: 'Conversation',   icon: 'chat' },
-  { key: 'work',         label: 'Work',           icon: 'work' },
-  { key: 'approvals',    label: 'The leash',      icon: 'leash' },
-  { key: 'memory',       label: 'Memory',         icon: 'memory' },
-  { key: 'skills',       label: 'The library',    icon: 'skills' },
-  { key: 'og',           label: 'OG explorer',    icon: 'network' },
-  { key: 'authoring',    label: 'Authoring',      icon: 'file-code' },
-  { key: 'integrations', label: 'Integrations',   icon: 'plug' },
-  { key: 'review',       label: 'Review',         icon: 'star' },
-  { key: 'settings',     label: 'Settings',       icon: 'settings' },
+  { key: 'home', label: 'Today', icon: 'home' },
+  { key: 'chat', label: 'Conversation', icon: 'chat' },
+  { key: 'work', label: 'Work', icon: 'work' },
+  { key: 'approvals', label: 'The leash', icon: 'leash' },
+  { key: 'memory', label: 'Memory', icon: 'memory' },
+  { key: 'skills', label: 'The library', icon: 'skills' },
+  { key: 'og', label: 'OG explorer', icon: 'network' },
+  { key: 'authoring', label: 'Authoring', icon: 'file-code' },
+  { key: 'integrations', label: 'Integrations', icon: 'plug' },
+  { key: 'review', label: 'Review', icon: 'star' },
+  { key: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 // ---- fuzzy scorer ----
@@ -61,7 +61,7 @@ export function fuzzyScore(query: string, label: string): number {
       const isWordStart = li === 0 || l[li - 1] === ' ' || l[li - 1] === '-';
       const isConsecutive = prev === li - 1;
       const charScore = isWordStart ? 3 : isConsecutive ? 2 : 1;
-      const gapPenalty = Math.max(0, (li - prev - 1)) * 0.1;
+      const gapPenalty = Math.max(0, li - prev - 1) * 0.1;
       score += charScore - gapPenalty;
       prev = li;
       qi++;
@@ -85,34 +85,42 @@ function getRecents(): string[] {
 function pushRecent(label: string) {
   const prev = getRecents().filter((l) => l !== label);
   const next = [label, ...prev].slice(0, MAX_RECENTS);
-  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch { /* quota */ }
+  try {
+    localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+  } catch {
+    /* quota */
+  }
 }
 
 export function CommandPalette() {
-  const open               = useStore((s) => s.palette.open);
-  const query              = useStore((s) => s.palette.query);
-  const closePalette       = useStore((s) => s.closePalette);
-  const setPaletteQuery    = useStore((s) => s.setPaletteQuery);
-  const openPalette        = useStore((s) => s.openPalette);
-  const openSetup          = useStore((s) => s.openSetup);
-  const simulateReconnect  = useStore((s) => s.simulateReconnect);
-  const openRun            = useStore((s) => s.openRun);
-  const startTask          = useStore((s) => s.startTask);
-  const sessions           = useStore((s) => s.sessions);
-  const switchSession      = useStore((s) => s.switchSession);
+  const open = useStore((s) => s.palette.open);
+  const query = useStore((s) => s.palette.query);
+  const closePalette = useStore((s) => s.closePalette);
+  const setPaletteQuery = useStore((s) => s.setPaletteQuery);
+  const openPalette = useStore((s) => s.openPalette);
+  const openSetup = useStore((s) => s.openSetup);
+  const simulateReconnect = useStore((s) => s.simulateReconnect);
+  const openRun = useStore((s) => s.openRun);
+  const startTask = useStore((s) => s.startTask);
+  const sessions = useStore((s) => s.sessions);
+  const switchSession = useStore((s) => s.switchSession);
 
   const [activeIndex, setActiveIndex] = useState<number>(0);
 
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
-  const trapRef  = useFocusTrap<HTMLDivElement>(open);
+  const trapRef = useFocusTrap<HTMLDivElement>(open);
 
   // Global ⌘K / Ctrl+K toggle + Esc to close
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
-        if (open) { closePalette(); } else { openPalette(); }
+        if (open) {
+          closePalette();
+        } else {
+          openPalette();
+        }
       }
       if (e.key === 'Escape') closePalette();
     };
@@ -130,7 +138,10 @@ export function CommandPalette() {
 
   const pq = query.trim().toLowerCase();
 
-  const go = (route: string) => { closePalette(); navigate({ to: route }); };
+  const go = (route: string) => {
+    closePalette();
+    navigate({ to: route });
+  };
 
   const execItem = (item: PaletteItemData) => {
     pushRecent(item.label);
@@ -145,20 +156,57 @@ export function CommandPalette() {
   }));
 
   const actionsAll = [
-    { label: 'Start a new task',               icon: 'plus',     shortcut: 'N',  go: () => go('/conversation') },
-    { label: 'Watch a live run',               icon: 'eye',      shortcut: null, go: () => { closePalette(); openRun(undefined, 'home'); } },
-    { label: 'Create a routine',               icon: 'repeat',   shortcut: null, go: () => { closePalette(); startTask('Every weekday at 8, summarize my inbox and message me the urgent ones'); navigate({ to: '/conversation' }); } },
-    { label: 'Tighten a spend limit',          icon: 'dollar',   shortcut: null, go: () => go('/settings') },
-    { label: 'Connect an account',             icon: 'plug',     shortcut: null, go: () => go('/integrations') },
-    { label: 'Re-run setup',                   icon: 'sparkles', shortcut: null, go: () => { closePalette(); openSetup(); } },
-    { label: 'Preview the reconnecting state', icon: 'refresh',  shortcut: null, go: () => { closePalette(); simulateReconnect(); } },
+    { label: 'Start a new task', icon: 'plus', shortcut: 'N', go: () => go('/conversation') },
+    {
+      label: 'Watch a live run',
+      icon: 'eye',
+      shortcut: null,
+      go: () => {
+        closePalette();
+        openRun(undefined, 'home');
+      },
+    },
+    {
+      label: 'Create a routine',
+      icon: 'repeat',
+      shortcut: null,
+      go: () => {
+        closePalette();
+        startTask('Every weekday at 8, summarize my inbox and message me the urgent ones');
+        navigate({ to: '/conversation' });
+      },
+    },
+    { label: 'Tighten a spend limit', icon: 'dollar', shortcut: null, go: () => go('/settings') },
+    { label: 'Connect an account', icon: 'plug', shortcut: null, go: () => go('/integrations') },
+    {
+      label: 'Re-run setup',
+      icon: 'sparkles',
+      shortcut: null,
+      go: () => {
+        closePalette();
+        openSetup();
+      },
+    },
+    {
+      label: 'Preview the reconnecting state',
+      icon: 'refresh',
+      shortcut: null,
+      go: () => {
+        closePalette();
+        simulateReconnect();
+      },
+    },
   ];
 
   const recentSessions = sessions.slice(0, 3).map((sess) => ({
     label: sess.title,
     icon: 'chat' as string,
     shortcut: null as string | null,
-    go: () => { switchSession(sess.id); closePalette(); navigate({ to: '/conversation' }); },
+    go: () => {
+      switchSession(sess.id);
+      closePalette();
+      navigate({ to: '/conversation' });
+    },
   }));
 
   // Fuzzy filter + sort; score > 0 means "matches"
@@ -180,16 +228,16 @@ export function CommandPalette() {
 
   const paletteGroups = pq
     ? [
-        { title: 'Go to',  items: fuzzyFilt(placesAll) },
-        { title: 'Do',     items: fuzzyFilt(actionsAll) },
+        { title: 'Go to', items: fuzzyFilt(placesAll) },
+        { title: 'Do', items: fuzzyFilt(actionsAll) },
         { title: 'Recent', items: fuzzyFilt(recentSessions) },
       ].filter((g) => g.items.length > 0)
-    : [
+    : ([
         recentItemsAll.length > 0 ? { title: 'Recent', items: recentItemsAll } : null,
-        { title: 'Go to',  items: placesAll },
-        { title: 'Do',     items: actionsAll },
+        { title: 'Go to', items: placesAll },
+        { title: 'Do', items: actionsAll },
         recentSessions.length > 0 ? { title: 'Conversations', items: recentSessions } : null,
-      ].filter(Boolean) as { title: string; items: PaletteItemData[] }[];
+      ].filter(Boolean) as { title: string; items: PaletteItemData[] }[]);
 
   const isEmpty = paletteGroups.length === 0;
   const flatItems = paletteGroups.flatMap((g) => g.items);
@@ -225,26 +273,44 @@ export function CommandPalette() {
   const activeItemId = activeIndex >= 0 ? `palette-item-${activeIndex}` : undefined;
 
   const backdropStyle: CSSProperties = {
-    position: 'fixed', inset: 0, background: 'rgba(28,26,32,.45)',
-    display: 'flex', justifyContent: 'center', alignItems: 'flex-start',
-    paddingTop: '14vh', zIndex: 50,
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(28,26,32,.45)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    paddingTop: '14vh',
+    zIndex: 50,
   };
   const panelStyle: CSSProperties = {
-    width: 560, maxWidth: '92vw', background: 'var(--hachi-surface)',
-    border: '0.5px solid var(--hachi-line)', borderRadius: 16, overflow: 'hidden',
+    width: 560,
+    maxWidth: '92vw',
+    background: 'var(--hachi-surface)',
+    border: '0.5px solid var(--hachi-line)',
+    borderRadius: 16,
+    overflow: 'hidden',
     boxShadow: '0 24px 60px rgba(28,26,32,.22)',
   };
   const inputRowStyle: CSSProperties = {
-    display: 'flex', alignItems: 'center', gap: 11, padding: '16px 18px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 11,
+    padding: '16px 18px',
     borderBottom: '0.5px solid var(--hachi-line)',
   };
   const escPillStyle: CSSProperties = {
-    fontFamily: 'var(--font-mono)', fontSize: 11, border: '0.5px solid var(--hachi-line)',
-    borderRadius: 5, padding: '2px 6px', color: 'var(--hachi-muted)',
+    fontFamily: 'var(--font-mono)',
+    fontSize: 11,
+    border: '0.5px solid var(--hachi-line)',
+    borderRadius: 5,
+    padding: '2px 6px',
+    color: 'var(--hachi-muted)',
   };
   const listStyle: CSSProperties = { maxHeight: '50vh', overflow: 'auto', padding: 8 };
   const groupLabelStyle: CSSProperties = {
-    padding: '8px 10px 4px', fontSize: 12, color: 'var(--hachi-muted)',
+    padding: '8px 10px 4px',
+    fontSize: 12,
+    color: 'var(--hachi-muted)',
   };
 
   return (
@@ -265,7 +331,15 @@ export function CommandPalette() {
             onChange={(e) => handleQueryChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Jump to a place, or do something…"
-            style={{ flex: 1, border: 'none', background: 'transparent', font: 'inherit', fontSize: 16, color: 'var(--hachi-ink)', outline: 'none' }}
+            style={{
+              flex: 1,
+              border: 'none',
+              background: 'transparent',
+              font: 'inherit',
+              fontSize: 16,
+              color: 'var(--hachi-ink)',
+              outline: 'none',
+            }}
             role="combobox"
             aria-expanded={!isEmpty}
             aria-controls="palette-listbox"
@@ -304,7 +378,14 @@ export function CommandPalette() {
             ));
           })()}
           {isEmpty && (
-            <div style={{ padding: 20, textAlign: 'center', color: 'var(--hachi-muted)', fontSize: 14 }}>
+            <div
+              style={{
+                padding: 20,
+                textAlign: 'center',
+                color: 'var(--hachi-muted)',
+                fontSize: 14,
+              }}
+            >
               Nothing matches "{query}".
             </div>
           )}
@@ -322,7 +403,11 @@ interface PaletteItemData {
 }
 
 function PaletteItem({
-  item, id, active, onHover, onActivate,
+  item,
+  id,
+  active,
+  onHover,
+  onActivate,
 }: {
   item: PaletteItemData;
   id: string;
@@ -348,8 +433,12 @@ function PaletteItem({
       onClick={onActivate}
       onMouseEnter={onHover}
       style={{
-        display: 'flex', alignItems: 'center', gap: 12,
-        padding: '10px 12px', borderRadius: 10, cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '10px 12px',
+        borderRadius: 10,
+        cursor: 'pointer',
         background: active ? 'var(--hachi-cream)' : 'transparent',
         transition: 'background var(--dur-fast) var(--ease)',
       }}
@@ -357,11 +446,18 @@ function PaletteItem({
       <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
         <Icon name={item.icon} size={17} />
       </span>
-      <span style={{ flex: 1, fontSize: 14, color: 'var(--hachi-ink)' }}>
-        {item.label}
-      </span>
+      <span style={{ flex: 1, fontSize: 14, color: 'var(--hachi-ink)' }}>{item.label}</span>
       {item.shortcut && (
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--hachi-muted)', border: '0.5px solid var(--hachi-line)', borderRadius: 5, padding: '1px 6px' }}>
+        <span
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: 11,
+            color: 'var(--hachi-muted)',
+            border: '0.5px solid var(--hachi-line)',
+            borderRadius: 5,
+            padding: '1px 6px',
+          }}
+        >
           {item.shortcut}
         </span>
       )}
