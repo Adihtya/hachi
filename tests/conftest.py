@@ -143,7 +143,7 @@ def _restore_os_environ():  # type: ignore[no-untyped-def]
     """Snapshot os.environ before each test and restore it after.
 
     Tests occasionally mutate os.environ directly (or trigger production code
-    that does, e.g. the tokoboros→hachi rename shim writes HACHI_* vars), and
+    that writes HACHI_* vars), and
     pytest's monkeypatch only undoes vars IT set. Without this, a leaked var
     (e.g. HACHI_SMTP_PORT='value-for-...') pollutes later tests and makes the
     full-suite gate order-dependent. Diff-based restore (no clear()) avoids a
