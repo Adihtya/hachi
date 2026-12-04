@@ -10,18 +10,6 @@ Method for the hardening pass: 8 parallel read-only audits (one per issue cluste
 Sonnet 4.6 subagents did the audits and fixes; Opus did the orchestration, decisions, and verification.
 "Minimal-safe" means the smallest correct fix now, with deeper refactors recorded as `# TODO(issueN)`.
 
-## Operational findings (need human action, not code fixes)
-
-1. Live secrets in `.env`.
-   `D:\OpenGigantic\hachi\.env` holds real, plaintext production credentials (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GOOGLE_CLIENT_SECRET`, `NOTION_API_KEY`, Discord/Slack tokens, STT/TTS keys).
-   The file is gitignored (verified) so it is not in git history, but these keys should be rotated because they have been stored in cleartext.
-   We did not modify `.env` (it is the user's live secret store).
-
-2. Stale `.env` comment.
-   The header comment in `.env` claims "the app does NOT auto-load this file."
-   That is now false: `cli/main.py::_load_dotenv_into_environ()` loads it at import time.
-   Documented in `docs/guides/configuration.md`; the user should update/remove the misleading comment.
-
 ## Issue 1: "Unknown session id" on page refresh (ADR)
 
 Found.
@@ -2327,3 +2315,18 @@ Rollout.
 The commit message check blocks from the start.
 The file check is advisory while the existing text is cleaned up in separate pull requests, and becomes blocking in pre-commit, preflight, and CI once the whole repo passes.
 The cleanup finished on 2026-12-04, and the file check now blocks in all three places.
+
+## Stop reading the old TOKOBOROS_ environment variables (2026-12-04)
+
+Found.
+`hachi.cli.main` still copied seven `TOKOBOROS_*` variables (the STT and TTS keys and the SMTP settings) to their `HACHI_*` names at import, though the old name was otherwise removed and `AGENTS.md` says its compatibility shims are gone.
+
+Decided.
+Remove the shim.
+A test now imports the CLI with a `TOKOBOROS_` variable set and checks that nothing copies it.
+
+Why.
+The shim kept a second name alive for settings that hold credentials, and it already logged a deprecation warning whenever it copied a value.
+Anyone still using the old names gets an entry in `CHANGELOG.md` telling them to rename the variables.
+The brain.og migration in `hachi/gateway/workspace.py`, which renames an old identity in a user's workspace, is a separate data migration and stays.
+

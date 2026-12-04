@@ -1,42 +1,42 @@
 /* Hachi · colors
- * Torii red is the single brand accent — used sparingly (mark + primary actions).
+ * Torii red is the single brand accent, used sparingly (mark + primary actions).
  * Cream/bone carry the warmth; ink carries the words. Flat, warm, premium. */
 :root {
-  /* — brand — */
+  /* brand */
   /* #C94230: WCAG AA 4.5:1 target on --hachi-canvas (#FBF7EF). Contrast ≈ 4.61:1.
    * Darkened from original #D64933 (4.04:1, below AA). Button backgrounds use the
    * separate --hachi-brand-hover / --hachi-brand-active tokens so they are unaffected. */
-  --hachi-brand:        #C94230;  /* torii red — mark, key accents, icons (WCAG AA on canvas) */
+  --hachi-brand:        #C94230;  /* torii red: mark, key accents, icons (WCAG AA on canvas) */
   --hachi-brand-hover:  #C23E2C;  /* primary button default bg (passes WCAG AA 4.84:1 on canvas) */
   --hachi-brand-active: #A8351E;  /* primary button hover/pressed bg */
   --hachi-brand-tint:   #FBE7E0;  /* subtle red bg / focus ring */
 
-  /* — ink + neutrals — */
+  /* ink + neutrals */
   --hachi-ink:          #1C1A20;  /* text, the dog's eyes */
-  --hachi-muted:        #696460;  /* secondary text — darkened from #8A8580 for WCAG AA contrast (was ~3.4:1, now ~5.6:1 on canvas/surface) */
+  --hachi-muted:        #696460;  /* secondary text: darkened from #8A8580 for WCAG AA contrast (was ~3.4:1, now ~5.6:1 on canvas/surface) */
   --hachi-line:         #E2D9C9;  /* 0.5px hairline borders */
 
-  /* — surfaces (light) — */
-  --hachi-canvas:       #FBF7EF;  /* bone — page canvas */
+  /* surfaces (light) */
+  --hachi-canvas:       #FBF7EF;  /* bone: page canvas */
   --hachi-surface:      #FFFDF8;  /* cards */
-  --hachi-cream:        #F3E9D2;  /* urajiro — warm surfaces, inline code */
+  --hachi-cream:        #F3E9D2;  /* urajiro: warm surfaces, inline code */
 
-  /* — accent + states — */
-  --hachi-trust:        #2F4B7C;  /* navy — links, secondary, idle "listening" */
-  --hachi-working:      #E0922E;  /* amber — in progress */
-  --hachi-success:      #3F9D6B;  /* green — done */
-  --hachi-danger:       #C0392B;  /* destructive dot/border — distinct from brand red */
+  /* accent + states */
+  --hachi-trust:        #2F4B7C;  /* navy: links, secondary, idle "listening" */
+  --hachi-working:      #E0922E;  /* amber: in progress */
+  --hachi-success:      #3F9D6B;  /* green: done */
+  --hachi-danger:       #C0392B;  /* destructive dot/border: distinct from brand red */
   --hachi-danger-fg:    #922B21;  /* danger text on --hachi-danger-tint bg (passes WCAG AA) */
   --hachi-success-fg:   #2C7A50;  /* success/"done" text on --hachi-success-tint bg */
   --hachi-working-fg:   #A8651A;  /* working/"needs care" text on --hachi-working-tint bg */
 
-  /* — status pill tints (tinted bg / same-family text) — */
+  /* status pill tints (tinted bg / same-family text) */
   --hachi-working-tint: #FBEBD6;
   --hachi-trust-tint:   #E4EAF3;
   --hachi-success-tint: #DEF0E6;
   --hachi-danger-tint:  #F6DEDB;
 
-  /* — code blocks (always dark, bg/text/icon are theme-invariant) — */
+  /* code blocks (always dark, bg/text/icon are theme-invariant) */
   --hachi-code-bg:         #13121A;
   --hachi-code-text:       rgba(255,255,255,0.82);
   --hachi-code-icon:       rgba(255,255,255,0.50);
@@ -44,7 +44,7 @@
   --hachi-code-copied:     #22c55e;
   --hachi-code-copied-bg:  rgba(34,197,94,0.15);
 
-  /* — semantic aliases — */
+  /* semantic aliases */
   --text-default:       var(--hachi-ink);
   --text-muted:         var(--hachi-muted);
   --text-on-brand:      var(--hachi-canvas);
@@ -60,7 +60,7 @@
   color-scheme: light;
 }
 
-/* — dark mode — red stays the anchor in both modes — */
+/* dark mode: red stays the anchor in both modes */
 @media (prefers-color-scheme: dark) {
   :root {
     --hachi-brand:        #E25A44;  /* red lifts on dark */
@@ -76,7 +76,7 @@
     --hachi-surface:      #201E25;
     --hachi-cream:        #2A2730;
 
-    /* — state colors lifted for dark — dark -fg tokens are pre-tuned for dark tint bgs,
+    /* state colors lifted for dark: dark -fg tokens are pre-tuned for dark tint bgs,
      * so reusing them as the base state colors is contrast-safe by construction.
      * trust gets a new value (no trust-fg existed):
      *   #8CA9D8 vs #16151A (canvas) ≈ 7.5:1 · vs #201E25 (surface) ≈ 6.9:1 ✓ AAA
@@ -95,7 +95,7 @@
     --hachi-success-fg:   #6FCB98;  /* success text on dark success-tint bg */
     --hachi-working-fg:   #F0B25B;  /* working text on dark working-tint bg */
 
-    /* copied feedback: blue in dark theme — bright enough on #13121A code-bg */
+    /* copied feedback: blue in dark theme: bright enough on #13121A code-bg */
     --hachi-code-copied:    #7aa2f7;
     --hachi-code-copied-bg: rgba(76,110,245,0.18);
 
@@ -103,9 +103,9 @@
   }
 }
 
-/* — explicit theme scopes (override the media query when set on an ancestor) — */
+/* explicit theme scopes (override the media query when set on an ancestor) */
 [data-theme="light"] {
-  /* #C94230: WCAG AA 4.61:1 on canvas — matches :root light declaration above */
+  /* #C94230: WCAG AA 4.61:1 on canvas: matches :root light declaration above */
   --hachi-brand: #C94230; --hachi-brand-hover: #C23E2C; --hachi-brand-active: #A8351E; --hachi-brand-tint: #FBE7E0;
   --hachi-ink: #1C1A20; --hachi-muted: #696460; --hachi-line: #E2D9C9;
   --hachi-canvas: #FBF7EF; --hachi-surface: #FFFDF8; --hachi-cream: #F3E9D2;
@@ -119,7 +119,7 @@
   --hachi-brand: #E25A44; --hachi-brand-hover: #D64933; --hachi-brand-active: #C23E2C; --hachi-brand-tint: #3A211C;
   --hachi-ink: #FBF7EF; --hachi-muted: #9C968C; --hachi-line: #322F38;
   --hachi-canvas: #16151A; --hachi-surface: #201E25; --hachi-cream: #2A2730;
-  /* state colors — identical to @media dark block (#8CA9D8 trust ≈7.5:1 on canvas) */
+  /* state colors: identical to @media dark block (#8CA9D8 trust ≈7.5:1 on canvas) */
   --hachi-trust: #8CA9D8; --hachi-working: #F0B25B; --hachi-success: #6FCB98; --hachi-danger: #E07068;
   --hachi-working-tint:#34281A; --hachi-trust-tint:#1E2735; --hachi-success-tint:#182A22; --hachi-danger-tint:#321E1C;
   --hachi-danger-fg: #E07068;

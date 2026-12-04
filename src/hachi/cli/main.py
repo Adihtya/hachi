@@ -147,41 +147,7 @@ try:
 except Exception:
     pass  # path resolution must never abort the CLI
 
-# ---------------------------------------------------------------------------
-# Copy deprecated TOKOBOROS_ environment variables to their HACHI_ names
-# ---------------------------------------------------------------------------
-
 _logger = logging.getLogger(__name__)
-
-_TOKOBOROS_RENAMES: dict[str, str] = {
-    "TOKOBOROS_STT_API_KEY": "HACHI_STT_API_KEY",
-    "TOKOBOROS_TTS_API_KEY": "HACHI_TTS_API_KEY",
-    "TOKOBOROS_SMTP_USER": "HACHI_SMTP_USER",
-    "TOKOBOROS_SMTP_PASSWORD": "HACHI_SMTP_PASSWORD",
-    "TOKOBOROS_SMTP_HOST": "HACHI_SMTP_HOST",
-    "TOKOBOROS_SMTP_PORT": "HACHI_SMTP_PORT",
-    "TOKOBOROS_SMTP_FROM": "HACHI_SMTP_FROM",
-}
-
-
-def _apply_tokoboros_shim() -> None:
-    """Copy deprecated TOKOBOROS_* env vars to their HACHI_* equivalents.
-
-    Only copies when the old var is present and the new var is NOT already set.
-    Logs a deprecation warning for each migrated key so operators know to
-    update their environment.
-    """
-    for old, new in _TOKOBOROS_RENAMES.items():
-        if old in os.environ and new not in os.environ:
-            os.environ[new] = os.environ[old]
-            _logger.warning(
-                "Deprecated env var %r. Rename it to %r in your .env or environment.",
-                old,
-                new,
-            )
-
-
-_apply_tokoboros_shim()
 
 console = Console()
 
