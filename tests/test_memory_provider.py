@@ -8,7 +8,7 @@ Covers:
 
 from __future__ import annotations
 
-from hachi.core.memory_provider import (
+from hachi.core.memory import (
     ChromaMemoryProvider,
     InMemoryProvider,
     MemoryProvider,

@@ -1,5 +1,4 @@
-"""
-UserProfileStore: structured facade over the MemoryVault user_profile collection.
+"""UserProfileStore: structured facade over the MemoryVault user_profile collection.
 
 Provides a typed, categorized API for reading, writing, and non-destructively
 correcting user profile facts, backed by:
@@ -16,7 +15,7 @@ The four public profile categories (``PROFILE_CATEGORIES``) are:
 Backward compatibility
 ----------------------
 Existing entries written by memory.py / memory_tools.py carry the *old*
-USER_PROFILE_CATEGORIES from memory_vault.py: name, role, preference, habit,
+USER_PROFILE_CATEGORIES from _vault.py: name, role, preference, habit,
 relationship, timezone, style, identity.  ``get()`` treats any entry whose
 ``category`` metadata is not in the four profile categories as ``knowledge`` so old
 data surfaces rather than silently vanishing.  ``set()`` and ``correct()`` only
@@ -49,7 +48,7 @@ from typing import TYPE_CHECKING, Any
 from hachi.core.paths import get_hachi_paths
 
 if TYPE_CHECKING:
-    from hachi.core.memory_vault import MemoryVault
+    from hachi.core.memory._vault import MemoryVault
 
 logger = logging.getLogger(__name__)
 
@@ -456,7 +455,7 @@ class UserProfileStore:
         The capacity check mirrors ``upsert_user_fact`` exactly: we allow upserts of
         content that already exists (content-addressable IDs → idempotent).
         """
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory._vault import MemoryVault
 
         existing_id = MemoryVault._generate_id(content)
         try:
@@ -472,7 +471,7 @@ class UserProfileStore:
             logger.warning("UserProfileStore._vault_set: capacity check failed: %s", exc)
             return f"ERROR:{exc}"
 
-        from hachi.core.memory_vault import USER_PROFILE_MAX_ENTRIES
+        from hachi.core.memory._vault import USER_PROFILE_MAX_ENTRIES
 
         if not is_update and count >= USER_PROFILE_MAX_ENTRIES:
             return "LIMIT_REACHED"
@@ -485,7 +484,7 @@ class UserProfileStore:
 
         Returns a dict {id, content, category, timestamp} or None if not found.
         """
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory._vault import MemoryVault
 
         # Try SHA-256 ID lookup first (fast, exact).
         if len(value_or_id) == 64:

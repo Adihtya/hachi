@@ -8,7 +8,7 @@ It does not specify color, typography, or brand.
 Where a visual encoding is required (for example, "running" vs "blocked"), it is specified as a semantic glyph plus optional color, with a no-color fallback, because that is information design, not styling.
 
 Every screen lists its data source (the real read model, event, or gateway route it binds to) so engineers can wire it without guessing.
-These names were taken from the current codebase (`runtime_events.py`, `runtime_read_models.py`, `fastapi_app.py`, `memory_vault.py`, `sub_agent.py`, `permissions.py`, `jobs/queue.py`, `jobs/scheduler.py`).
+These names were taken from the current codebase (`runtime_events.py`, `runtime_read_models.py`, `fastapi_app.py`, `memory/_vault.py`, `sub_agent.py`, `permissions.py`, `jobs/queue.py`, `jobs/scheduler.py`).
 
 ## The one-sentence design thesis
 

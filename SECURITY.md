@@ -64,7 +64,7 @@ Before adding a second user or tenant:
 1. Pass the authenticated principal through to `MemoryVault` as its `account_id`.
 2. Add the account to the `ProcessSharedServices` fingerprint, so each account gets its own shared vault.
 
-The `MemoryVault` docstring in `src/hachi/core/memory_vault.py` and the single-tenant entry in [docs/DECISIONS.md](docs/DECISIONS.md) explain the design.
+The `MemoryVault` docstring in `src/hachi/core/memory/_vault.py` and the single-tenant entry in [docs/DECISIONS.md](docs/DECISIONS.md) explain the design.
 Multi-tenant isolation is a long-term roadmap item.
 
 ## How Hachi is built for security
@@ -135,5 +135,5 @@ Don't add an ignore without one.
 
 The `sqlite` memory backend embeds text with `all-MiniLM-L6-v2`.
 The first time it embeds, Hachi downloads two files, the ONNX model and its tokenizer, from Hugging Face at a pinned revision, and keeps them in its cache folder.
-Each file is checked against a SHA-256 hash pinned in `src/hachi/core/memory_embeddings.py` before it's used, so a changed file is rejected.
+Each file is checked against a SHA-256 hash pinned in `src/hachi/core/memory/_embeddings.py` before it's used, so a changed file is rejected.
 The model is an ONNX graph run by ONNX Runtime, not Python code, and nothing from the download is executed as code.

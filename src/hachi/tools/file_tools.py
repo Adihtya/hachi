@@ -9,7 +9,7 @@ Registers four tools:
 
 All tools are permission-gated (``PermissionGate``) like ``os_tools``.  The
 ``search_attachments`` tool indexes via the RRF fusion path in
-``MemoryVault.semantic_search`` (``core/memory_vault.py``), so results merge
+``MemoryVault.semantic_search`` (``core/memory/_vault.py``), so results merge
 through ``semantic_search`` without caller changes.
 """
 
@@ -20,7 +20,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from hachi.core.memory_provider import SEMANTIC_MEMORY_INSTALL
+from hachi.core.memory import SEMANTIC_MEMORY_INSTALL
 
 if TYPE_CHECKING:
     from collections.abc import Callable

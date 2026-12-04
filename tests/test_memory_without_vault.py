@@ -15,10 +15,7 @@ import pytest
 
 from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
 from hachi.core.loop import ToolRegistry
-from hachi.core.memory import MemoryManager
-from hachi.core.memory_index import MemoryIndex
-from hachi.core.memory_provider import FTS5MemoryProvider
-from hachi.core.memory_writer import MemoryWriter
+from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryManager, MemoryWriter
 from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import handle_extract_fact
 from hachi.jobs import InMemoryJobQueue

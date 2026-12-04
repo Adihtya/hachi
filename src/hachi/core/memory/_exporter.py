@@ -1,4 +1,4 @@
-"""memory_exporter.py: migrate Chroma collections to .og files.
+"""Migrate Chroma collections to .og files.
 
 Converts the five Chroma collections (core_memory, user_profile, agent_profile,
 delegation_log, memory_quarantine) into .og files under a ``memory/`` directory

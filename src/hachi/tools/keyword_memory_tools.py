@@ -12,11 +12,11 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
-from hachi.core.memory_profiles import LIMIT_REACHED, PROFILE_LIMIT, Profile
+from hachi.core.memory import LIMIT_REACHED, PROFILE_LIMIT, Profile
 
 if TYPE_CHECKING:
     from hachi.core.loop import ToolRegistry
-    from hachi.core.memory_provider import MemoryProvider
+    from hachi.core.memory import MemoryProvider
 
 
 _PROFILE_GROUPS: dict[str, Profile] = {"user_profile": "user", "agent_profile": "agent"}

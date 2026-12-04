@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from hachi.core.memory_vectors import VectorStore, vector_search_supported
+from hachi.core.memory import VectorStore, vector_search_supported
 from hachi.core.testing import FixedEmbedder
 
 EDITOR = "The user prefers Neovim as their code editor."

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.memory_index import MemoryIndex
-from hachi.core.memory_snapshot import file_snapshot
+from hachi.core.memory import MemoryIndex, file_snapshot
 
 
 def _node(name: str, role: str, text: str, updated: str) -> str:

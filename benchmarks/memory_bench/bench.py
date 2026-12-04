@@ -17,11 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hachi.core.memory_embeddings import MINILM_NAME, MiniLMEmbedder
-from hachi.core.memory_provider import (
+from hachi.core.memory import (
+    MINILM_NAME,
     ChromaMemoryProvider,
     FTS5MemoryProvider,
     MemoryProvider,
+    MiniLMEmbedder,
     SqliteMemoryProvider,
 )
 from hachi.core.paths import get_hachi_paths
@@ -90,8 +91,7 @@ def sqlite_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
 def _on_memory_files(
     provider: FTS5MemoryProvider, root: Path, corpus: Corpus, backend: str
 ) -> FTS5MemoryProvider:
-    from hachi.core.memory_index import MemoryIndex
-    from hachi.core.memory_writer import MemoryWriter
+    from hachi.core.memory import MemoryIndex, MemoryWriter
 
     index = MemoryIndex(memory_dir=root / "memory", db_path=root / "memory_index.db")
     provider.initialize(str(root))
@@ -122,8 +122,7 @@ def chroma_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
 @contextmanager
 def hybrid_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
     """ChromaDB and the FTS5 index merged with reciprocal rank fusion (`memory.graph`)."""
-    from hachi.core.memory_index import MemoryIndex
-    from hachi.core.memory_writer import MemoryWriter
+    from hachi.core.memory import MemoryIndex, MemoryWriter
 
     index = MemoryIndex(memory_dir=root / "memory", db_path=root / "memory_index.db")
     writer = MemoryWriter(memory_dir=root / "memory", graph_index=index)

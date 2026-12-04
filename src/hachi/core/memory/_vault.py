@@ -329,12 +329,12 @@ def _get_llm_client() -> Any:
 # _vault_factory (orchestrator.boot_agent's unconditional
 # `_job_registry.register("extract_fact", handle_extract_fact)`), so the
 # no-factory branch of build_job_context() must resolve a real vault here.
-# Before this function existed, `from hachi.core.memory_vault import
+# Before this function existed, `from hachi.core.memory._vault import
 # get_memory_vault` raised ImportError, which was silently swallowed by a bare
 # `except Exception: logger.debug(...)`, making auto-memory a permanent no-op
 # for every user.  See docs/bug-bank.md BB-40.
 #
-# NOTE on layering: this module (hachi.core.memory_vault) must NOT import
+# NOTE on layering: this module (hachi.core.memory._vault) must NOT import
 # hachi.gateway (the import-linter "engine must not import the gateway
 # service" contract forbids it and has no ignore entry for this module).
 # Preferring the process-shared vault (to avoid opening a second ChromaDB
@@ -1155,7 +1155,7 @@ class MemoryVault:
             return _redact_results(chroma_results)
 
         try:
-            from hachi.core.memory_index import rrf_merge
+            from hachi.core.memory._index import rrf_merge
 
             graph_results = self._graph_index.search(query, top_k=top_k)
             merged = rrf_merge(chroma_results, graph_results, top_k=top_k)

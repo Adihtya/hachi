@@ -1,4 +1,4 @@
-"""memory_gardener.py: nightly dedupe/supersede/expire gardener.
+"""Nightly dedupe/supersede/expire gardener.
 
 Governance rule: appends-only. The gardener never overwrites existing node content;
 it appends ``::changelog`` entries and ``supersedes`` edges.

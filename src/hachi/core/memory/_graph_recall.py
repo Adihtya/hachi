@@ -25,7 +25,7 @@ import threading
 from functools import lru_cache
 from pathlib import Path
 
-from hachi.core.memory_graph import (
+from hachi.core.memory._graph import (
     GraphNode,
     compose_resume_pack,
     expand_graph,
@@ -81,7 +81,7 @@ def get_node_index(memory_dir: Path) -> dict[str, GraphNode]:
         memory_dir: Root of the OG memory graph (same dir MemoryWriter targets).
 
     Returns:
-        Name → :class:`~hachi.core.memory_graph.GraphNode` mapping; empty dict
+        Name → :class:`~hachi.core.memory._graph.GraphNode` mapping; empty dict
         when the directory is missing or no nodes have been written yet.
     """
     with _CACHE_LOCK:
@@ -137,7 +137,7 @@ def build_graph_recall_section(
     memory_dir: Path,
     existing_recall: str = "",
 ) -> str:
-    """Build a graph-expanded memory section for injection after the semantic recall block.
+    r"""Build a graph-expanded memory section for injection after the semantic recall block.
 
     This is the per-turn call site.  It:
     1. Looks up (or reloads) the cached node index for *memory_dir*.
@@ -164,7 +164,7 @@ def build_graph_recall_section(
             this turn; used for deduplication only.
 
     Returns:
-        A formatted section string (including the ``\\n[Related memory (graph)]\\n``
+        A formatted section string (including the ``\n[Related memory (graph)]\n``
         header), or ``""`` when there is nothing to add.
     """
     if not memory_dir.exists():

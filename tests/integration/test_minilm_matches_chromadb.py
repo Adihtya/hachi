@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.memory_embeddings import MiniLMEmbedder
+from hachi.core.memory import MiniLMEmbedder
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("HACHI_TEST_DOWNLOADS") != "1",

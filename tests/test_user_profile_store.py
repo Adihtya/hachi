@@ -26,7 +26,7 @@ from typing import Any
 
 import pytest
 
-from hachi.core.user_profile import (
+from hachi.core.memory._user_profile import (
     PROFILE_CATEGORIES,
     CorrectionLog,
     UserProfileStore,
@@ -429,7 +429,7 @@ def test_export_includes_profile_and_corrections(store: UserProfileStore) -> Non
 def test_tool_calls_through_to_store(fake_vault: _FakeVault, tmp_path: Path) -> None:
     """core_save_user_profile_structured calls UserProfileStore.set and stores the fact."""
     from hachi.core.loop import ToolRegistry
-    from hachi.core.user_profile import CorrectionLog, UserProfileStore
+    from hachi.core.memory import CorrectionLog, UserProfileStore
     from hachi.tools.memory_tools import register_memory_tools
 
     log = CorrectionLog(db_path=tmp_path / "test.db")
@@ -459,7 +459,7 @@ def test_tool_calls_through_to_store(fake_vault: _FakeVault, tmp_path: Path) -> 
 def test_tool_with_invalid_category_returns_error(fake_vault: _FakeVault, tmp_path: Path) -> None:
     """core_save_user_profile_structured returns an error string for invalid categories."""
     from hachi.core.loop import ToolRegistry
-    from hachi.core.user_profile import CorrectionLog, UserProfileStore
+    from hachi.core.memory import CorrectionLog, UserProfileStore
     from hachi.tools.memory_tools import register_memory_tools
 
     log = CorrectionLog(db_path=tmp_path / "test.db")
@@ -496,7 +496,7 @@ def test_tool_auto_constructs_store_when_not_passed(fake_vault: _FakeVault) -> N
 
 def test_legacy_vault_categories_remapped_on_get(fake_vault: _FakeVault, tmp_path: Path) -> None:
     """Entries written with old vault categories (name/role/preference/habit/…) remap correctly."""
-    from hachi.core.user_profile import CorrectionLog, UserProfileStore
+    from hachi.core.memory import CorrectionLog, UserProfileStore
 
     log = CorrectionLog(db_path=tmp_path / "legacy.db")
     store = UserProfileStore(vault=fake_vault, correction_log=log)

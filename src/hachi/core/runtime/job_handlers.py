@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from hachi.core.memory_vault import MemoryVault
+    from hachi.core.memory import MemoryVault
 
 logger = logging.getLogger(__name__)
 
@@ -49,13 +49,13 @@ def _job_vault(factory: Callable[[], MemoryVault] | None) -> MemoryVault | None:
             logger.debug("build_job_context: injected vault factory failed")
             return None
     from hachi.core.config_loader import load_effective_config
-    from hachi.core.memory_provider import effective_backend
+    from hachi.core.memory import effective_backend
 
     # Other backends keep facts only in the .og memory files.
     if effective_backend(load_effective_config().memory) != "chroma":
         return None
     try:
-        from hachi.core.memory_vault import get_memory_vault
+        from hachi.core.memory import get_memory_vault
 
         vault: MemoryVault = get_memory_vault()
         return vault
@@ -109,7 +109,7 @@ def build_job_context(
             logger.debug("build_job_context: injected LLM client factory failed")
     else:
         try:
-            from hachi.core.memory_vault import _get_llm_client
+            from hachi.core.memory._vault import _get_llm_client
 
             ctx.llm_client = _get_llm_client()
         except Exception:
@@ -127,8 +127,7 @@ def build_job_context(
                 logger.debug("build_job_context: injected MemoryWriter factory failed")
         else:
             try:
-                from hachi.core.memory_index import MemoryIndex
-                from hachi.core.memory_writer import MemoryWriter
+                from hachi.core.memory import MemoryIndex, MemoryWriter
                 from hachi.core.paths import get_hachi_paths
 
                 paths = get_hachi_paths()

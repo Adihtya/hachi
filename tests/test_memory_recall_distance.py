@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("chromadb")
 
-from hachi.core.memory_vault import MemoryVault  # noqa: E402
+from hachi.core.memory._vault import MemoryVault  # noqa: E402
 from hachi.core.vector_distance import cosine_distance  # noqa: E402
 
 

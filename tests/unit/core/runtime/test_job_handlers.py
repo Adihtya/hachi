@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import hachi.core.config_loader
-import hachi.core.memory_vault
+import hachi.core.memory._vault
 import hachi.core.paths
 from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import build_job_context
@@ -20,7 +20,7 @@ def _configure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str) ->
         cache_dir=tmp_path / "cache",
         state_dir=tmp_path / "state",
     )
-    for module in (hachi.core.paths, hachi.core.config_loader, hachi.core.memory_vault):
+    for module in (hachi.core.paths, hachi.core.config_loader, hachi.core.memory._vault):
         monkeypatch.setattr(module, "get_hachi_paths", lambda: paths)
     paths.config_dir.mkdir(parents=True)
     paths.global_config_toml.write_text(f'[memory]\nbackend = "{backend}"\n', encoding="utf-8")

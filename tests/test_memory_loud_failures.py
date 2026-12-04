@@ -96,7 +96,7 @@ def test_no_thread_spawned_when_no_queue(caplog) -> None:
 
     before = threading.active_count()
 
-    with caplog.at_level(logging.WARNING, logger="hachi.core.memory"):
+    with caplog.at_level(logging.WARNING, logger="hachi.core.memory._session"):
         mgr.sync_turn(_USER, _ASSISTANT)
 
     time.sleep(0.05)  # let any accidental thread start
@@ -120,7 +120,7 @@ def test_enqueue_failure_logs_error_not_thread(caplog) -> None:
 
     before = threading.active_count()
 
-    with caplog.at_level(logging.ERROR, logger="hachi.core.memory"):
+    with caplog.at_level(logging.ERROR, logger="hachi.core.memory._session"):
         mgr.sync_turn(_USER, _ASSISTANT)
 
     time.sleep(0.05)

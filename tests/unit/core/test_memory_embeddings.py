@@ -9,8 +9,7 @@ from typing import Any
 import httpx
 import pytest
 
-from hachi.core import memory_embeddings
-from hachi.core.memory_embeddings import EmbeddingError, download_minilm
+from hachi.core.memory import EmbeddingError, _embeddings, download_minilm
 
 
 class _Response:
@@ -39,7 +38,7 @@ def test_download_rejects_a_file_that_does_not_match_its_hash(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        memory_embeddings.httpx, "stream", lambda *a, **k: _Response(b"not the model")
+        _embeddings.httpx, "stream", lambda *a, **k: _Response(b"not the model")
     )
     with pytest.raises(EmbeddingError, match="SHA-256"):
         download_minilm(tmp_path)
@@ -50,6 +49,6 @@ def test_download_reports_a_network_failure_as_an_embedding_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offline = httpx.ConnectError("no route to host")
-    monkeypatch.setattr(memory_embeddings.httpx, "stream", lambda *a, **k: _Response(error=offline))
+    monkeypatch.setattr(_embeddings.httpx, "stream", lambda *a, **k: _Response(error=offline))
     with pytest.raises(EmbeddingError, match="no route to host"):
         download_minilm(tmp_path)

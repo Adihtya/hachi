@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from hachi.core.memory_index import MemoryIndex, _sanitize_fts5, rrf_merge
+from hachi.core.memory._index import MemoryIndex, _sanitize_fts5, rrf_merge
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -249,7 +249,7 @@ def test_flag_off_search_identical_to_chroma(tmp_path: Path) -> None:
             chroma = self._query_collection(None, query, top_k)
             if self._graph_index is None:
                 return chroma
-            from hachi.core.memory_index import rrf_merge
+            from hachi.core.memory import rrf_merge
 
             graph = self._graph_index.search(query, top_k=top_k)
             return rrf_merge(chroma, graph, top_k=top_k)
@@ -316,7 +316,7 @@ def test_sanitize_empty_query() -> None:
 
 
 def _index_with_facts(tmp_path: Path, facts: list[str]) -> MemoryIndex:
-    from hachi.core.memory_writer import MemoryWriter
+    from hachi.core.memory import MemoryWriter
 
     index = MemoryIndex(memory_dir=tmp_path / "memory", db_path=tmp_path / "index.db")
     writer = MemoryWriter(memory_dir=tmp_path / "memory", graph_index=index)

@@ -32,10 +32,10 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
-from hachi.core.memory_embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
-from hachi.core.memory_profiles import Profile, count_profile, profile_file, save_profile_fact
-from hachi.core.memory_snapshot import file_snapshot, vault_snapshot
-from hachi.core.memory_vectors import (
+from hachi.core.memory._embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
+from hachi.core.memory._profiles import Profile, count_profile, profile_file, save_profile_fact
+from hachi.core.memory._snapshot import file_snapshot, vault_snapshot
+from hachi.core.memory._vectors import (
     VectorStore,
     vector_packages_installed,
     vector_search_supported,
@@ -153,7 +153,7 @@ class MemoryProvider(ABC):
         """Return the long-term memory block for the start of a turn.
 
         Backends that keep profiles return the user's profile, the agent's directives,
-        and the newest facts, each under its heading (``memory_snapshot.py``).
+        and the newest facts, each under its heading (``_snapshot.py``).
 
         Returns:
             The block, or an empty string for a backend without profiles.
@@ -203,7 +203,7 @@ class ChromaMemoryProvider(MemoryProvider):
                 get_recent_facts.
         """
         if self._vault is None:
-            from hachi.core.memory_vault import MemoryVault
+            from hachi.core.memory._vault import MemoryVault
 
             _kwargs: dict[str, Any] = {"brain_dir": brain_dir}
             if recall_distance_max is not None:

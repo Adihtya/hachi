@@ -16,12 +16,11 @@ from fastapi.testclient import TestClient
 
 import hachi.cli.main
 import hachi.core.config_loader
-import hachi.core.memory_vault
+import hachi.core.memory._vault
 import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
-from hachi.core.memory_index import MemoryIndex
-from hachi.core.memory_writer import MemoryWriter
+from hachi.core.memory import MemoryIndex, MemoryWriter
 from hachi.core.paths import HachiPaths
 from hachi.gateway.fastapi_app import create_gateway_app
 
@@ -41,7 +40,7 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
     for module in (
         hachi.core.paths,
         hachi.core.config_loader,
-        hachi.core.memory_vault,
+        hachi.core.memory._vault,
         hachi.gateway.orchestrator,
         hachi.gateway.workspace,
         hachi.cli.main,

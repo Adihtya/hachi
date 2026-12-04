@@ -11,7 +11,7 @@ import subprocess
 import sys
 import textwrap
 
-from hachi.core.memory_provider import effective_backend
+from hachi.core.memory import effective_backend
 from hachi.core.settings import MemorySettings
 
 
@@ -27,7 +27,7 @@ def test_chroma_backend_falls_back_to_keyword_memory_without_chromadb() -> None:
         """
         import logging
         logging.basicConfig(level=logging.WARNING, stream=sys.stdout, format="%(message)s")
-        from hachi.core.memory_provider import describe_backend, resolve_provider
+        from hachi.core.memory import describe_backend, resolve_provider
         from hachi.core.settings import MemorySettings
         settings = MemorySettings(backend="chroma")
         print(type(resolve_provider(settings)).__name__)

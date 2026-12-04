@@ -48,7 +48,7 @@ class TestModuleImportNoChromain:
     """chromadb must NOT appear in sys.modules merely from importing memory_vault."""
 
     def test_chromadb_not_in_sys_modules_after_import(self) -> None:
-        """Importing hachi.core.memory_vault should not trigger 'import chromadb'."""
+        """Importing hachi.core.memory._vault should not trigger 'import chromadb'."""
         # Remove memory_vault from sys.modules to get a fresh import, then check
         # whether 'chromadb' ends up in sys.modules.
         # We only validate the module-level top-of-file imports, not deferred ones.
@@ -60,7 +60,7 @@ class TestModuleImportNoChromain:
         if was_present_before:
             # chromadb already loaded (e.g. by another test); skip the presence check
             # but still verify the module can be imported without error.
-            import hachi.core.memory_vault  # noqa: F401
+            import hachi.core.memory._vault  # noqa: F401
 
             return
 
@@ -77,7 +77,7 @@ class TestModuleImportNoChromain:
             for k in mv_saved:
                 del sys.modules[k]
 
-            import hachi.core.memory_vault  # noqa: F401
+            import hachi.core.memory._vault  # noqa: F401
 
             # chromadb must NOT have been imported at module level.
             assert "chromadb" not in sys.modules, (
@@ -105,7 +105,7 @@ class TestInitIsLazy:
         with (
             patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}),
         ):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
@@ -117,7 +117,7 @@ class TestInitIsLazy:
         mock_chroma, mock_client = _make_mock_chromadb()
 
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             _mv.MemoryVault(brain_dir=str(tmp_path)).close()
 
@@ -127,7 +127,7 @@ class TestInitIsLazy:
         """_chroma_client attribute must be None right after __init__."""
         mock_chroma, _ = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
@@ -138,7 +138,7 @@ class TestInitIsLazy:
         """Every slot in _collections must be None right after __init__."""
         mock_chroma, _ = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
@@ -160,7 +160,7 @@ class TestFirstAccessCreatesCollection:
         """Accessing 'collection' for the first time calls get_or_create_collection."""
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             # Trigger lazy init of 'collection' via _get_collection under the lock.
@@ -182,7 +182,7 @@ class TestMemoisation:
     def test_second_access_no_extra_db_call(self, tmp_path) -> None:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             with vault._vault_lock:
@@ -207,7 +207,7 @@ class TestIsolatedLazyInit:
     def test_accessing_core_memory_does_not_create_user_profile(self, tmp_path) -> None:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             with vault._vault_lock:
@@ -244,7 +244,7 @@ class TestRoundTrip:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
 
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         try:
@@ -264,7 +264,7 @@ class TestRoundTrip:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
 
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         try:
@@ -288,7 +288,7 @@ class TestClosedSemantics:
     def test_closed_false_on_fresh_vault(self, tmp_path) -> None:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         assert vault._closed is False
@@ -297,7 +297,7 @@ class TestClosedSemantics:
     def test_closed_true_after_close(self, tmp_path) -> None:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         vault.close()
@@ -306,7 +306,7 @@ class TestClosedSemantics:
     def test_post_close_upsert_raises_runtime_error(self, tmp_path) -> None:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         vault.close()
@@ -319,7 +319,7 @@ class TestClosedSemantics:
     def test_post_close_search_raises_runtime_error(self, tmp_path) -> None:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         vault.upsert_fact("pre-close fact")
@@ -333,7 +333,7 @@ class TestClosedSemantics:
     def test_close_is_idempotent(self, tmp_path) -> None:
         pytest = __import__("pytest")
         pytest.importorskip("chromadb", reason="chromadb not installed")
-        from hachi.core.memory_vault import MemoryVault
+        from hachi.core.memory import MemoryVault
 
         vault = MemoryVault(brain_dir=str(tmp_path))
         vault.close()
@@ -352,7 +352,7 @@ class TestCloseBeforeAnyAccess:
     def test_close_before_access_does_not_create_client(self, tmp_path) -> None:
         mock_chroma, mock_client = _make_mock_chromadb()
         with patch.dict(sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_chroma}):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
             vault.close()

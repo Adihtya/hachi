@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from hachi.core.conversation_memory import ConversationMemory, IterationState
 from hachi.core.llm import Message
+from hachi.core.memory import ConversationMemory, IterationState
 
 
 class InMemoryConversationMemory:

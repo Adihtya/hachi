@@ -269,7 +269,7 @@ class ProcessSharedServices:
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
         from hachi.core.mcp_client import MCPManager
-        from hachi.core.memory_provider import (
+        from hachi.core.memory import (
             ChromaMemoryProvider,
             FTS5MemoryProvider,
             resolve_provider,
@@ -315,8 +315,7 @@ class ProcessSharedServices:
         # The keyword-only and sqlite backends search the memory files, so they need it.
         if _memory_settings.graph or isinstance(_provider, FTS5MemoryProvider):
             try:
-                from hachi.core.memory_index import MemoryIndex
-                from hachi.core.memory_writer import MemoryWriter
+                from hachi.core.memory import MemoryIndex, MemoryWriter
 
                 graph_index = MemoryIndex(
                     memory_dir=paths.memory_dir,

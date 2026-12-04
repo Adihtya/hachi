@@ -12,12 +12,16 @@ from typing import Any
 
 import pytest
 
-from hachi.core import memory_vectors
-from hachi.core.memory_embeddings import EmbeddingError
-from hachi.core.memory_index import MemoryIndex
-from hachi.core.memory_provider import SqliteMemoryProvider, describe_backend, effective_backend
-from hachi.core.memory_vectors import vector_search_supported
-from hachi.core.memory_writer import MemoryWriter
+from hachi.core.memory import (
+    EmbeddingError,
+    MemoryIndex,
+    MemoryWriter,
+    SqliteMemoryProvider,
+    _vectors,
+    describe_backend,
+    effective_backend,
+    vector_search_supported,
+)
 from hachi.core.settings import MemorySettings
 from hachi.core.testing import FixedEmbedder
 
@@ -104,7 +108,7 @@ def test_sqlite_backend_explains_a_python_without_extension_loading(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Stands in for a Python build whose sqlite3 module can't load extensions.
-    monkeypatch.setattr(memory_vectors, "sqlite3", types.SimpleNamespace(Connection=object))
+    monkeypatch.setattr(_vectors, "sqlite3", types.SimpleNamespace(Connection=object))
     settings = MemorySettings(backend="sqlite")
     assert effective_backend(settings) == "fts5_only"
     assert "can't load extensions" in describe_backend(settings)
@@ -113,7 +117,7 @@ def test_sqlite_backend_explains_a_python_without_extension_loading(
 def test_sqlite_backend_falls_back_to_keywords_without_its_packages() -> None:
     script = "import sys\nsys.modules['sqlite_vec'] = None\n" + textwrap.dedent(
         """
-        from hachi.core.memory_provider import describe_backend, resolve_provider
+        from hachi.core.memory import describe_backend, resolve_provider
         from hachi.core.settings import MemorySettings
         settings = MemorySettings(backend="sqlite")
         print(type(resolve_provider(settings)).__name__)

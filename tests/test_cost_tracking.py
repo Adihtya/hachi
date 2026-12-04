@@ -114,7 +114,7 @@ def test_record_background_usage_writes_to_daily_ledger(tmp_path) -> None:
 def test_extract_facts_records_background_spend(monkeypatch) -> None:
     # BB-31: extract_facts must report its LLM spend to the ledger via
     # record_background_usage (otherwise the extraction call is invisible spend).
-    import hachi.core.memory as mem
+    import hachi.core.memory._session as mem
 
     captured: dict[str, object] = {}
 

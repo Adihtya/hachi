@@ -2,7 +2,7 @@
 
 The vault is faked (ChromaDB + an embedding model are heavy and not needed to
 test the command's plumbing/formatting). The command imports MemoryVault inside
-the function, so the fake is patched at its source module."""
+the function from the hachi.core.memory package, so the fake is patched there."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class _FakeVault:
 
 
 def _patch(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.memory_vault.MemoryVault", _FakeVault)
+    monkeypatch.setattr("hachi.core.memory.MemoryVault", _FakeVault)
 
 
 def test_memory_search_core_json(monkeypatch) -> None:
@@ -87,7 +87,7 @@ def test_memory_search_no_results(monkeypatch) -> None:
         def semantic_search(self, query: str, top_k: int = 5) -> list[dict]:
             return []
 
-    monkeypatch.setattr("hachi.core.memory_vault.MemoryVault", _EmptyVault)
+    monkeypatch.setattr("hachi.core.memory.MemoryVault", _EmptyVault)
     result = runner.invoke(app, ["memory", "search", "nothing"])
     assert result.exit_code == 0
     assert "No core memory facts matched" in result.output
