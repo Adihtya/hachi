@@ -6,8 +6,8 @@ import pytest
 
 from scripts import biome
 from scripts.changeset import Change
-from scripts.check_standard import size_findings
-from scripts.ratchet import Version
+from scripts.check_standard import check
+from scripts.ratchet import Finding, Version
 
 needs_biome = pytest.mark.skipif(
     biome.binary() is None, reason="Biome isn't installed; run npm ci --prefix frontend"
@@ -19,6 +19,10 @@ FORMATTED = "import { a } from 'x';\nexport const b = a + 1;\n"
 
 def _modified(path: str, before: str, after: str) -> Version:
     return Version(Change("M", path, path), before, after)
+
+
+def _size(findings: list[Finding]) -> list[Finding]:
+    return [f for f in findings if f.rule == "size"]
 
 
 def test_frontend_scope_covers_sources_tests_and_styles() -> None:
@@ -34,7 +38,9 @@ def test_frontend_scope_covers_sources_tests_and_styles() -> None:
 
 @needs_biome
 def test_format_text_uses_the_project_settings() -> None:
-    assert biome.format_text(UNFORMATTED, "frontend/src/a.ts") == FORMATTED
+    assert biome.format_texts({"frontend/src/a.ts": UNFORMATTED}) == {
+        "frontend/src/a.ts": FORMATTED
+    }
 
 
 @needs_biome
@@ -71,9 +77,8 @@ def test_unformatted_frontend_file_fails() -> None:
 @needs_biome
 def test_formatting_an_over_limit_frontend_file_is_not_growth() -> None:
     before = "".join(f'export const v{i} = {{a:{i},b:"{i}"}}\n' for i in range(700))
-    after = biome.format_text(before, "frontend/src/big.ts")
-    assert after is not None
-    assert size_findings(_modified("frontend/src/big.ts", before, after)) == []
+    after = biome.format_texts({"frontend/src/big.ts": before})["frontend/src/big.ts"]
+    assert _size(check([_modified("frontend/src/big.ts", before, after)], part="frontend")) == []
 
 
 def test_formatting_an_over_limit_python_file_is_not_growth() -> None:
@@ -82,4 +87,36 @@ def test_formatting_an_over_limit_python_file_is_not_growth() -> None:
     after = (
         "result = compute(\n" + "".join(f"    argument_{i},\n" for i in range(12)) + ")\n"
     ) * 700
-    assert size_findings(_modified("src/hachi/core/big.py", before, after)) == []
+    assert _size(check([_modified("src/hachi/core/big.py", before, after)], part="python")) == []
+
+
+# Regressions found in review
+
+
+@needs_biome
+def test_react_and_test_rules_count_in_the_ratchet() -> None:
+    component = (
+        "import { useEffect } from 'react';\n\n"
+        "export function List({ items, a }: { items: string[]; a: number }) {\n"
+        "  useEffect(() => {\n    console.log(a);\n  }, []);\n"
+        "  return items.map((item, i) => <li key={i}>{item}</li>);\n}\n"
+    )
+    counts = biome.lint_counts({"frontend/src/List.tsx": component})["frontend/src/List.tsx"]
+    assert counts["correctness/useExhaustiveDependencies"] == 1
+    assert counts["suspicious/noArrayIndexKey"] == 1
+
+
+@needs_biome
+def test_format_texts_formats_many_files_at_once() -> None:
+    result = biome.format_texts(
+        {"frontend/src/a.ts": UNFORMATTED, "frontend/src/b.css": "a{color:red}\n"}
+    )
+    assert result["frontend/src/a.ts"] == FORMATTED
+    assert result["frontend/src/b.css"] == "a {\n  color: red;\n}\n"
+
+
+def test_formatting_that_shrinks_an_over_limit_python_file_keeps_the_allowance() -> None:
+    spread = "print(\n    1,\n    2\n)\n"  # ruff joins this onto one line
+    before = "".join(f"v{i} = {i}\n" for i in range(590)) + spread * 4
+    after = before + "z = 3\n"
+    assert _size(check([_modified("src/hachi/core/big.py", before, after)], part="python")) == []

@@ -2,8 +2,9 @@
 
 The ratchet checks compare each changed frontend file with its version at the merge
 base, so they lint and format text read from git as well as files in the working
-tree. Biome comes from `frontend/node_modules`, so these helpers need
-`npm ci --prefix frontend` first.
+tree. The texts go into a temporary workspace with the project's `biome.json`, and
+Biome runs once per batch instead of once per file. Biome comes from
+`frontend/node_modules`, so these helpers need `npm ci --prefix frontend` first.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
 from scripts.ratchet import Finding, Version, compare_counts
@@ -34,25 +37,54 @@ def is_frontend(path: str) -> bool:
 
 
 def binary(frontend: Path = FRONTEND) -> str | None:
-    """Return the path of the installed Biome binary, or None if it isn't installed."""
+    """Return the installed Biome executable, or None if it isn't installed.
+
+    Prefers the native binary from Biome's platform package. On Windows the
+    `node_modules/.bin` shim is a `.cmd` file that runs through cmd.exe, which
+    misreads characters such as `&` in arguments.
+    """
+    packages = frontend / "node_modules" / "@biomejs"
+    for exe in sorted(packages.glob("cli-*/biome*")):
+        if exe.is_file() and exe.suffix in {"", ".exe"}:
+            return str(exe)
     return shutil.which("biome", path=str(frontend / "node_modules" / ".bin"))
 
 
-def format_text(text: str, path: str, frontend: Path = FRONTEND) -> str | None:
-    """Return ``text`` formatted as Biome would write the file at ``path``.
-
-    Returns None when Biome isn't installed or can't parse the text.
-    """
+@contextmanager
+def _workspace(files: dict[str, str], frontend: Path) -> Iterator[tuple[str, Path]]:
+    """Write ``files`` into a temporary folder with the project's Biome settings."""
     biome = binary(frontend)
     if biome is None:
-        return None
-    proc = subprocess.run(
-        [biome, "format", f"--stdin-file-path={path.removeprefix(PREFIX)}"],
-        input=text.encode("utf-8"),
-        cwd=frontend,
-        capture_output=True,
-    )
-    return proc.stdout.decode("utf-8") if proc.returncode == 0 else None
+        raise RuntimeError("Biome isn't installed; run `npm ci --prefix frontend`.")
+    config = json.loads((frontend / "biome.json").read_text(encoding="utf-8"))
+    config.pop("$schema", None)
+    config["vcs"] = {"enabled": False}
+    config["files"] = {"includes": ["**"]}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "biome.json").write_text(json.dumps(config), encoding="utf-8")
+        for path, text in files.items():
+            target = root / path.removeprefix(PREFIX)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(text.encode("utf-8"))
+        yield biome, root
+
+
+def format_texts(files: dict[str, str], frontend: Path = FRONTEND) -> dict[str, str]:
+    """Return each text as Biome formats it, keyed by its repo path.
+
+    A text that Biome can't parse comes back unchanged.
+
+    Raises:
+        RuntimeError: If Biome isn't installed.
+    """
+    if not files:
+        return {}
+    with _workspace(files, frontend) as (biome, root):
+        subprocess.run([biome, "format", "--write", "."], cwd=root, capture_output=True)
+        return {
+            path: (root / path.removeprefix(PREFIX)).read_bytes().decode("utf-8") for path in files
+        }
 
 
 def lint_counts(files: dict[str, str], frontend: Path = FRONTEND) -> dict[str, Counter[str]]:
@@ -70,20 +102,7 @@ def lint_counts(files: dict[str, str], frontend: Path = FRONTEND) -> dict[str, C
     """
     if not files:
         return {}
-    biome = binary(frontend)
-    if biome is None:
-        raise RuntimeError("Biome isn't installed; run `npm ci --prefix frontend`.")
-    config = json.loads((frontend / "biome.json").read_text(encoding="utf-8"))
-    config.pop("$schema", None)
-    config["vcs"] = {"enabled": False}
-    config["files"] = {"includes": ["**"]}
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        (root / "biome.json").write_text(json.dumps(config), encoding="utf-8")
-        for path, text in files.items():
-            target = root / path.removeprefix(PREFIX)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
+    with _workspace(files, frontend) as (biome, root):
         proc = subprocess.run(
             [biome, "lint", "--reporter=json", "--max-diagnostics=none", "."],
             cwd=root,
@@ -96,6 +115,8 @@ def lint_counts(files: dict[str, str], frontend: Path = FRONTEND) -> dict[str, C
     counts: dict[str, Counter[str]] = {}
     for d in json.loads(out[start:]).get("diagnostics", []):
         path = PREFIX + str(d["location"]["path"]).replace("\\", "/")
+        if path == PREFIX + "biome.json":
+            continue
         rule = str(d["category"]).removeprefix("lint/")
         counts.setdefault(path, Counter())[rule] += 1
     return counts
@@ -130,17 +151,14 @@ def describe_lint(rule: str, extra: int) -> str:
 
 def format_findings(versions: list[Version]) -> list[Finding]:
     """Check that changed frontend files are formatted as Biome writes them."""
-    findings = []
-    for v in versions:
-        if v.after is None or not is_frontend(v.change.path):
-            continue
-        want = format_text(v.after, v.change.path)
-        if want is not None and want.replace("\r\n", "\n") != v.after.replace("\r\n", "\n"):
-            findings.append(
-                Finding(
-                    v.change.path,
-                    "format",
-                    "isn't formatted. Run `npm run --prefix frontend format`.",
-                )
-            )
-    return findings
+    afters = {
+        v.change.path: v.after.replace("\r\n", "\n")
+        for v in versions
+        if v.after is not None and is_frontend(v.change.path)
+    }
+    want = format_texts(afters)
+    return [
+        Finding(path, "format", "isn't formatted. Run `npm run --prefix frontend format`.")
+        for path, text in afters.items()
+        if path in want and want[path] != text
+    ]

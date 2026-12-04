@@ -112,36 +112,39 @@ def is_sized(path: str) -> bool:
 # Size
 
 
-def formatted(text: str, path: str) -> str:
-    """Return ``text`` as its formatter would write it, or unchanged if that fails.
+def ruff_formatted(text: str, path: str) -> str:
+    """Return ``text`` as ``ruff format`` would write it, or unchanged if that fails."""
+    proc = subprocess.run(
+        ["ruff", "format", "--stdin-filename", path, "-"],
+        input=text.encode("utf-8"),
+        cwd=ROOT,
+        capture_output=True,
+    )
+    return proc.stdout.decode("utf-8") if proc.returncode == 0 else text
 
-    A change formats the files it touches, so lines that formatting alone adds to the
-    old version don't count as growth.
+
+def size_findings(v: Version, formatted_before: str | None = None) -> list[Finding]:
+    """Check one file against the size limit and the allowance for files over it.
+
+    Args:
+        v: The changed file.
+        formatted_before: The old version after formatting, if known. A change formats
+            the files it touches, so the old size is the larger of the raw and the
+            formatted line counts: formatting alone is never growth, and a file that
+            was over the limit before formatting keeps its allowance.
+
+    Returns:
+        A finding when the file is too big, or an empty list.
     """
-    if is_python(path):
-        proc = subprocess.run(
-            ["ruff", "format", "--stdin-filename", path, "-"],
-            input=text.encode("utf-8"),
-            cwd=ROOT,
-            capture_output=True,
-        )
-        return proc.stdout.decode("utf-8") if proc.returncode == 0 else text
-    if biome.is_frontend(path):
-        return biome.format_text(text, path) or text
-    return text
-
-
-def size_findings(v: Version) -> list[Finding]:
-    """Check one file against the size limit and the allowance for files over it."""
     if v.after is None or not is_sized(v.change.path):
         return []
     after = count_lines(v.after)
     old_path = v.change.old_path
-    before = (
-        count_lines(formatted(v.before, old_path))
-        if v.before is not None and old_path is not None and is_sized(old_path)
-        else None
-    )
+    before = None
+    if v.before is not None and old_path is not None and is_sized(old_path):
+        before = count_lines(v.before)
+        if formatted_before is not None:
+            before = max(before, count_lines(formatted_before))
     if before is None or before <= SIZE_LIMIT:
         if after > SIZE_LIMIT:
             return [
@@ -432,7 +435,11 @@ def check(versions: list[Version], root: Path = ROOT, part: str = "all") -> list
     if part in ("all", "python"):
         python = [v for v in versions if _touches(v, is_python)]
         for v in python:
-            findings += size_findings(v)
+            old_path = v.change.old_path
+            known = None
+            if v.before is not None and old_path is not None and is_python(old_path):
+                known = ruff_formatted(v.before, old_path)
+            findings += size_findings(v, known)
         findings += complexity_findings(python)
         findings += counted_findings(python, "ruff", rule_counts, describe_rule)
         findings += counted_findings(python, "env", env_counts, describe_env)
@@ -448,8 +455,15 @@ def check(versions: list[Version], root: Path = ROOT, part: str = "all") -> list
                 file=sys.stderr,
             )
             return findings
+        formatted_befores = biome.format_texts(
+            {
+                v.change.old_path: v.before
+                for v in frontend
+                if v.before is not None and v.change.old_path and is_sized(v.change.old_path)
+            }
+        )
         for v in frontend:
-            findings += size_findings(v)
+            findings += size_findings(v, formatted_befores.get(v.change.old_path or ""))
         findings += biome.lint_findings(frontend)
         findings += biome.format_findings(frontend)
     return findings

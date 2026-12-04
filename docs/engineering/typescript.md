@@ -93,7 +93,7 @@ They move to CSS Modules with each feature's cleanup.
 
 ## Lint and format
 
-Biome lints and formats the frontend, configured in `frontend/biome.json`: single quotes, semicolons, and 100 columns, with Biome's recommended lint rules.
+Biome lints and formats the frontend, configured in `frontend/biome.json`: single quotes, semicolons, and 100 columns, with Biome's recommended lint rules, including its React and test rules.
 
 - Run `npm run --prefix frontend format` before you commit; CI fails on any unformatted file.
   Biome sometimes moves a trailing comment on the first run, so if the check still fails, run it again.
