@@ -1,0 +1,102 @@
+"""The memory API works on the keyword-only backend, which has no ChromaDB vault.
+
+Installs without the ``memory`` extra use ``fts5_only`` (ADR-0009). These tests boot
+a real session through the gateway API, from a real ``settings.toml`` in Hachi
+folders of their own, and use ``fts5_only`` directly, so they run whether or not
+chromadb is installed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import hachi.cli.main
+import hachi.core.config_loader
+import hachi.core.memory_vault
+import hachi.core.paths
+import hachi.gateway.orchestrator
+import hachi.gateway.workspace
+from hachi.core.memory_index import MemoryIndex
+from hachi.core.memory_writer import MemoryWriter
+from hachi.core.paths import HachiPaths
+from hachi.gateway.fastapi_app import create_gateway_app
+
+FACT = "The user prefers Neovim as their code editor."
+QUESTION = "What editor does the user prefer?"
+
+
+@pytest.fixture
+def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
+    """Give Hachi folders of its own, with the keyword-only backend configured."""
+    isolated = HachiPaths(
+        config_dir=tmp_path / "config",
+        data_dir=tmp_path / "data",
+        cache_dir=tmp_path / "cache",
+        state_dir=tmp_path / "state",
+    )
+    for module in (
+        hachi.core.paths,
+        hachi.core.config_loader,
+        hachi.core.memory_vault,
+        hachi.gateway.orchestrator,
+        hachi.gateway.workspace,
+        hachi.cli.main,
+    ):
+        monkeypatch.setattr(module, "get_hachi_paths", lambda: isolated)
+    isolated.config_dir.mkdir(parents=True)
+    isolated.global_config_toml.write_text('[memory]\nbackend = "fts5_only"\n', encoding="utf-8")
+    return isolated
+
+
+@pytest.fixture
+def client(paths: HachiPaths) -> Iterator[TestClient]:
+    """A gateway app on the in-process runtime, with one open session."""
+    runtime = hachi.cli.main._InProcessGatewayRuntime()
+    app = create_gateway_app(hachi.cli.main._build_gateway_control_plane(runtime, runtime))
+    with TestClient(app) as test_client:
+        created = test_client.post(
+            "/sessions", json={"client_id": "test", "surface": "test", "protocol_version": "1.0"}
+        )
+        assert created.status_code == 200, created.text
+        test_client.headers["X-Test-Session"] = created.json()["session_id"]
+        yield test_client
+        test_client.delete(f"/sessions/{created.json()['session_id']}")
+
+
+def test_recall_endpoint_finds_a_fact_in_the_memory_files(
+    paths: HachiPaths, client: TestClient
+) -> None:
+    """BB-139: GET /memory/recall read only the vault, so it found nothing."""
+    # Written the way a background extraction job writes: refreshing the shared index.
+    index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
+    MemoryWriter(memory_dir=paths.memory_dir, graph_index=index).write_fact(FACT)
+    hits = client.get("/memory/recall", params={"query": QUESTION}).json()
+    assert any("Neovim" in hit["fact"] for hit in hits)
+
+
+def test_remember_saves_a_fact_that_recall_then_finds(client: TestClient) -> None:
+    """BB-140: /remember said it saved the fact, but without a vault nothing was written."""
+    session_id = client.headers["X-Test-Session"]
+    reply = client.post(f"/sessions/{session_id}/messages", json={"prompt": f"/remember {FACT}"})
+    assert "Hachi will remember" in reply.json()["response"]
+    hits = client.get("/memory/recall", params={"query": QUESTION}).json()
+    assert any("Neovim" in hit["fact"] for hit in hits)
+
+
+def test_remember_says_so_when_the_fact_was_not_saved(
+    paths: HachiPaths, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-140: a failed save must not be reported as remembered."""
+    # The memory folder can't be created, so the write fails on the file system.
+    paths.data_dir.mkdir(parents=True, exist_ok=True)
+    (paths.data_dir / "memory").mkdir(exist_ok=True)
+    blocker = paths.memory_dir / "core_memory.og"
+    blocker.mkdir(parents=True, exist_ok=True)
+    session_id = client.headers["X-Test-Session"]
+    reply = client.post(f"/sessions/{session_id}/messages", json={"prompt": f"/remember {FACT}"})
+    assert "Hachi will remember" not in reply.json()["response"]
+    assert "Couldn't save" in reply.json()["response"]

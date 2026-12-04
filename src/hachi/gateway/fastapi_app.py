@@ -46,6 +46,7 @@ from hachi.gateway.control_plane import (
     GatewayUnavailableError,
     SessionExpiredError,
 )
+from hachi.gateway.slash_commands import remember_reply
 
 _APPROVALS_AVAILABLE = True
 
@@ -1026,11 +1027,7 @@ def create_gateway_app(
             if not arg:
                 reply = "Usage: `/remember <fact>` saves a fact to long-term memory."
             else:
-                try:
-                    control_plane.add_memory_fact(group="user_profile", text=arg)
-                    reply = f"Got it. Hachi will remember: “{arg}”."
-                except Exception as exc:
-                    reply = f"Couldn't save that fact: {exc}"
+                reply = remember_reply(control_plane, arg)
         elif word == "help":
             reply = _SLASH_HELP_TEXT
         else:

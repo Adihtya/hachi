@@ -833,7 +833,12 @@ class AgentSession:
             return False
         return self._session_store.delete_session(session_id)
 
-    def _search_memory(self, query: str, top_k: int) -> list[dict[str, Any]]:
+    @property
+    def memory_provider(self) -> MemoryProvider | None:
+        """The memory backend that reads the ``.og`` files, when the session has no vault."""
+        return self._recall_provider
+
+    def search_memory(self, query: str, top_k: int) -> list[dict[str, Any]]:
         """Search the vault, or the keyword-only provider when there is no vault (BB-138)."""
         if self.vault:
             return self.vault.semantic_search(query, top_k=top_k)
@@ -843,7 +848,7 @@ class AgentSession:
 
     def query_memory_recall(self, query: str, top_k: int = 8) -> tuple[MemoryRecallSnapshot, ...]:
         """Immutable memory recall search snapshots."""
-        rows = self._search_memory(query, top_k)
+        rows = self.search_memory(query, top_k)
         return tuple(
             MemoryRecallSnapshot(
                 fact_id=row.get("id", ""),
@@ -1261,7 +1266,7 @@ class AgentSession:
         results: list[dict] = []
         if self.vault or self._recall_provider is not None:
             try:
-                results = self._search_memory(query, top_k=5)
+                results = self.search_memory(query, top_k=5)
             except Exception:
                 # Log prefetch recall failures instead of swallowing them.
                 logger.warning(
@@ -1648,7 +1653,7 @@ class AgentSession:
         if not recalled and (self.vault or self._recall_provider is not None):
             # Turn 1 (no prefetch available yet): run semantic + episodic inline.
             try:
-                recalled = self._search_memory(user_input, top_k=5)
+                recalled = self.search_memory(user_input, top_k=5)
             except Exception:
                 # Log synchronous recall failures instead of swallowing them.
                 logger.warning(
