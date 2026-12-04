@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hachi CLI wrapper — delegates to the CLI installed in the project venv.
+# Hachi CLI wrapper: delegates to the CLI installed in the project venv.
 #
 # Resolves both venv layouts so the same file works regardless of how the venv
 # was created: POSIX puts the entry point in .venv/bin, Windows in .venv/Scripts.
