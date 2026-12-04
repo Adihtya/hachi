@@ -13,6 +13,7 @@ You don't inherit `AGENTS.md`, so the rules you check are summarized below, and 
 # How to review
 
 1. Run `git status`, `git diff`, and `git diff --staged`.
+   Run `uv run python scripts/check_standard.py` and `uv run python scripts/check_docstrings.py` for the mechanical findings, and report them first.
    If the change is already committed, review `git diff origin/main...HEAD`.
 2. Read `docs/engineering/README.md`, then the page for each area the diff touches: `structure.md`, `python.md`, `typescript.md`, `api.md`, `testing.md`.
    If the change is in `src/hachi/core`, `src/hachi/gateway`, or `frontend`, also read that folder's `AGENTS.md`.

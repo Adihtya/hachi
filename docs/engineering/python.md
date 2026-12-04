@@ -51,7 +51,7 @@ Annotate every parameter and every return type, including `-> None`.
 New files under `src/hachi` must pass strict mypy.
 A file under `src/hachi` that you change must pass strict mypy as a whole and join the gate in `mypy-strict-gate.ini`, unless it is over the 600-line limit or the change only edits import lines.
 A file over the limit is waiting for its cleanup issue, so a change there must not add type errors, and the cleanup makes it strict.
-The checks under #238 enforce this; until then, `mypy-strict-gate.ini` covers the files listed in it.
+`scripts/check_standard.py` fails when a file that should be in the gate isn't, and the strict gate in CI type-checks every file listed.
 Fixing the types or docstrings of a file you touch is part of the change, not a drive-by edit.
 
 - Use `Any` only for data that hasn't been validated yet, such as raw JSON, and never in a public signature.
@@ -132,13 +132,14 @@ Only the settings layer reads environment variables.
 Today that is `src/hachi/core/config_loader.py`, which maps variables onto the settings models in `src/hachi/core/settings.py`.
 Everything else receives typed settings as arguments.
 
+For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config_loader`.
+
 The code reads the environment in 194 other places today, many of them credential lookups.
-The checks under #238 add a public function to the settings layer for reading one variable by name, and a check that allows `os.environ` and `os.getenv` only there and in these places:
+`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config_loader.py`.
+Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason on the line:
 
 - the CLI entry point, which loads `.env` and checks `HACHI_DISABLE_DOTENV_AUTOLOAD` (BB-2)
 - code that builds the environment for a child process, such as the sandbox or an MCP server
-
-Until that function exists, a credential lookup reads `os.environ` inside the function that uses it, never at import.
 
 - A new setting is a field on a settings model, with a default and an entry in `docs/guides/configuration.md`.
 - Resolve credentials when they are used, never at import (BB-8).
@@ -185,13 +186,15 @@ Hachi stores data in SQLite through the standard `sqlite3` module.
 
 - Line length is 100.
 - Run `uv run ruff format` on the files you changed, never on the whole repo.
-- `ruff check` runs `E`, `F`, `I`, `W`, `B`, and `UP` today.
-  The checks under #238 add these groups, with a baseline for existing code:
+- `ruff check` runs `E`, `F`, `I`, `W`, `B`, and `UP` on the whole repo, and every finding blocks.
+- `scripts/check_standard.py` runs these groups on the files a change touches under `src/hachi`, and fails when the change adds findings:
   - Bug finders (`RUF`, `PIE`, `PERF`, `PLE`, `PLW`, `BLE`, `ASYNC`, `DTZ`).
   - Cleanup (`SIM`, `C4`, `RET`, `ERA`, `ARG`, `FBT`).
   - Conventions (`N`, `PTH`, `T20`, `TID`, `ICN`, `TC`).
-  - Security and annotations (`S`, `ANN`), with `S101` allowed in `tests/` and `FBT` allowed in `cli/`, where Typer declares flags as booleans.
+  - Security and annotations (`S`, `ANN`), and `PGH` for a bare `noqa` or `type: ignore`.
   - Size and complexity (`C901`, `PLR0911`, `PLR0912`, `PLR0913`, `PLR0915`) at ruff's default limits.
+- `pyproject.toml` allows `print` in `cli` and `tui`, boolean flags in `cli`, where Typer declares them, and runtime imports for annotations in `cli` and `gateway`, where Typer and FastAPI read them.
+- To see the findings in a file, run `uv run ruff check --select <rule> <file>`.
 - A `# noqa` needs a rule code and a comment that says why.
 
 Docstrings and comments follow [the style guide](../style-guide.md).

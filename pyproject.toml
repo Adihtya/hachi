@@ -152,17 +152,21 @@ target-version = "py311"
 select = ["E", "F", "I", "W", "B", "UP"] # flake8, isort, warnings, bugbear, pyupgrade
 ignore = []
 
-# Complexity thresholds for the advisory oversized-function check.
-# These PLR rules are deliberately not in `select` above, so the blocking `ruff check`
-# stays green. scripts/preflight.py runs them as a separate non-blocking step
-# (`ruff check --select PLR0911,PLR0912,PLR0913,PLR0915 --statistics`) to show the
-# trend in oversized functions without gating on ~178 existing violations. Thresholds
-# sit above ruff's strict defaults so only real outliers are counted.
-[tool.ruff.lint.pylint]
-max-args = 8         # default 5
-max-branches = 15    # default 12
-max-returns = 8      # default 6
-max-statements = 60  # default 50
+# The settings below apply to rule groups that aren't in `select` above.
+# scripts/check_standard.py runs those groups on each change and fails when a change adds
+# findings (docs/engineering/python.md). Size and complexity rules use ruff's defaults.
+[tool.ruff.lint.per-file-ignores]
+# The CLI and TUI print, and Typer declares flags as boolean parameters.
+"src/hachi/cli/**" = ["FBT", "T20", "TC"]
+"src/hachi/tui/**" = ["T20"]
+# FastAPI reads route annotations at runtime, so their imports can't move under TYPE_CHECKING.
+"src/hachi/gateway/**" = ["TC"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 
 [tool.mypy]
 python_version = "3.11"

@@ -96,8 +96,10 @@ STEPS: list[Step] = [
     # and [tool.ruff.lint.pylint]. deptry currently flags 4 declared-but-unused SDK extras.
     Step("deptry (unused/missing deps)", [["uv", "run", "deptry", "src"]], blocking=False),
     Step("vulture (dead code)", [["uv", "run", "vulture"]], blocking=False),
+    # Totals at ruff's default limits, for the trend. The blocking per-change comparison
+    # is the "code standard" step below.
     Step(
-        "complexity (PLR outliers)",
+        "complexity (totals)",
         [
             [
                 "uv",
@@ -106,7 +108,7 @@ STEPS: list[Step] = [
                 "check",
                 "src",
                 "--select",
-                "PLR0911,PLR0912,PLR0913,PLR0915",
+                "C901,PLR0911,PLR0912,PLR0913,PLR0915",
                 "--statistics",
             ]
         ],
@@ -124,6 +126,14 @@ STEPS: list[Step] = [
     Step(
         "docstrings (changed files)",
         [["uv", "run", "python", "scripts/check_docstrings.py"]],
+        blocking=False,
+    ),
+    # The code standard's ratchet in files changed since origin/main: size, complexity,
+    # the added ruff groups, environment reads, and strict typing. Advisory here for the
+    # same reason as the docstring step; CI blocks on it for each pull request.
+    Step(
+        "code standard (changed files)",
+        [["uv", "run", "python", "scripts/check_standard.py"]],
         blocking=False,
     ),
     Step("prose (style guide)", [["uv", "run", "python", "scripts/check_prose.py", "--stats"]]),

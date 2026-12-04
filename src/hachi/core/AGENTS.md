@@ -31,7 +31,7 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
 - Per-turn state goes in `TurnContext` in `turn_context.py`, a frozen dataclass.
   Don't change shared loop state during a turn.
 - Only the settings layer reads environment variables (`docs/engineering/python.md` lists the exceptions).
-  Until its public function for reading one variable exists, a credential lookup reads `os.environ` inside the function that uses it, never at import (BB-8).
+  Elsewhere, call `read_env` from `config_loader.py` inside the function that needs the value, never at import (BB-8).
   Never load `.env` here (BB-2).
 - Don't print or use Rich here.
   Log through `logging.getLogger(__name__)`, and let the CLI or TUI format output.
