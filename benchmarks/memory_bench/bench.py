@@ -17,7 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hachi.core.memory_provider import ChromaMemoryProvider, FTS5MemoryProvider, MemoryProvider
+from hachi.core.memory_embeddings import MINILM_NAME, MiniLMEmbedder
+from hachi.core.memory_provider import (
+    ChromaMemoryProvider,
+    FTS5MemoryProvider,
+    MemoryProvider,
+    SqliteMemoryProvider,
+)
+from hachi.core.paths import get_hachi_paths
 
 CORPUS = Path(__file__).with_name("corpus.json")
 TOP_K = 10
@@ -66,19 +73,35 @@ def load_corpus(path: Path = CORPUS) -> Corpus:
 @contextmanager
 def fts5_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
     """Keyword search over `.og` memory files, the fallback without the memory extra."""
+    yield _on_memory_files(FTS5MemoryProvider(), root, corpus, "fts5_only")
+
+
+@contextmanager
+def sqlite_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
+    """Vector and keyword search over `.og` memory files in one SQLite index (ADR-0009).
+
+    The model files go in Hachi's cache folder, so they download once.
+    """
+    model = MiniLMEmbedder(get_hachi_paths().cache_dir / "models" / MINILM_NAME)
+    provider = SqliteMemoryProvider(embedder=model, recall_distance_max=0.85)
+    yield _on_memory_files(provider, root, corpus, "sqlite")
+
+
+def _on_memory_files(
+    provider: FTS5MemoryProvider, root: Path, corpus: Corpus, backend: str
+) -> FTS5MemoryProvider:
     from hachi.core.memory_index import MemoryIndex
     from hachi.core.memory_writer import MemoryWriter
 
     index = MemoryIndex(memory_dir=root / "memory", db_path=root / "memory_index.db")
-    provider = FTS5MemoryProvider()
     provider.initialize(str(root))
     provider.attach_graph_index(index)
     provider.attach_memory_writer(MemoryWriter(memory_dir=root / "memory", graph_index=index))
     for fact in corpus.facts.values():
         provider.upsert(fact)
     index.refresh()
-    _require(index.node_count, len(corpus.facts), "fts5_only")
-    yield provider
+    _require(index.node_count, len(corpus.facts), backend)
+    return provider
 
 
 @contextmanager
@@ -118,6 +141,7 @@ BACKENDS: dict[str, Backend] = {
     "fts5_only": fts5_backend,
     "chroma": chroma_backend,
     "hybrid": hybrid_backend,
+    "sqlite": sqlite_backend,
 }
 
 

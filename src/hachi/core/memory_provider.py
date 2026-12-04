@@ -4,6 +4,9 @@ Every memory backend implements :class:`MemoryProvider`:
 
 - ``chroma``: semantic search on ChromaDB, from the optional ``memory`` extra.
   Without chromadb installed, Hachi uses ``fts5_only`` instead (ADR-0009).
+- ``sqlite``: keyword and vector search over the ``.og`` memory files, in one SQLite
+  index, with packages from the ``memory`` extra. Without them, or when SQLite can't
+  load extensions, Hachi uses ``fts5_only`` instead.
 - ``fts5_only``: keyword search over the ``.og`` memory files.
 - ``in_memory``: an in-process store for tests and throwaway sessions.
 
@@ -21,11 +24,23 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import sqlite3
+import threading
+import time
 import uuid
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.memory_embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
+from hachi.core.memory_vectors import (
+    VectorStore,
+    vector_packages_installed,
+    vector_search_supported,
+)
+from hachi.core.paths import get_hachi_paths
+
 if TYPE_CHECKING:
+    from hachi.core.providers import Embedder
     from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
@@ -287,6 +302,86 @@ class FTS5MemoryProvider(MemoryProvider):
         """No resources to release."""
 
 
+class SqliteMemoryProvider(FTS5MemoryProvider):
+    """Semantic memory on SQLite: vector and keyword search over the ``.og`` memory files.
+
+    Vector results from ``sqlite-vec`` come first, closest first and within the
+    distance cutoff. Keyword results from the FTS5 index in the same file fill the
+    places left, so a fact that only keyword search finds appears when fewer vector
+    results are close enough (ADR-0009). On the memory recall benchmark this order
+    matches ChromaDB, while an equal-weight rank fusion ranked the right fact first
+    less often for reworded questions.
+
+    Facts are written to the ``.og`` files through the MemoryWriter, as on
+    ``fts5_only``. The vectors follow the keyword index: after it refreshes, the next
+    search embeds new or changed facts. When embedding or the vector index fails,
+    search returns the keyword results and leaves vectors alone for five minutes.
+
+    It extends the keyword provider so the gateway attaches the index and writer to
+    it the same way. Wired automatically when ``memory.backend = "sqlite"`` in config.
+    """
+
+    _PAUSE_AFTER_FAILURE_SECONDS = 300.0
+
+    def __init__(self, *, embedder: Embedder, recall_distance_max: float | None) -> None:
+        """Create the provider.
+
+        Args:
+            embedder: The embedding model.
+            recall_distance_max: Vector results farther than this cosine distance are
+                dropped; None keeps them all. Keyword results are always kept.
+        """
+        super().__init__()
+        self._embedder = embedder
+        self._recall_distance_max = recall_distance_max
+        self._vectors: VectorStore | None = None
+        self._synced_at: str | None = None
+        self._paused_until = 0.0
+        self._lock = threading.Lock()
+
+    def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+        """Return the vector results for a query, then the keyword results they missed.
+
+        Args:
+            query: The text to search for.
+            top_k: The most results to return.
+
+        Returns:
+            Ranked facts with id, content, category, timestamp, and raw_content.
+        """
+        keyword = super().search(query, top_k)
+        semantic = self._vector_results(query, top_k)
+        found = {result["id"] for result in semantic}
+        return (semantic + [result for result in keyword if result["id"] not in found])[:top_k]
+
+    def _vector_results(self, query: str, top_k: int) -> list[dict[str, str]]:
+        index = self._graph_index
+        if index is None or time.monotonic() < self._paused_until:
+            return []
+        try:
+            with self._lock:
+                if self._vectors is None:
+                    self._vectors = VectorStore(index.db_path, self._embedder)
+                refreshed_at = index.read_refresh_time()
+                if refreshed_at != self._synced_at:
+                    self._vectors.sync(index.read_node_texts())
+                    self._synced_at = refreshed_at
+                hits = self._vectors.search(query, top_k)
+        except (EmbeddingError, sqlite3.Error):
+            self._paused_until = time.monotonic() + self._PAUSE_AFTER_FAILURE_SECONDS
+            logger.warning(
+                "Vector memory search failed, so recall uses keyword search for %d minutes",
+                self._PAUSE_AFTER_FAILURE_SECONDS // 60,
+                exc_info=True,
+            )
+            return []
+        limit = self._recall_distance_max
+        results: list[dict[str, str]] = index.read_nodes(
+            [hit.node_id for hit in hits if limit is None or hit.distance <= limit]
+        )
+        return results
+
+
 def semantic_memory_available() -> bool:
     """Return True when chromadb, which the ``chroma`` backend needs, is installed.
 
@@ -302,20 +397,30 @@ def _requested_backend(memory_settings: MemorySettings) -> str:
 def effective_backend(memory_settings: MemorySettings) -> str:
     """Return the memory backend Hachi uses for these settings.
 
-    The ``chroma`` backend falls back to ``fts5_only`` (keyword search over the
-    ``.og`` memory files) when chromadb isn't installed, so an install without the
-    ``memory`` extra still has memory.
+    The ``chroma`` and ``sqlite`` backends fall back to ``fts5_only`` (keyword search
+    over the ``.og`` memory files) when their packages aren't installed, so an install
+    without the ``memory`` extra still has memory. ``sqlite`` also falls back when
+    SQLite can't load extensions.
 
     Args:
         memory_settings: The ``memory`` section of the resolved config.
 
     Returns:
-        ``chroma``, ``fts5_only``, or ``in_memory``.
+        ``chroma``, ``sqlite``, ``fts5_only``, or ``in_memory``.
     """
     backend = _requested_backend(memory_settings)
     if backend == "chroma" and not semantic_memory_available():
         return "fts5_only"
+    if backend == "sqlite" and not vector_search_supported():
+        return "fts5_only"
     return backend
+
+
+def _fallback_note(requested: str) -> str:
+    """Say how to get semantic memory back after a backend fell back to keywords."""
+    if requested == "sqlite" and vector_packages_installed():
+        return "this Python's sqlite3 module can't load extensions, which sqlite-vec needs"
+    return f"for semantic memory run: {SEMANTIC_MEMORY_INSTALL}"
 
 
 def describe_backend(memory_settings: MemorySettings) -> str:
@@ -325,11 +430,12 @@ def describe_backend(memory_settings: MemorySettings) -> str:
         memory_settings: The ``memory`` section of the resolved config.
 
     Returns:
-        The backend name, with the reason and the fix when ``chroma`` fell back.
+        The backend name, with the reason and the fix when the requested one fell back.
     """
     backend = effective_backend(memory_settings)
-    if backend != _requested_backend(memory_settings):
-        return f"{backend} (keyword only; for semantic memory run: {SEMANTIC_MEMORY_INSTALL})"
+    requested = _requested_backend(memory_settings)
+    if backend != requested:
+        return f"{backend} (keyword only; {_fallback_note(requested)})"
     return backend
 
 
@@ -347,15 +453,22 @@ def resolve_provider(memory_settings: MemorySettings) -> MemoryProvider:
         before the first ``upsert()`` / ``search()`` call.
     """
     backend = effective_backend(memory_settings)
-    if backend != _requested_backend(memory_settings):
+    requested = _requested_backend(memory_settings)
+    if backend != requested:
         logger.warning(
-            "Semantic memory needs chromadb, which isn't installed, so Hachi is using "
-            "keyword-only memory. To keep semantic recall, run: %s",
-            SEMANTIC_MEMORY_INSTALL,
+            "The %s memory backend isn't available, so Hachi is using keyword-only memory (%s).",
+            requested,
+            _fallback_note(requested),
         )
     if backend == "in_memory":
         return InMemoryProvider()
     if backend == "fts5_only":
         return FTS5MemoryProvider()
+    if backend == "sqlite":
+        model_dir = get_hachi_paths().cache_dir / "models" / MINILM_NAME
+        return SqliteMemoryProvider(
+            embedder=MiniLMEmbedder(model_dir),
+            recall_distance_max=memory_settings.recall_distance_max,
+        )
     # Default: ChromaDB-backed vault.
     return ChromaMemoryProvider()

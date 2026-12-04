@@ -19,6 +19,8 @@ PermissionTier = Literal["sandbox", "guided", "unrestricted"]
 
 
 class ConfigMeta(BaseModel):
+    """The config file's version, and whether it was imported from a legacy file."""
+
     model_config = ConfigDict(extra="ignore")
 
     config_version: ConfigVersion = 1
@@ -26,6 +28,8 @@ class ConfigMeta(BaseModel):
 
 
 class AgentSettings(BaseModel):
+    """The ``[agent]`` section: the agent's name, persona, and generation limits."""
+
     model_config = ConfigDict(extra="ignore")
 
     name: str = ""
@@ -35,6 +39,8 @@ class AgentSettings(BaseModel):
 
 
 class ProviderSettings(BaseModel):
+    """The ``[provider]`` section: the model provider, model, and where its API key comes from."""
+
     model_config = ConfigDict(extra="ignore")
 
     kind: ProviderKind = "anthropic"
@@ -75,16 +81,20 @@ class AskBeforeSettings(BaseModel):
 
 
 class PermissionsSettings(BaseModel):
+    """The ``[permissions]`` section: the permission tier and what to ask about first."""
+
     model_config = ConfigDict(extra="ignore")
 
     tier: PermissionTier = "guided"
     ask_before: AskBeforeSettings = Field(default_factory=AskBeforeSettings)
 
 
-MemoryBackend = Literal["chroma", "in_memory", "fts5_only"]
+MemoryBackend = Literal["chroma", "sqlite", "in_memory", "fts5_only"]
 
 
 class MemorySettings(BaseModel):
+    """The ``[memory]`` section: the memory backend and how recall behaves."""
+
     model_config = ConfigDict(extra="ignore")
 
     enable_session_history: bool = True
@@ -141,6 +151,8 @@ class LimitsSettings(BaseModel):
 
 
 class CapabilityState(BaseModel):
+    """Whether an integration, such as Google or Slack, is enabled and configured."""
+
     model_config = ConfigDict(extra="ignore")
 
     enabled: bool = False
@@ -149,6 +161,8 @@ class CapabilityState(BaseModel):
 
 
 class TelegramChannelSettings(BaseModel):
+    """The ``[channels.telegram]`` section: who may message the agent."""
+
     model_config = ConfigDict(extra="ignore")
 
     # Telegram chat ids allowed to talk to the agent. Empty = no restriction
@@ -157,6 +171,8 @@ class TelegramChannelSettings(BaseModel):
 
 
 class ChannelSettings(BaseModel):
+    """The ``[channels]`` section: settings for each messaging channel."""
+
     model_config = ConfigDict(extra="ignore")
 
     telegram: TelegramChannelSettings = Field(default_factory=TelegramChannelSettings)
@@ -451,6 +467,8 @@ class LocaleSettings(BaseModel):
 
 
 class ResolvedConfig(BaseModel):
+    """The whole configuration after files, defaults, and environment are combined."""
+
     model_config = ConfigDict(extra="ignore")
 
     meta: ConfigMeta = Field(default_factory=ConfigMeta)
@@ -490,6 +508,7 @@ class ResolvedConfig(BaseModel):
 
 
 def default_config() -> ResolvedConfig:
+    """Return the configuration Hachi uses when no config file sets anything."""
     return ResolvedConfig(
         capabilities={
             "google": CapabilityState(),

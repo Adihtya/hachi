@@ -30,6 +30,7 @@ It reports:
 | `fts5_only` | Keyword search over the `.og` memory files, which an install without the `memory` extra uses. |
 | `chroma` | Semantic search on ChromaDB, the default with the `memory` extra. |
 | `hybrid` | ChromaDB and the keyword index merged with reciprocal rank fusion (`memory.graph = true`). |
+| `sqlite` | Vector search with `sqlite-vec`, with keyword results filling the places left, over the `.og` memory files (ADR-0009). |
 
 ## Running it
 
@@ -47,13 +48,18 @@ When a change affects recall, rerun the benchmark, update `results.json` and the
 
 ## Results
 
-Measured on 2026-12-05, after the fixes in BB-136 and BB-137:
+Measured on 2026-12-05, after the fixes in BB-136 and BB-137, with the `sqlite` backend added in #281:
 
 | Backend | Recall at 1 | Recall at 10 | MRR | Keyword, at 1 | Natural, at 1 | Paraphrase, at 1 |
 |:--|--:|--:|--:|--:|--:|--:|
 | `fts5_only` | 0.71 | 0.82 | 0.74 | 1.00 | 1.00 | 0.13 |
 | `chroma` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 | `hybrid` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
+| `sqlite` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
+
+The `sqlite` backend matches `chroma` on every number, because it embeds with the same model and its vectors are the same.
+Merging its vector and keyword results with equal-weight reciprocal rank fusion scored 0.80 at 1 overall and 0.40 at 1 on paraphrased questions: a fact found by both searches got both scores, so a wrong fact that shared a word with the question outranked the right one.
+So the backend lists vector results first, and keyword results fill the places left.
 
 With 60 facts, recall at 10 says little once a backend returns ten results, so recall at 1 and MRR are the numbers to compare.
 Paraphrased questions share few words with their facts, which is where vector search is needed (#281).

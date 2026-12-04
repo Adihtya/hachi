@@ -32,6 +32,40 @@ jobs:
       - name: Run tests with coverage
         run: uv run pytest -q --cov --cov-report=term:skip-covered
 
+  # The sqlite memory backend loads sqlite-vec as a SQLite extension, which some Python
+  # builds don't allow (ADR-0009). This runs its tests on each platform Hachi supports,
+  # including the one that downloads the embedding models and compares their vectors.
+  sqlite-vec:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Sync dependencies
+        run: uv sync --extra dev
+
+      - name: Run the sqlite memory backend tests
+        env:
+          HACHI_TEST_DOWNLOADS: "1"
+        run: >-
+          uv run python -m pytest -q
+          tests/unit/core/test_memory_vectors.py
+          tests/unit/core/test_memory_provider.py
+          tests/integration/test_sqlite_memory_session.py
+          tests/integration/test_minilm_matches_chromadb.py
+
   security:
     runs-on: ubuntu-latest
     # Hachi's security-audit runs two kinds of check:
