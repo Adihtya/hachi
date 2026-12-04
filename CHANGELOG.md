@@ -22,6 +22,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Changed
 
+- `CODEOWNERS` lists owners by area (core, the `.og` engine, the gateway, the web UI, CI and tooling, and the standard), so assigning an area is a one-line change.
+- The session start hook reminds coding agents of the code standard and the command that checks it.
 - `AGENTS.md` is now the main rules file for coding agents, and `CLAUDE.md` imports it.
 - The architecture overview moved from `ARCHITECTURE.md` to `docs/architecture/README.md`.
 - The code of conduct is now Contributor Covenant 3.0.

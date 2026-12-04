@@ -72,26 +72,38 @@ def _top_avoids(root: Path, limit: int = 8) -> list[str]:
     return out
 
 
+def _context_lines(branch: str, dirty: int, avoids: list[str]) -> list[str]:
+    """Build the warm-up text for a new session."""
+    # This text goes into the agent's context, so it is written for a model.
+    # prose: off
+    lines = [
+        "Hachi guardrails — session warm-up:",
+        "• Gate: run `uv run python scripts/preflight.py` and get it GREEN before proposing any push.",
+        f"• Branch: {branch} · {dirty} uncommitted file(s). Never push to main without the user's explicit OK.",
+        "• Map: docs/architecture/README.md · Decisions/ADRs: docs/DECISIONS.md · .og spec: docs/reference/objectgraph-spec.md",
+        "• Regression law: for every bug, write a failing test FIRST, then fix, then lock it in docs/bug-bank.md.",
+        "• Code standard (docs/engineering/README.md): code goes in its domain package;"
+        " files at most 600 lines; functions within ruff's default complexity;"
+        " typed signatures; Pydantic at the edges, frozen dataclasses inside;"
+        " no print outside cli/tui; no env reads outside the settings layer;"
+        " no speculative code or history comments.",
+        "• Ratchet: a change must not make existing code worse, and modules move or split"
+        " only in cleanup PRs (#238)."
+        " Run `uv run python scripts/check_standard.py` before committing.",
+    ]
+    if avoids:
+        lines.append("• Bug bank (docs/bug-bank.md) — do NOT re-introduce:")
+        lines.extend(f"    - {a}" for a in avoids)
+    # prose: on
+    return lines
+
+
 def main() -> int:
     try:
         root = _common.project_dir()
         branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD") or "(unknown)"
         dirty = [ln for ln in _git(root, "status", "--porcelain").splitlines() if ln.strip()]
-        avoids = _top_avoids(root)
-
-        # This text goes into the agent's context, so it is written for a model.
-        # prose: off
-        lines = [
-            "Hachi guardrails — session warm-up:",
-            "• Gate: run `uv run python scripts/preflight.py` and get it GREEN before proposing any push.",
-            f"• Branch: {branch} · {len(dirty)} uncommitted file(s). Never push to main without the user's explicit OK.",
-            "• Map: docs/architecture/README.md · Decisions/ADRs: docs/DECISIONS.md · .og spec: docs/reference/objectgraph-spec.md",
-            "• Regression law: for every bug, write a failing test FIRST, then fix, then lock it in docs/bug-bank.md.",
-        ]
-        if avoids:
-            lines.append("• Bug bank (docs/bug-bank.md) — do NOT re-introduce:")
-            lines.extend(f"    - {a}" for a in avoids)
-        # prose: on
+        lines = _context_lines(branch, len(dirty), _top_avoids(root))
 
         payload = {
             "hookSpecificOutput": {

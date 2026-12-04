@@ -81,3 +81,11 @@ def test_reads_the_real_bug_bank() -> None:
     found = hook._top_avoids(root)
     assert len(found) == 8
     assert all(line.startswith("BB-") for line in found)
+
+
+def test_context_points_to_the_code_standard_and_its_check() -> None:
+    text = "\n".join(hook._context_lines("feature", 2, []))
+    assert "docs/engineering/README.md" in text
+    assert "scripts/check_standard.py" in text
+    assert "feature" in text
+    assert "2 uncommitted file(s)" in text
