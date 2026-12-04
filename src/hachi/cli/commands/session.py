@@ -8,6 +8,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from hachi.core.display import EMPTY_VALUE
+
 console = Console()
 
 session_app = typer.Typer(
@@ -381,14 +383,16 @@ def session_stats(
     table.add_row("Avg turns/session", str(avg_turns))
     table.add_row(
         "Total API spend",
-        f"{total_tokens:,} tokens  ~${total_cost_usd:.4f}" if total_tokens else "-",
+        f"{total_tokens:,} tokens  ~${total_cost_usd:.4f}" if total_tokens else EMPTY_VALUE,
     )
-    table.add_row("Date range", f"{first_session} → {last_session}" if first_session else "-")
+    table.add_row(
+        "Date range", f"{first_session} → {last_session}" if first_session else EMPTY_VALUE
+    )
     table.add_row(
         "Most active day",
-        f"{most_active_date} ({most_active_count} sessions)" if most_active_date else "-",
+        f"{most_active_date} ({most_active_count} sessions)" if most_active_date else EMPTY_VALUE,
     )
-    table.add_row("Most-used model", most_used_model or "-")
+    table.add_row("Most-used model", most_used_model or EMPTY_VALUE)
     console.print(table)
 
 

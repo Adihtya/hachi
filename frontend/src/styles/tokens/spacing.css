@@ -10,13 +10,13 @@
   --space-7:  48px;
   --space-8:  64px;
 
-  /* — radius — */
+  /* radius */
   --radius-sm:   6px;   /* inputs, pills-of-text, small chips */
   --radius-md:   10px;  /* buttons, inputs, default */
   --radius-lg:   16px;  /* cards */
   --radius-pill: 999px; /* status pills, avatars */
 
-  /* — borders — 0.5px hairlines in Line color — */
+  /* borders: 0.5px hairlines in Line color */
   --border-width: 0.5px;
   --border: var(--border-width) solid var(--hachi-line);
 }

@@ -12,6 +12,7 @@ Until 1.0, a minor version can include breaking changes.
 - `pre-commit` hooks for writing style, commit messages, and ruff.
 - Pull request checks for the title, the description, a linked issue, and commit messages.
 - A policy for AI-assisted contributions in `CONTRIBUTING.md`.
+- CI scans every tracked file for committed credentials and fails the build on a match.
 
 ### Changed
 
@@ -22,6 +23,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- Garbled text in the TUI's schedule rows and the web UI's voice settings panel.
+- Empty values now show the same marker in the CLI, the TUI, and the web UI.
 - On Windows, unknown API paths return 404 instead of the web app.
 - On Windows, the test suite no longer writes to an installed Hachi's settings, permissions, sessions, or memory.
 - Recent jobs and interactions list newest first even when their timestamps are equal.
@@ -29,3 +32,5 @@ Until 1.0, a minor version can include breaking changes.
 ### Removed
 
 - Internal audit, strategy, and planning documents.
+- The old `TOKOBOROS_*` environment variables are no longer read.
+  Rename any you still set to their `HACHI_*` names, such as `HACHI_SMTP_USER`.

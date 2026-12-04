@@ -18,6 +18,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
+from hachi.core.display import EMPTY_VALUE
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.theme import (
     BORDER_MUTED,
@@ -181,7 +182,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         model_list = self._data.models() if self._data else []
 
         provider = cfg.provider_kind if cfg else "anthropic"
-        model = cfg.model if cfg else "—"  # prose: ignore[em-dash]
+        model = cfg.model if cfg else EMPTY_VALUE
         tier = cfg.tier if cfg else "guided"
 
         t = Text()
@@ -289,7 +290,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         state = self._data.setup() if self._data else None
         needs = state.needs_setup if state else False
         steps = state.completed_steps if state else ()
-        tier = state.selected_tier if state else "—"  # prose: ignore[em-dash]
+        tier = state.selected_tier if state else EMPTY_VALUE
         env_ok = state.anthropic_env if state else False
 
         t = Text()

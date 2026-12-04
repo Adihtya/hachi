@@ -34,7 +34,7 @@ code, kbd, pre, samp {
   color: var(--text-default);
 }
 
-/* Functional focus ring — the only allowed "glow". */
+/* Functional focus ring: the only allowed "glow". */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--hachi-brand);
   outline-offset: 2px;

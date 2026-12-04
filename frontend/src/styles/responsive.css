@@ -1,4 +1,4 @@
-/* responsive.css — mobile-first overrides for the Hachi shell and approval-monitoring screens.
+/* responsive.css: mobile-first overrides for the Hachi shell and approval-monitoring screens.
    Breakpoint: 768px (phones). Desktop layout is completely unchanged above this threshold.
    All tokens are var(--hachi-*) to match the existing styling approach. */
 
@@ -389,7 +389,7 @@
     padding: 16px 16px 20px !important;
   }
 
-  /* T28.1 — Conversation header: the absolute-positioned status span overlaps the
+  /* Conversation header: the absolute-positioned status span overlaps the
      session-title button at 375px. De-absolute it so the header wraps naturally. */
   .hachi-conv-header > span[data-status] {
     position: static !important;
@@ -397,14 +397,14 @@
     margin-left: auto;
   }
 
-  /* T28.1 — same fix for the Home header status span */
+  /* The same fix for the Home header status span */
   .hachi-home-header > span[data-status] {
     position: static !important;
     transform: none !important;
     margin-left: auto;
   }
 
-  /* T28.2 — Home ask row: stack input + button vertically on narrow viewports */
+  /* Home ask row: stack input + button vertically on narrow viewports */
   .hachi-home-ask-form {
     flex-direction: column !important;
     align-items: stretch !important;
@@ -414,7 +414,7 @@
     justify-content: center !important;
   }
 
-  /* T28.3 — Work spend stat grid: 4-col → 2-col on mobile */
+  /* Work spend stat grid: 4-col → 2-col on mobile */
   .hachi-spend-stat-grid {
     grid-template-columns: 1fr 1fr !important;
   }
@@ -426,7 +426,7 @@
     grid-template-columns: 1fr 1fr !important;
   }
 
-  /* OG stat cards: 2x2 on tablet is fine — already set above */
+  /* OG stat cards: 2x2 on tablet is fine; already set above */
 
   /* Run left panel: a bit more height on wider phones */
   .hachi-run-left {

@@ -1,4 +1,4 @@
-# nginx site config TEMPLATE — ${GATEWAY_TARGET} and ${GATEWAY_TOKEN} are filled in at
+# nginx site config TEMPLATE: ${GATEWAY_TARGET} and ${GATEWAY_TOKEN} are filled in at
 # container start by the stock nginx envsubst-on-templates step (only those two env vars
 # are substituted; nginx's own $uri/$host are left intact). See docker-entrypoint.sh.
 server {

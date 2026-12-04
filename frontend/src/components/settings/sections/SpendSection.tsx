@@ -9,6 +9,7 @@ import { Icon } from '../../icons/Icon';
 import { setLimitsLive } from '../../../lib/data/domains/config';
 import { cardStyle, sectionHeadingStyle, PanelHeader } from '../shared';
 import { apiGet } from '../../../lib/data/client';
+import { EMPTY_VALUE } from '../../../lib/ui/format';
 
 // ---- C-SPEND contract shapes (backend may not expose all fields yet) ----
 
@@ -190,12 +191,12 @@ interface SpendBreakdownProps {
 }
 
 function usd(v: number | undefined): string {
-  if (v == null) return '—'; // prose: ignore[em-dash]
+  if (v == null) return EMPTY_VALUE;
   return `$${v.toFixed(4)}`;
 }
 
 function tok(v: number | undefined): string {
-  if (v == null) return '—'; // prose: ignore[em-dash]
+  if (v == null) return EMPTY_VALUE;
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`;
   return String(v);

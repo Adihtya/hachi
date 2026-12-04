@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { adaptMcpServer, extractMcpSecrets, looksLikeMcpSecretKey } from './integrations'
+import { EMPTY_VALUE } from '../../ui/format'
 
 // ---- BB-16: real-function regression lock for status mapping ----
 // adaptMcpServer is now exported, so test it directly instead of a replica.
@@ -123,13 +124,13 @@ describe('adaptMcpServer: status mapping', () => {
 
 /** Mirrors SpendSection's usd() helper. */
 function usd(v: number | undefined): string {
-  if (v == null) return '—' // prose: ignore[em-dash] (placeholder glyph for a missing value)
+  if (v == null) return EMPTY_VALUE
   return `$${v.toFixed(4)}`
 }
 
 /** Mirrors SpendSection's tok() helper. */
 function tok(v: number | undefined): string {
-  if (v == null) return '—' // prose: ignore[em-dash] (placeholder glyph for a missing value)
+  if (v == null) return EMPTY_VALUE
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
   return String(v)
@@ -174,7 +175,7 @@ describe('SpendBreakdown: C-SPEND payload', () => {
   it('usd() formats correctly', () => {
     expect(usd(0.0015)).toBe('$0.0015')
     expect(usd(0.024)).toBe('$0.0240')
-    expect(usd(undefined)).toBe('—') // prose: ignore[em-dash]
+    expect(usd(undefined)).toBe(EMPTY_VALUE)
   })
 
   it('tok() formats tokens with K/M suffix', () => {
@@ -182,7 +183,7 @@ describe('SpendBreakdown: C-SPEND payload', () => {
     expect(tok(1200)).toBe('1.2K')
     expect(tok(8000)).toBe('8.0K')
     expect(tok(1_500_000)).toBe('1.5M')
-    expect(tok(undefined)).toBe('—') // prose: ignore[em-dash]
+    expect(tok(undefined)).toBe(EMPTY_VALUE)
   })
 
   it('has text and voice modalities', () => {
@@ -210,8 +211,8 @@ describe('SpendBreakdown: C-SPEND payload', () => {
   it('defensive: models array may be missing individual optional fields', () => {
     const minimal: CSpendModel = { model: 'x', cost_usd: 0.001 }
     // input_tokens and output_tokens are optional and should fall back to the dash placeholder
-    expect(tok(minimal.input_tokens)).toBe('—') // prose: ignore[em-dash]
-    expect(tok(minimal.output_tokens)).toBe('—') // prose: ignore[em-dash]
+    expect(tok(minimal.input_tokens)).toBe(EMPTY_VALUE)
+    expect(tok(minimal.output_tokens)).toBe(EMPTY_VALUE)
     expect(usd(minimal.cost_usd)).toBe('$0.0010')
   })
 })
