@@ -42,19 +42,20 @@ def _top_avoids(root: Path, limit: int = 8) -> list[str]:
     i = 0
     while i < len(lines) and len(out) < limit:
         line = lines[i]
-        m = re.match(r"^###\s+(BB-\d+)\s+—\s+(.+?)\s*$", line)
+        # Headings are "### BB-N: title", or the original "### BB-N <em dash> title".
+        m = re.match(r"^###\s+(BB-\d+)(?:\s+\u2014\s+|:\s+)(.+?)\s*$", line)  # prose: ignore[em-dash]
         if m:
             title = f"{m.group(1)} {m.group(2)}"
             i += 1
             continue
-        a = re.match(r"^-\s+\*\*Avoid:\*\*\s+(.+)$", line)
+        a = re.match(r"^-\s+(?:\*\*Avoid:\*\*|Avoid:)\s+(.+)$", line)
         if a and title:
             # Join wrapped continuation lines so the injected rule is complete, not a fragment.
             parts = [a.group(1).strip()]
             j = i + 1
             while j < len(lines):
                 nxt = lines[j]
-                if not nxt.strip() or nxt.lstrip().startswith(("- **", "###", "<!--")):
+                if not nxt.strip() or nxt.lstrip().startswith(("- ", "###", "<!--")):
                     break
                 parts.append(nxt.strip())
                 j += 1

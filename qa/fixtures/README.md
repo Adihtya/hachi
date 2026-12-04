@@ -1,4 +1,4 @@
-# QA Fixtures
+# QA fixtures
 
 This directory provides disposable fixtures for adversarial QA runs.
 

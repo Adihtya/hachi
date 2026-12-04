@@ -3,7 +3,7 @@ description: "Use when editing Python code in hachi, including core runtime, CLI
 name: "Hachi Python Guardrails"
 applyTo: "**/*.py"
 ---
-# Hachi Python Guardrails
+# Hachi Python guardrails
 
 - Target Python 3.11+ syntax and typing.
 - Keep line length at 100 and maintain existing Ruff-compatible style.
@@ -11,7 +11,7 @@ applyTo: "**/*.py"
 - Prefer focused modules and small functions over broad multi-purpose files.
 - Use `pathlib.Path` for filesystem paths.
 
-## Runtime and Security Rules
+## Runtime and security rules
 
 - Do not introduce `subprocess` calls with `shell=True`.
 - Do not add interactive credential prompts during Textual boot.
@@ -19,7 +19,7 @@ applyTo: "**/*.py"
 - Avoid mutating shared loop prompt state per turn; use turn-scoped context patterns.
 - Prefer durable queued background work over fire-and-forget daemon threads.
 
-## Change and Verification Expectations
+## Change and verification expectations
 
 - Keep behavior and public APIs stable unless the task explicitly requests a change.
 - Add or update focused tests under `tests/` for behavior changes.

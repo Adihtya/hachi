@@ -38,7 +38,9 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parent.parent
 RULES_FILE = Path(__file__).with_name("prose_rules.toml")
 
-EM_DASH = "\u2014"
+EM_DASH = "\u2014"  # prose: ignore[em-dash]
+# The same character written as an escape in Python or TypeScript source.
+EM_DASH_ESCAPE = "\\u2014"  # prose: ignore[em-dash]
 SPACED_EN_DASH = re.compile(" \u2013 ")
 EMOJI = re.compile("[\u2600-\u27bf\U0001f000-\U0001faff\ufe0f]")
 URL = re.compile(r"(?:https?|mailto):[^\s)>\]\"']+")
@@ -60,6 +62,7 @@ HR = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 LINK_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s+(\S+)")
 MD_LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 HTML_TARGET = re.compile(r"\b(?:src|href)=\"([^\"]+)\"")
+SECTION_NUMBER = re.compile(r"(?:§)?\d+(?:\.\d+)*[a-z]?[.):]?")
 SENTENCE_BREAK = re.compile(r"[.!?][\"')\]*_]*\s+(?=[\"'(*_\[]*[A-Z])")
 COMMIT_HEADER = re.compile(
     r"^(feat|fix|docs|refactor|test|chore|perf|build|ci|style|revert)"
@@ -322,7 +325,7 @@ def text_findings(
 ) -> Iterator[Finding]:
     """Rules shared by every file type: dashes, phrases, ids, line refs, emoji."""
     text = seg.text
-    if EM_DASH in text:
+    if EM_DASH in text or EM_DASH_ESCAPE in text.lower():
         yield Finding(path, seg.line, "em-dash", "use a period, comma, colon, or parentheses")
     if seg.kind == "code":
         return
@@ -448,9 +451,13 @@ def heading_case_findings(path: str, seg: Segment, rules: Rules) -> Iterator[Fin
         if " " in name:  # multi-word names such as "Claude Code"
             text = text.replace(name, " ")
     words = text.split()
+    # Section numbers such as "1.", "11b.", or "2.3" come before the first real word.
+    start = 0
+    while start < len(words) and SECTION_NUMBER.fullmatch(words[start]):
+        start += 1
     after_colon = False
     bad = []
-    for i, word in enumerate(words):
+    for i, word in enumerate(words[start:]):
         core = word.strip(".,;:!?()\"'")
         for j, part in enumerate(core.split("-")):
             first = i == 0 and j == 0

@@ -1,21 +1,20 @@
-# Configuration Reference
+# Configuration reference
 
-Hachi reads configuration from four layers, **lowest to highest precedence**:
+Hachi reads configuration from four layers, lowest to highest precedence:
 
 1. Built-in defaults
-2. `settings.toml` — global (`~/.config/hachi/settings.toml`), then project-local (`<project>/.hachi/settings.toml`)
+2. `settings.toml`: global (`~/.config/hachi/settings.toml`), then project-local (`<project>/.hachi/settings.toml`)
 3. Environment variables and a project `.env` file
 4. CLI flags
 
-Run `hachi doctor` to see the resolved paths. Use [`settings.example.toml`](../../settings.example.toml)
-(repo root) as a fully-commented starting template — copy it; never commit the real file.
+Run `hachi doctor` to see the resolved paths.
+Use [`settings.example.toml`](../../settings.example.toml) (repo root) as a fully-commented starting template.
+Copy it, and never commit the real file.
 
-- **[Part 1 — `settings.toml`](#part-1--settingstoml)** — every file key, the authority model, and the safety checks.
-- **[Part 2 — Environment variables & operations](#part-2--environment-variables--operations)** — every variable the code reads, Windows secret-setting, and the always-on daemon.
+- [Part 1: `settings.toml`](#part-1-settingstoml) covers every file key, the authority model, and the safety checks.
+- [Part 2: Environment variables & operations](#part-2-environment-variables--operations) covers every variable the code reads, Windows secret-setting, and the always-on daemon.
 
----
-
-# Part 1 — `settings.toml`
+# Part 1: `settings.toml`
 
 ## File locations
 
@@ -27,28 +26,22 @@ Run `hachi doctor` to see the resolved paths. Use [`settings.example.toml`](../.
 Project-local settings override global settings, which override built-in defaults.
 Environment variables and `.env` files override both; CLI flags override everything.
 
-**Both paths are listed in `.gitignore`.**  Use `settings.example.toml` (repo root)
-as a template — copy and rename it; never commit the real file.
-
----
+Both paths are listed in `.gitignore`.
+Use `settings.example.toml` (repo root) as a template: copy and rename it, and never commit the real file.
 
 ## Authority model
 
-`settings.toml` is a **read-only authority file** from the agent's perspective.
+`settings.toml` is a read-only authority file from the agent's perspective.
 
 - The agent reads config via `load_effective_config()` at session boot.
-- The agent may call `write_global_config()` indirectly (via the settings UI or
-  `hachi config-set`) but only for non-sensitive keys; it does not have direct
-  filesystem write access to the config directory through its tool registry.
-- `PermissionGate` enforces the tier, paths, and command rules declared here
-  *before* any OS operation runs — the agent cannot override this at runtime.
-
----
+- The agent may call `write_global_config()` indirectly (via the settings UI or `hachi config-set`) but only for non-sensitive keys.
+  It does not have direct filesystem write access to the config directory through its tool registry.
+- `PermissionGate` enforces the tier, paths, and command rules declared here before any OS operation runs.
+  The agent cannot override this at runtime.
 
 ## World-writable permission check
 
-On POSIX (Linux / macOS), the config loader calls `stat()` on `settings.toml` and
-warns if the file mode has the world-write bit set (`mode & 0o002`).
+On POSIX (Linux / macOS), the config loader calls `stat()` on `settings.toml` and warns if the file mode has the world-write bit set (`mode & 0o002`).
 
 ```
 SECURITY: settings file /home/user/.config/hachi/settings.toml is world-writable
@@ -56,30 +49,24 @@ SECURITY: settings file /home/user/.config/hachi/settings.toml is world-writable
 Fix with: chmod o-w "/home/user/.config/hachi/settings.toml"
 ```
 
-Set `HACHI_CONFIG_STRICT=1` in the environment to make this a hard error (raises
-`PermissionError` and aborts config load).
+Set `HACHI_CONFIG_STRICT=1` in the environment to make this a hard error (raises `PermissionError` and aborts config load).
 
 On Windows, ACL-based permissions are used and this check is skipped silently.
 
----
-
 ## Strict mode
 
-Setting the environment variable `HACHI_CONFIG_STRICT=1` (or passing `strict=True` to
-`load_effective_config()`) switches from warning-mode to abort-mode for:
+Setting the environment variable `HACHI_CONFIG_STRICT=1` (or passing `strict=True` to `load_effective_config()`) switches from warning-mode to abort-mode for:
 
 - World-writable `settings.toml` (raises `PermissionError`).
 - Malformed TOML in the primary settings file (re-raises `tomllib.TOMLDecodeError`).
 - Unknown top-level keys (raises `ValueError` listing them).
 
-Recommended for CI and production deployments.
-
----
+Strict mode is recommended for CI and production deployments.
 
 ## Unknown-key validation
 
-The loader compares every top-level key in the parsed TOML against the fields declared
-on `ResolvedConfig`.  Unknown keys are logged as a warning:
+The loader compares every top-level key in the parsed TOML against the fields declared on `ResolvedConfig`.
+Unknown keys are logged as a warning:
 
 ```
 settings file /home/user/.config/hachi/settings.toml contains unknown top-level
@@ -88,12 +75,10 @@ key(s): foo, bar. These keys are ignored. Check for typos or consult settings.ex
 
 Under `HACHI_CONFIG_STRICT=1` this is a hard error.
 
----
-
 ## Key reference
 
-The authoritative list of keys and their defaults is in `settings.example.toml` at the
-repository root.  Below is a compact summary by section.
+The authoritative list of keys and their defaults is in `settings.example.toml` at the repository root.
+Below is a compact summary by section.
 
 ### [meta]
 
@@ -109,14 +94,15 @@ repository root.  Below is a compact summary by section.
 | `kind` | str | `"anthropic"` | LLM backend selector |
 | `model` | str | `"claude-haiku-4-5"` | Model id sent to the provider |
 | `base_url` | str\|null | `null` | Base URL for OpenAI-compatible endpoints |
-| `api_key_env` | str\|null | `null` | **[SENSITIVE]** Env var holding the API key |
-| `api_key_ref` | str\|null | `null` | **[SENSITIVE]** Secret-store reference |
+| `api_key_env` | str\|null | `null` | [SENSITIVE] Env var holding the API key |
+| `api_key_ref` | str\|null | `null` | [SENSITIVE] Secret-store reference |
 | `allowed_models` | list[str] | `[]` | Allowlist; empty = no restriction |
-| `headers` | dict[str,str] | `{}` | **[SENSITIVE]** Extra HTTP headers |
+| `headers` | dict[str,str] | `{}` | [SENSITIVE] Extra HTTP headers |
 
 ### [providers.\<name\>]
 
-Named additional providers for multi-model routing.  Same fields as `[provider]`.
+Named additional providers for multi-model routing.
+They take the same fields as `[provider]`.
 
 ### [agent]
 
@@ -133,11 +119,11 @@ Named additional providers for multi-model routing.  Same fields as `[provider]`
 |-----|------|---------|--------|
 | `timezone` | str\|null | `null` | IANA zone for calendar times and `"local"` schedules (e.g. `"Asia/Kolkata"`); `null` = resolve from the host |
 
-`[locale] timezone` is the user-facing timezone setting.  It is consumed by the
-shared resolver in `hachi.core.timezones` (see [Timezones](#timezones)) — Google
-Calendar embeds it as the event `timeZone`, and it is what a `timezone = "local"`
-cron schedule is evaluated in.  An invalid name is ignored (the host is used) rather
-than propagated to an API.  `HACHI_TIMEZONE` overrides it.
+`[locale] timezone` is the user-facing timezone setting.
+It is consumed by the shared resolver in `hachi.core.timezones` (see [Timezones](#timezones)).
+Google Calendar embeds it as the event `timeZone`, and it is what a `timezone = "local"` cron schedule is evaluated in.
+An invalid name is ignored (the host is used) rather than propagated to an API.
+`HACHI_TIMEZONE` overrides it.
 
 ### [permissions]
 
@@ -145,8 +131,7 @@ than propagated to an API.  `HACHI_TIMEZONE` overrides it.
 |-----|------|---------|--------|
 | `tier` | str | `"guided"` | PermissionGate enforcement level |
 
-`tier` choices: `"sandbox"` (read-only), `"guided"` (workspace write + shell approval),
-`"unrestricted"` (no confirmation prompts).
+`tier` choices: `"sandbox"` (read-only), `"guided"` (workspace write + shell approval), `"unrestricted"` (no confirmation prompts).
 
 #### [permissions.ask_before]
 
@@ -183,14 +168,14 @@ All values default to `null` (no cap).
 |-----|------|---------|--------|
 | `stt_model` | str\|null | `null` | STT model name (e.g. `"whisper-1"`) |
 | `stt_base_url` | str\|null | `null` | STT endpoint base URL |
-| `stt_api_key_env` | str\|null | `null` | **[SENSITIVE]** STT API key env var |
+| `stt_api_key_env` | str\|null | `null` | [SENSITIVE] STT API key env var |
 | `stt_provider` | str | `"openai"` | STT provider (only `"openai"` supported) |
 | `tts_model` | str\|null | `null` | TTS model name (e.g. `"tts-1"`) |
 | `tts_base_url` | str\|null | `null` | TTS endpoint base URL |
-| `tts_api_key_env` | str\|null | `null` | **[SENSITIVE]** TTS API key env var |
+| `tts_api_key_env` | str\|null | `null` | [SENSITIVE] TTS API key env var |
 | `tts_voice` | str\|null | `null` | Default TTS voice (e.g. `"alloy"`) |
 | `tts_provider` | str | `"openai"` | TTS provider: `"openai"` \| `"elevenlabs"` |
-| `elevenlabs_api_key_env` | str\|null | `null` | **[SENSITIVE]** ElevenLabs API key env var |
+| `elevenlabs_api_key_env` | str\|null | `null` | [SENSITIVE] ElevenLabs API key env var |
 | `elevenlabs_voice_id` | str\|null | `null` | ElevenLabs voice id |
 
 ### [search]
@@ -252,14 +237,14 @@ All values default to `null` (no cap).
 | `enabled` | bool | `false` | Enable tracing on gateway boot |
 | `exporter` | str | `"console"` | Trace exporter: `"console"` \| `"otlp"` \| `"langfuse"` |
 | `endpoint` | str\|null | `null` | OTLP exporter endpoint URL |
-| `metrics_enabled` | bool | `false` | Also initialise the metrics facade |
+| `metrics_enabled` | bool | `false` | Also initialize the metrics facade |
 | `log_format` | str | `"text"` | Log format: `"text"` (default) \| `"json"` (correlated JSON logs) |
 
 ### [channels.telegram]
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
-| `allowlist` | list[str] | `[]` | **[SENSITIVE]** Telegram chat ids allowed to reach the agent |
+| `allowlist` | list[str] | `[]` | [SENSITIVE] Telegram chat ids allowed to reach the agent |
 
 ### [capabilities.\<name\>]
 
@@ -283,8 +268,6 @@ Each sub-table registers one MCP server.
 | `timeout_s` | float | Connection timeout in seconds (default: 30) |
 | `enabled` | bool | Set to `false` to disable without removing the entry |
 
----
-
 ## Quick-start example
 
 ```toml
@@ -300,22 +283,17 @@ tier = "guided"
 max_daily_cost_usd = 5.0
 ```
 
-See `settings.example.toml` in the repository root for a fully-commented template
-covering every section.
+See `settings.example.toml` in the repository root for a fully-commented template covering every section.
 
----
-
-# Part 2 — Environment variables & operations
+# Part 2: Environment variables & operations
 
 ## Setting secrets on Windows
 
-On Windows, `.env` files are **not auto-loaded by the OS or PowerShell**.  Hachi's CLI
-does parse a project-level `.env` in the current working directory (via
-`_load_dotenv_into_environ` in `cli/main.py`), but that only applies when you run
-`hachi` from inside the project folder.  For reliable credential access — especially
-when running the gateway as a service — use one of the methods below.
+On Windows, `.env` files are not auto-loaded by the OS or PowerShell.
+Hachi's CLI does parse a project-level `.env` in the current working directory (via `_load_dotenv_into_environ` in `cli/main.py`), but that only applies when you run `hachi` from inside the project folder.
+For reliable credential access, especially when running the gateway as a service, use one of the methods below.
 
-### Option 1 — Session-only (current PowerShell window)
+### Option 1: Session-only (current PowerShell window)
 
 ```powershell
 # Set for this terminal session only (gone when the window closes)
@@ -323,7 +301,7 @@ $env:ANTHROPIC_API_KEY = "sk-ant-..."
 $env:HACHI_GATEWAY_API_TOKEN = "your-token-here"
 ```
 
-### Option 2 — Persist for your user account (recommended)
+### Option 2: Persist for your user account (recommended)
 
 ```powershell
 # Write to the user's persistent environment (survives reboots; takes effect in new terminals)
@@ -331,27 +309,26 @@ $env:HACHI_GATEWAY_API_TOKEN = "your-token-here"
 [System.Environment]::SetEnvironmentVariable("HACHI_GATEWAY_API_TOKEN", "your-token-here", "User")
 ```
 
-Or using the classic `setx` command (equivalent, but note `setx` does **not** update the
-current session — open a new terminal after running it):
+Or use the classic `setx` command.
+It is equivalent, but `setx` does not update the current session, so open a new terminal after running it:
 
 ```powershell
 setx ANTHROPIC_API_KEY "sk-ant-..."
 setx HACHI_GATEWAY_API_TOKEN "your-token-here"
 ```
 
-### Option 3 — Keyring vault (most secure)
+### Option 3: Keyring vault (most secure)
 
-Run the interactive setup once; Hachi stores the key in the Windows Credential Manager so
-it never has to live in plaintext in environment variables or files:
+Run the interactive setup once.
+Hachi stores the key in the Windows Credential Manager so it never has to live in plaintext in environment variables or files:
 
 ```powershell
 hachi quickstart   # or: hachi setup --tier lightning
 ```
 
-During setup, paste your API key when prompted.  Hachi calls
-`keyring.set_password("hachi", "ANTHROPIC_API_KEY", <key>)` under the hood, which stores
-it in Windows Credential Manager.  On subsequent runs the key is loaded from the vault
-automatically — no env var needed.
+During setup, paste your API key when prompted.
+Hachi calls `keyring.set_password("hachi", "ANTHROPIC_API_KEY", <key>)` under the hood, which stores it in Windows Credential Manager.
+On subsequent runs the key is loaded from the vault automatically, so no env var is needed.
 
 To inspect or manage stored secrets:
 
@@ -360,7 +337,7 @@ hachi secrets --list    # show what is stored in the vault
 hachi secrets --check   # probe that the keyring backend is healthy
 ```
 
-### Option 4 — Project `.env` file
+### Option 4: Project `.env` file
 
 Place a `.env` file in the directory you run `hachi` from:
 
@@ -369,28 +346,25 @@ ANTHROPIC_API_KEY=sk-ant-...
 HACHI_GATEWAY_API_TOKEN=your-token-here
 ```
 
-Hachi merges this into `os.environ` on startup (existing env vars are **not** overwritten,
-so Option 1/2/3 take precedence).  This is the closest Windows equivalent of the
-`export VAR=...` pattern used in Unix shell profiles.
+Hachi merges this into `os.environ` on startup (existing env vars are not overwritten, so Option 1/2/3 take precedence).
+This is the closest Windows equivalent of the `export VAR=...` pattern used in Unix shell profiles.
 
-> **Note:** If you run the gateway as a Windows Task Scheduler service
-> (`hachi daemon install`), neither the current session nor `.env` will apply — use
-> Option 2 (persistent user env var) or the keyring vault so the service process
-> inherits the credentials.
+> Note: if you run the gateway as a Windows Task Scheduler service (`hachi daemon install`), neither the current session nor `.env` will apply.
+> Use Option 2 (persistent user env var) or the keyring vault so the service process inherits the credentials.
 
 ## Provider & model
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `ANTHROPIC_API_KEY` | – | API key for the `anthropic` provider. |
-| `OPENAI_API_KEY` | – | API key for the `openai-compatible` provider. |
-| `OPENROUTER_API_KEY` | – | API key for the `openrouter` provider (200+ models). |
+| `ANTHROPIC_API_KEY` | unset | API key for the `anthropic` provider. |
+| `OPENAI_API_KEY` | unset | API key for the `openai-compatible` provider. |
+| `OPENROUTER_API_KEY` | unset | API key for the `openrouter` provider (200+ models). |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL for `openai-compatible`. |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434/v1` | Endpoint for the local `ollama` provider. |
-| `GEMINI_API_KEY` | – | Free API key for the `gemini` provider (get one at https://aistudio.google.com/). |
-| `GOOGLE_AI_API_KEY` | – | Alias for `GEMINI_API_KEY` (checked if the primary is unset). |
-| `CHATGPT_SESSION_TOKEN` | – | Browser session cookie for the `chatgpt-web` unofficial provider. |
-| `CHATGPT_ACCESS_TOKEN` | – | Pre-resolved JWT access token for `chatgpt-web` (alternative to session cookie). |
+| `GEMINI_API_KEY` | unset | Free API key for the `gemini` provider (get one at https://aistudio.google.com/). |
+| `GOOGLE_AI_API_KEY` | unset | Alias for `GEMINI_API_KEY` (checked if the primary is unset). |
+| `CHATGPT_SESSION_TOKEN` | unset | Browser session cookie for the `chatgpt-web` unofficial provider. |
+| `CHATGPT_ACCESS_TOKEN` | unset | Pre-resolved JWT access token for `chatgpt-web` (alternative to session cookie). |
 | `HACHI_MODEL` | `claude-haiku-4-5` | Override the configured model id. |
 | `HACHI_MAX_TOKENS` | `8192` | Max output tokens per LLM call. |
 
@@ -407,16 +381,13 @@ model = "claude-haiku-4-5"
 allowed_models = ["claude-haiku-4-5", "claude-sonnet-4-5"]
 ```
 
-In the TUI, `/model` lists the models the provider currently exposes (discovered
-live via the provider's models API, falling back to a curated list when offline).
-If `allowed_models` is set, the list — and what `/model <name>` will switch to —
-is restricted to exactly those entries.
+In the TUI, `/model` lists the models the provider currently exposes (discovered live via the provider's models API, falling back to a curated list when offline).
+If `allowed_models` is set, the list (and what `/model <name>` will switch to) is restricted to exactly those entries.
 
 ### Voice input (speech-to-text)
 
-The `transcribe_audio` tool transcribes a local audio file via an OpenAI-compatible
-`/audio/transcriptions` endpoint. Credentials resolve lazily; the tool degrades to a
-"not configured" hint until set.
+The `transcribe_audio` tool transcribes a local audio file via an OpenAI-compatible `/audio/transcriptions` endpoint.
+Credentials resolve lazily; the tool degrades to a "not configured" hint until set.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -426,8 +397,8 @@ The `transcribe_audio` tool transcribes a local audio file via an OpenAI-compati
 
 ### Voice output (text-to-speech)
 
-The `speak_text` tool synthesizes speech to a local audio file via an OpenAI-compatible
-`/audio/speech` endpoint. Same lazy-cred + graceful-degradation pattern.
+The `speak_text` tool synthesizes speech to a local audio file via an OpenAI-compatible `/audio/speech` endpoint.
+It follows the same lazy-cred + graceful-degradation pattern.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -438,41 +409,36 @@ The `speak_text` tool synthesizes speech to a local audio file via an OpenAI-com
 
 ## Timezones
 
-Calendar times and cron schedules need a **named** IANA zone (a bare UTC offset is not
-enough: Google resolves a datetime without an offset in the event's `timeZone`).  One
-resolver — `hachi.core.timezones.resolve_timezone_name` — feeds both, with this
-precedence:
+Calendar times and cron schedules need a named IANA zone (a bare UTC offset is not enough: Google resolves a datetime without an offset in the event's `timeZone`).
+One resolver, `hachi.core.timezones.resolve_timezone_name`, feeds both, with this precedence:
 
 1. `HACHI_TIMEZONE` environment variable
 2. `[locale] timezone` in `settings.toml`
 3. the `/etc/localtime` symlink target (Linux, macOS)
 4. the `/etc/timezone` file (Debian / Ubuntu)
-5. a zone whose *current* UTC offset matches the host's offset
-6. `UTC` — the last resort
+5. a zone whose current UTC offset matches the host's offset
+6. `UTC`, the last resort
 
-Every candidate is validated with `zoneinfo.ZoneInfo` and dropped on failure, so an
-invalid or unset value falls through to the next step instead of being sent to Google
-as a bogus `timeZone`.  `"local"` and an empty value both mean "ask the host"
-(steps 3-6).
+Every candidate is validated with `zoneinfo.ZoneInfo` and dropped on failure, so an invalid or unset value falls through to the next step instead of being sent to Google as a bogus `timeZone`.
+`"local"` and an empty value both mean "ask the host" (steps 3-6).
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HACHI_TIMEZONE` | – (resolve from host) | IANA zone that overrides `[locale] timezone` and host detection, e.g. `Asia/Kolkata`. |
+| `HACHI_TIMEZONE` | unset (resolve from host) | IANA zone that overrides `[locale] timezone` and host detection, e.g. `Asia/Kolkata`. |
 
-Calendar tools accept naive datetimes (`2026-03-02T10:00:00`, no offset); they are
-interpreted in the resolved zone and sent with that offset attached, so a meeting is
-never quietly resolved in UTC and placed hours away from where the user meant.
+Calendar tools accept naive datetimes (`2026-03-02T10:00:00`, no offset).
+They are interpreted in the resolved zone and sent with that offset attached, so a meeting is never quietly resolved in UTC and placed hours away from where the user meant.
 
 ## Safety, budgets & rate limits
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HACHI_PERMISSION_TIER` | – | Override the permission tier (`sandbox`/`guided`/`unrestricted`). |
+| `HACHI_PERMISSION_TIER` | unset | Override the permission tier (`sandbox`/`guided`/`unrestricted`). |
 | `HACHI_MAX_SESSION_COST_USD` | `0` (off) | Stop a session once estimated spend reaches this (USD). |
 | `HACHI_MAX_SESSION_TOKENS` | `0` (off) | Stop a session once total tokens reach this. |
 | `HACHI_CHANNEL_RATE_LIMIT` | `30` | Max channel-webhook messages per sender per minute. |
 | `HACHI_OPENAI_RATE_LIMIT` | `60` | Max `/v1/chat/completions` requests per minute. |
-| `HACHI_CHANNEL_ALLOWLIST` | – | Comma list of `sender` or `channel:sender` allowed to use the webhook. |
+| `HACHI_CHANNEL_ALLOWLIST` | unset | Comma list of `sender` or `channel:sender` allowed to use the webhook. |
 
 Budget caps can also be set in `settings.toml`:
 
@@ -486,8 +452,8 @@ max_session_tokens = 500000
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HACHI_GATEWAY_API_TOKEN` | – | Bearer token required for protected gateway routes. |
-| `HACHI_GATEWAY_API_TOKEN_FILE` | – | Read the token from a file (Docker-secret friendly). |
+| `HACHI_GATEWAY_API_TOKEN` | unset | Bearer token required for protected gateway routes. |
+| `HACHI_GATEWAY_API_TOKEN_FILE` | unset | Read the token from a file (Docker-secret friendly). |
 | `HACHI_GATEWAY_MAX_SESSIONS` | `100` | Max concurrent sessions. |
 | `HACHI_GATEWAY_MAX_PROMPT_CHARS` | `100000` | Max characters per prompt. |
 | `HACHI_CORS_ORIGINS` | `localhost:5173,4173` | Comma list of allowed CORS origins (`*` for any). |
@@ -496,26 +462,26 @@ max_session_tokens = 500000
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `TELEGRAM_BOT_TOKEN` | – | Bot token for `hachi channel telegram` (inbound) **and** the `send_telegram_message` tool (outbound). |
-| `TELEGRAM_CHAT_ID` | – | Default chat id for `send_telegram_message` (user, group, or channel). Required unless passed per-call. |
-| `META_WHATSAPP_TOKEN` | – | Meta WhatsApp Business bearer token (`hachi channel whatsapp` inbound + `send_whatsapp_message` outbound). |
-| `META_WHATSAPP_PHONE_ID` | – | Meta sender phone-number ID (from the Meta App Dashboard). |
-| `META_WHATSAPP_VERIFY_TOKEN` | – | Webhook verify token to match in the Meta App Dashboard. Used by `hachi channel whatsapp` for the GET verification handshake. |
-| `TWILIO_ACCOUNT_SID` | – | Twilio Account SID (alternative to Meta Cloud API for WhatsApp). |
-| `TWILIO_AUTH_TOKEN` | – | Twilio Auth Token. |
-| `TWILIO_WHATSAPP_FROM` | – | Twilio WhatsApp sender (e.g. `whatsapp:+14155238886`). |
-| `SLACK_BOT_TOKEN` | – | Slack bot token for `send_slack_message` (`chat.postMessage`; pass a channel). |
-| `SLACK_WEBHOOK_URL` | – | Slack incoming-webhook URL (single channel; alternative to a bot token). |
-| `DISCORD_WEBHOOK_URL` | – | Discord webhook URL for `send_discord_message` (single channel). |
-| `DISCORD_BOT_TOKEN` | – | Discord bot token (alternative to a webhook; pass a channel id). |
+| `TELEGRAM_BOT_TOKEN` | unset | Bot token for `hachi channel telegram` (inbound) and also the `send_telegram_message` tool (outbound). |
+| `TELEGRAM_CHAT_ID` | unset | Default chat id for `send_telegram_message` (user, group, or channel). Required unless passed per-call. |
+| `META_WHATSAPP_TOKEN` | unset | Meta WhatsApp Business bearer token (`hachi channel whatsapp` inbound + `send_whatsapp_message` outbound). |
+| `META_WHATSAPP_PHONE_ID` | unset | Meta sender phone-number ID (from the Meta App Dashboard). |
+| `META_WHATSAPP_VERIFY_TOKEN` | unset | Webhook verify token to match in the Meta App Dashboard. Used by `hachi channel whatsapp` for the GET verification handshake. |
+| `TWILIO_ACCOUNT_SID` | unset | Twilio Account SID (alternative to Meta Cloud API for WhatsApp). |
+| `TWILIO_AUTH_TOKEN` | unset | Twilio Auth Token. |
+| `TWILIO_WHATSAPP_FROM` | unset | Twilio WhatsApp sender (e.g. `whatsapp:+14155238886`). |
+| `SLACK_BOT_TOKEN` | unset | Slack bot token for `send_slack_message` (`chat.postMessage`; pass a channel). |
+| `SLACK_WEBHOOK_URL` | unset | Slack incoming-webhook URL (single channel; alternative to a bot token). |
+| `DISCORD_WEBHOOK_URL` | unset | Discord webhook URL for `send_discord_message` (single channel). |
+| `DISCORD_BOT_TOKEN` | unset | Discord bot token (alternative to a webhook; pass a channel id). |
 | `HACHI_SMTP_HOST` | `smtp.gmail.com` | SMTP server for `send_email_digest` and notification digests. |
 | `HACHI_SMTP_PORT` | `587` | SMTP port (STARTTLS). |
-| `HACHI_SMTP_USER` | – | SMTP username / sender address. Required to enable email notifications. |
-| `HACHI_SMTP_PASSWORD` | – | SMTP password or app-specific password. |
+| `HACHI_SMTP_USER` | unset | SMTP username / sender address. Required to enable email notifications. |
+| `HACHI_SMTP_PASSWORD` | unset | SMTP password or app-specific password. |
 | `HACHI_SMTP_FROM` | `SMTP_USER` | Override the From: address (defaults to `SMTP_USER`). |
-| `HACHI_SMTP_TO` | – | Default recipient for `send_email_digest` and digest flushes. |
-| `HACHI_REST_ALLOWLIST` | – | Comma list of hosts the Universal REST Adapter may call. |
-| `HACHI_REST_ALLOW_PRIVATE` | `false` | Allow REST/webhook **and browser** calls to private/loopback hosts (use with care). |
+| `HACHI_SMTP_TO` | unset | Default recipient for `send_email_digest` and digest flushes. |
+| `HACHI_REST_ALLOWLIST` | unset | Comma list of hosts the Universal REST Adapter may call. |
+| `HACHI_REST_ALLOW_PRIVATE` | `false` | Allow REST/webhook and browser calls to private/loopback hosts (use with care). |
 | `HACHI_ALLOW_OUTBOUND_SECRETS` | `false` | When `true`, disables automatic redaction of API keys/tokens/private keys in outbound Slack/Discord/WhatsApp/Telegram messages. Leave off so secrets can't be accidentally leaked. |
 
 ## Optional features (extras)
@@ -527,15 +493,15 @@ Some capabilities ship as optional dependency groups so the base install stays l
 | `browser` | `pip install 'hachi-og[browser]'` then `playwright install chromium` | Headless browser tools (`browse_web`, `browser_act`, `browser_screenshot`). Disabled in the `sandbox` permission tier; URLs are validated like other outbound calls. |
 | `tracing` | `pip install 'hachi-og[tracing]'` | OpenTelemetry tracing. Enable at runtime with `HACHI_TRACING=true` (console exporter); emits spans for LLM and tool calls. No-op when the extra is absent or the flag is unset. |
 
-Google/Notion/Slack integrations need no extra install — they authenticate over
-`httpx` (a base dependency) via OAuth (Google) or pasted API tokens (Notion, Slack).
+Google/Notion/Slack integrations need no extra install.
+They authenticate over `httpx` (a base dependency) via OAuth (Google) or pasted API tokens (Notion, Slack).
 
 ## Integrations & secrets
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | – | OAuth client for Google Workspace integration. |
-| `HACHI_SECRET_PASSPHRASE` | – | Passphrase for the encrypted secret-store fallback (when no OS keyring). |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | unset | OAuth client for Google Workspace integration. |
+| `HACHI_SECRET_PASSPHRASE` | unset | Passphrase for the encrypted secret-store fallback (when no OS keyring). |
 
 ## Install script overrides
 
@@ -546,9 +512,8 @@ Google/Notion/Slack integrations need no extra install — they authenticate ove
 
 ## Always-on background daemon
 
-Hachi can run the gateway as a persistent background service that starts
-automatically when you log in.  This powers proactive scheduling — the
-`schedule run-due` tick happens continuously without a manual `hachi schedule run-due` call.
+Hachi can run the gateway as a persistent background service that starts automatically when you log in.
+This powers proactive scheduling: the `schedule run-due` tick happens continuously without a manual `hachi schedule run-due` call.
 
 ### Install / manage
 
@@ -578,8 +543,7 @@ hachi daemon uninstall
 | Linux | systemd user service (`systemctl --user enable --now`) | `~/.config/systemd/user/hachi.service` |
 | Windows | Task Scheduler (`schtasks /sc ONLOGON`) | Task name: `Hachi Gateway` |
 
-The daemon writes stdout/stderr to `{state_dir}/gateway.log`
-(run `hachi doctor --json | jq .state_dir` to find the path).
+The daemon writes stdout/stderr to `{state_dir}/gateway.log` (run `hachi doctor --json | jq .state_dir` to find the path).
 
 ### Schedule runner
 
@@ -590,8 +554,7 @@ You can still run due schedules manually:
 hachi schedule run-due
 ```
 
-For a lightweight cron-only setup (no full gateway), call `run-due` from the
-system cron instead of installing the daemon:
+For a lightweight cron-only setup (no full gateway), call `run-due` from the system cron instead of installing the daemon:
 
 ```
 # crontab -e
