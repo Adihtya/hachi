@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING
 from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
-    from hachi.core.memory_index import MemoryIndex
-    from hachi.core.memory_vault import MemoryVault
+    from hachi.core.memory._index import MemoryIndex
+    from hachi.core.memory._vault import MemoryVault
 
 logger = logging.getLogger(__name__)
 

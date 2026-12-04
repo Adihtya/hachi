@@ -7,13 +7,13 @@ structural guards are sufficient and sufficient is better than noisy.
 
 Seams guarded
 -------------
-Compaction (src/hachi/core/memory.py):
+Compaction (src/hachi/core/memory/_session.py):
   - _MAX_COMPACT_PASSES = 3 (local constant inside _sliding_window_compact).
     The loop ``for _pass in range(_MAX_COMPACT_PASSES):`` bounds retries.
   - add_message() → _sliding_window_compact().
   - estimate_token_count() (O(N) bounded by active window).
 
-Recall (src/hachi/core/memory_vault.py):
+Recall (src/hachi/core/memory/_vault.py):
   - _query_collection() calls collection.query(n_results=top_k).
     ``top_k`` flows in from semantic_search(top_k=5) and search_user_profile(top_k=10).
   - Lazy vault: _chroma_client is None after __init__, and _collections are all
@@ -126,7 +126,7 @@ def _make_stubbed_vault(
     manually sets all required attributes to match the real __init__.
     This is the same pattern used in test_memory_fixes.py.
     """
-    from hachi.core.memory_vault import MemoryVault
+    from hachi.core.memory import MemoryVault
 
     vault = MemoryVault.__new__(MemoryVault)
     vault._vault_lock = threading.RLock()
@@ -469,7 +469,7 @@ class TestVaultLazyInit:
         with patch.dict(
             sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_settings_mod}
         ):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
@@ -494,7 +494,7 @@ class TestVaultLazyInit:
         with patch.dict(
             sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_settings_mod}
         ):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             vault = _mv.MemoryVault(brain_dir=str(tmp_path))
 
@@ -517,7 +517,7 @@ class TestVaultLazyInit:
         with patch.dict(
             sys.modules, {"chromadb": mock_chroma, "chromadb.config": mock_settings_mod}
         ):
-            from hachi.core import memory_vault as _mv
+            from hachi.core.memory import _vault as _mv
 
             _mv.MemoryVault(brain_dir=str(tmp_path)).close()
 

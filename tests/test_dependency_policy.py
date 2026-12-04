@@ -148,7 +148,7 @@ def test_chromadb_is_imported_lazily_where_used() -> None:
     being constructed at import time where a future refactor could turn it into
     a module-level singleton listener.
     """
-    vault = SRC / "hachi" / "core" / "memory_vault.py"
+    vault = SRC / "hachi" / "core" / "memory" / "_vault.py"
     tree = _parse(vault)
     top_level = [
         f"{vault.name}:{node.lineno}"

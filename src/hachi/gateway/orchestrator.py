@@ -37,9 +37,13 @@ from hachi.core.integrations import IntegrationRuntime
 from hachi.core.llm import BaseLLMClient, Message, UnconfiguredLLMClient, create_llm_client
 from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.mcp_client import MCPManager, MCPServerConfig
-from hachi.core.memory import MemoryManager
-from hachi.core.memory_provider import ChromaMemoryProvider, MemoryProvider, resolve_provider
-from hachi.core.memory_vault import MemoryVault
+from hachi.core.memory import (
+    ChromaMemoryProvider,
+    MemoryManager,
+    MemoryProvider,
+    MemoryVault,
+    resolve_provider,
+)
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
 from hachi.core.paths import get_hachi_paths
@@ -765,7 +769,7 @@ class AgentSession:
         Reads the pending_diffs.json file written by MemoryGardener.run().
         Returns an empty list if the file is missing or unreadable.
         """
-        from hachi.core.memory_gardener import GardeningResult
+        from hachi.core.memory import GardeningResult
 
         memory_dir = getattr(self.memory, "memory_dir", None)
         if memory_dir is None:
@@ -1456,7 +1460,7 @@ class AgentSession:
             # single-tenant constraint" in docs/DECISIONS.md). Before supporting a 2nd
             # principal/tenant, plumb the authenticated principal → account_id into BOTH
             # MemoryVault construction AND the ProcessSharedServices fingerprint (see the
-            # account namespacing notes in the src/hachi/core/memory_vault.py docstring and
+            # account namespacing notes in the src/hachi/core/memory/_vault.py docstring and
             # SECURITY.md "Trust model").
             principal="session",
             surface=surface,
@@ -1659,7 +1663,7 @@ class AgentSession:
         #     broad try/except so a graph failure never breaks a turn.
         if self._graph_recall:
             try:
-                from hachi.core.graph_recall import build_graph_recall_section
+                from hachi.core.memory import build_graph_recall_section
                 from hachi.core.paths import get_hachi_paths
 
                 _graph_section = build_graph_recall_section(
@@ -3083,7 +3087,7 @@ def boot_agent(
     memory.set_vault(vault)
 
     # The fts5_only backend forces graph=True (files are canonical; no Chroma needed)
-    from hachi.core.memory_provider import FTS5MemoryProvider
+    from hachi.core.memory import FTS5MemoryProvider
 
     _is_fts5_only = isinstance(_provider, FTS5MemoryProvider)
     _use_graph = _memory_settings.graph or _is_fts5_only
@@ -3101,7 +3105,7 @@ def boot_agent(
                 _provider.attach_graph_index(_graph_index)
         else:
             try:
-                from hachi.core.memory_index import MemoryIndex
+                from hachi.core.memory import MemoryIndex
 
                 _paths = get_hachi_paths()
                 _graph_index = MemoryIndex(
@@ -3130,7 +3134,7 @@ def boot_agent(
                 _provider.attach_memory_writer(_shared.memory_writer)
         else:
             try:
-                from hachi.core.memory_writer import MemoryWriter
+                from hachi.core.memory import MemoryWriter
 
                 _paths = get_hachi_paths()
                 _memory_writer = MemoryWriter(

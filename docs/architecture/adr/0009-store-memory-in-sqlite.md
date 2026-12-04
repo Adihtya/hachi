@@ -32,7 +32,7 @@ We will make SQLite the memory store and keep the `.og` memory files as the sour
    The index can always be rebuilt from the files.
 3. Embeddings come from a small embedding protocol.
    The default is a local model, the same `all-MiniLM-L6-v2` that ChromaDB uses today, so recall stays comparable; a provider's embedding API can be plugged in instead.
-4. Every backend implements the memory provider protocol in `src/hachi/core/memory_provider.py`, so the agent doesn't change when the store does.
+4. Every backend implements the memory provider protocol in `src/hachi/core/memory/_provider.py`, so the agent doesn't change when the store does.
 
 The steps, each its own pull request:
 
@@ -40,7 +40,7 @@ The steps, each its own pull request:
    Without the `memory` extra, the `chroma` backend falls back to keyword-only recall over the `.og` files.
 2. Add a recall benchmark with a fixed corpus and queries, so backends can be compared with numbers.
 3. Build the SQLite vector backend behind the provider protocol, and compare it with ChromaDB on the benchmark.
-4. Make it the default once it matches ChromaDB, with a migration for existing vaults (`memory_exporter.py` already exports ChromaDB facts to `.og` files).
+4. Make it the default once it matches ChromaDB, with a migration for existing vaults (`memory/_exporter.py` already exports ChromaDB facts to `.og` files).
 5. Retire the ChromaDB backend in a later ADR.
 
 `sqlite-vec` and the embedding runtime are new runtime dependencies, and their pull request names the exact packages for approval.

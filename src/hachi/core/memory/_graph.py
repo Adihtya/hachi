@@ -1,4 +1,4 @@
-"""memory_graph.py: Stage-C graph expansion and the resume-pack composer.
+"""Stage-C graph expansion and the resume-pack composer.
 
 Stage-C pipeline:
   1. Caller provides seed nodes from MemoryIndex (top-k FTS5 hits).

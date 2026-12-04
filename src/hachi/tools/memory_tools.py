@@ -21,7 +21,7 @@ import json
 import logging
 
 from hachi.core.loop import ToolRegistry
-from hachi.core.memory_vault import MemoryVault
+from hachi.core.memory import MemoryVault
 
 logger = logging.getLogger(__name__)
 
@@ -534,7 +534,7 @@ def register_memory_tools(
     _profile_store = profile_store
     if _profile_store is None and vault is not None:
         try:
-            from hachi.core.user_profile import UserProfileStore
+            from hachi.core.memory import UserProfileStore
 
             _profile_store = UserProfileStore(vault)
         except Exception as _ps_err:

@@ -301,6 +301,17 @@ ignore_imports = [
     "hachi.tools.config_tools -> hachi.gateway.workspace",
 ]
 
+[[tool.importlinter.contracts]]
+name = "code outside hachi.core.memory imports only its public names (#255)"
+type = "protected"
+protected_modules = ["hachi.core.memory.*"]
+allowed_importers = ["hachi.core.memory"]
+ignore_imports = [
+    # SEAM: the extraction job builds the same LLM client the vault uses. Burn down by
+    # giving that client a public home outside the vault.
+    "hachi.core.runtime.job_handlers -> hachi.core.memory._vault",
+]
+
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that

@@ -12,12 +12,12 @@ from __future__ import annotations
 import hashlib
 from typing import TYPE_CHECKING, Literal
 
+from hachi.core.memory._writer import MemoryNode
 from hachi.core.memory_guard import scan as guard_scan
-from hachi.core.memory_writer import MemoryNode
 
 if TYPE_CHECKING:
-    from hachi.core.memory_index import MemoryIndex
-    from hachi.core.memory_writer import MemoryWriter
+    from hachi.core.memory._index import MemoryIndex
+    from hachi.core.memory._writer import MemoryWriter
 
 Profile = Literal["user", "agent"]
 

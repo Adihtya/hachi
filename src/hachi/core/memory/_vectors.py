@@ -1,7 +1,7 @@
 """The vector side of the SQLite memory index, on ``sqlite-vec`` (ADR-0009).
 
 :class:`VectorStore` keeps one vector per memory node in the same SQLite file as the
-keyword index in ``memory_index.py``. It mirrors the nodes it's given: it embeds new
+keyword index in ``_index.py``. It mirrors the nodes it's given: it embeds new
 or changed text, drops vectors for nodes that are gone, and embeds everything again
 when the model changes. Like the keyword index, it can always be rebuilt from the
 ``.og`` memory files, so a model change drops the old tables instead of migrating them.

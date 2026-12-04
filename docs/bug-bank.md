@@ -469,13 +469,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Symptom: Hachi's advertised feature, background fact extraction after every turn so the user never has to say "remember this", never wrote a single fact to the vault, for any user, in production.
   No error surfaced anywhere; the job queue reported every `extract_fact` job as COMPLETED.
 - Root cause: two independent, compounding bugs.
-  1. `build_job_context()`'s no-factory branch (the path every real production job takes, because `orchestrator.boot_agent` registers `handle_extract_fact` with no `_vault_factory` injected) did `from hachi.core.memory_vault import get_memory_vault`, a function that did not exist in `memory_vault.py` (only the `MemoryVault` class + module helpers were defined).
+  1. `build_job_context()`'s no-factory branch (the path every real production job takes, because `orchestrator.boot_agent` registers `handle_extract_fact` with no `_vault_factory` injected) did `from hachi.core.memory._vault import get_memory_vault`, a function that did not exist in `memory/_vault.py` (only the `MemoryVault` class + module helpers were defined).
      The resulting `ImportError` was swallowed by a bare `except Exception: logger.debug(...)`, so `ctx.vault` silently stayed `None` and `handle_extract_fact` returned `"skipped:no_vault"`, logged with a misleading "ChromaDB not configured?" message that pointed nowhere near the real cause.
-  2. `core/memory.py`'s `extract_facts()` additionally hardcoded a check for `os.environ["ANTHROPIC_API_KEY"]` even though it already receives a resolved, working `llm_client` argument from both callers (`handle_extract_fact` and `MemoryManager._run_fact_extraction`), each of which already gates on `client is None` before calling `extract_facts`.
+  2. `core/memory/_session.py`'s `extract_facts()` additionally hardcoded a check for `os.environ["ANTHROPIC_API_KEY"]` even though it already receives a resolved, working `llm_client` argument from both callers (`handle_extract_fact` and `MemoryManager._run_fact_extraction`), each of which already gates on `client is None` before calling `extract_facts`.
      This doubly killed auto-memory for any user on a non-Anthropic backend (Ollama/Groq/OpenRouter) even after fixing bug 1.
   3. The pre-existing test suite (`tests/test_durable_fact_extraction.py`) always injected `_vault_factory=lambda: vault`, so it never exercised the real, no-factory production code path.
      That is why this shipped silently.
-- Fix: added `get_memory_vault()` to `src/hachi/core/memory_vault.py`, a pure, paths-only constructor (`MemoryVault(brain_dir=str(get_hachi_paths().data_dir))`) with no import of `hachi.gateway` (the import-linter "engine must not import the gateway service" contract has no ignore entry for this module).
+- Fix: added `get_memory_vault()` to `src/hachi/core/memory/_vault.py`, a pure, paths-only constructor (`MemoryVault(brain_dir=str(get_hachi_paths().data_dir))`) with no import of `hachi.gateway` (the import-linter "engine must not import the gateway service" contract has no ignore entry for this module).
   Moved the process-shared-vault preference (reuse the live session's ChromaDB client instead of opening a second `PersistentClient`) into `build_job_context()`/`job_handlers.py` itself, which already has a frozen, allowed seam to `hachi.gateway.orchestrator`.
   It now tries `orchestrator._shared.vault` first and falls back to `get_memory_vault()`.
   Upgraded the swallowed-import log line from `logger.debug` to `logger.warning(..., exc_info=True)` so a future regression here is visible.
@@ -527,7 +527,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: locking discipline was inconsistent, not absent.
   One compaction path (`_sliding_window_compact`) was correctly guarded, but a second, differently shaped read-modify-reassign of the same list (`apply_pending_compaction`) and the primary writer (`add_message`) were not, so the lock provided no real mutual exclusion for the actual race the audit describes.
   The `history` property also returned the live list object by reference rather than a point-in-time snapshot, so a caller (for example, `core/loop.py` building `gen_kwargs["messages"]` before a streaming LLM call) could be handed a reference that a background thread later reassigns or whose retained Message objects a background thread mutates in place.
-- Fix: `src/hachi/core/memory.py`:
+- Fix: `src/hachi/core/memory/_session.py`:
   - `add_message()` now appends under `with self._history_lock:`.
   - `apply_pending_compaction()` now performs the boundary lookup, the old-messages read, and the final reassignment as one atomic critical section under `with self._history_lock:`, matching `_sliding_window_compact`'s existing shape.
     The task-ledger append (which has its own append-only semantics and isn't part of the `_history` invariant) stays outside the lock to keep the held time minimal.
@@ -729,7 +729,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Every search path (`semantic_search`, `search_user_profile`, `search_delegations`, `search_episodic`) already redacts via `_redact_results()`, so the guard was applied inconsistently: content that reached storage by any route other than `_guarded_write` (for example, written before the guard existed, restored from a backup/import, or written via a path that bypassed `_guarded_write`) would be served unredacted whenever it was read back through one of these three accessors, even though the exact same content would have been screened had it come back through search.
 - Root cause: `get_user_snapshot`/`get_agent_snapshot`/`get_recent_facts` were written purely as ChromaDB `.get()` formatters (an earlier fix's unbiased recency accessor and the two persona/profile snapshot builders) with no awareness that `memory_guard.scan()` exists as a read-time safety net elsewhere in the file.
   The guard was treated as a write-time-only concern.
-- Fix: in `src/hachi/core/memory_vault.py`, added `_guard_filter_docs()`, a small helper that runs `guard_scan()` over a list of raw documents and drops any that fail, logging a `WARNING` per drop (mirrors the existing `_guarded_write` log format).
+- Fix: in `src/hachi/core/memory/_vault.py`, added `_guard_filter_docs()`, a small helper that runs `guard_scan()` over a list of raw documents and drops any that fail, logging a `WARNING` per drop (mirrors the existing `_guarded_write` log format).
   Wired into all three read paths: `get_recent_facts` (filters before the `[:limit]` slice so a dropped entry doesn't shrink the returned count below what was actually available), `get_user_snapshot` (inline per-doc check inside the `category` zip loop so doc/category pairing stays aligned, returns `""` if every doc was filtered), and `get_agent_snapshot` (same inline pattern inside its `zip(documents, metadatas, ids)` loop).
   Also toned down `src/hachi/core/memory_guard.py`'s module docstring, which previously read as if the scanner were a complete, obfuscation-resistant classifier.
   It now states that it is a small English-language regex heuristic, not resistant to non-English phrasing or homoglyphs beyond NFKC/base64, and one signal among several (per the audit finding's explicit note not to expand or rewrite the blocklist itself).
@@ -1808,7 +1808,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   On the memory recall benchmark, `chroma` had recall at 10 of 0.64 overall and 0.13 on paraphrased questions.
 - Root cause: `MemoryVault` drops results whose distance is above `memory.recall_distance_max` (0.85), a threshold written for cosine distance.
   The collections are created without `hnsw:space`, so ChromaDB returns squared L2 distance, which is twice the cosine distance for the default model's unit-length vectors.
-  The filter was twice as strict as intended; a comment in `memory_vault.py` said the space was cosine.
+  The filter was twice as strict as intended; a comment in `memory/_vault.py` said the space was cosine.
 - Avoid: when code compares a distance against a threshold, check the space the index actually uses, and convert in one place.
   `src/hachi/core/vector_distance.py` converts ChromaDB distances to cosine distance before the threshold and recency decay see them.
 - Locked by: `tests/test_memory_recall_distance.py::test_paraphrased_question_recalls_its_fact_at_the_default_threshold`, and the numbers in `docs/reference/memory-benchmark.md`.
@@ -1818,7 +1818,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Symptom: without the `memory` extra, Hachi's keyword memory search returned nothing for questions such as "What editor does the user prefer?", though "Neovim theme" worked.
   On the memory recall benchmark, `fts5_only` had recall of 0.00 for natural and paraphrased questions.
 - Root cause: `MemoryIndex.search` passed the query to FTS5 `MATCH` as plain words, which FTS5 joins with AND, so every word of the question, including "what" and "the", had to appear in one fact.
-- Avoid: build FTS5 queries explicitly; `_match_expression` in `src/hachi/core/memory_index.py` drops common words and joins the rest with OR, so BM25 ranks facts by the words they share.
+- Avoid: build FTS5 queries explicitly; `_match_expression` in `src/hachi/core/memory/_index.py` drops common words and joins the rest with OR, so BM25 ranks facts by the words they share.
 - Locked by: `tests/test_p2_04_memory_index.py::test_natural_question_finds_the_fact_that_shares_its_words` and `test_query_of_only_common_words_finds_nothing`, and the numbers in `docs/reference/memory-benchmark.md`.
 
 ### BB-138: The keyword-only memory backend neither saved nor recalled during a turn

@@ -7,9 +7,9 @@ The memory system was audited and hardened under issue 10 (see `docs/DECISIONS.m
 
 | Layer | Store | Lifetime | Code |
 |---|---|---|---|
-| Active context | in-process message history | current session, compacted | `core/memory.py` (`MemoryManager`) |
+| Active context | in-process message history | current session, compacted | `core/memory/_session.py` (`MemoryManager`) |
 | SessionStore | SQLite transcript (`sessions.db`) | durable, per session | `core/session_store.py` |
-| MemoryVault | ChromaDB vectors, with the `memory` extra | durable, long-lived facts | `core/memory_vault.py` |
+| MemoryVault | ChromaDB vectors, with the `memory` extra | durable, long-lived facts | `core/memory/_vault.py` |
 
 The MemoryVault is split into four collections:
 
@@ -84,8 +84,8 @@ Recall is query-driven, not bulk-injected, for the workspace store:
 - Profiles: `user_profile` and `agent_profile` are small (≤25) and injected into the session-stable, prefix-cached system block.
   Bulk injection here is acceptable because the size is bounded; it is not done for the unbounded `core_memory`.
 - Without a vault, on the `sqlite` and `fts5_only` backends, the same block comes from the memory files: the user profile from `profile.og`, the agent's directives from `agent.og`, and the eight newest fact and task nodes, newest first, each read with the memory guard.
-  `memory_snapshot.py` builds the block for both kinds of backend, with the same headings.
-- On those backends the profiles are edited in the same files: `core_save_user_profile`, `/remember`, and `POST /memory/facts` write to `profile.og` (and the `agent_profile` group to `agent.og`) through `memory_profiles.py`, with the vault's limit of 25 facts per profile and the memory guard.
+  `memory/_snapshot.py` builds the block for both kinds of backend, with the same headings.
+- On those backends the profiles are edited in the same files: `core_save_user_profile`, `/remember`, and `POST /memory/facts` write to `profile.og` (and the `agent_profile` group to `agent.og`) through `memory/_profiles.py`, with the vault's limit of 25 facts per profile and the memory guard.
   Deleting a fact, with `core_delete_memory`, `core_delete_user_profile`, or `DELETE /memory/facts/{id}`, removes its node from its file; ids look like `profile:pref-1a2b3c` or `core_memory:fact-1a2b3c`.
 
 ### Retrieval-quality controls (issue 10)

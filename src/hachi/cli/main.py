@@ -37,7 +37,7 @@ from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
 from hachi.core.config_loader import load_effective_config, write_global_config
 from hachi.core.credential_vault import CredentialVault
-from hachi.core.memory_provider import describe_backend
+from hachi.core.memory import describe_backend
 from hachi.core.onboarding import (
     OnboardingService,
     default_api_key_env_for,
