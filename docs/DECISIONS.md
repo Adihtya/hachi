@@ -2344,3 +2344,31 @@ Why.
 Checking only touched files converts the codebase one file at a time, so no single pull request has to reformat hundreds of docstrings.
 Requiring a docstring on every method would push contributors to write filler, which the style guide asks them to avoid.
 
+
+## Adopt a code standard and apply it with a ratchet (2026-12-04) (ADR)
+
+Found.
+Hachi had a writing standard but no written standard for code, and coding agents write most of it.
+`src/hachi` has 239 Python files.
+Three files are over 3,000 lines (`cli/main.py`, `gateway/orchestrator.py`, `gateway/fastapi_app.py`), and `hachi.core` holds 74 modules side by side.
+At ruff's default limits, 190 functions break a size or complexity rule, strict mypy covers 40 files, and the code reads environment variables in 197 places.
+Data is modeled three ways (dataclasses, Pydantic models, and plain dicts), HTTP calls use two libraries, and the 332 test files sit in one folder, many named after tickets.
+
+Decided.
+The code standard lives in `docs/engineering/`: structure, Python, TypeScript, the gateway API, and tests.
+`AGENTS.md` summarizes it, and `src/hachi/core`, `src/hachi/gateway`, and `frontend` have their own `AGENTS.md` for local rules, with a `CLAUDE.md` beside each that imports it.
+Three ADRs record the larger calls: [ADR-0006](architecture/adr/0006-lock-the-tech-stack.md) locks the stack to one tool per job, [ADR-0007](architecture/adr/0007-keep-the-engine-synchronous.md) keeps the engine synchronous, and [ADR-0008](architecture/adr/0008-version-the-gateway-api.md) versions the gateway API under `/api/v1`.
+A `code-standard-reviewer` subagent reviews diffs against the standard, and the pull request template asks for it.
+
+Why.
+Agents follow written rules and copy the code around them, so both the rules and the code they copy need to be in good shape.
+Each rule a tool can check becomes a blocking check, because a rule that lives only in prose gets skipped.
+A ratchet lets the rules apply now without a rewrite: new files meet them, a change must not make existing code worse, and each area is cleaned up in its own pull requests.
+The standard spells out the allowances that keep routine work possible meanwhile, such as a few lines in an over-limit file for a call or a registration, and moves that change no behavior.
+Structural moves stay out of features and fixes so that reviews stay small and history stays readable.
+
+Rollout.
+Issue #238 tracks the steps.
+This change adds the standard and the ADRs.
+The next adds the checks and their baselines: the new ruff rule groups, the file size limit, the environment variable check, strict mypy on touched files, test coverage, and Biome for the frontend.
+After that, one cleanup issue per area, and the stack moves (chromadb to an optional extra, React 19, Python 3.12 as the minimum, and the `/api/v1` routes after #206).

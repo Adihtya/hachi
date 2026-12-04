@@ -120,6 +120,7 @@ chore/<short-name>   tooling, dependencies, CI
   The commit hook checks the format.
 - Keep the diff to what the title says.
   Drive-by refactors, renames, and reformatting make review harder, and we'll ask you to split them out.
+  Type and docstring fixes that the code standard requires for a file you touch are part of the change.
 - A reviewer should be able to hold the whole change in their head.
   If the description needs three unrelated paragraphs, it's three pull requests.
 
@@ -140,28 +141,39 @@ The [bug bank](docs/bug-bank.md) has several entries where the code change was r
 
 ## Module layers
 
-`import-linter` enforces the module layers and blocks the gate on a violation:
+The packages form three layers:
 
 ```
-edges    cli, tui, channels            entry points
-service  gateway, client, sdk          the REST surface
-engine   core, og_engine, tools, jobs  the foundation
+edges    cli, tui, channels                          entry points
+service  gateway, client, sdk                        the REST surface
+engine   core, og_engine, tools, jobs, integrations  the foundation
 ```
 
 A layer may import the layers below it, never the ones above.
-A new import across layers that isn't on the allowlist fails the gate.
-Route the call through an existing seam, or, if the new dependency is justified, add a commented `ignore_imports` entry in `pyproject.toml` and explain it in the pull request.
+`import-linter` blocks the gate when `og_engine` imports anything but `core`, or when the engine imports `cli`, `tui`, or `gateway`; the full table is checked once the work in #238 lands.
+Route a call across layers through a protocol that the lower layer owns.
+If a new import across layers seems unavoidable, raise it in the issue first, and the maintainers decide whether it gets a commented `ignore_imports` entry in `pyproject.toml`.
 
-`deptry`, `vulture`, and the ruff complexity counts are advisory for now, so fix what you can.
+`deptry`, `vulture`, and the ruff complexity counts are advisory for now.
+Don't refactor to fix them inside a feature or a fix; the cleanups under #238 handle them.
 
 ## Code style
 
+The code standard in [`docs/engineering`](docs/engineering/README.md) covers how code is organized and written: structure, Python, TypeScript, the gateway API, and tests.
+Read the page for the area you change before you start.
+The essentials:
+
 - PEP 8 with 100-character lines, enforced by ruff.
-- Type hints on every function signature.
+- Type hints on every function signature, and strict mypy for files you change that are under 600 lines.
+- Files under 600 lines, functions within ruff's complexity limits, and code in the package for its domain.
+- Pydantic where data enters Hachi, frozen dataclasses inside, and exceptions derived from `HachiError`.
 - Docstrings on public functions and classes, in Google style.
   The commit hook and CI check the layout of every docstring in a file you change under `src/`.
 - `pathlib.Path` for filesystem paths instead of plain strings.
 - One responsibility per module.
+
+Existing code doesn't meet every rule yet.
+Your change must not make it worse, and cleanups happen in their own pull requests under #238.
 
 Format only the files you touched, with `uv run ruff format <paths>`.
 Don't run `ruff format` on the whole repo; it reflows about 100 files and buries the real change.

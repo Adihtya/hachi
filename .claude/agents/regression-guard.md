@@ -15,10 +15,11 @@ For every bug:
 
 1. Reproduce the bug, then write a FAILING test FIRST.
    Add a test that asserts the correct behavior and fails against the current code, proving the bug is real.
-   Put it in the matching `tests/` module.
+   Put it in the existing test file for that behavior, or follow `docs/engineering/testing.md` for a new one.
    Run it and confirm it FAILS for the right reason, and show the output.
 2. Fix the CODE, never the test.
    Make the minimal change that turns the test green.
+   It may include the type and docstring fixes that `docs/engineering/` requires for the files you touch, and it must not grow a file that is already over 600 lines beyond the allowance described there.
    Never weaken, skip, `xfail`, comment out, or delete a test to go green.
    If a test looks wrong, STOP and report it; don't "fix" the test.
 3. Re-run and prove green.

@@ -192,6 +192,9 @@ exclude = [
   "/.ruff_cache",
   "/.mypy_cache",
   "/.import_linter_cache",
+  # Rules files for coding agents, next to the code they cover. Users don't need them.
+  "/src/hachi/**/AGENTS.md",
+  "/src/hachi/**/CLAUDE.md",
 ]
 
 [tool.hatch.build.targets.wheel]

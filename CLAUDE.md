@@ -25,4 +25,5 @@ They don't inherit this file, so each one restates the rules it needs.
 
 - `regression-guard` fixes a bug the required way: failing test first, then the fix, then a bug bank entry.
 - `scope-sentinel` reviews a diff against the rules before you commit.
+- `code-standard-reviewer` reviews a diff against the code standard in `docs/engineering/` before you commit.
 - `gate-keeper` runs the gate and reports the real result.
