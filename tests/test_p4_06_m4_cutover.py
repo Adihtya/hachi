@@ -5,7 +5,7 @@ Tests:
   2. resolve_provider("fts5_only") returns FTS5MemoryProvider.
   3. FTS5MemoryProvider.search() returns [] when no graph index attached.
   4. FTS5MemoryProvider.search() delegates to attached graph index.
-  5. FTS5MemoryProvider.upsert() returns a valid string ID (fallback UUID).
+  5. FTS5MemoryProvider.upsert() raises when it has no MemoryWriter (BB-140).
   6. FTS5MemoryProvider.delete() always returns False (not supported).
   7. chroma_to_files() dry_run=True writes nothing to disk.
   8. chroma_to_files() exports facts from a mock Chroma vault.
@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
 
 # ---------------------------------------------------------------------------
 # 1. MemoryBackend literal accepts "fts5_only"
@@ -82,17 +84,17 @@ def test_fts5_provider_search_delegates() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. FTS5MemoryProvider.upsert() returns a non-empty string (fallback UUID)
+# 5. FTS5MemoryProvider.upsert() raises when it has no writer
 # ---------------------------------------------------------------------------
 
 
-def test_fts5_provider_upsert_fallback_uuid() -> None:
-    from hachi.core.memory_provider import FTS5MemoryProvider
+def test_fts5_provider_upsert_without_a_writer_raises() -> None:
+    """BB-140: an id for an unwritten fact let callers report a save that didn't happen."""
+    from hachi.core.memory_provider import FTS5MemoryProvider, MemoryUnavailableError
 
     provider = FTS5MemoryProvider()
-    fact_id = provider.upsert("billing migrate schema", category="task")
-    assert isinstance(fact_id, str)
-    assert len(fact_id) > 0
+    with pytest.raises(MemoryUnavailableError):
+        provider.upsert("billing migrate schema", category="task")
 
 
 # ---------------------------------------------------------------------------

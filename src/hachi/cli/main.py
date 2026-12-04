@@ -66,6 +66,7 @@ from hachi.gateway.workspace import (
     show_current_permissions,
 )
 from hachi.jobs import ResidentWorkerThread, ScheduleStore
+from hachi.tools.keyword_memory_tools import save_fact
 
 app = typer.Typer(
     help="Hachi - The Autonomous Agent Engine powered by ObjectGraph",
@@ -935,15 +936,19 @@ class _InProcessGatewayRuntime:
     def get_memory_recall(self, query: str, top_k: int = 8) -> list[dict]:
         """Return semantic recall hits (route: GET /memory/recall).
 
-        Calls vault.semantic_search directly to preserve the similarity score,
-        which query_memory_recall (on AgentSession) drops when building its snapshot.
+        Calls vault.semantic_search directly to preserve the similarity score, which
+        query_memory_recall (on AgentSession) drops when building its snapshot. Without
+        a vault, AgentSession.search_memory searches the memory files (BB-139).
         """
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
-        if agent is None or agent.vault is None:
+        if agent is None:
             return []
         try:
-            rows = agent.vault.semantic_search(query, top_k=top_k)
+            if agent.vault is not None:
+                rows = agent.vault.semantic_search(query, top_k=top_k)
+            else:
+                rows = agent.search_memory(query, top_k=top_k)
         except Exception:
             return []
         results: list[dict] = []
@@ -1627,8 +1632,10 @@ class _InProcessGatewayRuntime:
             )
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
-        if agent is None or agent.vault is None:
-            return {"id": "", "error": "no active session or vault unavailable"}
+        if agent is None:
+            return {"id": "", "error": "no active session"}
+        if agent.vault is None:
+            return save_fact(agent.memory_provider, text.strip(), category=group)
         method_name = self._VAULT_GROUP_MAP[group]
         upsert_fn = getattr(agent.vault, method_name, None)
         if not callable(upsert_fn):

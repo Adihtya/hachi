@@ -1832,6 +1832,30 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `AgentSession._search_memory` searches the provider when there is no vault, typed extraction writes the `.og` files without a vault and refreshes the shared keyword index, and `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` points the save and search tools at the provider.
 - Locked by: `tests/test_memory_without_vault.py`.
 
+### BB-139: The memory recall endpoint found nothing without a vault
+
+- Symptom: on the keyword-only backend, `GET /memory/recall`, and so the `/memory` command and the TUI's recall, returned no results even for facts the session recalled itself.
+- Root cause: `_InProcessGatewayRuntime.get_memory_recall` in `src/hachi/cli/main.py` returned an empty list when the session had no vault, instead of searching the memory files.
+  The fix for BB-138 covered the session's own recall paths but not this one.
+- Avoid: reach memory through the session (`AgentSession.search_memory`), not through `agent.vault`, so every caller gets the same fallback.
+- Locked by: `tests/integration/test_memory_api_without_vault.py::test_recall_endpoint_finds_a_fact_in_the_memory_files`.
+
+### BB-140: /remember said it saved a fact that it didn't
+
+- Symptom: on the keyword-only backend, `/remember` answered that Hachi would remember a fact while nothing was written.
+- Root cause: `add_memory_fact` returned an error dictionary when the session had no vault, and the `/remember` handler only treated an exception as a failure.
+  Underneath, `FTS5MemoryProvider.upsert` swallowed write errors and returned a fresh UUID, so even a failed write looked like a saved fact; a test asserted that fallback.
+- Avoid: a write reports failure as failure.
+  `FTS5MemoryProvider.upsert` now raises `MemoryUnavailableError` or the write's `OSError`, `save_fact` in `src/hachi/tools/keyword_memory_tools.py` turns that into an error result, and `remember_reply` in `src/hachi/gateway/slash_commands.py` reads it.
+- Locked by: `tests/integration/test_memory_api_without_vault.py::test_remember_saves_a_fact_that_recall_then_finds` and `test_remember_says_so_when_the_fact_was_not_saved`, and `tests/test_p4_06_m4_cutover.py::test_fts5_provider_upsert_without_a_writer_raises`, which replaced the test of the UUID fallback.
+
+### BB-141: Fact extraction wrote to ChromaDB whatever backend was configured
+
+- Symptom: on the `sqlite` or `fts5_only` backend with chromadb installed, every fact extracted from a conversation was also written to a ChromaDB vault that the backend never reads.
+- Root cause: `build_job_context` in `src/hachi/core/runtime/job_handlers.py` always built a vault with `get_memory_vault()`, and typed extraction writes to the vault whenever there is one.
+- Avoid: services built outside a session follow the configured backend; `_job_vault` builds a vault only when `effective_backend` is `chroma`.
+- Locked by: `tests/unit/core/runtime/test_job_handlers.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

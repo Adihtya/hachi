@@ -37,6 +37,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.
+- On the `sqlite` and `fts5_only` backends, fact extraction no longer also writes to a ChromaDB vault.
 - Without the `memory` extra, Hachi saves facts from conversations to the `.og` memory files and recalls them in later turns; before, it did neither.
 - Without the `memory` extra, keyword memory search finds facts for natural questions; recall at 1 on the memory benchmark rose from 0.29 to 0.71.
 - With the `memory` extra, recall returns every relevant fact under the distance threshold instead of at most one; recall at 1 on the memory benchmark rose from 0.64 to 0.91.

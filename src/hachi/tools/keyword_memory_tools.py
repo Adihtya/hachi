@@ -11,6 +11,8 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.errors import HachiError
+
 if TYPE_CHECKING:
     from hachi.core.loop import ToolRegistry
     from hachi.core.memory_provider import MemoryProvider
@@ -35,6 +37,26 @@ def save_facts(provider: MemoryProvider, facts: list[dict[str, Any]]) -> str:
     if not saved:
         return "No facts provided."
     return f"Saved {saved} fact(s) to the memory files."
+
+
+def save_fact(provider: MemoryProvider | None, text: str, *, category: str) -> dict[str, str]:
+    """Save one fact to the memory files, for the memory API (BB-140).
+
+    Args:
+        provider: The keyword-only memory provider, or None when the session has none.
+        text: The fact to save.
+        category: Stored with the fact as a keyword, such as ``user_profile``.
+
+    Returns:
+        ``{"id": ...}`` for a saved fact, or an empty id and an ``error`` that says
+        why it wasn't saved.
+    """
+    if provider is None:
+        return {"id": "", "error": "long-term memory isn't available"}
+    try:
+        return {"id": provider.upsert(text, category)}
+    except (HachiError, OSError) as exc:
+        return {"id": "", "error": f"memory write failed: {exc}"}
 
 
 def search_facts(provider: MemoryProvider, query: str, top_k: int = 5) -> str:

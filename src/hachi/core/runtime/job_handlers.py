@@ -12,7 +12,12 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from hachi.core.memory_vault import MemoryVault
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +38,30 @@ class JobContext:
     llm_client: Any = None
     # MemoryWriter reconstructed from paths for the M1 typed-node path.
     memory_writer: Any = None
+
+
+def _job_vault(factory: Callable[[], MemoryVault] | None) -> MemoryVault | None:
+    """Return the ChromaDB vault a job writes to, or None on another backend (BB-141)."""
+    if factory is not None:
+        try:
+            return factory()
+        except Exception:
+            logger.debug("build_job_context: injected vault factory failed")
+            return None
+    from hachi.core.config_loader import load_effective_config
+    from hachi.core.memory_provider import effective_backend
+
+    # Other backends keep facts only in the .og memory files.
+    if effective_backend(load_effective_config().memory) != "chroma":
+        return None
+    try:
+        from hachi.core.memory_vault import get_memory_vault
+
+        vault: MemoryVault = get_memory_vault()
+        return vault
+    except Exception:
+        logger.debug("build_job_context: memory vault not available")
+        return None
 
 
 def build_job_context(
@@ -66,18 +95,7 @@ def build_job_context(
     ctx = JobContext(session_id=session_id)
 
     # --- vault ---
-    if _vault_factory is not None:
-        try:
-            ctx.vault = _vault_factory()
-        except Exception:
-            logger.debug("build_job_context: injected vault factory failed")
-    else:
-        try:
-            from hachi.core.memory_vault import get_memory_vault
-
-            ctx.vault = get_memory_vault()
-        except Exception:
-            logger.debug("build_job_context: memory vault not available")
+    ctx.vault = _job_vault(_vault_factory)
 
     # --- LLM client ---
     # Reconstructed from app config so fact-extraction survives a restart.

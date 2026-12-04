@@ -31,6 +31,7 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.errors import HachiError
 from hachi.core.memory_embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
 from hachi.core.memory_vectors import (
     VectorStore,
@@ -47,6 +48,18 @@ logger = logging.getLogger(__name__)
 
 # How to get semantic memory back when chromadb isn't installed (ADR-0009).
 SEMANTIC_MEMORY_INSTALL = "pip install 'hachi-og[memory]'"
+
+
+class MemoryUnavailableError(HachiError):
+    """The memory backend can't store facts, for example because it isn't set up yet."""
+
+    def __init__(self, detail: str) -> None:
+        """Create the error.
+
+        Args:
+            detail: What is missing.
+        """
+        super().__init__(detail, code="memory.unavailable")
 
 
 class MemoryProvider(ABC):
@@ -274,15 +287,23 @@ class FTS5MemoryProvider(MemoryProvider):
         self._memory_writer = writer
 
     def upsert(self, content: str, category: str = "workspace_state") -> str:
-        """Write a fact as an .og node via MemoryWriter; returns node ID."""
-        if self._memory_writer is not None:
-            try:
-                result = self._memory_writer.write_fact(content, category=category)
-                return str(result)
-            except Exception:
-                pass
-        # Fallback: return a UUID so callers don't crash on None.
-        return str(uuid.uuid4())
+        """Write a fact as an .og node through the MemoryWriter.
+
+        Args:
+            content: The fact to save.
+            category: Stored with the fact as a keyword.
+
+        Returns:
+            The node id.
+
+        Raises:
+            MemoryUnavailableError: When no MemoryWriter is attached.
+            OSError: When the memory file can't be written.
+        """
+        # A failed write is raised, never reported as a saved fact (BB-140).
+        if self._memory_writer is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        return str(self._memory_writer.write_fact(content, category=category))
 
     def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
         """FTS5 similarity search via the attached MemoryIndex."""
