@@ -1821,6 +1821,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: build FTS5 queries explicitly; `_match_expression` in `src/hachi/core/memory_index.py` drops common words and joins the rest with OR, so BM25 ranks facts by the words they share.
 - Locked by: `tests/test_p2_04_memory_index.py::test_natural_question_finds_the_fact_that_shares_its_words` and `test_query_of_only_common_words_finds_nothing`, and the numbers in `docs/reference/memory-benchmark.md`.
 
+### BB-138: The keyword-only memory backend neither saved nor recalled during a turn
+
+- Symptom: on the `fts5_only` backend, which every install without the `memory` extra uses since chromadb became optional, Hachi didn't remember anything from a conversation.
+  Facts already in the `.og` memory files didn't reach the turn's recall, the recall endpoint returned nothing, and `core_save_memory` and `core_search_memory` answered that long-term memory wasn't available.
+- Root cause: the engine reached memory only through the ChromaDB `MemoryVault`, and every path returned early when there was no vault: turn recall and its prefetch in `AgentSession`, `MemoryManager.sync_turn`, `handle_extract_fact`, and the memory tools.
+  The memory provider protocol was used only at boot, so the `FTS5MemoryProvider` that the fallback selected was never searched.
+  Background extraction jobs also wrote the `.og` files without refreshing the keyword index, so new facts weren't searchable until a restart.
+- Avoid: a fallback backend needs a test that saves and recalls through it end to end, not only a test that it's selected.
+  `AgentSession._search_memory` searches the provider when there is no vault, typed extraction writes the `.og` files without a vault and refreshes the shared keyword index, and `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` points the save and search tools at the provider.
+- Locked by: `tests/test_memory_without_vault.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
