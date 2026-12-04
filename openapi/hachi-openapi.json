@@ -4257,7 +4257,7 @@
           "runs"
         ],
         "summary": "Wake a WAITING run",
-        "description": "Wake a WAITING run by resolving its wait condition.\n\nThe run transitions WAITING\u2192RUNNING and the resumed turn is started in the\nbackground via the job queue (durable, survives restart).\n\nReturns ``{\"status\": \"waking\", \"run_id\": \"...\"}`` immediately; the actual\nresume happens asynchronously.  If the run is not WAITING, returns 409.",
+        "description": "Wake a WAITING run by resolving its wait condition.\n\nThe run transitions WAITING\u2192RUNNING, and the resumed turn runs in a worker\nthread before the response returns. Durable dispatch through a job queue\n(ADR-0004) isn't built for this endpoint yet.\n\nReturns ``{\"status\": \"waking\", \"run_id\": \"...\"}``. If the run is not WAITING,\nreturns 409.",
         "operationId": "post_run_wake_runs__run_id__wake_post",
         "parameters": [
           {
@@ -4704,7 +4704,7 @@
           "interactions"
         ],
         "summary": "Get Interactions",
-        "description": "Return interaction_log rows newest-first, optionally scoped to one session.\n\nOwnership rules (mirrors ``list_sessions``):\n- If ``session_id`` is supplied: ownership-check that session before querying.\n- If not supplied: return rows across all sessions owned by the caller\n  (legacy NULL-owner sessions included for back-compat); no-auth returns all.\n\nArgs:\n    session_id: Optional session filter.\n    limit: Maximum rows to return (1\u2013500; default 100).",
+        "description": "Return interaction_log rows newest-first, optionally scoped to one session.\n\nOwnership rules (mirrors ``list_sessions``):\n- If ``session_id`` is supplied: ownership-check that session before querying.\n- If not supplied: return rows across all sessions owned by the caller\n  (legacy NULL-owner sessions included for back-compat); no-auth returns all.\n\nArgs:\n    request: The incoming request, which identifies the caller; rows are\n        limited to the caller's sessions.\n    session_id: Optional session filter.\n    limit: Maximum rows to return (1\u2013500; default 100).",
         "operationId": "get_interactions_interactions_get",
         "parameters": [
           {
@@ -4989,7 +4989,8 @@
           "sender_id",
           "text"
         ],
-        "title": "ChannelInboundRequest"
+        "title": "ChannelInboundRequest",
+        "description": "A message that a channel webhook delivers from an external service."
       },
       "GatewayEventPayload": {
         "properties": {
@@ -5018,7 +5019,8 @@
           "payload",
           "time"
         ],
-        "title": "GatewayEventPayload"
+        "title": "GatewayEventPayload",
+        "description": "One event from a session's event stream."
       },
       "HTTPValidationError": {
         "properties": {
@@ -5059,7 +5061,8 @@
           "protocol_version",
           "time"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "description": "Liveness: the service is up, with its protocol version and the server time."
       },
       "InteractionListResponse": {
         "properties": {
@@ -5312,7 +5315,8 @@
         "required": [
           "memory"
         ],
-        "title": "MemoryRequest"
+        "title": "MemoryRequest",
+        "description": "The memory settings to apply."
       },
       "OpenAIChatRequest": {
         "properties": {
@@ -5345,7 +5349,8 @@
         "required": [
           "messages"
         ],
-        "title": "OpenAIChatRequest"
+        "title": "OpenAIChatRequest",
+        "description": "A chat completion request in the OpenAI-compatible format."
       },
       "OpenAIMessage": {
         "properties": {
@@ -5362,7 +5367,8 @@
         "required": [
           "role"
         ],
-        "title": "OpenAIMessage"
+        "title": "OpenAIMessage",
+        "description": "One chat message in the OpenAI-compatible format."
       },
       "PermissionsRequest": {
         "properties": {
@@ -5376,7 +5382,8 @@
         "required": [
           "permissions"
         ],
-        "title": "PermissionsRequest"
+        "title": "PermissionsRequest",
+        "description": "The permission settings to apply."
       },
       "ProviderRequest": {
         "properties": {
@@ -5390,7 +5397,8 @@
         "required": [
           "provider"
         ],
-        "title": "ProviderRequest"
+        "title": "ProviderRequest",
+        "description": "The model provider settings to apply or validate."
       },
       "ProviderUpsertRequest": {
         "properties": {
@@ -5540,7 +5548,8 @@
           "active_connections",
           "time"
         ],
-        "title": "ReadinessResponse"
+        "title": "ReadinessResponse",
+        "description": "Readiness: whether the gateway can serve requests, and what blocks it if not."
       },
       "RoutingUpdateRequest": {
         "properties": {
@@ -5577,7 +5586,8 @@
         "required": [
           "enabled"
         ],
-        "title": "ScheduleToggleRequest"
+        "title": "ScheduleToggleRequest",
+        "description": "Turn a schedule on or off."
       },
       "SecretStoreRequest": {
         "properties": {
@@ -5616,7 +5626,8 @@
           "session_id",
           "closed"
         ],
-        "title": "SessionCloseResponse"
+        "title": "SessionCloseResponse",
+        "description": "Whether the session closed."
       },
       "SessionCreateRequest": {
         "properties": {
@@ -5646,7 +5657,8 @@
           "client_id",
           "surface"
         ],
-        "title": "SessionCreateRequest"
+        "title": "SessionCreateRequest",
+        "description": "Open a session for a client surface, such as the TUI or the web UI."
       },
       "SessionCreateResponse": {
         "properties": {
@@ -5677,7 +5689,8 @@
           "protocol_version",
           "server_capabilities"
         ],
-        "title": "SessionCreateResponse"
+        "title": "SessionCreateResponse",
+        "description": "The new session's id and the capabilities the gateway offers."
       },
       "SessionEventsResponse": {
         "properties": {
@@ -5703,7 +5716,8 @@
           "events",
           "next_sequence"
         ],
-        "title": "SessionEventsResponse"
+        "title": "SessionEventsResponse",
+        "description": "A page of session events, with the sequence number to read from next."
       },
       "SessionInterruptResponse": {
         "properties": {
@@ -5749,7 +5763,8 @@
         "required": [
           "prompt"
         ],
-        "title": "SessionMessageRequest"
+        "title": "SessionMessageRequest",
+        "description": "A user message for a session, with optional attachments."
       },
       "SessionMessageResponse": {
         "properties": {
@@ -5773,7 +5788,8 @@
         "required": [
           "response"
         ],
-        "title": "SessionMessageResponse"
+        "title": "SessionMessageResponse",
+        "description": "The agent's reply to a message."
       },
       "SetupApplyRequest": {
         "properties": {
@@ -5787,7 +5803,8 @@
         "required": [
           "plan"
         ],
-        "title": "SetupApplyRequest"
+        "title": "SetupApplyRequest",
+        "description": "A setup plan to apply."
       },
       "SkillAddRequest": {
         "properties": {

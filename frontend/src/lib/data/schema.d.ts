@@ -1709,11 +1709,12 @@ export interface paths {
          * Wake a WAITING run
          * @description Wake a WAITING run by resolving its wait condition.
          *
-         *     The run transitions WAITING→RUNNING and the resumed turn is started in the
-         *     background via the job queue (durable, survives restart).
+         *     The run transitions WAITING→RUNNING, and the resumed turn runs in a worker
+         *     thread before the response returns. Durable dispatch through a job queue
+         *     (ADR-0004) isn't built for this endpoint yet.
          *
-         *     Returns ``{"status": "waking", "run_id": "..."}`` immediately; the actual
-         *     resume happens asynchronously.  If the run is not WAITING, returns 409.
+         *     Returns ``{"status": "waking", "run_id": "..."}``. If the run is not WAITING,
+         *     returns 409.
          */
         post: operations["post_run_wake_runs__run_id__wake_post"];
         delete?: never;
@@ -1878,6 +1879,8 @@ export interface paths {
          *       (legacy NULL-owner sessions included for back-compat); no-auth returns all.
          *
          *     Args:
+         *         request: The incoming request, which identifies the caller; rows are
+         *             limited to the caller's sessions.
          *         session_id: Optional session filter.
          *         limit: Maximum rows to return (1–500; default 100).
          */
@@ -1992,7 +1995,10 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
-        /** ChannelInboundRequest */
+        /**
+         * ChannelInboundRequest
+         * @description A message that a channel webhook delivers from an external service.
+         */
         ChannelInboundRequest: {
             /** Sender Id */
             sender_id: string;
@@ -2004,7 +2010,10 @@ export interface components {
              */
             sender_name: string;
         };
-        /** GatewayEventPayload */
+        /**
+         * GatewayEventPayload
+         * @description One event from a session's event stream.
+         */
         GatewayEventPayload: {
             /** Sequence */
             sequence: number;
@@ -2022,7 +2031,10 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HealthResponse */
+        /**
+         * HealthResponse
+         * @description Liveness: the service is up, with its protocol version and the server time.
+         */
         HealthResponse: {
             /** Status */
             status: string;
@@ -2137,14 +2149,20 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** MemoryRequest */
+        /**
+         * MemoryRequest
+         * @description The memory settings to apply.
+         */
         MemoryRequest: {
             /** Memory */
             memory: {
                 [key: string]: unknown;
             };
         };
-        /** OpenAIChatRequest */
+        /**
+         * OpenAIChatRequest
+         * @description A chat completion request in the OpenAI-compatible format.
+         */
         OpenAIChatRequest: {
             /** Messages */
             messages: components["schemas"]["OpenAIMessage"][];
@@ -2158,7 +2176,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** OpenAIMessage */
+        /**
+         * OpenAIMessage
+         * @description One chat message in the OpenAI-compatible format.
+         */
         OpenAIMessage: {
             /** Role */
             role: string;
@@ -2167,14 +2188,20 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** PermissionsRequest */
+        /**
+         * PermissionsRequest
+         * @description The permission settings to apply.
+         */
         PermissionsRequest: {
             /** Permissions */
             permissions: {
                 [key: string]: unknown;
             };
         };
-        /** ProviderRequest */
+        /**
+         * ProviderRequest
+         * @description The model provider settings to apply or validate.
+         */
         ProviderRequest: {
             /** Provider */
             provider: {
@@ -2230,7 +2257,10 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
-        /** ReadinessResponse */
+        /**
+         * ReadinessResponse
+         * @description Readiness: whether the gateway can serve requests, and what blocks it if not.
+         */
         ReadinessResponse: {
             /** Status */
             status: string;
@@ -2259,7 +2289,10 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** ScheduleToggleRequest */
+        /**
+         * ScheduleToggleRequest
+         * @description Turn a schedule on or off.
+         */
         ScheduleToggleRequest: {
             /** Enabled */
             enabled: boolean;
@@ -2274,14 +2307,20 @@ export interface components {
             /** Value */
             value: string;
         };
-        /** SessionCloseResponse */
+        /**
+         * SessionCloseResponse
+         * @description Whether the session closed.
+         */
         SessionCloseResponse: {
             /** Session Id */
             session_id: string;
             /** Closed */
             closed: boolean;
         };
-        /** SessionCreateRequest */
+        /**
+         * SessionCreateRequest
+         * @description Open a session for a client surface, such as the TUI or the web UI.
+         */
         SessionCreateRequest: {
             /** Client Id */
             client_id: string;
@@ -2295,7 +2334,10 @@ export interface components {
             /** Capabilities */
             capabilities?: string[];
         };
-        /** SessionCreateResponse */
+        /**
+         * SessionCreateResponse
+         * @description The new session's id and the capabilities the gateway offers.
+         */
         SessionCreateResponse: {
             /** Accepted */
             accepted: boolean;
@@ -2306,7 +2348,10 @@ export interface components {
             /** Server Capabilities */
             server_capabilities: string[];
         };
-        /** SessionEventsResponse */
+        /**
+         * SessionEventsResponse
+         * @description A page of session events, with the sequence number to read from next.
+         */
         SessionEventsResponse: {
             /** Session Id */
             session_id: string;
@@ -2323,7 +2368,10 @@ export interface components {
             /** Interrupted */
             interrupted: boolean;
         };
-        /** SessionMessageRequest */
+        /**
+         * SessionMessageRequest
+         * @description A user message for a session, with optional attachments.
+         */
         SessionMessageRequest: {
             /** Prompt */
             prompt: string;
@@ -2335,14 +2383,20 @@ export interface components {
             /** Idempotency Key */
             idempotency_key?: string | null;
         };
-        /** SessionMessageResponse */
+        /**
+         * SessionMessageResponse
+         * @description The agent's reply to a message.
+         */
         SessionMessageResponse: {
             /** Response */
             response: string;
             /** Session Id */
             session_id?: string | null;
         };
-        /** SetupApplyRequest */
+        /**
+         * SetupApplyRequest
+         * @description A setup plan to apply.
+         */
         SetupApplyRequest: {
             /** Plan */
             plan: {

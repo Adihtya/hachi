@@ -21,7 +21,11 @@ from __future__ import annotations
 import ipaddress
 import socket
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _ALLOWED_SCHEMES = {"http", "https"}
 
@@ -100,7 +104,7 @@ class ValidationResult:
 
     # Keep the old 2-tuple unpacking interface so existing ``ok, reason = validate_outbound_url(…)``
     # call sites continue to work without changes.
-    def __iter__(self) -> object:
+    def __iter__(self) -> Iterator[bool | str]:
         yield self.ok
         yield self.reason
 

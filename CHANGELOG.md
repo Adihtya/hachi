@@ -31,6 +31,9 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- Validating a routing change (`POST /config/routing/validate`) reports when a capability is routed to a much pricier model than the default.
+- Waking a durable run no longer logs a job queue failure on every call.
+- The strict mypy gate checks types across Hachi's own modules; before, it read every `hachi` import as untyped.
 - On Python 3.11, the setup wizard's arrow-key menu works instead of falling back to the numbered prompt, and the terminal is restored afterward.
 - `hachi skill new` prints the created path on one line, so it can be copied.
 - QA report file names keep the timezone of the time they were generated for.

@@ -11,7 +11,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import anyio
 from fastapi import (
@@ -70,12 +70,16 @@ def _parse_allowlist(raw: str | None) -> set[str]:
 
 
 class ErrorResponse(BaseModel):
+    """The body of an error response: a stable code, a message, and optional details."""
+
     code: str
     message: str
     details: dict[str, Any] | None = None
 
 
 class HealthResponse(BaseModel):
+    """Liveness: the service is up, with its protocol version and the server time."""
+
     status: str
     service: str
     protocol_version: str
@@ -83,6 +87,8 @@ class HealthResponse(BaseModel):
 
 
 class ReadinessResponse(BaseModel):
+    """Readiness: whether the gateway can serve requests, and what blocks it if not."""
+
     status: str
     ready: bool
     blockers: list[str]
@@ -92,6 +98,8 @@ class ReadinessResponse(BaseModel):
 
 
 class SessionCreateRequest(BaseModel):
+    """Open a session for a client surface, such as the TUI or the web UI."""
+
     client_id: str
     surface: str
     protocol_version: str = PROTOCOL_VERSION
@@ -99,6 +107,8 @@ class SessionCreateRequest(BaseModel):
 
 
 class SessionCreateResponse(BaseModel):
+    """The new session's id and the capabilities the gateway offers."""
+
     accepted: bool
     session_id: str
     protocol_version: str
@@ -106,6 +116,8 @@ class SessionCreateResponse(BaseModel):
 
 
 class SessionMessageRequest(BaseModel):
+    """A user message for a session, with optional attachments."""
+
     prompt: str
     attachment_ids: list[str] = []
     # Optional ingress idempotency token. When supplied (preferably via the
@@ -116,6 +128,8 @@ class SessionMessageRequest(BaseModel):
 
 
 class SessionMessageResponse(BaseModel):
+    """The agent's reply to a message."""
+
     response: str
     # Optional: the normal chat path returns the resolved session_id, but
     # synthetic slash-command replies (e.g. /model, /help) omit it. The client
@@ -126,6 +140,8 @@ class SessionMessageResponse(BaseModel):
 
 
 class GatewayEventPayload(BaseModel):
+    """One event from a session's event stream."""
+
     sequence: int
     event_type: str
     payload: dict[str, Any]
@@ -133,12 +149,16 @@ class GatewayEventPayload(BaseModel):
 
 
 class SessionEventsResponse(BaseModel):
+    """A page of session events, with the sequence number to read from next."""
+
     session_id: str
     events: list[GatewayEventPayload]
     next_sequence: int
 
 
 class SessionCloseResponse(BaseModel):
+    """Whether the session closed."""
+
     session_id: str
     closed: bool
 
@@ -150,14 +170,20 @@ class SessionInterruptResponse(BaseModel):
 
 
 class RuntimeEventsResponseItem(BaseModel):
+    """One runtime event; its fields depend on the event type."""
+
     model_config = ConfigDict(extra="allow")
 
 
 class ConfigPayload(BaseModel):
+    """A configuration document, as nested settings keys."""
+
     model_config = ConfigDict(extra="allow")
 
 
 class ProviderRequest(BaseModel):
+    """The model provider settings to apply or validate."""
+
     provider: dict[str, Any]
 
 
@@ -197,10 +223,14 @@ class VoiceSpeakBody(BaseModel):
 
 
 class PermissionsRequest(BaseModel):
+    """The permission settings to apply."""
+
     permissions: dict[str, Any]
 
 
 class MemoryRequest(BaseModel):
+    """The memory settings to apply."""
+
     memory: dict[str, Any]
 
 
@@ -218,12 +248,16 @@ class MemoryFactDeleteResponse(BaseModel):
 
 
 class OpenAIMessage(BaseModel):
+    """One chat message in the OpenAI-compatible format."""
+
     model_config = ConfigDict(extra="allow")
     role: str
     content: Any = None  # string or list of content blocks
 
 
 class OpenAIChatRequest(BaseModel):
+    """A chat completion request in the OpenAI-compatible format."""
+
     model_config = ConfigDict(extra="allow")
     messages: list[OpenAIMessage]
     model: str | None = None
@@ -231,12 +265,16 @@ class OpenAIChatRequest(BaseModel):
 
 
 class ChannelInboundRequest(BaseModel):
+    """A message that a channel webhook delivers from an external service."""
+
     sender_id: str
     text: str
     sender_name: str = ""
 
 
 class ScheduleToggleRequest(BaseModel):
+    """Turn a schedule on or off."""
+
     enabled: bool
 
 
@@ -339,6 +377,8 @@ def _last_user_text(messages: list[OpenAIMessage]) -> str:
 
 
 class SetupApplyRequest(BaseModel):
+    """A setup plan to apply."""
+
     plan: dict[str, Any]
 
 
@@ -941,6 +981,8 @@ def create_gateway_app(
         arg = parts[1].strip() if len(parts) > 1 else ""
 
         if word == "model":
+            model_name: str
+            provider_kind: str
             try:
                 from hachi.core.config_loader import load_effective_config as _load_cfg
 
@@ -1980,7 +2022,9 @@ def create_gateway_app(
                 status_code=422,
                 detail=f"action must be one of: {', '.join(sorted(valid_actions))}",
             )
-        decision = PermissionDecision(action=payload.action, rationale=payload.rationale)
+        # The check above limits action to valid_actions, the PermissionDecision literals.
+        action = cast(Literal["approve", "deny", "allow_once"], payload.action)
+        decision = PermissionDecision(action=action, rationale=payload.rationale)
         resolved = get_approval_registry().resolve(request_id, decision)
         if not resolved:
             raise HTTPException(status_code=404, detail=f"Unknown request_id: {request_id}")
@@ -2605,11 +2649,12 @@ def create_gateway_app(
     ) -> Any:
         """Wake a WAITING run by resolving its wait condition.
 
-        The run transitions WAITING→RUNNING and the resumed turn is started in the
-        background via the job queue (durable, survives restart).
+        The run transitions WAITING→RUNNING, and the resumed turn runs in a worker
+        thread before the response returns. Durable dispatch through a job queue
+        (ADR-0004) isn't built for this endpoint yet.
 
-        Returns ``{"status": "waking", "run_id": "..."}`` immediately; the actual
-        resume happens asynchronously.  If the run is not WAITING, returns 409.
+        Returns ``{"status": "waking", "run_id": "..."}``. If the run is not WAITING,
+        returns 409.
         """
         from hachi.core.runtime.state import RunStatus
         from hachi.core.runtime.store import RunStateStore
@@ -2639,30 +2684,16 @@ def create_gateway_app(
             # Key not in registry (e.g., after restart): fall through to direct dispatch
             pass
 
-        # Dispatch resume_run as a durable job
+        # The gateway has no process-level job queue, so the run resumes here (BB-134).
+        from hachi.core.runtime.resume import resume_run
+
         try:
-            from hachi.jobs import Job, JobStatus
-
-            job = Job(
-                job_id="",
-                name=f"resume_run.{run_id}",
-                handler_name="resume_run",
-                payload={"run_id": run_id, "result": result_payload, "source": source},
-                status=JobStatus.PENDING,
-            )
-            control_plane.job_queue.enqueue(job)
-        except Exception as exc:
-            _log.warning("post_run_wake: failed to enqueue resume job for %r: %s", run_id, exc)
-            # Fall back to inline attempt
-            try:
-                from hachi.core.runtime.resume import resume_run
-
-                await anyio.to_thread.run_sync(lambda: resume_run(run_id, result_payload))
-            except Exception as resume_exc:
-                raise HTTPException(
-                    status_code=503,
-                    detail=f"Resume failed: {resume_exc}",
-                ) from resume_exc
+            await anyio.to_thread.run_sync(lambda: resume_run(run_id, result_payload))
+        except Exception as resume_exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Resume failed: {resume_exc}",
+            ) from resume_exc
 
         return {"status": "waking", "run_id": run_id, "source": source}
 
@@ -2898,7 +2929,9 @@ def create_gateway_app(
         content_type = audio.content_type or "audio/webm"
         try:
             result = await anyio.to_thread.run_sync(
-                lambda: _voice_transcribe(raw, filename=audio.filename, content_type=content_type)
+                lambda: _voice_transcribe(
+                    raw, filename=audio.filename or "", content_type=content_type
+                )
             )
         except VoiceConfigError as exc:
             return _error_response(503, "voice_not_configured", str(exc))
@@ -2982,6 +3015,8 @@ def create_gateway_app(
           (legacy NULL-owner sessions included for back-compat); no-auth returns all.
 
         Args:
+            request: The incoming request, which identifies the caller; rows are
+                limited to the caller's sessions.
             session_id: Optional session filter.
             limit: Maximum rows to return (1–500; default 100).
         """
