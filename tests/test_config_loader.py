@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.config_loader import load_effective_config
+from hachi.core.config_loader import load_effective_config, read_env
 from hachi.core.paths import HachiPaths
 
 
@@ -160,3 +160,11 @@ api_key_env = "OPENAI_API_KEY"
 
     assert cfg.provider.kind == "openai-compatible"
     assert cfg.provider.model == "gpt-5.4-nano"
+
+
+def test_read_env_returns_the_value_or_none(monkeypatch) -> None:
+    monkeypatch.setenv("HACHI_TEST_READ_ENV", "value")
+    monkeypatch.delenv("HACHI_TEST_READ_ENV_MISSING", raising=False)
+
+    assert read_env("HACHI_TEST_READ_ENV") == "value"
+    assert read_env("HACHI_TEST_READ_ENV_MISSING") is None

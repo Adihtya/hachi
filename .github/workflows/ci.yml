@@ -198,8 +198,8 @@ jobs:
         run: uv run vulture
         continue-on-error: true
 
-      - name: Complexity, PLR outliers (advisory)
-        run: uv run ruff check src --select PLR0911,PLR0912,PLR0913,PLR0915 --statistics
+      - name: Complexity totals (advisory)
+        run: uv run ruff check src --select C901,PLR0911,PLR0912,PLR0913,PLR0915 --statistics
         continue-on-error: true
 
       # Keeps the ADRs well-formed and indexed. Advisory; the baseline is clean.
@@ -208,11 +208,16 @@ jobs:
         continue-on-error: true
 
       # Docstring layout (Google style) in the files a pull request changes.
+      # On a pull request, HEAD is the merge commit and HEAD^1 is the base branch it
+      # merges into, so the diff is exactly the pull request's change.
       - name: Docstrings in changed files
         if: github.event_name == 'pull_request'
-        run: uv run python scripts/check_docstrings.py --base "$BASE_SHA"
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run python scripts/check_docstrings.py --base HEAD^1
+
+      # The code standard's ratchet in the files a pull request changes (docs/engineering).
+      - name: Code standard in changed files
+        if: github.event_name == 'pull_request'
+        run: uv run python scripts/check_standard.py --base HEAD^1
 
       # Writing style (docs/style-guide.md), the same check pre-commit runs.
       - name: Writing style

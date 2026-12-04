@@ -169,6 +169,7 @@ The essentials:
 - Pydantic where data enters Hachi, frozen dataclasses inside, and exceptions derived from `HachiError`.
 - Docstrings on public functions and classes, in Google style.
   The commit hook and CI check the layout of every docstring in a file you change under `src/`.
+- The commit hook and CI also run `scripts/check_standard.py`, which compares your change with its merge base for file size, complexity, the added ruff rules, environment reads, and strict typing.
 - `pathlib.Path` for filesystem paths instead of plain strings.
 - One responsibility per module.
 

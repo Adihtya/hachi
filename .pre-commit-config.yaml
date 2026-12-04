@@ -30,6 +30,13 @@ repos:
         types: [python]
         files: ^src/
 
+      # The code standard's ratchet for staged files (docs/engineering/README.md).
+      - id: standard
+        name: code standard
+        entry: uv run python scripts/check_standard.py
+        language: system
+        files: ^(src/hachi/.*\.py|frontend/src/.*\.tsx?)$
+
       # Same scope as the ruff step in CI.
       - id: ruff
         name: ruff check

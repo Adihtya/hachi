@@ -2372,3 +2372,21 @@ Issue #238 tracks the steps.
 This change adds the standard and the ADRs.
 The next adds the checks and their baselines: the new ruff rule groups, the file size limit, the environment variable check, strict mypy on touched files, test coverage, and Biome for the frontend.
 After that, one cleanup issue per area, and the stack moves (chromadb to an optional extra, React 19, Python 3.12 as the minimum, and the `/api/v1` routes after #206).
+
+## Check the code standard against each change's merge base (2026-12-04)
+
+Found.
+The code standard applies with a ratchet, and the plan was to record existing violations in baseline files.
+A baseline per file and function would hold thousands of entries (2,556 findings from the added ruff groups alone, in 201 files) and would need updating with every cleanup.
+
+Decided.
+`scripts/check_standard.py` compares each changed file with its version at the merge base, the way `scripts/check_docstrings.py` already selects files.
+The code before the change is the baseline, so there is no file to maintain, and a cleanup tightens the check for every later change by itself.
+It checks file size, function size and complexity, the added ruff groups, environment reads outside the settings layer, and whether touched files are in the strict mypy gate.
+Findings that move with code between changed files still count as existing, renames are followed, and import-only changes don't count as touches, so cleanups that move code pass.
+`read_env` in `hachi.core.config_loader` is the one place for reading a variable outside the settings models.
+The relaxed thresholds in `[tool.ruff.lint.pylint]` are gone, so ruff's defaults apply everywhere.
+
+Why.
+A check that needs no upkeep stays correct, and contributors see findings only for code they changed.
+The check runs where the docstring check runs: blocking in pre-commit and in CI on pull requests, and advisory in preflight, whose `origin/main` may be stale.

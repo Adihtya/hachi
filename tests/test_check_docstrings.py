@@ -92,3 +92,17 @@ def test_changed_files_come_from_the_merge_base(tmp_path: Path) -> None:
 def test_missing_base_means_nothing_to_check(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     assert cd.changed_files("origin/main", root=tmp_path) is None
+
+
+def test_explicit_files_are_checked_even_when_unchanged(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "Test")
+    _write(tmp_path, "src/m.py", BAD_LAYOUT)
+    git("add", ".")
+    git("commit", "-q", "-m", "chore: start")
+
+    assert cd.touched(["src/m.py"], "main", root=tmp_path) == ["src/m.py"]

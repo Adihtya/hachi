@@ -19,6 +19,24 @@ from hachi.core.settings import ResolvedConfig, default_config
 
 logger = logging.getLogger(__name__)
 
+
+def read_env(name: str) -> str | None:
+    """Return the value of one environment variable, or None if it isn't set.
+
+    The settings layer is the only code that reads the environment, so
+    `scripts/check_standard.py` can tell when a change adds a read elsewhere.
+    Call this for values that aren't settings fields, such as a provider
+    credential resolved when it is used (BB-8).
+
+    Args:
+        name: The variable name, such as ``ANTHROPIC_API_KEY``.
+
+    Returns:
+        The value, or None when the variable isn't set.
+    """
+    return os.environ.get(name)
+
+
 # ---------------------------------------------------------------------------
 # Known top-level keys in ResolvedConfig (read from model fields, not hard-coded)
 # ---------------------------------------------------------------------------
@@ -300,6 +318,17 @@ def load_effective_config(
 
 
 def write_global_config(config: ResolvedConfig, paths: HachiPaths | None = None) -> Path:
+    """Write the settings to the user's global settings file, keeping its comments.
+
+    Empty provider, channel, and limit tables are left out. The write is atomic.
+
+    Args:
+        config: The settings to write.
+        paths: The Hachi folders to use. Defaults to the platform folders.
+
+    Returns:
+        The path of the settings file.
+    """
     paths = paths or get_hachi_paths()
     ensure_directories(paths)
 

@@ -9,7 +9,8 @@ Usage:
 Docstrings follow the Google style (docs/style-guide.md). The check runs ruff's
 pydocstyle rules with the Google convention on files under src/.
 A file must pass as a whole once a change touches it, so the codebase converts one
-file at a time instead of in one large change.
+file at a time instead of in one large change. A file whose only change is an import
+line, such as a file updated for a moved module, doesn't count as touched.
 
 Public classes and functions need a docstring. Methods, modules, packages, magic
 methods, and __init__ don't, so the check doesn't push filler docstrings.
@@ -23,6 +24,11 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
+
+# Run as `python scripts/check_docstrings.py`, the repo root isn't on sys.path yet.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.changeset import changes, is_import_only, merge_base, read_at, read_now  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 IGNORED = "D100,D102,D104,D105,D107"
@@ -61,6 +67,24 @@ def changed_files(base: str, root: Path = ROOT) -> list[str] | None:
     return [f for f in diff.stdout.splitlines() if f.strip()]
 
 
+def touched(files: list[str], base: str, root: Path = ROOT) -> list[str]:
+    """Drop files whose only change since the merge base with ``base`` is an import line."""
+    sha = merge_base(base, root)
+    if sha is None:
+        return files
+    old_paths = {c.path: c.old_path for c in changes(sha, root)}
+    kept = []
+    for f in files:
+        if f not in old_paths:
+            kept.append(f)  # unchanged, but named on the command line
+            continue
+        old = old_paths[f]
+        before = read_at(sha, old, root) if old else None
+        if not is_import_only(before, read_now(f, root)):
+            kept.append(f)
+    return kept
+
+
 def run_ruff(files: list[str], root: Path = ROOT) -> int:
     """Run the docstring rules on ``files`` and return ruff's exit status."""
     proc = subprocess.run(["ruff", *RUFF_ARGS, *files], cwd=root)
@@ -82,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         files = found
     files = [f for f in files if in_scope(f) and (ROOT / f).is_file()]
+    files = touched([f.replace("\\", "/") for f in files], args.base)
     if not files:
         return 0
     try:
