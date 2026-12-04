@@ -17,7 +17,12 @@ function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
   const removeSkill = useStore((s) => s.removeSkill);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    },
+    [],
+  );
   function handleRemoveClick() {
     if (!confirmRemove) {
       setConfirmRemove(true);
@@ -73,9 +78,7 @@ function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
       </div>
 
       {/* description */}
-      <div style={{ fontSize: 13, color: 'var(--hachi-muted)', lineHeight: '20px' }}>
-        {sk.desc}
-      </div>
+      <div style={{ fontSize: 13, color: 'var(--hachi-muted)', lineHeight: '20px' }}>{sk.desc}</div>
 
       {/* usage row */}
       <div
@@ -98,7 +101,10 @@ function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
             onClick={handleRemoveClick}
             onBlur={() => setConfirmRemove(false)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape' && confirmRemove) { e.stopPropagation(); setConfirmRemove(false); }
+              if (e.key === 'Escape' && confirmRemove) {
+                e.stopPropagation();
+                setConfirmRemove(false);
+              }
             }}
             aria-label={
               confirmRemove
@@ -185,7 +191,10 @@ function Skills() {
   const operator = useStore((s) => s.operator);
   const openKennelBrowse = useStore((s) => s.openKennelBrowse);
 
-  useEffect(() => { void loadSkills(); void loadKennel(); }, []);
+  useEffect(() => {
+    void loadSkills();
+    void loadKennel();
+  }, []);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -213,9 +222,7 @@ function Skills() {
         >
           The library
         </h1>
-        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-          what Hachi can do
-        </span>
+        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>what Hachi can do</span>
         <div style={{ flex: 1 }} />
         {/* Browse the kennel: wired to openKennelBrowse */}
         <button
@@ -258,7 +265,25 @@ function Skills() {
           {/* E6-T1: .og explainer panel (dismissible, localStorage) */}
           <OgExplainer
             headline="What is a .og skill file?"
-            body={<>Skills are stored as <code style={{ fontFamily: 'var(--font-mono)', background: 'var(--hachi-cream)', padding: '1px 5px', borderRadius: 4 }}>.og</code> (ObjectGraph) files. Hachi reads them in three passes (first a short routing index, then summaries, then full content only when needed), so it uses far fewer tokens than loading a whole document. You can browse, add, and remove skills from the kennel below.</>}
+            body={
+              <>
+                Skills are stored as{' '}
+                <code
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    background: 'var(--hachi-cream)',
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                  }}
+                >
+                  .og
+                </code>{' '}
+                (ObjectGraph) files. Hachi reads them in three passes (first a short routing index,
+                then summaries, then full content only when needed), so it uses far fewer tokens
+                than loading a whole document. You can browse, add, and remove skills from the
+                kennel below.
+              </>
+            }
           />
 
           {/* ---- Installed section ---- */}
@@ -298,11 +323,19 @@ function Skills() {
                   className="hachi-browse-kennel-btn"
                   onClick={openKennelBrowse}
                   style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6,
-                    height: 36, padding: '0 16px', borderRadius: 8,
-                    background: 'var(--hachi-brand)', color: 'var(--hachi-canvas)',
-                    border: 'none', cursor: 'pointer', font: 'inherit',
-                    fontSize: 14, fontWeight: 500,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    height: 36,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    background: 'var(--hachi-brand)',
+                    color: 'var(--hachi-canvas)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    font: 'inherit',
+                    fontSize: 14,
+                    fontWeight: 500,
                   }}
                 >
                   Browse the kennel

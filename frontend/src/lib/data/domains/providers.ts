@@ -15,7 +15,7 @@
 //   GET  /config/models/all
 // ============================================================
 
-import { apiGet, apiSend } from "../client";
+import { apiGet, apiSend } from '../client';
 
 // ---- Types ----
 
@@ -72,27 +72,21 @@ export type AllModelsResponse = Record<string, string[]>;
  * Fetch all configured providers (secrets masked).
  */
 export async function getProviders(): Promise<ProvidersResponse> {
-  return apiGet<ProvidersResponse>("/config/providers");
+  return apiGet<ProvidersResponse>('/config/providers');
 }
 
 /**
  * Add a new provider.
  */
-export async function addProvider(
-  name: string,
-  spec: ProviderSpec
-): Promise<ProviderEntry> {
-  return apiSend<ProviderEntry>("POST", "/config/providers", { name, ...spec });
+export async function addProvider(name: string, spec: ProviderSpec): Promise<ProviderEntry> {
+  return apiSend<ProviderEntry>('POST', '/config/providers', { name, ...spec });
 }
 
 /**
  * Update an existing named provider.
  */
-export async function updateProvider(
-  name: string,
-  spec: ProviderSpec
-): Promise<ProviderEntry> {
-  return apiSend<ProviderEntry>("PUT", `/config/providers/${encodeURIComponent(name)}`, spec);
+export async function updateProvider(name: string, spec: ProviderSpec): Promise<ProviderEntry> {
+  return apiSend<ProviderEntry>('PUT', `/config/providers/${encodeURIComponent(name)}`, spec);
 }
 
 /**
@@ -100,8 +94,8 @@ export async function updateProvider(
  */
 export async function removeProvider(name: string): Promise<{ ok: boolean; name: string }> {
   return apiSend<{ ok: boolean; name: string }>(
-    "DELETE",
-    `/config/providers/${encodeURIComponent(name)}`
+    'DELETE',
+    `/config/providers/${encodeURIComponent(name)}`,
   );
 }
 
@@ -111,11 +105,11 @@ export async function removeProvider(name: string): Promise<{ ok: boolean; name:
 export async function testConnection(name: string): Promise<ConnectionTestResult> {
   try {
     return await apiSend<ConnectionTestResult>(
-      "POST",
-      `/config/providers/${encodeURIComponent(name)}/test-connection`
+      'POST',
+      `/config/providers/${encodeURIComponent(name)}/test-connection`,
     );
   } catch {
-    return { ok: false, detail: "Could not reach gateway" };
+    return { ok: false, detail: 'Could not reach gateway' };
   }
 }
 
@@ -126,15 +120,13 @@ export async function testConnection(name: string): Promise<ConnectionTestResult
  * the gateway does the round-trip. `name` lets edit-mode reuse a stored key
  * without re-typing it. Never throws; returns a failed-safe result.
  */
-export async function probeProvider(
-  spec: ProviderSpec & { name?: string }
-): Promise<ProbeResult> {
+export async function probeProvider(spec: ProviderSpec & { name?: string }): Promise<ProbeResult> {
   try {
-    return await apiSend<ProbeResult>("POST", "/config/providers/probe", spec);
+    return await apiSend<ProbeResult>('POST', '/config/providers/probe', spec);
   } catch (e) {
     return {
       ok: false,
-      detail: e instanceof Error ? e.message : "Could not reach gateway",
+      detail: e instanceof Error ? e.message : 'Could not reach gateway',
       models: [],
     };
   }
@@ -144,7 +136,7 @@ export async function probeProvider(
  * Fetch the capability routing matrix.
  */
 export async function getRouting(): Promise<RoutingResponse> {
-  return apiGet<RoutingResponse>("/config/routing");
+  return apiGet<RoutingResponse>('/config/routing');
 }
 
 /**
@@ -152,9 +144,9 @@ export async function getRouting(): Promise<RoutingResponse> {
  */
 export async function setRouting(
   defaultModel: string,
-  capabilities: Record<string, string[]>
+  capabilities: Record<string, string[]>,
 ): Promise<RoutingResponse> {
-  return apiSend<RoutingResponse>("PUT", "/config/routing", {
+  return apiSend<RoutingResponse>('PUT', '/config/routing', {
     default_model: defaultModel,
     capabilities,
   });
@@ -178,9 +170,9 @@ export interface RoutingRollbackResult {
  */
 export async function validateRouting(
   defaultModel: string,
-  capabilities: Record<string, string[]>
+  capabilities: Record<string, string[]>,
 ): Promise<RoutingValidationResult> {
-  return apiSend<RoutingValidationResult>("POST", "/config/routing/validate", {
+  return apiSend<RoutingValidationResult>('POST', '/config/routing/validate', {
     default_model: defaultModel,
     capabilities,
   });
@@ -190,15 +182,13 @@ export async function validateRouting(
  * Restore the last-known-good routing snapshot.
  */
 export async function rollbackRouting(): Promise<RoutingRollbackResult> {
-  return apiSend<RoutingRollbackResult>("POST", "/config/routing/rollback", {});
+  return apiSend<RoutingRollbackResult>('POST', '/config/routing/rollback', {});
 }
 
 /**
  * Fetch recent routing-change audit records (newest first).
  */
-export async function getRoutingAudit(
-  limit = 50
-): Promise<Record<string, unknown>[]> {
+export async function getRoutingAudit(limit = 50): Promise<Record<string, unknown>[]> {
   return apiGet<Record<string, unknown>[]>(`/config/routing/audit?limit=${limit}`);
 }
 
@@ -206,5 +196,5 @@ export async function getRoutingAudit(
  * Fetch model ids available per provider.
  */
 export async function listAllModels(): Promise<AllModelsResponse> {
-  return apiGet<AllModelsResponse>("/config/models/all");
+  return apiGet<AllModelsResponse>('/config/models/all');
 }

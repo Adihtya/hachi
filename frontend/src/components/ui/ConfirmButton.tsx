@@ -34,12 +34,15 @@ export function ConfirmButton({
   className,
 }: ConfirmButtonProps) {
   const [armed, setArmed] = useState(false);
-  const armedAtRef  = useRef<number>(0);
+  const armedAtRef = useRef<number>(0);
   const disarmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (disarmTimer.current) clearTimeout(disarmTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (disarmTimer.current) clearTimeout(disarmTimer.current);
+    },
+    [],
+  );
 
   const disarm = () => {
     setArmed(false);
@@ -62,9 +65,9 @@ export function ConfirmButton({
   const isDanger = tone === 'danger';
 
   const restingBg = 'transparent';
-  const armedBg   = isDanger ? 'var(--hachi-danger-tint)' : 'var(--hachi-working-tint)';
+  const armedBg = isDanger ? 'var(--hachi-danger-tint)' : 'var(--hachi-working-tint)';
   const armedBorder = isDanger ? 'var(--hachi-danger)' : 'var(--hachi-working)';
-  const armedColor  = isDanger ? 'var(--hachi-danger-fg)' : 'var(--hachi-working-fg)';
+  const armedColor = isDanger ? 'var(--hachi-danger-fg)' : 'var(--hachi-working-fg)';
 
   const btnStyle: CSSProperties = {
     display: 'inline-flex',
@@ -81,7 +84,8 @@ export function ConfirmButton({
     color: armed ? armedColor : 'var(--hachi-muted)',
     font: '500 13px var(--font-body)',
     cursor: 'pointer',
-    transition: 'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease)',
+    transition:
+      'background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease)',
     whiteSpace: 'nowrap',
     ...style,
   };
@@ -100,11 +104,7 @@ export function ConfirmButton({
       aria-pressed={armed}
       style={btnStyle}
     >
-      {icon && !armed ? (
-        <Icon name={icon} size={15} />
-      ) : (
-        armed ? confirmLabel : label
-      )}
+      {icon && !armed ? <Icon name={icon} size={15} /> : armed ? confirmLabel : label}
     </button>
   );
 }

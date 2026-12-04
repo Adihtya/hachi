@@ -1,12 +1,12 @@
-import React, { CSSProperties } from 'react'
+import React, { CSSProperties } from 'react';
 
 export interface HachiMarkProps {
   /** Pixel size (square). @default 24 */
-  size?: number
+  size?: number;
   /** "default" full two-tone mark, or "knockout" one-color silhouette in currentColor. @default "default" */
-  variant?: 'default' | 'knockout'
-  style?: CSSProperties
-  className?: string
+  variant?: 'default' | 'knockout';
+  style?: CSSProperties;
+  className?: string;
 }
 
 /**
@@ -16,12 +16,7 @@ export interface HachiMarkProps {
  *
  * Ported from design-system/components/hachi/HachiMark.jsx.
  */
-export function HachiMark({
-  size = 24,
-  variant = 'default',
-  style,
-  className,
-}: HachiMarkProps) {
+export function HachiMark({ size = 24, variant = 'default', style, className }: HachiMarkProps) {
   if (variant === 'knockout') {
     return (
       <svg
@@ -40,7 +35,7 @@ export function HachiMark({
           />
         </g>
       </svg>
-    )
+    );
   }
 
   return (
@@ -79,5 +74,5 @@ export function HachiMark({
         <path d="M -4 0 L 4 0 L 0 6 Z" fill="#1C1A20" />
       </g>
     </svg>
-  )
+  );
 }

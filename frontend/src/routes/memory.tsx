@@ -8,21 +8,28 @@
 // This reduces cognitive load on a trust-critical feature.
 // ============================================================
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useStore } from '../lib/store/store'
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useStore } from '../lib/store/store';
 import {
   loadMemory,
   recallMemory,
   addFact as addFactRemote,
   saveFact as saveFactRemote,
   delFact as delFactRemote,
-} from '../lib/data/domains/memory'
-import { Icon } from '../components/icons/Icon'
-import { HachiMascot } from '../components/brand/HachiMascot'
-import { ConfirmButton } from '../components/ui/ConfirmButton'
-import type { MemGroup, Fact, BlockedItem, RecallHit, Session, SkillUsage } from '../lib/data/types'
-import { PendingCard } from '../components/ui/PendingCard'
+} from '../lib/data/domains/memory';
+import { Icon } from '../components/icons/Icon';
+import { HachiMascot } from '../components/brand/HachiMascot';
+import { ConfirmButton } from '../components/ui/ConfirmButton';
+import type {
+  MemGroup,
+  Fact,
+  BlockedItem,
+  RecallHit,
+  Session,
+  SkillUsage,
+} from '../lib/data/types';
+import { PendingCard } from '../components/ui/PendingCard';
 
 // ============================================================
 // Valid vault collection names accepted by POST /memory/facts
@@ -31,7 +38,7 @@ const VAULT_GROUPS: { id: string; label: string }[] = [
   { id: 'user_profile', label: 'About me' },
   { id: 'core_memory', label: 'Core memory' },
   { id: 'agent_profile', label: 'Agent profile' },
-]
+];
 
 // ============================================================
 // Small hover-aware button helpers (screen-local, no css class needed)
@@ -43,11 +50,11 @@ function GhostIconBtn({
   'aria-label': ariaLabel,
   children,
 }: {
-  onClick: () => void
-  hoverBg: string
-  hoverColor: string
-  'aria-label': string
-  children: React.ReactNode
+  onClick: () => void;
+  hoverBg: string;
+  hoverColor: string;
+  'aria-label': string;
+  children: React.ReactNode;
 }) {
   return (
     <button
@@ -70,7 +77,7 @@ function GhostIconBtn({
     >
       {children}
     </button>
-  )
+  );
 }
 
 function TextBtn({
@@ -80,12 +87,12 @@ function TextBtn({
   hoverStyle,
   disabled,
 }: {
-  onClick: () => void
-  children: React.ReactNode
-  style: React.CSSProperties
+  onClick: () => void;
+  children: React.ReactNode;
+  style: React.CSSProperties;
   /** Only `background` is honored, carried to CSS via the --hover-bg custom property. */
-  hoverStyle: React.CSSProperties
-  disabled?: boolean
+  hoverStyle: React.CSSProperties;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -100,7 +107,7 @@ function TextBtn({
     >
       {children}
     </button>
-  )
+  );
 }
 
 // ============================================================
@@ -117,17 +124,17 @@ function FactCard({
   onCancelEdit,
   onSave,
 }: {
-  fact: Fact
-  groupId: string
-  editingFactId: string | null
-  editingText: string
-  onEdit: () => void
-  onDelete: () => void
-  onSetEditText: (v: string) => void
-  onCancelEdit: () => void
-  onSave: () => void
+  fact: Fact;
+  groupId: string;
+  editingFactId: string | null;
+  editingText: string;
+  onEdit: () => void;
+  onDelete: () => void;
+  onSetEditText: (v: string) => void;
+  onCancelEdit: () => void;
+  onSave: () => void;
 }) {
-  const isEditing = editingFactId === fact.id
+  const isEditing = editingFactId === fact.id;
 
   return (
     <div
@@ -143,11 +150,20 @@ function FactCard({
     >
       {!isEditing ? (
         <>
-          <div style={{ fontSize: '14px', lineHeight: '21px' }}>{fact.text || <span style={{ color: 'var(--hachi-muted)', fontStyle: 'italic' }}>empty fact</span>}</div>
+          <div style={{ fontSize: '14px', lineHeight: '21px' }}>
+            {fact.text || (
+              <span style={{ color: 'var(--hachi-muted)', fontStyle: 'italic' }}>empty fact</span>
+            )}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', color: 'var(--hachi-muted)' }}>{fact.source}</span>
             <div style={{ display: 'flex', gap: '2px' }}>
-              <GhostIconBtn onClick={onEdit} hoverBg="var(--hachi-cream)" hoverColor="var(--hachi-trust)" aria-label="Edit fact">
+              <GhostIconBtn
+                onClick={onEdit}
+                hoverBg="var(--hachi-cream)"
+                hoverColor="var(--hachi-trust)"
+                aria-label="Edit fact"
+              >
                 <Icon name="pencil" size={15} />
               </GhostIconBtn>
               <ConfirmButton
@@ -221,19 +237,19 @@ function FactCard({
         </>
       )}
     </div>
-  )
+  );
 }
 
 // ============================================================
 // Tab bar: local sub-view switcher
 // ============================================================
-type MemTab = 'recall' | 'audit'
+type MemTab = 'recall' | 'audit';
 
 function TabBar({ active, onChange }: { active: MemTab; onChange: (t: MemTab) => void }) {
   const tabs: { key: MemTab; label: string; icon: string }[] = [
     { key: 'recall', label: 'Recall', icon: 'sparkles' },
     { key: 'audit', label: 'Audit & History', icon: 'shield' },
-  ]
+  ];
   return (
     <div
       style={{
@@ -247,7 +263,7 @@ function TabBar({ active, onChange }: { active: MemTab; onChange: (t: MemTab) =>
       }}
     >
       {tabs.map((t) => {
-        const isActive = t.key === active
+        const isActive = t.key === active;
         return (
           <button
             key={t.key}
@@ -266,86 +282,88 @@ function TabBar({ active, onChange }: { active: MemTab; onChange: (t: MemTab) =>
               font: `${isActive ? 500 : 400} 13px var(--font-body)`,
               cursor: 'pointer',
               boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.07)' : 'none',
-              transition: 'background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease)',
+              transition:
+                'background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease)',
             }}
           >
             <Icon name={t.icon} size={14} />
             {t.label}
           </button>
-        )
+        );
       })}
     </div>
-  )
+  );
 }
-
 
 // ============================================================
 // Main Memory component
 // ============================================================
 function Memory() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   // --- store ---
-  const memGroups = useStore((s) => s.memGroups)
-  const blocked = useStore((s) => s.blocked)
-  const proposed = useStore((s) => s.proposed)
-  const recall = useStore((s) => s.recall)
-  const loadedMemory = useStore((s) => s.loaded.memory)
-  const sessions = useStore((s) => s.sessions)
-  const skillUsage = useStore((s) => s.skillUsage)
-  const editingFactId = useStore((s) => s.editingFactId)
-  const editingText = useStore((s) => s.editingText)
+  const memGroups = useStore((s) => s.memGroups);
+  const blocked = useStore((s) => s.blocked);
+  const proposed = useStore((s) => s.proposed);
+  const recall = useStore((s) => s.recall);
+  const loadedMemory = useStore((s) => s.loaded.memory);
+  const sessions = useStore((s) => s.sessions);
+  const skillUsage = useStore((s) => s.skillUsage);
+  const editingFactId = useStore((s) => s.editingFactId);
+  const editingText = useStore((s) => s.editingText);
 
-  const startEditFact = useStore((s) => s.startEditFact)
-  const delFact = useStore((s) => s.delFact)
-  const setEditText = useStore((s) => s.setEditText)
-  const cancelEdit = useStore((s) => s.cancelEdit)
-  const saveFact = useStore((s) => s.saveFact)
-  const approveProposed = useStore((s) => s.approveProposed)
-  const rejectProposed = useStore((s) => s.rejectProposed)
-  const showToast = useStore((s) => s.showToast)
+  const startEditFact = useStore((s) => s.startEditFact);
+  const delFact = useStore((s) => s.delFact);
+  const setEditText = useStore((s) => s.setEditText);
+  const cancelEdit = useStore((s) => s.cancelEdit);
+  const saveFact = useStore((s) => s.saveFact);
+  const approveProposed = useStore((s) => s.approveProposed);
+  const rejectProposed = useStore((s) => s.rejectProposed);
+  const showToast = useStore((s) => s.showToast);
 
   // --- load on mount (refresh-on-navigate; bootstrapLiveData also runs on app mount) ---
-  useEffect(() => { void loadMemory() }, [])
+  useEffect(() => {
+    void loadMemory();
+  }, []);
 
   // --- local state ---
-  const [memSearch, setMemSearch] = useState('')
+  const [memSearch, setMemSearch] = useState('');
   // Start empty; placeholder communicates intent without pre-filling a repo-specific example
-  const [recallQuery, setRecallQuery] = useState('')
+  const [recallQuery, setRecallQuery] = useState('');
   // Start false so "Closest Matches" only renders after the user submits a query
-  const [recallDone, setRecallDone] = useState(false)
+  const [recallDone, setRecallDone] = useState(false);
   // Disable Recall button while a fetch is in-flight
-  const [recallLoading, setRecallLoading] = useState(false)
+  const [recallLoading, setRecallLoading] = useState(false);
   // Sub-view tabs: "Recall" vs "Audit & History"
-  const [activeTab, setActiveTab] = useState<MemTab>('recall')
+  const [activeTab, setActiveTab] = useState<MemTab>('recall');
 
-  const addFactInputRef = useRef<HTMLTextAreaElement>(null)
+  const addFactInputRef = useRef<HTMLTextAreaElement>(null);
 
   // --- inline add-fact form state ---
   // addFormOpen: whether the inline form is visible
-  const [addFormOpen, setAddFormOpen] = useState(false)
+  const [addFormOpen, setAddFormOpen] = useState(false);
   // addFactText: text the user is typing for the new fact
-  const [addFactText, setAddFactText] = useState('')
+  const [addFactText, setAddFactText] = useState('');
   // addFactGroup: which vault collection to write to (must match backend's _VAULT_GROUP_MAP)
-  const [addFactGroup, setAddFactGroup] = useState('user_profile')
+  const [addFactGroup, setAddFactGroup] = useState('user_profile');
   // addFactSaving: true while the POST is in-flight (disables submit button)
-  const [addFactSaving, setAddFactSaving] = useState(false)
+  const [addFactSaving, setAddFactSaving] = useState(false);
 
   // --- computed ---
-  const q = memSearch.trim().toLowerCase()
+  const q = memSearch.trim().toLowerCase();
   const filteredGroups: MemGroup[] = memGroups
     .map((g) => ({
       ...g,
       facts: g.facts.filter((f) => !q || f.text.toLowerCase().includes(q)),
     }))
-    .filter((g) => g.facts.length > 0)
-  const memEmpty = q.length > 0 && filteredGroups.length === 0
-  const vaultEmpty = q.length === 0 && memGroups.every((g: MemGroup) => g.facts.length === 0)
+    .filter((g) => g.facts.length > 0);
+  const memEmpty = q.length > 0 && filteredGroups.length === 0;
+  const vaultEmpty = q.length === 0 && memGroups.every((g: MemGroup) => g.facts.length === 0);
 
   const openAddFact = useCallback(() => {
-    setAddFormOpen(true)
-    setTimeout(() => addFactInputRef.current?.focus(), 50)
-  }, [])
+    setAddFormOpen(true);
+    setTimeout(() => addFactInputRef.current?.focus(), 50);
+  }, []);
 
   // --- session renderVals ---
   const sessionRows = sessions.map((s: Session) => ({
@@ -360,20 +378,23 @@ function Memory() {
     // as a search param so the conversation screen loads that session's transcript.
     resume: () => {
       if (s.active) {
-        void navigate({ to: '/conversation' })
-        return
+        void navigate({ to: '/conversation' });
+        return;
       }
-      showToast('Opening conversation. Context from "' + s.title + '" is shown above for reference', 'info')
-      void navigate({ to: '/conversation', search: { session: s.id } })
+      showToast(
+        'Opening conversation. Context from "' + s.title + '" is shown above for reference',
+        'info',
+      );
+      void navigate({ to: '/conversation', search: { session: s.id } });
     },
-  }))
+  }));
 
   // skill usage: calls as string + saved with minus sign
   const skillRows = skillUsage.map((k: SkillUsage) => ({
     ...k,
     callsLabel: k.calls + ' calls',
     savedLabel: '−' + k.saved,
-  }))
+  }));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -409,9 +430,9 @@ function Memory() {
         {activeTab === 'recall' && (
           <TextBtn
             onClick={() => {
-              setAddFormOpen((v) => !v)
-              setAddFactText('')
-              setAddFactGroup('user_profile')
+              setAddFormOpen((v) => !v);
+              setAddFactText('');
+              setAddFactGroup('user_profile');
             }}
             style={{
               display: 'inline-flex',
@@ -515,8 +536,8 @@ function Memory() {
                   <input
                     value={recallQuery}
                     onChange={(e) => {
-                      setRecallQuery(e.target.value)
-                      setRecallDone(false)
+                      setRecallQuery(e.target.value);
+                      setRecallDone(false);
                     }}
                     // Placeholder communicates intent; no pre-filled example
                     placeholder="What do you want Hachi to recall?"
@@ -539,12 +560,12 @@ function Memory() {
                   <TextBtn
                     disabled={recallLoading}
                     onClick={() => {
-                      if (recallLoading) return
-                      setRecallLoading(true)
+                      if (recallLoading) return;
+                      setRecallLoading(true);
                       void recallMemory(recallQuery).finally(() => {
-                        setRecallLoading(false)
-                        setRecallDone(true)
-                      })
+                        setRecallLoading(false);
+                        setRecallDone(true);
+                      });
                     }}
                     style={{
                       display: 'inline-flex',
@@ -579,7 +600,13 @@ function Memory() {
                       Closest matches
                     </div>
                     {recall.length === 0 ? (
-                      <div style={{ fontSize: '13.5px', color: 'var(--hachi-muted)', padding: '8px 0' }}>
+                      <div
+                        style={{
+                          fontSize: '13.5px',
+                          color: 'var(--hachi-muted)',
+                          padding: '8px 0',
+                        }}
+                      >
                         No matches found.
                       </div>
                     ) : (
@@ -801,8 +828,8 @@ function Memory() {
                   <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                     <TextBtn
                       onClick={() => {
-                        setAddFormOpen(false)
-                        setAddFactText('')
+                        setAddFormOpen(false);
+                        setAddFactText('');
                       }}
                       style={{
                         height: '32px',
@@ -821,21 +848,21 @@ function Memory() {
                     <TextBtn
                       disabled={addFactSaving || !addFactText.trim()}
                       onClick={() => {
-                        if (addFactSaving || !addFactText.trim()) return
-                        setAddFactSaving(true)
+                        if (addFactSaving || !addFactText.trim()) return;
+                        setAddFactSaving(true);
                         void addFactRemote(addFactGroup, addFactText)
                           .then(() => {
-                            setAddFormOpen(false)
-                            setAddFactText('')
-                            showToast('Saved. Hachi remembers it', 'success')
+                            setAddFormOpen(false);
+                            setAddFactText('');
+                            showToast('Saved. Hachi remembers it', 'success');
                           })
                           .catch((err: unknown) => {
-                            const msg = err instanceof Error ? err.message : 'Failed to save fact'
-                            showToast(msg, 'blocked')
+                            const msg = err instanceof Error ? err.message : 'Failed to save fact';
+                            showToast(msg, 'blocked');
                           })
                           .finally(() => {
-                            setAddFactSaving(false)
-                          })
+                            setAddFactSaving(false);
+                          });
                       }}
                       style={{
                         height: '32px',
@@ -890,34 +917,37 @@ function Memory() {
                         editingText={editingText}
                         onEdit={() => startEditFact(fact.id)}
                         onDelete={() => {
-                          const factText = fact.text
-                          const groupId  = g.id
+                          const factText = fact.text;
+                          const groupId = g.id;
                           // 1. Optimistic: remove from store immediately
-                          delFact(groupId, fact.id)
+                          delFact(groupId, fact.id);
                           // 2. Network delete
                           void delFactRemote(groupId, fact.id).catch((err: unknown) => {
-                            const msg = err instanceof Error ? err.message : 'Failed to delete fact'
-                            showToast(msg, 'blocked')
-                          })
+                            const msg =
+                              err instanceof Error ? err.message : 'Failed to delete fact';
+                            showToast(msg, 'blocked');
+                          });
                           // 3. Undo toast: re-adds the fact content to recover from deletion
                           showToast('Fact forgotten', 'success', {
                             label: 'Undo',
-                            onAction: () => { void addFactRemote(groupId, factText) },
-                          })
+                            onAction: () => {
+                              void addFactRemote(groupId, factText);
+                            },
+                          });
                         }}
                         onSetEditText={setEditText}
                         onCancelEdit={cancelEdit}
                         onSave={() => {
-                          const text = editingText
+                          const text = editingText;
                           // 1. Optimistic: persist text in store immediately
-                          saveFact(g.id, fact.id)
+                          saveFact(g.id, fact.id);
                           // 2. Network: DELETE old + POST new (or just POST for temp ids)
                           //    On failure, loadMemory() inside saveFactRemote reverts and
                           //    we show the error to the user.
                           void saveFactRemote(g.id, fact.id, text).catch((err: unknown) => {
-                            const msg = err instanceof Error ? err.message : 'Failed to save fact'
-                            showToast(msg, 'blocked')
-                          })
+                            const msg = err instanceof Error ? err.message : 'Failed to save fact';
+                            showToast(msg, 'blocked');
+                          });
                         }}
                       />
                     ))}
@@ -961,11 +991,19 @@ function Memory() {
                     type="button"
                     onClick={openAddFact}
                     style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 6,
-                      height: 36, padding: '0 16px', borderRadius: 8,
-                      background: 'var(--hachi-brand)', color: 'var(--hachi-canvas)',
-                      border: 'none', cursor: 'pointer', font: 'inherit',
-                      fontSize: 14, fontWeight: 500,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      height: 36,
+                      padding: '0 16px',
+                      borderRadius: 8,
+                      background: 'var(--hachi-brand)',
+                      color: 'var(--hachi-canvas)',
+                      border: 'none',
+                      cursor: 'pointer',
+                      font: 'inherit',
+                      fontSize: 14,
+                      fontWeight: 500,
                     }}
                   >
                     Add a fact
@@ -1012,9 +1050,7 @@ function Memory() {
                           gap: '11px',
                           padding: '13px 16px',
                           borderBottom:
-                            i < blocked.length - 1
-                              ? '0.5px solid var(--hachi-line)'
-                              : undefined,
+                            i < blocked.length - 1 ? '0.5px solid var(--hachi-line)' : undefined,
                         }}
                       >
                         <span style={{ color: 'var(--hachi-danger)', display: 'inline-flex' }}>
@@ -1022,7 +1058,13 @@ function Memory() {
                         </span>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: '14px' }}>{b.text}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--hachi-muted)', marginTop: '2px' }}>
+                          <div
+                            style={{
+                              fontSize: '12px',
+                              color: 'var(--hachi-muted)',
+                              marginTop: '2px',
+                            }}
+                          >
                             {b.reason}
                           </div>
                         </div>
@@ -1064,9 +1106,7 @@ function Memory() {
                           gap: '13px',
                           padding: '12px 16px',
                           borderBottom:
-                            i < skillRows.length - 1
-                              ? '0.5px solid var(--hachi-line)'
-                              : undefined,
+                            i < skillRows.length - 1 ? '0.5px solid var(--hachi-line)' : undefined,
                         }}
                       >
                         <span
@@ -1166,7 +1206,9 @@ function Memory() {
                           </div>
                         </div>
                         <TextBtn
-                          onClick={() => { void s.resume() }}
+                          onClick={() => {
+                            void s.resume();
+                          }}
                           style={{
                             height: '32px',
                             padding: '0 13px',
@@ -1202,13 +1244,12 @@ function Memory() {
               )}
             </>
           )}
-
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 export const Route = createFileRoute('/memory')({
   component: Memory,
-})
+});

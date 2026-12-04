@@ -8,11 +8,11 @@
 //   → { turns:[{n,inT,out,cost}], tidies:[{ts,before,after}], models:[{name,tokens,cost,color}] }
 // ============================================================
 
-import { apiGet, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { dedupe } from "../dedupe";
-import { useStore } from "../../store/store";
-import type { SpendTurn, SpendTidy, SpendModel } from "../types";
+import { apiGet, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { dedupe } from '../dedupe';
+import { useStore } from '../../store/store';
+import type { SpendTurn, SpendTidy, SpendModel } from '../types';
 
 // ---- Gateway shapes ----
 // Field names intentionally mirror the UI types (gateway contract matches).
@@ -45,13 +45,7 @@ interface GatewaySpend {
 
 // ---- Color palette (assigned client-side when backend omits color) ----
 
-const MODEL_COLORS = [
-  "#C2703D",
-  "#3D7AC2",
-  "#5BA86A",
-  "#A85B9E",
-  "#C2A23D",
-] as const;
+const MODEL_COLORS = ['#C2703D', '#3D7AC2', '#5BA86A', '#A85B9E', '#C2A23D'] as const;
 
 function pickColor(index: number): string {
   return MODEL_COLORS[index % MODEL_COLORS.length];
@@ -70,7 +64,7 @@ function adaptTurn(raw: GatewaySpendTurn): SpendTurn {
 
 function adaptTidy(raw: GatewaySpendTidy): SpendTidy {
   return {
-    ts: raw.ts ?? "",
+    ts: raw.ts ?? '',
     before: raw.before ?? 0,
     after: raw.after ?? 0,
   };
@@ -79,14 +73,14 @@ function adaptTidy(raw: GatewaySpendTidy): SpendTidy {
 function adaptModel(raw: GatewaySpendModel, index: number): SpendModel {
   // The durable-ledger sentinel is emitted when no active session is available;
   // show it with a readable name in the UI.
-  const rawName = raw.name ?? "unknown";
-  const displayName = rawName === "durable-ledger" ? "Historical (no active session)" : rawName;
+  const rawName = raw.name ?? 'unknown';
+  const displayName = rawName === 'durable-ledger' ? 'Historical (no active session)' : rawName;
   return {
     name: displayName,
     tokens: raw.tokens ?? 0,
     cost: raw.cost ?? 0,
     // Assign a palette color when the backend sends an empty or missing color.
-    color: raw.color && raw.color.trim() !== "" ? raw.color : pickColor(index),
+    color: raw.color && raw.color.trim() !== '' ? raw.color : pickColor(index),
   };
 }
 
@@ -98,13 +92,13 @@ function adaptModel(raw: GatewaySpendModel, index: number): SpendModel {
 let _hasEverSucceeded = false;
 
 export async function loadSpend(): Promise<void> {
-  return dedupe("spend", _loadSpendImpl);
+  return dedupe('spend', _loadSpendImpl);
 }
 
 async function _loadSpendImpl(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewaySpend>("/spend");
+    const raw = await apiGet<GatewaySpend>('/spend');
     const spendTurns: SpendTurn[] = (raw.turns ?? []).map(adaptTurn);
     const spendTidies: SpendTidy[] = (raw.tidies ?? []).map(adaptTidy);
     const spendModels: SpendModel[] = (raw.models ?? []).map(adaptModel);
@@ -121,7 +115,7 @@ async function _loadSpendImpl(): Promise<void> {
   }
 }
 
-registerLoader("spend", loadSpend);
+registerLoader('spend', loadSpend);
 
 // ============================================================
 // Daily spend ledger: GET /spend/daily
@@ -149,18 +143,18 @@ export async function loadDailySpend(): Promise<void> {
   if (USE_MOCKS) return; // mock mode: fixtures are already seeded
 
   try {
-    const data = await apiGet<GatewayDailySpend>("/spend/daily");
+    const data = await apiGet<GatewayDailySpend>('/spend/daily');
 
     const patch: Record<string, number> = {};
 
-    if (typeof data.spent_usd === "number") {
+    if (typeof data.spent_usd === 'number') {
       patch.spent = data.spent_usd;
     }
-    if (typeof data.daily_cap_usd === "number" && data.daily_cap_usd > 0) {
+    if (typeof data.daily_cap_usd === 'number' && data.daily_cap_usd > 0) {
       patch.dailyCap = data.daily_cap_usd;
       patch.budget = data.daily_cap_usd;
     }
-    if (typeof data.task_cap_usd === "number" && data.task_cap_usd > 0) {
+    if (typeof data.task_cap_usd === 'number' && data.task_cap_usd > 0) {
       patch.taskCap = data.task_cap_usd;
     }
 

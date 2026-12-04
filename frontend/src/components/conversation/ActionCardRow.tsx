@@ -1,36 +1,40 @@
 // ActionCardRow: the collapsible tool-call/status card rendered under a
 // Hachi message.
 
-import React, { useEffect, useState } from 'react'
-import { useStore } from '../../lib/store/store'
-import { Icon } from '../icons/Icon'
-import type { ActionCard } from '../../lib/data/types'
-import { fmtUSD, statusMeta } from './helpers'
+import React, { useEffect, useState } from 'react';
+import { useStore } from '../../lib/store/store';
+import { Icon } from '../icons/Icon';
+import type { ActionCard } from '../../lib/data/types';
+import { fmtUSD, statusMeta } from './helpers';
 
 interface ActionCardRowProps {
-  card: ActionCard
-  msgId: number
-  operator: boolean
+  card: ActionCard;
+  msgId: number;
+  operator: boolean;
 }
 
-export const ActionCardRow = React.memo(function ActionCardRow({ card, msgId, operator }: ActionCardRowProps) {
-  const toggleCard = useStore((s) => s.toggleCard)
+export const ActionCardRow = React.memo(function ActionCardRow({
+  card,
+  msgId,
+  operator,
+}: ActionCardRowProps) {
+  const toggleCard = useStore((s) => s.toggleCard);
   // In operator mode, cards start expanded; otherwise start collapsed.
   // Local expanded state is layered on top of the store-level `expanded` flag.
-  const [localExpanded, setLocalExpanded] = useState(operator ? true : card.expanded)
+  const [localExpanded, setLocalExpanded] = useState(operator ? true : card.expanded);
 
   // Sync when card.expanded changes (e.g. operator toggle)
   useEffect(() => {
-    setLocalExpanded(operator ? true : card.expanded)
-  }, [card.expanded, operator])
+    setLocalExpanded(operator ? true : card.expanded);
+  }, [card.expanded, operator]);
 
-  const sm = statusMeta(card.status)
-  const isExpanded = localExpanded
-  const rot = isExpanded ? 180 : 0
+  const sm = statusMeta(card.status);
+  const isExpanded = localExpanded;
+  const rot = isExpanded ? 180 : 0;
 
   function handleToggle() {
-    setLocalExpanded((v) => !v)
-    toggleCard(msgId, card.key)
+    setLocalExpanded((v) => !v);
+    toggleCard(msgId, card.key);
   }
 
   return (
@@ -156,5 +160,5 @@ export const ActionCardRow = React.memo(function ActionCardRow({ card, msgId, op
         </div>
       )}
     </div>
-  )
-})
+  );
+});

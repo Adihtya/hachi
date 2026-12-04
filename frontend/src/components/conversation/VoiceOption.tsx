@@ -1,12 +1,12 @@
 // VoiceOption: a row in the "Talk to Hachi" menu.
 
-import { Icon } from '../icons/Icon'
+import { Icon } from '../icons/Icon';
 
 interface VoiceOptionProps {
-  icon: string
-  name: string
-  desc: string
-  onPick: () => void
+  icon: string;
+  name: string;
+  desc: string;
+  onPick: () => void;
 }
 
 export function VoiceOption({ icon, name, desc, onPick }: VoiceOptionProps) {
@@ -45,7 +45,9 @@ export function VoiceOption({ icon, name, desc, onPick }: VoiceOptionProps) {
         <Icon name={icon} size={18} />
       </span>
       <span style={{ minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 14, fontWeight: 500, color: 'var(--hachi-ink)' }}>
+        <span
+          style={{ display: 'block', fontSize: 14, fontWeight: 500, color: 'var(--hachi-ink)' }}
+        >
           {name}
         </span>
         <span
@@ -61,5 +63,5 @@ export function VoiceOption({ icon, name, desc, onPick }: VoiceOptionProps) {
         </span>
       </span>
     </button>
-  )
+  );
 }

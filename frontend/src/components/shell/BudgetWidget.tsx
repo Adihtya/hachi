@@ -1,16 +1,16 @@
-import { Icon } from '../icons/Icon'
-import { HachiMark } from '../brand/HachiMark'
+import { Icon } from '../icons/Icon';
+import { HachiMark } from '../brand/HachiMark';
 
 export interface BudgetWidgetProps {
-  spent: number
-  budget: number
-  onClick: () => void
+  spent: number;
+  budget: number;
+  onClick: () => void;
 }
 
 export function BudgetWidget({ spent, budget, onClick }: BudgetWidgetProps) {
-  const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0
-  const spentStr = `$${spent.toFixed(2)}`
-  const budgetStr = `$${budget.toFixed(2)}`
+  const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
+  const spentStr = `$${spent.toFixed(2)}`;
+  const budgetStr = `$${budget.toFixed(2)}`;
 
   return (
     <button
@@ -61,9 +61,7 @@ export function BudgetWidget({ spent, budget, onClick }: BudgetWidgetProps) {
         >
           {spentStr}
         </span>
-        <span style={{ fontSize: '13px', color: 'var(--hachi-muted)' }}>
-          of {budgetStr}
-        </span>
+        <span style={{ fontSize: '13px', color: 'var(--hachi-muted)' }}>of {budgetStr}</span>
       </div>
       <div
         role="progressbar"
@@ -102,5 +100,5 @@ export function BudgetWidget({ spent, budget, onClick }: BudgetWidgetProps) {
         you hold the leash
       </div>
     </button>
-  )
+  );
 }

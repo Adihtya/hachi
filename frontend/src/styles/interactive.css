@@ -9,16 +9,16 @@
 .hachi-nav-item:hover {
   background: var(--hachi-cream);
 }
-.hachi-nav-item[aria-current='page'],
-.hachi-nav-item[aria-current='page']:hover {
+.hachi-nav-item[aria-current="page"],
+.hachi-nav-item[aria-current="page"]:hover {
   background: var(--hachi-brand-tint);
 }
 
 .hachi-settings-navbtn:hover {
   background: var(--hachi-cream);
 }
-.hachi-settings-navbtn[aria-current='page'],
-.hachi-settings-navbtn[aria-current='page']:hover {
+.hachi-settings-navbtn[aria-current="page"],
+.hachi-settings-navbtn[aria-current="page"]:hover {
   background: var(--hachi-brand-tint);
 }
 
@@ -192,14 +192,14 @@
   background: transparent;
 }
 .hachi-leash-decline-btn:hover {
-  background: var(--hachi-trust-tint, #E4EAF3);
+  background: var(--hachi-trust-tint, #e4eaf3);
 }
 
 .hachi-leash-allow-once-btn {
   background: transparent;
 }
 .hachi-leash-allow-once-btn:hover {
-  background: var(--hachi-brand-tint, #FBE7E0);
+  background: var(--hachi-brand-tint, #fbe7e0);
 }
 
 /* High-risk Decline: solid trust is the dominant safe-default action. */
@@ -219,7 +219,7 @@
 }
 
 .hachi-leash-always-btn:hover {
-  background: var(--hachi-cream, #F3E9D2);
+  background: var(--hachi-cream, #f3e9d2);
 }
 
 /* SetupWizard */
@@ -255,10 +255,10 @@
   border: none;
   color: var(--hachi-muted);
 }
-.hachi-mcp-delete-btn:hover:not(:disabled):not([data-confirm='true']) {
+.hachi-mcp-delete-btn:hover:not(:disabled):not([data-confirm="true"]) {
   background: var(--hachi-cream);
 }
-.hachi-mcp-delete-btn[data-confirm='true'] {
+.hachi-mcp-delete-btn[data-confirm="true"] {
   background: var(--hachi-danger-tint);
   border: 0.5px solid var(--hachi-danger);
   color: var(--hachi-danger);
@@ -305,7 +305,7 @@
 }
 
 .hachi-ask-hachi-btn:hover {
-  background: #A8351E;
+  background: #a8351e;
 }
 
 .hachi-starter-chip:hover {
@@ -388,7 +388,9 @@
 .hachi-session-title-btn {
   background: transparent;
   border: 0.5px solid var(--hachi-line);
-  transition: background var(--transition), border-color var(--transition);
+  transition:
+    background var(--transition),
+    border-color var(--transition);
 }
 
 .hachi-session-title-btn:hover {
@@ -398,7 +400,7 @@
 /* Keyed off the ARIA state so the visual and the a11y state can never drift.
  * Must follow :hover; equal specificity, so source order decides, and the open
  * styling should hold even while the pointer is over the trigger. */
-.hachi-session-title-btn[aria-expanded='true'] {
+.hachi-session-title-btn[aria-expanded="true"] {
   background: var(--hachi-surface);
   border-color: var(--hachi-line);
 }

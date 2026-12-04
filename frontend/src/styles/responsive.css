@@ -20,14 +20,16 @@
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
     transform: translateX(-100%);
     visibility: hidden;
-    transition: transform 0.22s var(--ease, cubic-bezier(0.4, 0, 0.2, 1)),
-                visibility 0s linear 0.22s;
+    transition:
+      transform 0.22s var(--ease, cubic-bezier(0.4, 0, 0.2, 1)),
+      visibility 0s linear 0.22s;
   }
-  .hachi-sidebar-drawer[data-open='true'] {
+  .hachi-sidebar-drawer[data-open="true"] {
     transform: translateX(0);
     visibility: visible;
-    transition: transform 0.22s var(--ease, cubic-bezier(0.4, 0, 0.2, 1)),
-                visibility 0s linear 0s;
+    transition:
+      transform 0.22s var(--ease, cubic-bezier(0.4, 0, 0.2, 1)),
+      visibility 0s linear 0s;
   }
 
   /* Backdrop: always mounted, fades in/out with opacity */
@@ -40,7 +42,7 @@
     pointer-events: none;
     transition: opacity 0.22s var(--ease, cubic-bezier(0.4, 0, 0.2, 1));
   }
-  .hachi-drawer-backdrop[data-open='true'] {
+  .hachi-drawer-backdrop[data-open="true"] {
     opacity: 1;
     pointer-events: auto;
   }
@@ -216,11 +218,11 @@
   }
 
   /* MCP table: hide fixed-width columns, show only server name + status on mobile */
-  .hachi-mcp-table-header span:nth-child(n+3) {
+  .hachi-mcp-table-header span:nth-child(n + 3) {
     display: none !important;
   }
 
-  .hachi-mcp-server-row > span:nth-child(n+2) {
+  .hachi-mcp-server-row > span:nth-child(n + 2) {
     display: none !important;
   }
 

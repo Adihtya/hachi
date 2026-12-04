@@ -15,12 +15,12 @@
 //   askRules / opTools → keep fixtures (no backing field)
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { dedupe } from "../dedupe";
-import { useStore } from "../../store/store";
-import { loadDailySpend } from "./spend";
-import type { SafetyLevel, Provider, AskRule } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { dedupe } from '../dedupe';
+import { useStore } from '../../store/store';
+import { loadDailySpend } from './spend';
+import type { SafetyLevel, Provider, AskRule } from '../types';
 
 // ---- Local types mirroring the gateway Python dataclasses ----
 
@@ -39,7 +39,7 @@ interface GatewayAskBeforeSettings {
 }
 
 interface GatewayPermissionsSettings {
-  tier?: "sandbox" | "guided" | "unrestricted";
+  tier?: 'sandbox' | 'guided' | 'unrestricted';
   ask_before?: GatewayAskBeforeSettings;
 }
 
@@ -92,25 +92,25 @@ export function getAvailableModels(): GatewayModel[] {
 
 /** gateway tier → UI SafetyLevel */
 function adaptTier(tier?: string): SafetyLevel {
-  if (tier === "sandbox") return "guarded";
-  if (tier === "unrestricted") return "open";
-  return "standard"; // "guided" and fallback
+  if (tier === 'sandbox') return 'guarded';
+  if (tier === 'unrestricted') return 'open';
+  return 'standard'; // "guided" and fallback
 }
 
 /** UI SafetyLevel → gateway tier */
-function safetyToTier(level: SafetyLevel): "sandbox" | "guided" | "unrestricted" {
-  if (level === "guarded") return "sandbox";
-  if (level === "open") return "unrestricted";
-  return "guided"; // "standard"
+function safetyToTier(level: SafetyLevel): 'sandbox' | 'guided' | 'unrestricted' {
+  if (level === 'guarded') return 'sandbox';
+  if (level === 'open') return 'unrestricted';
+  return 'guided'; // "standard"
 }
 
 // "Ask before…" rules. The gateway stores booleans keyed by rule id
 // (permissions.ask_before); the human-readable labels live here on the client.
 // Order here is the display order in Settings → Permissions & safety.
 const ASK_RULE_LABELS: { id: keyof GatewayAskBeforeSettings; label: string }[] = [
-  { id: "spend_over_threshold", label: "Before spending over the per-task cap on one task" },
-  { id: "network_egress", label: "Before sending anything outside your machine" },
-  { id: "delete_files", label: "Before deleting files" },
+  { id: 'spend_over_threshold', label: 'Before spending over the per-task cap on one task' },
+  { id: 'network_egress', label: 'Before sending anything outside your machine' },
+  { id: 'delete_files', label: 'Before deleting files' },
 ];
 
 /** gateway permissions.ask_before → UI AskRule[] (defaults to "on" when absent) */
@@ -125,9 +125,9 @@ function adaptAskRules(raw?: GatewayAskBeforeSettings): AskRule[] {
 /** gateway provider → UI Provider (never surface secrets) */
 function adaptProvider(raw?: GatewayProviderSettings): Provider {
   return {
-    name: raw?.kind ?? "anthropic",
-    model: raw?.model ?? "claude-haiku-4-5",
-    key: "", // intentionally blank: never expose secrets to the browser
+    name: raw?.kind ?? 'anthropic',
+    model: raw?.model ?? 'claude-haiku-4-5',
+    key: '', // intentionally blank: never expose secrets to the browser
   };
 }
 
@@ -138,7 +138,7 @@ function adaptProvider(raw?: GatewayProviderSettings): Provider {
  * Never throws. On error: setReconnecting(true) and leave existing fixtures.
  */
 export async function loadConfig(): Promise<void> {
-  return dedupe("config", _loadConfigImpl);
+  return dedupe('config', _loadConfigImpl);
 }
 
 async function _loadConfigImpl(): Promise<void> {
@@ -158,7 +158,7 @@ async function _loadConfigImpl(): Promise<void> {
   // /config had the correct value. Decoupling them means a /models failure can
   // only degrade the model dropdown, never the permission tier.
   try {
-    const rawConfig = await apiGet<GatewayConfig>("/config");
+    const rawConfig = await apiGet<GatewayConfig>('/config');
 
     // Map config → store slice
     const safety = adaptTier(rawConfig?.permissions?.tier);
@@ -182,9 +182,15 @@ async function _loadConfigImpl(): Promise<void> {
     // spend readouts. Keep it in lockstep with the persisted daily cap so the
     // value survives a refresh (previously only `dailyCap` was hydrated, leaving
     // `budget` at its 5.0 default → "of $5.00" instead of the saved cap).
-    useStore
-      .getState()
-      .hydrate({ safety, askRules, provider, taskCap, dailyCap, budget: dailyCap, configLoaded: true });
+    useStore.getState().hydrate({
+      safety,
+      askRules,
+      provider,
+      taskCap,
+      dailyCap,
+      budget: dailyCap,
+      configLoaded: true,
+    });
 
     _hasEverSucceeded = true;
   } catch {
@@ -192,8 +198,8 @@ async function _loadConfigImpl(): Promise<void> {
       // First-load failure: reset to safe defaults so we never present
       // the fixture provider/safety config as if it were real gateway data.
       useStore.getState().hydrate({
-        safety: "standard",
-        provider: { name: "anthropic", model: "claude-haiku-4-5", key: "" },
+        safety: 'standard',
+        provider: { name: 'anthropic', model: 'claude-haiku-4-5', key: '' },
         configLoaded: true,
       });
     }
@@ -213,7 +219,7 @@ async function _loadConfigImpl(): Promise<void> {
   // Model list powers ONLY the provider/model dropdown. Fetched last and on its
   // own so its (slow, external) failure leaves every config-derived value intact.
   try {
-    const rawModels = await apiGet<GatewayModel[]>("/models");
+    const rawModels = await apiGet<GatewayModel[]>('/models');
     _availableModels = Array.isArray(rawModels) ? rawModels : [];
   } catch {
     /* keep the previous model list; the dropdown degrades, not the tier */
@@ -221,7 +227,7 @@ async function _loadConfigImpl(): Promise<void> {
 }
 
 // Self-register so bootstrapLiveData() picks this up on app mount
-registerLoader("config", loadConfig);
+registerLoader('config', loadConfig);
 
 // ---- Mutation wrappers ----
 
@@ -237,23 +243,20 @@ export async function setSafetyLive(level: SafetyLevel): Promise<void> {
   const previous = useStore.getState().safety;
   useStore.getState().setSafety(level);
   if (USE_MOCKS) {
-    useStore.getState().showToast("Safety level updated", "success");
+    useStore.getState().showToast('Safety level updated', 'success');
     return;
   }
   try {
-    await apiSend<GatewayConfig>("PUT", "/config/permissions", {
+    await apiSend<GatewayConfig>('PUT', '/config/permissions', {
       permissions: { tier: safetyToTier(level) },
     });
     // Re-read config to confirm the write landed and clear any stale dedupe
     // result from a concurrent loadConfig() that ran before the PUT committed.
     await loadConfig();
-    useStore.getState().showToast("Safety level updated", "success");
+    useStore.getState().showToast('Safety level updated', 'success');
   } catch {
     useStore.getState().setSafety(previous);
-    useStore.getState().showToast(
-      "Permissions not saved. Check that Hachi is running.",
-      "blocked",
-    );
+    useStore.getState().showToast('Permissions not saved. Check that Hachi is running.', 'blocked');
   }
 }
 
@@ -268,23 +271,22 @@ export async function setAskRuleLive(id: string, on: boolean): Promise<void> {
   useStore.getState().hydrate({
     askRules: previousRules.map((r) => (r.id === id ? { ...r, on } : r)),
   });
-  const ruleLabel = ASK_RULE_LABELS.find((r) => r.id === id)?.label ?? "rule";
+  const ruleLabel = ASK_RULE_LABELS.find((r) => r.id === id)?.label ?? 'rule';
   if (USE_MOCKS) {
-    useStore.getState().showToast(`"${ruleLabel}" updated`, "success");
+    useStore.getState().showToast(`"${ruleLabel}" updated`, 'success');
     return;
   }
   try {
-    await apiSend<GatewayConfig>("PUT", "/config/permissions", {
+    await apiSend<GatewayConfig>('PUT', '/config/permissions', {
       permissions: { ask_before: { [id]: on } },
     });
-    useStore.getState().showToast(`"${ruleLabel}" updated`, "success");
+    useStore.getState().showToast(`"${ruleLabel}" updated`, 'success');
   } catch {
     // Roll back the optimistic flip, because a silently-failed write must not look saved.
     useStore.getState().hydrate({ askRules: previousRules });
-    useStore.getState().showToast(
-      `Could not update "${ruleLabel}". Check that Hachi is running.`,
-      "blocked",
-    );
+    useStore
+      .getState()
+      .showToast(`Could not update "${ruleLabel}". Check that Hachi is running.`, 'blocked');
   }
 }
 
@@ -301,7 +303,7 @@ export async function setProviderLive(patch: Partial<Provider>): Promise<void> {
     const gwPatch: Partial<GatewayProviderSettings> = {};
     if (patch.name !== undefined) gwPatch.kind = patch.name;
     if (patch.model !== undefined) gwPatch.model = patch.model;
-    await apiSend<GatewayConfig>("PUT", "/config/provider", {
+    await apiSend<GatewayConfig>('PUT', '/config/provider', {
       provider: gwPatch,
     });
   } catch {
@@ -319,10 +321,10 @@ export async function setProviderLive(patch: Partial<Provider>): Promise<void> {
  */
 export async function setLimitsLive(
   perTaskCapUsd: number | null,
-  dailyCapUsd: number | null
+  dailyCapUsd: number | null,
 ): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayConfig>("PUT", "/config/limits", {
+  await apiSend<GatewayConfig>('PUT', '/config/limits', {
     per_task_cap_usd: perTaskCapUsd,
     daily_cap_usd: dailyCapUsd,
   });
@@ -333,21 +335,19 @@ export async function setLimitsLive(
  * Returns { ok, errors, warnings }, or a failed-safe fallback on error.
  */
 export async function validateProvider(
-  patch: Partial<Provider>
+  patch: Partial<Provider>,
 ): Promise<ValidateProviderResponse> {
   if (USE_MOCKS) return { ok: true, errors: [], warnings: [] };
   try {
     const gwPatch: Partial<GatewayProviderSettings> = {};
     if (patch.name !== undefined) gwPatch.kind = patch.name;
     if (patch.model !== undefined) gwPatch.model = patch.model;
-    return await apiSend<ValidateProviderResponse>(
-      "POST",
-      "/config/provider/validate",
-      { provider: gwPatch }
-    );
+    return await apiSend<ValidateProviderResponse>('POST', '/config/provider/validate', {
+      provider: gwPatch,
+    });
   } catch {
     // Network errors surface the reconnecting banner via client.ts callback.
-    return { ok: false, errors: ["Could not reach gateway"], warnings: [] };
+    return { ok: false, errors: ['Could not reach gateway'], warnings: [] };
   }
 }
 
@@ -363,11 +363,11 @@ export async function addFolderLive(path: string): Promise<void> {
     return;
   }
   try {
-    await apiSend<unknown>("POST", "/config/permissions/folders", { path });
+    await apiSend<unknown>('POST', '/config/permissions/folders', { path });
     addFolderWithPath(path);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to add folder. Try again.";
-    showToast(msg, "blocked");
+    const msg = err instanceof Error ? err.message : 'Failed to add folder. Try again.';
+    showToast(msg, 'blocked');
   }
 }
 
@@ -383,11 +383,11 @@ export async function addCommandLive(command: string): Promise<void> {
     return;
   }
   try {
-    await apiSend<unknown>("POST", "/config/permissions/commands", { command });
+    await apiSend<unknown>('POST', '/config/permissions/commands', { command });
     addCommandWithText(command);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to add command. Try again.";
-    showToast(msg, "blocked");
+    const msg = err instanceof Error ? err.message : 'Failed to add command. Try again.';
+    showToast(msg, 'blocked');
   }
 }
 
@@ -402,10 +402,10 @@ export async function removeFolderLive(path: string): Promise<void> {
     return;
   }
   try {
-    await apiSend<unknown>("DELETE", "/config/permissions/folders", { path });
+    await apiSend<unknown>('DELETE', '/config/permissions/folders', { path });
     removeFolder(path);
   } catch {
-    showToast("Could not update permissions. Nothing was changed.", "blocked");
+    showToast('Could not update permissions. Nothing was changed.', 'blocked');
   }
 }
 
@@ -420,10 +420,10 @@ export async function removeCommandLive(command: string): Promise<void> {
     return;
   }
   try {
-    await apiSend<unknown>("DELETE", "/config/permissions/commands", { command });
+    await apiSend<unknown>('DELETE', '/config/permissions/commands', { command });
     removeCommand(command);
   } catch {
-    showToast("Could not update permissions. Nothing was changed.", "blocked");
+    showToast('Could not update permissions. Nothing was changed.', 'blocked');
   }
 }
 
@@ -442,10 +442,10 @@ export async function toggleOpToolLive(id: string): Promise<void> {
   if (!tool) return;
   const enabled = !tool.on;
   try {
-    await apiSend<unknown>("PUT", `/capabilities/${id}/enabled`, { enabled });
+    await apiSend<unknown>('PUT', `/capabilities/${id}/enabled`, { enabled });
     toggleOpTool(id);
   } catch {
-    showToast("Could not update permissions. Nothing was changed.", "blocked");
+    showToast('Could not update permissions. Nothing was changed.', 'blocked');
   }
 }
 
@@ -453,11 +453,11 @@ export async function toggleOpToolLive(id: string): Promise<void> {
  * Toggle memory flags and persist to the gateway.
  */
 export async function setMemoryLive(
-  patch: Partial<{ enable_session_history: boolean; enable_semantic_memory: boolean }>
+  patch: Partial<{ enable_session_history: boolean; enable_semantic_memory: boolean }>,
 ): Promise<void> {
   if (USE_MOCKS) return;
   try {
-    await apiSend<GatewayConfig>("PUT", "/config/memory", { memory: patch });
+    await apiSend<GatewayConfig>('PUT', '/config/memory', { memory: patch });
   } catch {
     // Network errors surface the reconnecting banner via client.ts callback.
   }

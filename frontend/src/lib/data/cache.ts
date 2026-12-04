@@ -13,7 +13,7 @@
 //   invalidate("memory")
 // ============================================================
 
-import { dedupe } from "./dedupe";
+import { dedupe } from './dedupe';
 
 /** Default TTL: 30 seconds. Named export so tests can reference it. */
 export const DEFAULT_TTL_MS = 30_000;
@@ -77,7 +77,7 @@ const _entries = new Map<string, CacheEntry>();
 export async function loadCached(
   key: string,
   loader: () => Promise<void>,
-  opts?: LoadCachedOptions
+  opts?: LoadCachedOptions,
 ): Promise<void> {
   const ttlMs = opts?.ttlMs ?? DEFAULT_TTL_MS;
   const force = opts?.force ?? false;

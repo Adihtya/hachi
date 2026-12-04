@@ -4,8 +4,8 @@
 // Expired approvals auto-decline via the store tickApprovals.
 // ============================================================
 
-import { useState, useEffect } from "react";
-import { useStore } from "../store/store";
+import { useState, useEffect } from 'react';
+import { useStore } from '../store/store';
 
 interface CountdownResult {
   ms: number;
@@ -17,9 +17,9 @@ function fmt(ms: number): string {
   const mm = Math.floor(s / 60);
   const ss = s % 60;
   if (mm > 0) {
-    return mm + "m " + (ss < 10 ? "0" : "") + ss + "s";
+    return mm + 'm ' + (ss < 10 ? '0' : '') + ss + 's';
   }
-  return ss + "s";
+  return ss + 's';
 }
 
 /**

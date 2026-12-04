@@ -13,19 +13,19 @@ import { Toast } from '../ui/Toast';
 import type { ToastTone } from '../ui/Toast';
 
 const DEFAULT_DURATION_MS = 3200;
-const ERROR_DURATION_MS   = 6500;
-const ACTION_DURATION_MS  = 6000;
+const ERROR_DURATION_MS = 6500;
+const ACTION_DURATION_MS = 6000;
 
 // Map store tone values to the Toast component's accepted tones.
 const TONE_MAP: Record<string, ToastTone> = {
   success: 'success',
   working: 'info',
   blocked: 'blocked',
-  info:    'info',
+  info: 'info',
 };
 
 export function ToastHost() {
-  const toasts       = useStore((s) => s.toasts);
+  const toasts = useStore((s) => s.toasts);
   const dismissToast = useStore((s) => s.dismissToast);
   const [paused, setPaused] = useState(false);
 
@@ -34,12 +34,15 @@ export function ToastHost() {
   const oldest = toasts[0];
   useEffect(() => {
     if (!oldest || paused) return;
-    const duration = oldest.tone === 'blocked' ? ERROR_DURATION_MS
-                   : oldest.action             ? ACTION_DURATION_MS
-                   :                             DEFAULT_DURATION_MS;
+    const duration =
+      oldest.tone === 'blocked'
+        ? ERROR_DURATION_MS
+        : oldest.action
+          ? ACTION_DURATION_MS
+          : DEFAULT_DURATION_MS;
     const t = setTimeout(() => dismissToast(oldest.id), duration);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [oldest?.id, paused, dismissToast]);
 
   const wrapStyle: CSSProperties = {

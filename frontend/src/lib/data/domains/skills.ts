@@ -6,10 +6,10 @@
 //   POST /skills/add      → install a kennel skill
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { Skill, KennelItem } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { Skill, KennelItem } from '../types';
 
 // ---- Gateway shapes ----
 
@@ -34,21 +34,21 @@ interface GatewaySkill {
 
 /** Returns a human-readable relative date string or "never". */
 function humanizeLastUsed(isoDate: string | null | undefined): string {
-  if (!isoDate) return "never";
+  if (!isoDate) return 'never';
   try {
     const d = new Date(isoDate);
-    if (isNaN(d.getTime())) return "never";
+    if (isNaN(d.getTime())) return 'never';
     const now = Date.now();
     const diffMs = now - d.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffDays === 0) return "today";
-    if (diffDays === 1) return "yesterday";
+    if (diffDays === 0) return 'today';
+    if (diffDays === 1) return 'yesterday';
     if (diffDays < 7) return `${diffDays}d ago`;
     if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
     if (diffDays < 365) return `${Math.floor(diffDays / 30)}mo ago`;
     return `${Math.floor(diffDays / 365)}y ago`;
   } catch {
-    return "never";
+    return 'never';
   }
 }
 
@@ -69,7 +69,7 @@ function isStale(isoDate: string | null | undefined): boolean {
 export function deduplicateSkillsByName<T extends { name?: string }>(skills: T[]): T[] {
   const seen = new Set<string>();
   return skills.filter((s) => {
-    const k = s.name ?? "";
+    const k = s.name ?? '';
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
@@ -79,10 +79,10 @@ export function deduplicateSkillsByName<T extends { name?: string }>(skills: T[]
 function adapt(raw: GatewaySkill): Skill {
   const useCount = raw.use_count ?? 0;
   return {
-    id: raw.name ?? "unknown",
-    icon: "sparkles",
-    name: raw.name ?? "unknown",
-    desc: raw.role ? `role: ${raw.role}` : "skill",
+    id: raw.name ?? 'unknown',
+    icon: 'sparkles',
+    name: raw.name ?? 'unknown',
+    desc: raw.role ? `role: ${raw.role}` : 'skill',
     uses: `${useCount} times`,
     lastUsed: humanizeLastUsed(raw.last_used),
     stale: isStale(raw.last_used),
@@ -99,7 +99,7 @@ let _hasEverSucceeded = false;
 export async function loadSkills(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewaySkill[]>("/skills");
+    const raw = await apiGet<GatewaySkill[]>('/skills');
     useStore.getState().hydrate({ skills: deduplicateSkillsByName(raw ?? []).map(adapt) });
     _hasEverSucceeded = true;
   } catch {
@@ -113,17 +113,17 @@ export async function loadSkills(): Promise<void> {
   }
 }
 
-registerLoader("skills", loadSkills);
+registerLoader('skills', loadSkills);
 
 // ---- Kennel loader ----
 
 /** Adapt a raw kennel entry to the UI KennelItem shape. */
 function adaptKennelItem(raw: GatewayKennelItem): KennelItem {
   return {
-    id: raw.id ?? raw.name ?? "unknown",
-    icon: raw.icon ?? "sparkles",
-    name: raw.name ?? raw.id ?? "Unknown skill",
-    desc: raw.description ?? "",
+    id: raw.id ?? raw.name ?? 'unknown',
+    icon: raw.icon ?? 'sparkles',
+    name: raw.name ?? raw.id ?? 'Unknown skill',
+    desc: raw.description ?? '',
   };
 }
 
@@ -138,7 +138,7 @@ let _kennelEverSucceeded = false;
 export async function loadKennel(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewayKennelItem[]>("/skills/kennel");
+    const raw = await apiGet<GatewayKennelItem[]>('/skills/kennel');
     useStore.getState().hydrate({ kennel: (raw ?? []).map(adaptKennelItem) });
     _kennelEverSucceeded = true;
   } catch {
@@ -149,7 +149,7 @@ export async function loadKennel(): Promise<void> {
   }
 }
 
-registerLoader("kennel", loadKennel);
+registerLoader('kennel', loadKennel);
 
 // ---- Skill add (kennel install) ----
 
@@ -173,14 +173,14 @@ export async function addSkillLive(kennelId: string): Promise<void> {
   const label = item?.name ?? kennelId;
 
   try {
-    await apiSend<unknown>("POST", "/skills/add", { kennel_id: kennelId });
+    await apiSend<unknown>('POST', '/skills/add', { kennel_id: kennelId });
     // Refresh installed skills + kennel from gateway
     await Promise.all([loadSkills(), loadKennel()]);
-    showToast(`Added ${label}. It's ready to use`, "success");
+    showToast(`Added ${label}. It's ready to use`, 'success');
     // Close consent overlay
     useStore.getState().hydrate({ kennelConsent: null, kennelBrowseOpen: false });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : `Failed to install ${label}. Try again.`;
-    showToast(msg, "blocked");
+    showToast(msg, 'blocked');
   }
 }

@@ -13,14 +13,14 @@
 // SpeechSynthesis when no gateway voice is configured.
 // ============================================================
 
-import { transcribeAudio } from "../data/domains/voice";
+import { transcribeAudio } from '../data/domains/voice';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // ---- Web Speech availability ----
 
 function getSpeechRecognition(): any | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === 'undefined') return null;
   const w = window as any;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
@@ -30,7 +30,7 @@ export function browserSpeechSupported(): boolean {
 }
 
 export function browserTtsSupported(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
+  return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
 // ---- Web Speech recognition ----
@@ -64,26 +64,26 @@ export function startRecognition(opts: RecognitionOptions): RecognizerHandle | n
   if (!SR) return null;
 
   const rec = new SR();
-  rec.lang = opts.lang ?? "en-US";
+  rec.lang = opts.lang ?? 'en-US';
   rec.continuous = opts.continuous ?? false;
   rec.interimResults = true;
 
-  let finalText = "";
+  let finalText = '';
   let closed = false;
 
   rec.onresult = (event: any) => {
-    let interim = "";
-    let committed = "";
+    let interim = '';
+    let committed = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const r = event.results[i];
       if (r.isFinal) committed += r[0].transcript;
       else interim += r[0].transcript;
     }
     if (committed) finalText += committed;
-    opts.onPartial?.((finalText + interim).replace(/\s+/g, " ").trim());
+    opts.onPartial?.((finalText + interim).replace(/\s+/g, ' ').trim());
   };
   rec.onerror = (e: any) => {
-    opts.onError?.(typeof e?.error === "string" ? e.error : "speech-error");
+    opts.onError?.(typeof e?.error === 'string' ? e.error : 'speech-error');
   };
   rec.onend = () => {
     opts.onFinal?.(finalText.trim());
@@ -158,11 +158,11 @@ export function cancelBrowserSpeak(): void {
 
 export function stripMarkdown(text: string): string {
   return text
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*_~#>]/g, "")
-    .replace(/\s+/g, " ")
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_~#>]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -198,19 +198,19 @@ export async function recordAndTranscribe(): Promise<RecordController> {
     recorder.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
       if (cancelled) {
-        resolve("");
+        resolve('');
         return;
       }
-      const blob = new Blob(chunks, { type: mimeType || "audio/webm" });
+      const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
       if (blob.size < 1200) {
-        resolve("");
+        resolve('');
         return;
       }
       try {
         const res = await transcribeAudio(blob);
         resolve(res.text.trim());
       } catch {
-        resolve("");
+        resolve('');
       }
     };
   });
@@ -219,19 +219,19 @@ export async function recordAndTranscribe(): Promise<RecordController> {
 
   return {
     stop: () => {
-      if (recorder.state !== "inactive") recorder.stop();
+      if (recorder.state !== 'inactive') recorder.stop();
     },
     cancel: () => {
       cancelled = true;
-      if (recorder.state !== "inactive") recorder.stop();
+      if (recorder.state !== 'inactive') recorder.stop();
     },
     done,
   };
 }
 
 export function pickAudioMime(): string | null {
-  if (typeof MediaRecorder === "undefined") return null;
-  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg"];
+  if (typeof MediaRecorder === 'undefined') return null;
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
   for (const c of candidates) {
     if (MediaRecorder.isTypeSupported?.(c)) return c;
   }

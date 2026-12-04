@@ -12,37 +12,37 @@
 // empty-state card otherwise.
 // ============================================================
 
-import { memo, useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useStore } from "../lib/store/store";
-import { Icon } from "../components/icons/Icon";
-import { Terminal } from "../components/ui/Terminal";
-import { LeashPrompt } from "../components/brand/LeashPrompt";
-import { useFocusTrap } from "../lib/hooks/useFocusTrap";
-import { statusMeta } from "../lib/ui/status";
-import { fmtUSD } from "../lib/ui/format";
+import { memo, useEffect, useRef } from 'react';
+import type { CSSProperties } from 'react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useStore } from '../lib/store/store';
+import { Icon } from '../components/icons/Icon';
+import { Terminal } from '../components/ui/Terminal';
+import { LeashPrompt } from '../components/brand/LeashPrompt';
+import { useFocusTrap } from '../lib/hooks/useFocusTrap';
+import { statusMeta } from '../lib/ui/status';
+import { fmtUSD } from '../lib/ui/format';
 
 // Mirror prototype stepMeta: icon + color per step state.
 function stepMeta(state: string): { icon: string; color: string } {
   const map: Record<string, { icon: string; color: string }> = {
-    done: { icon: "circle-check", color: "var(--hachi-success)" },
-    working: { icon: "play", color: "var(--hachi-working)" },
-    failed: { icon: "circle-alert", color: "var(--hachi-danger)" },
-    pending: { icon: "minus", color: "var(--hachi-muted)" },
+    done: { icon: 'circle-check', color: 'var(--hachi-success)' },
+    working: { icon: 'play', color: 'var(--hachi-working)' },
+    failed: { icon: 'circle-alert', color: 'var(--hachi-danger)' },
+    pending: { icon: 'minus', color: 'var(--hachi-muted)' },
   };
   return map[state] ?? map.pending;
 }
 
 // Mirror prototype packMeta: dot/text/fg per pack member status.
 function packMeta(status: string): { dot: string; text: string; fg: string } {
-  if (status === "done") {
-    return { dot: "var(--hachi-success)", text: "done", fg: "var(--hachi-success-fg)" };
+  if (status === 'done') {
+    return { dot: 'var(--hachi-success)', text: 'done', fg: 'var(--hachi-success-fg)' };
   }
-  if (status === "working") {
-    return { dot: "var(--hachi-working)", text: "on it", fg: "var(--hachi-working-fg)" };
+  if (status === 'working') {
+    return { dot: 'var(--hachi-working)', text: 'on it', fg: 'var(--hachi-working-fg)' };
   }
-  return { dot: "var(--hachi-line)", text: "queued", fg: "var(--hachi-muted)" };
+  return { dot: 'var(--hachi-line)', text: 'queued', fg: 'var(--hachi-muted)' };
 }
 
 // ============================================================
@@ -71,33 +71,33 @@ function RunSurface({ onBack }: RunSurfaceProps) {
   const runDenyLeash = useStore((s) => s.runDenyLeash);
 
   // ---- derived renderVals (mirror dc.html lines 2452–2471) ----
-  const runPhase: "working" | "done" | "blocked" = runDone
-    ? "done"
+  const runPhase: 'working' | 'done' | 'blocked' = runDone
+    ? 'done'
     : runLeash
-    ? "blocked"
-    : "working";
+      ? 'blocked'
+      : 'working';
 
   const rsm = statusMeta(runPhase);
 
   const statusText = runDone
-    ? "Hachi is resting"
+    ? 'Hachi is resting'
     : runLeash
-    ? "Hachi is blocked and needs you"
-    : "Hachi is working";
+      ? 'Hachi is blocked and needs you'
+      : 'Hachi is working';
 
   const spentStr = fmtUSD(runSpent);
   const budgetStr = fmtUSD(runView?.budget ?? 1.0);
 
   const canStop = !runDone && !runLeash;
 
-  const onit = runPack.filter((p) => p.status === "working").length;
+  const onit = runPack.filter((p) => p.status === 'working').length;
   const packLabel = runDone
-    ? runPack.length + " rested"
+    ? runPack.length + ' rested'
     : onit > 0
-    ? onit + " on it"
-    : "spinning up";
+      ? onit + ' on it'
+      : 'spinning up';
 
-  const title = runView?.title ?? "Live run";
+  const title = runView?.title ?? 'Live run';
 
   const steps = runSteps.map((stp) => {
     const mm = stepMeta(stp.state);
@@ -105,10 +105,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
       label: stp.label,
       icon: mm.icon,
       color: mm.color,
-      textColor:
-        stp.state === "pending"
-          ? "var(--hachi-muted)"
-          : "var(--hachi-ink)",
+      textColor: stp.state === 'pending' ? 'var(--hachi-muted)' : 'var(--hachi-ink)',
     };
   });
 
@@ -133,31 +130,31 @@ function RunSurface({ onBack }: RunSurfaceProps) {
 
   // ---- styles ----
   const headerStyle: CSSProperties = {
-    display: "flex",
-    alignItems: "center",
+    display: 'flex',
+    alignItems: 'center',
     gap: 14,
-    padding: "0 32px",
+    padding: '0 32px',
     height: 68,
     flexShrink: 0,
-    borderBottom: "0.5px solid var(--hachi-line)",
+    borderBottom: '0.5px solid var(--hachi-line)',
   };
 
   const backBtnStyle: CSSProperties = {
-    border: "none",
-    color: "var(--hachi-muted)",
-    cursor: "pointer",
-    display: "inline-flex",
+    border: 'none',
+    color: 'var(--hachi-muted)',
+    cursor: 'pointer',
+    display: 'inline-flex',
     padding: 6,
     borderRadius: 8,
     marginLeft: -6,
-    transition: "background var(--dur-fast) var(--ease)",
+    transition: 'background var(--dur-fast) var(--ease)',
   };
 
   const pillStyle: CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
+    display: 'inline-flex',
+    alignItems: 'center',
     gap: 7,
-    padding: "5px 11px",
+    padding: '5px 11px',
     borderRadius: 999,
     background: rsm.bg,
     color: rsm.fg,
@@ -166,49 +163,49 @@ function RunSurface({ onBack }: RunSurfaceProps) {
   };
 
   const stopBtnStyle: CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
+    display: 'inline-flex',
+    alignItems: 'center',
     gap: 7,
     height: 36,
-    padding: "0 14px",
+    padding: '0 14px',
     borderRadius: 10,
-    border: "1px solid var(--hachi-trust)",
-    background: "transparent",
-    color: "var(--hachi-trust)",
-    font: "500 13px var(--font-body)",
-    cursor: "pointer",
-    transition: "background var(--dur-fast) var(--ease)",
+    border: '1px solid var(--hachi-trust)',
+    background: 'transparent',
+    color: 'var(--hachi-trust)',
+    font: '500 13px var(--font-body)',
+    cursor: 'pointer',
+    transition: 'background var(--dur-fast) var(--ease)',
   };
 
   const leftPanelStyle: CSSProperties = {
     width: 312,
     flexShrink: 0,
-    borderRight: "0.5px solid var(--hachi-line)",
-    overflow: "auto",
-    padding: "22px 22px 32px",
-    display: "flex",
-    flexDirection: "column",
+    borderRight: '0.5px solid var(--hachi-line)',
+    overflow: 'auto',
+    padding: '22px 22px 32px',
+    display: 'flex',
+    flexDirection: 'column',
     gap: 26,
   };
 
   const sectionLabelStyle: CSSProperties = {
     fontSize: 12,
-    color: "var(--hachi-muted)",
+    color: 'var(--hachi-muted)',
     marginBottom: 10,
   };
 
   const packCardStyle: CSSProperties = {
-    display: "flex",
-    alignItems: "flex-start",
+    display: 'flex',
+    alignItems: 'flex-start',
     gap: 10,
-    background: "var(--hachi-surface)",
-    border: "0.5px solid var(--hachi-line)",
+    background: 'var(--hachi-surface)',
+    border: '0.5px solid var(--hachi-line)',
     borderRadius: 12,
-    padding: "11px 13px",
+    padding: '11px 13px',
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* ---- header ---- */}
       <div className="hachi-run-header" style={headerStyle}>
         {/* back button */}
@@ -225,11 +222,11 @@ function RunSurface({ onBack }: RunSurfaceProps) {
         <h1
           style={{
             margin: 0,
-            fontFamily: "var(--font-display)",
+            fontFamily: 'var(--font-display)',
             fontWeight: 500,
             fontSize: 20,
-            lineHeight: "24px",
-            color: "var(--hachi-ink)",
+            lineHeight: '24px',
+            color: 'var(--hachi-ink)',
           }}
         >
           {title}
@@ -241,7 +238,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
             style={{
               width: 7,
               height: 7,
-              borderRadius: "50%",
+              borderRadius: '50%',
               background: rsm.dot,
             }}
           />
@@ -251,11 +248,11 @@ function RunSurface({ onBack }: RunSurfaceProps) {
         {/* status text */}
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
+            display: 'flex',
+            alignItems: 'center',
             gap: 8,
             fontSize: 13,
-            color: "var(--hachi-muted)",
+            color: 'var(--hachi-muted)',
           }}
         >
           <span>{statusText}</span>
@@ -267,8 +264,8 @@ function RunSurface({ onBack }: RunSurfaceProps) {
         <span
           style={{
             fontSize: 13,
-            color: "var(--hachi-muted)",
-            fontVariantNumeric: "tabular-nums",
+            color: 'var(--hachi-muted)',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
           spent {spentStr} of {budgetStr}
@@ -276,11 +273,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
 
         {/* stop button */}
         {canStop && (
-          <button
-            className="hachi-stop-run-btn"
-            onClick={stopRun}
-            style={stopBtnStyle}
-          >
+          <button className="hachi-stop-run-btn" onClick={stopRun} style={stopBtnStyle}>
             <Icon name="stop" size={15} />
             Stop
           </button>
@@ -288,29 +281,29 @@ function RunSurface({ onBack }: RunSurfaceProps) {
       </div>
 
       {/* ---- body ---- */}
-      <div className="hachi-run-body" style={{ flex: 1, minHeight: 0, display: "flex" }}>
+      <div className="hachi-run-body" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {/* ==== left panel: plan + the pack ==== */}
         <div className="hachi-scroll hachi-run-left" style={leftPanelStyle}>
           {/* Plan section: hidden in live mode when no steps are emitted */}
           {hasPlan && (
             <div>
               <div style={sectionLabelStyle}>Plan</div>
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {steps.map((stp, i) => (
                   <div
                     key={i}
                     style={{
-                      display: "flex",
-                      alignItems: "center",
+                      display: 'flex',
+                      alignItems: 'center',
                       gap: 11,
-                      padding: "9px 0",
-                      borderBottom: "0.5px solid var(--hachi-line)",
+                      padding: '9px 0',
+                      borderBottom: '0.5px solid var(--hachi-line)',
                     }}
                   >
                     <span
                       style={{
                         color: stp.color,
-                        display: "inline-flex",
+                        display: 'inline-flex',
                       }}
                     >
                       <Icon name={stp.icon} size={16} />
@@ -333,28 +326,26 @@ function RunSurface({ onBack }: RunSurfaceProps) {
           <div>
             <div
               style={{
-                display: "flex",
-                alignItems: "center",
+                display: 'flex',
+                alignItems: 'center',
                 gap: 7,
                 marginBottom: 11,
               }}
             >
               <span
                 style={{
-                  color: "var(--hachi-trust)",
-                  display: "inline-flex",
+                  color: 'var(--hachi-trust)',
+                  display: 'inline-flex',
                 }}
               >
                 <Icon name="paw" size={15} />
               </span>
-              <span style={{ fontSize: 12, color: "var(--hachi-muted)" }}>
+              <span style={{ fontSize: 12, color: 'var(--hachi-muted)' }}>
                 The pack · {packLabel}
               </span>
             </div>
 
-            <div
-              style={{ display: "flex", flexDirection: "column", gap: 8 }}
-            >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {pack.map((p) => (
                 <div key={p.id} style={packCardStyle}>
                   {/* status dot */}
@@ -362,7 +353,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
                     style={{
                       width: 8,
                       height: 8,
-                      borderRadius: "50%",
+                      borderRadius: '50%',
                       background: p.dot,
                       marginTop: 5,
                       flexShrink: 0,
@@ -372,16 +363,16 @@ function RunSurface({ onBack }: RunSurfaceProps) {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
-                        display: "flex",
-                        alignItems: "center",
+                        display: 'flex',
+                        alignItems: 'center',
                         gap: 8,
                       }}
                     >
                       <span
                         style={{
-                          fontFamily: "var(--font-mono)",
+                          fontFamily: 'var(--font-mono)',
                           fontSize: 13,
-                          color: "var(--hachi-ink)",
+                          color: 'var(--hachi-ink)',
                         }}
                       >
                         {p.name}
@@ -390,8 +381,8 @@ function RunSurface({ onBack }: RunSurfaceProps) {
                         <span
                           style={{
                             fontSize: 11,
-                            color: "var(--hachi-muted)",
-                            fontVariantNumeric: "tabular-nums",
+                            color: 'var(--hachi-muted)',
+                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
                           {p.tokens} tok
@@ -401,7 +392,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
                     <div
                       style={{
                         fontSize: 12,
-                        color: "var(--hachi-muted)",
+                        color: 'var(--hachi-muted)',
                         marginTop: 2,
                       }}
                     >
@@ -425,20 +416,17 @@ function RunSurface({ onBack }: RunSurfaceProps) {
             {/* sub-agent disclaimer */}
             <div
               style={{
-                display: "flex",
-                alignItems: "flex-start",
+                display: 'flex',
+                alignItems: 'flex-start',
                 gap: 7,
                 marginTop: 13,
                 fontSize: 12,
-                color: "var(--hachi-muted)",
-                lineHeight: "18px",
+                color: 'var(--hachi-muted)',
+                lineHeight: '18px',
               }}
             >
               <Icon name="shield" size={13} />
-              <span>
-                Sub-agents share your leash. They ask before anything risky
-                too.
-              </span>
+              <span>Sub-agents share your leash. They ask before anything risky too.</span>
             </div>
           </div>
         </div>
@@ -448,32 +436,30 @@ function RunSurface({ onBack }: RunSurfaceProps) {
           style={{
             flex: 1,
             minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            position: "relative",
+            display: 'flex',
+            flexDirection: 'column',
+            position: 'relative',
           }}
         >
           {/* output header */}
           <div
             style={{
-              display: "flex",
-              alignItems: "center",
+              display: 'flex',
+              alignItems: 'center',
               gap: 8,
-              padding: "16px 24px 12px",
+              padding: '16px 24px 12px',
               flexShrink: 0,
             }}
           >
             <span
               style={{
-                color: "var(--hachi-muted)",
-                display: "inline-flex",
+                color: 'var(--hachi-muted)',
+                display: 'inline-flex',
               }}
             >
               <Icon name="terminal" size={15} />
             </span>
-            <span style={{ fontSize: 13, color: "var(--hachi-muted)" }}>
-              Live output
-            </span>
+            <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>Live output</span>
           </div>
 
           {/* scrollable terminal wrapper: no overflow here; Terminal manages its own scroll */}
@@ -482,8 +468,8 @@ function RunSurface({ onBack }: RunSurfaceProps) {
             style={{
               flex: 1,
               minHeight: 0,
-              display: "flex",
-              padding: "0 24px 24px",
+              display: 'flex',
+              padding: '0 24px 24px',
             }}
           >
             <RunOutputTerminal />
@@ -497,11 +483,11 @@ function RunSurface({ onBack }: RunSurfaceProps) {
               aria-modal="true"
               aria-label={runLeash.request}
               style={{
-                position: "absolute",
+                position: 'absolute',
                 inset: 0,
-                background: "rgba(28,26,32,0.22)",
-                display: "grid",
-                placeItems: "center",
+                background: 'rgba(28,26,32,0.22)',
+                display: 'grid',
+                placeItems: 'center',
                 padding: 24,
                 zIndex: 10,
               }}
@@ -513,7 +499,7 @@ function RunSurface({ onBack }: RunSurfaceProps) {
                 onAllowOnce={runAllowLeash}
                 onAlwaysAllow={runAlwaysAllow}
                 onDecline={runDenyLeash}
-                style={{ width: 440, maxWidth: "100%" }}
+                style={{ width: 440, maxWidth: '100%' }}
               />
             </div>
           )}
@@ -527,12 +513,7 @@ const RunOutputTerminal = memo(function RunOutputTerminal() {
   const runLines = useStore((s) => s.runLines);
   const runDone = useStore((s) => s.runDone);
   return (
-    <Terminal
-      lines={runLines}
-      prompt=""
-      streaming={!runDone}
-      style={{ height: "100%", flex: 1 }}
-    />
+    <Terminal lines={runLines} prompt="" streaming={!runDone} style={{ height: '100%', flex: 1 }} />
   );
 });
 
@@ -549,7 +530,7 @@ function MockRunSimulation() {
   // store (mirrors prototype behavior when navigating to /run directly).
   useEffect(() => {
     if (!runView) {
-      openRun(undefined, "run");
+      openRun(undefined, 'run');
     }
   }, []); // run once on mount only
 
@@ -563,7 +544,7 @@ function MockRunSimulation() {
     }
     // runView cleared by closeRun → go back
     if (!runView) {
-      navigate({ to: "/" });
+      navigate({ to: '/' });
     }
   }, [runView]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -583,7 +564,7 @@ function LiveRun() {
   const runView = useStore((s) => s.runView);
   const closeRun = useStore((s) => s.closeRun);
 
-  if (dataMode !== "live") {
+  if (dataMode !== 'live') {
     return <MockRunSimulation />;
   }
 
@@ -591,90 +572,90 @@ function LiveRun() {
   if (runView) {
     const handleBack = () => {
       closeRun();
-      void navigate({ to: "/" });
+      void navigate({ to: '/' });
     };
     return <RunSurface onBack={handleBack} />;
   }
 
   // Real empty state, with no mock bootstrapping
   const containerStyle: CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    height: "100%",
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
     padding: 32,
     gap: 0,
   };
 
   const cardStyle: CSSProperties = {
-    background: "var(--hachi-surface)",
-    border: "0.5px solid var(--hachi-line)",
+    background: 'var(--hachi-surface)',
+    border: '0.5px solid var(--hachi-line)',
     borderRadius: 16,
-    padding: "36px 40px",
+    padding: '36px 40px',
     maxWidth: 520,
-    width: "100%",
-    display: "flex",
-    flexDirection: "column",
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'column',
     gap: 20,
   };
 
   const iconRowStyle: CSSProperties = {
-    display: "flex",
-    alignItems: "center",
+    display: 'flex',
+    alignItems: 'center',
     gap: 12,
   };
 
   const titleStyle: CSSProperties = {
     margin: 0,
-    fontFamily: "var(--font-display)",
+    fontFamily: 'var(--font-display)',
     fontWeight: 500,
     fontSize: 20,
-    color: "var(--hachi-ink)",
+    color: 'var(--hachi-ink)',
   };
 
   const bodyStyle: CSSProperties = {
     fontSize: 14,
-    color: "var(--hachi-muted)",
-    lineHeight: "22px",
+    color: 'var(--hachi-muted)',
+    lineHeight: '22px',
     margin: 0,
   };
 
   const chatBtnStyle: CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
+    display: 'inline-flex',
+    alignItems: 'center',
     gap: 8,
     height: 40,
-    padding: "0 18px",
+    padding: '0 18px',
     borderRadius: 10,
-    background: "var(--hachi-trust)",
-    color: "#fff",
-    font: "500 14px var(--font-body)",
-    border: "none",
-    cursor: "pointer",
-    alignSelf: "flex-start",
-    transition: "opacity var(--dur-fast) var(--ease)",
+    background: 'var(--hachi-trust)',
+    color: '#fff',
+    font: '500 14px var(--font-body)',
+    border: 'none',
+    cursor: 'pointer',
+    alignSelf: 'flex-start',
+    transition: 'opacity var(--dur-fast) var(--ease)',
   };
 
   return (
     <div style={containerStyle}>
       <div style={cardStyle}>
         <div style={iconRowStyle}>
-          <span style={{ color: "var(--hachi-working)", display: "inline-flex" }}>
+          <span style={{ color: 'var(--hachi-working)', display: 'inline-flex' }}>
             <Icon name="terminal" size={22} />
           </span>
           <h1 style={titleStyle}>No active run</h1>
         </div>
 
         <p style={bodyStyle}>
-          Start a task in the conversation and watch Hachi work here: live
-          sub-agent output, the pack, and budget as it happens.
+          Start a task in the conversation and watch Hachi work here: live sub-agent output, the
+          pack, and budget as it happens.
         </p>
 
         <button
           className="hachi-open-conversation-btn"
           style={chatBtnStyle}
-          onClick={() => void navigate({ to: "/conversation" })}
+          onClick={() => void navigate({ to: '/conversation' })}
         >
           <Icon name="message-square" size={15} />
           Open conversation
@@ -684,6 +665,6 @@ function LiveRun() {
   );
 }
 
-export const Route = createFileRoute("/run")({
+export const Route = createFileRoute('/run')({
   component: LiveRun,
 });

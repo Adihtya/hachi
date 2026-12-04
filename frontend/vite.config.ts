@@ -1,13 +1,13 @@
-import { defineConfig, loadEnv } from 'vite'
-import react from '@vitejs/plugin-react'
-import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Load HACHI_* (non-VITE) vars too so the dev proxy can read the token.
-  const env = loadEnv(mode, process.cwd(), ['VITE_', 'HACHI_'])
-  const gatewayTarget = env.HACHI_GATEWAY_PROXY_TARGET || 'http://127.0.0.1:8787'
-  const gatewayToken = env.HACHI_GATEWAY_TOKEN || ''
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'HACHI_']);
+  const gatewayTarget = env.HACHI_GATEWAY_PROXY_TARGET || 'http://127.0.0.1:8787';
+  const gatewayToken = env.HACHI_GATEWAY_TOKEN || '';
 
   return {
     plugins: [
@@ -32,9 +32,9 @@ export default defineConfig(({ mode }) => {
           configure: (proxy) => {
             proxy.on('proxyReq', (proxyReq) => {
               if (gatewayToken) {
-                proxyReq.setHeader('Authorization', `Bearer ${gatewayToken}`)
+                proxyReq.setHeader('Authorization', `Bearer ${gatewayToken}`);
               }
-            })
+            });
           },
         },
       },
@@ -43,5 +43,5 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./tests/setup.ts'],
     },
-  }
-})
+  };
+});

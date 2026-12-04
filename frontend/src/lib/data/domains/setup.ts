@@ -12,11 +12,11 @@
 //   2. Posts the collected plan on Finish
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { dedupe } from "../dedupe";
-import { useStore } from "../../store/store";
-import type { SafetyLevel } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { dedupe } from '../dedupe';
+import { useStore } from '../../store/store';
+import type { SafetyLevel } from '../types';
 
 // ---- gateway shapes (mirror Python dataclasses exactly) ----
 
@@ -68,9 +68,12 @@ interface GatewayApplyResponse {
  */
 function safetyToPermissionTier(safety: SafetyLevel): string {
   switch (safety) {
-    case "guarded": return "sandbox";
-    case "open":    return "unrestricted";
-    default:        return "guided";
+    case 'guarded':
+      return 'sandbox';
+    case 'open':
+      return 'unrestricted';
+    default:
+      return 'guided';
   }
 }
 
@@ -90,9 +93,9 @@ function buildApplyPlan(answers: WizardAnswers): Record<string, unknown> {
   // api_key_env is the conventional env-var name the gateway resolves the key
   // from; the raw key itself is sent separately as `api_key` (below).
   const provider: Record<string, string> = {
-    kind: "anthropic",
-    model: "claude-haiku-4-5",
-    api_key_env: "ANTHROPIC_API_KEY",
+    kind: 'anthropic',
+    model: 'claude-haiku-4-5',
+    api_key_env: 'ANTHROPIC_API_KEY',
   };
   // If the user typed a non-empty key, send the RAW secret as `api_key`. The
   // gateway persists it to the OS secret store + process env under
@@ -109,12 +112,12 @@ function buildApplyPlan(answers: WizardAnswers): Record<string, unknown> {
   // It's purely a UX toggle with no backend analog yet, so we omit it.
   const integrations: Record<string, { enabled: boolean }> = {};
   if (answers.google) {
-    integrations["gmail"] = { enabled: true };
+    integrations['gmail'] = { enabled: true };
   }
 
   return {
-    tier: "lightning",
-    steps: ["welcome", "provider", "safety", "finish"],
+    tier: 'lightning',
+    steps: ['welcome', 'provider', 'safety', 'finish'],
     answers: {
       provider,
       permission_tier: permissionTier,
@@ -150,14 +153,14 @@ let _hasEverSucceeded = false;
  * fetch, subsequent failures preserve the last known real gateway state.
  */
 export function loadSetup(): Promise<void> {
-  return dedupe("setup", _loadSetupImpl);
+  return dedupe('setup', _loadSetupImpl);
 }
 
 async function _loadSetupImpl(): Promise<void> {
   if (USE_MOCKS) return;
 
   try {
-    const raw = await apiGet<GatewaySetupResponse>("/setup");
+    const raw = await apiGet<GatewaySetupResponse>('/setup');
 
     const store = useStore.getState();
     const currentSetup = store.setup;
@@ -171,11 +174,11 @@ async function _loadSetupImpl(): Promise<void> {
     // value hydrated by loadConfig on every boot. That is why picking "Open"
     // reverted to "Standard". We only carry over the wizard tier (for the
     // Settings tier picker) and leave safety untouched.
-    const WIZARD_TIERS = ["lightning", "recommended", "enhanced", "power"] as const;
-    const rawTier = raw.state?.selected_tier ?? currentSetup.tier ?? "lightning";
+    const WIZARD_TIERS = ['lightning', 'recommended', 'enhanced', 'power'] as const;
+    const rawTier = raw.state?.selected_tier ?? currentSetup.tier ?? 'lightning';
     const selectedTier = (WIZARD_TIERS as readonly string[]).includes(rawTier)
       ? (rawTier as (typeof WIZARD_TIERS)[number])
-      : "lightning";
+      : 'lightning';
 
     // Determine if an API key is already set in the environment.
     const keyAlreadySet = Boolean(raw.environment?.anthropic_env);
@@ -199,7 +202,7 @@ async function _loadSetupImpl(): Promise<void> {
   }
 }
 
-registerLoader("setup", loadSetup);
+registerLoader('setup', loadSetup);
 
 // ============================================================
 // API-key validation
@@ -216,8 +219,8 @@ registerLoader("setup", loadSetup);
  */
 export function checkKeyFormat(key: string): string | null {
   const trimmed = key.trim();
-  if (!trimmed.startsWith("sk-ant-")) {
-    return "Anthropic keys start with sk-ant-. Check that you copied the full key.";
+  if (!trimmed.startsWith('sk-ant-')) {
+    return 'Anthropic keys start with sk-ant-. Check that you copied the full key.';
   }
   if (trimmed.length < 100) {
     return `Key looks too short (${trimmed.length} chars). Anthropic keys are ~108 characters.`;
@@ -226,12 +229,12 @@ export function checkKeyFormat(key: string): string | null {
 }
 
 export type KeyValidationResult =
-  | { status: "idle" }
-  | { status: "checking" }
-  | { status: "format-error"; message: string }
-  | { status: "valid" }
-  | { status: "invalid"; message: string }
-  | { status: "network-error"; message: string };
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'format-error'; message: string }
+  | { status: 'valid' }
+  | { status: 'invalid'; message: string }
+  | { status: 'network-error'; message: string };
 
 /**
  * Validate an Anthropic API key:
@@ -250,39 +253,45 @@ export type KeyValidationResult =
 export async function validateKey(key: string): Promise<KeyValidationResult> {
   const formatError = checkKeyFormat(key);
   if (formatError) {
-    return { status: "format-error", message: formatError };
+    return { status: 'format-error', message: formatError };
   }
 
   // Mock mode: skip the network call, trust the format check.
   if (USE_MOCKS) {
-    return { status: "valid" };
+    return { status: 'valid' };
   }
 
   try {
     // POST /config/provider/validate: body mirrors ProviderRequest schema.
     // We send only `api_key`; the gateway inspects it without persisting.
-    await apiSend<unknown>("POST", "/config/provider/validate", {
+    await apiSend<unknown>('POST', '/config/provider/validate', {
       provider: {
-        kind: "anthropic",
+        kind: 'anthropic',
         api_key: key.trim(),
       },
     });
-    return { status: "valid" };
+    return { status: 'valid' };
   } catch (err: unknown) {
     // Distinguish a clear 401/400 "key rejected" from a 503/network failure.
     // apiSend throws an Error whose message contains the HTTP status text.
     const msg = err instanceof Error ? err.message : String(err);
     const lower = msg.toLowerCase();
     if (
-      lower.includes("401") ||
-      lower.includes("unauthorized") ||
-      lower.includes("invalid") ||
-      lower.includes("forbidden")
+      lower.includes('401') ||
+      lower.includes('unauthorized') ||
+      lower.includes('invalid') ||
+      lower.includes('forbidden')
     ) {
-      return { status: "invalid", message: "The gateway rejected this key. Double-check it and try again." };
+      return {
+        status: 'invalid',
+        message: 'The gateway rejected this key. Double-check it and try again.',
+      };
     }
     // 503 means the validate handler wasn't wired at startup; still show the issue clearly.
-    return { status: "network-error", message: "Could not reach the gateway to validate (format check passed)." };
+    return {
+      status: 'network-error',
+      message: 'Could not reach the gateway to validate (format check passed).',
+    };
   }
 }
 
@@ -308,7 +317,7 @@ export async function applySetup(answers: WizardAnswers): Promise<GatewayApplyRe
   const plan = buildApplyPlan(answers);
 
   try {
-    const result = await apiSend<GatewayApplyResponse>("POST", "/setup/apply", { plan });
+    const result = await apiSend<GatewayApplyResponse>('POST', '/setup/apply', { plan });
     return result;
   } catch {
     // Non-fatal: the wizard already optimistically updated the store.
@@ -331,16 +340,16 @@ export async function applyProviderKey(input: {
   apiKey: string;
 }): Promise<void> {
   if (USE_MOCKS) return;
-  await apiSend<GatewayApplyResponse>("POST", "/setup/apply", {
+  await apiSend<GatewayApplyResponse>('POST', '/setup/apply', {
     plan: {
-      tier: "lightning",
-      steps: ["provider"],
+      tier: 'lightning',
+      steps: ['provider'],
       answers: {
         provider: {
           kind: input.kind,
           model: input.model,
           api_key: input.apiKey,
-          api_key_env: "ANTHROPIC_API_KEY",
+          api_key_env: 'ANTHROPIC_API_KEY',
         },
       },
       enable_memory: false,
@@ -352,16 +361,16 @@ export async function applyProviderKey(input: {
 
 // ---- setup tier (Settings picker) ----
 
-export type WizardTier = "lightning" | "recommended" | "enhanced" | "power";
+export type WizardTier = 'lightning' | 'recommended' | 'enhanced' | 'power';
 
 // Mirror of hachi.core.onboarding.TIER_STEP_PLANS. The gateway appends these to
 // completed_steps and records selected_tier = tier; enhanced/power flip
 // show_integrations on so the integrations step + connectors become available.
 const TIER_STEP_PLANS: Record<WizardTier, string[]> = {
-  lightning: ["welcome", "provider", "safety", "finish"],
-  recommended: ["welcome", "provider", "safety", "memory", "finish"],
-  enhanced: ["welcome", "provider", "safety", "memory", "integrations", "finish"],
-  power: ["welcome", "provider", "safety", "memory", "integrations", "advanced", "finish"],
+  lightning: ['welcome', 'provider', 'safety', 'finish'],
+  recommended: ['welcome', 'provider', 'safety', 'memory', 'finish'],
+  enhanced: ['welcome', 'provider', 'safety', 'memory', 'integrations', 'finish'],
+  power: ['welcome', 'provider', 'safety', 'memory', 'integrations', 'advanced', 'finish'],
 };
 
 /**
@@ -379,24 +388,24 @@ export async function setTierLive(tier: WizardTier): Promise<void> {
   const previousTier = store.setup.tier;
   store.hydrate({ setup: { ...store.setup, tier } });
   if (USE_MOCKS) {
-    store.showToast("Setup tier updated", "success");
+    store.showToast('Setup tier updated', 'success');
     return;
   }
   try {
-    await apiSend<GatewayApplyResponse>("POST", "/setup/apply", {
+    await apiSend<GatewayApplyResponse>('POST', '/setup/apply', {
       plan: {
         tier,
         steps: TIER_STEP_PLANS[tier],
         answers: {},
         enable_memory: true,
-        show_integrations: tier === "enhanced" || tier === "power",
-        show_advanced: tier === "power",
+        show_integrations: tier === 'enhanced' || tier === 'power',
+        show_advanced: tier === 'power',
       },
     });
-    store.showToast("Setup tier updated", "success");
+    store.showToast('Setup tier updated', 'success');
   } catch {
     // Roll back the optimistic tier change, because a silently-failed apply must not look saved.
     store.hydrate({ setup: { ...store.setup, tier: previousTier } });
-    store.showToast("Could not update setup tier. Check that Hachi is running.", "blocked");
+    store.showToast('Could not update setup tier. Check that Hachi is running.', 'blocked');
   }
 }

@@ -1,41 +1,49 @@
 // SessionPicker: the "recent sessions" dropdown in the
 // conversation header.
 
-import { useEffect, useRef } from 'react'
-import { Icon } from '../icons/Icon'
-import { ConfirmButton } from '../ui/ConfirmButton'
-import type { Session } from '../../lib/data/types'
+import { useEffect, useRef } from 'react';
+import { Icon } from '../icons/Icon';
+import { ConfirmButton } from '../ui/ConfirmButton';
+import type { Session } from '../../lib/data/types';
 
 interface SessionPickerProps {
-  sessions: Session[]
-  activeId: string | null
-  onSwitch: (id: string) => void
-  onNew: () => void
-  onDelete: (id: string) => void
-  onCleanupEmpty: () => void
-  onClose: () => void
+  sessions: Session[];
+  activeId: string | null;
+  onSwitch: (id: string) => void;
+  onNew: () => void;
+  onDelete: (id: string) => void;
+  onCleanupEmpty: () => void;
+  onClose: () => void;
 }
 
-export function SessionPicker({ sessions, activeId, onSwitch, onNew, onDelete, onCleanupEmpty, onClose }: SessionPickerProps) {
-  const ref = useRef<HTMLDivElement>(null)
+export function SessionPicker({
+  sessions,
+  activeId,
+  onSwitch,
+  onNew,
+  onDelete,
+  onCleanupEmpty,
+  onClose,
+}: SessionPickerProps) {
+  const ref = useRef<HTMLDivElement>(null);
 
   // Close on outside click
   useEffect(() => {
     function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [onClose])
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [onClose]);
 
   // Close on Escape
   useEffect(() => {
     function handler(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onClose();
     }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [onClose])
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [onClose]);
 
   return (
     <div
@@ -62,7 +70,10 @@ export function SessionPicker({ sessions, activeId, onSwitch, onNew, onDelete, o
       <button
         type="button"
         className="hachi-ghost-icon-btn-bg"
-        onClick={() => { onNew(); onClose() }}
+        onClick={() => {
+          onNew();
+          onClose();
+        }}
         style={{
           width: '100%',
           display: 'flex',
@@ -84,83 +95,100 @@ export function SessionPicker({ sessions, activeId, onSwitch, onNew, onDelete, o
       </button>
 
       {/* Session list: filter out empty unnamed sessions (0 turns, no title) */}
-      {sessions.filter((s) => s.active || !(s.turns === 0 && (s.title === 'Unnamed session' || !s.title))).length === 0 && (
+      {sessions.filter(
+        (s) => s.active || !(s.turns === 0 && (s.title === 'Unnamed session' || !s.title)),
+      ).length === 0 && (
         <div style={{ padding: '12px 14px', fontSize: 13, color: 'var(--hachi-muted)' }}>
           No recent sessions
         </div>
       )}
-      {sessions.filter((s) => s.active || !(s.turns === 0 && (s.title === 'Unnamed session' || !s.title))).map((s) => {
-        const isActive = s.id === activeId
-        return (
-          <div
-            key={s.id}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 8px 6px 10px',
-              borderBottom: '0.5px solid var(--hachi-line)',
-              background: isActive ? 'var(--hachi-cream)' : 'transparent',
-            }}
-          >
-            <button
-              type="button"
-              aria-current={isActive ? 'true' : undefined}
-              onClick={() => { onSwitch(s.id); onClose() }}
+      {sessions
+        .filter((s) => s.active || !(s.turns === 0 && (s.title === 'Unnamed session' || !s.title)))
+        .map((s) => {
+          const isActive = s.id === activeId;
+          return (
+            <div
+              key={s.id}
               style={{
-                flex: 1,
-                minWidth: 0,
+                width: '100%',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                padding: '8px 6px',
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                textAlign: 'left',
-                font: 'inherit',
+                gap: 8,
+                padding: '6px 8px 6px 10px',
+                borderBottom: '0.5px solid var(--hachi-line)',
+                background: isActive ? 'var(--hachi-cream)' : 'transparent',
               }}
             >
-              <span style={{ color: isActive ? 'var(--hachi-brand)' : 'var(--hachi-muted)', display: 'inline-flex', flexShrink: 0 }}>
-                <Icon name={isActive ? 'circle-check' : 'message-square'} size={14} />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
+              <button
+                type="button"
+                aria-current={isActive ? 'true' : undefined}
+                onClick={() => {
+                  onSwitch(s.id);
+                  onClose();
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 6px',
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  font: 'inherit',
+                }}
+              >
+                <span
                   style={{
-                    fontSize: 13,
-                    fontWeight: isActive ? 500 : 400,
-                    color: 'var(--hachi-ink)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    color: isActive ? 'var(--hachi-brand)' : 'var(--hachi-muted)',
+                    display: 'inline-flex',
+                    flexShrink: 0,
                   }}
                 >
-                  {s.title}
+                  <Icon name={isActive ? 'circle-check' : 'message-square'} size={14} />
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: isActive ? 500 : 400,
+                      color: 'var(--hachi-ink)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {s.title}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--hachi-muted)', marginTop: 1 }}>
+                    {s.date}
+                    {s.turns ? ` · ${s.turns} turn${s.turns !== 1 ? 's' : ''}` : ''}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--hachi-muted)', marginTop: 1 }}>
-                  {s.date}{s.turns ? ` · ${s.turns} turn${s.turns !== 1 ? 's' : ''}` : ''}
-                </div>
-              </div>
-            </button>
-            <ConfirmButton
-              label="Delete"
-              confirmLabel="Delete?"
-              onConfirm={() => onDelete(s.id)}
-              tone="danger"
-              icon="trash"
-              ariaLabel={`Delete ${s.title}`}
-              style={{ flexShrink: 0 }}
-            />
-          </div>
-        )
-      })}
+              </button>
+              <ConfirmButton
+                label="Delete"
+                confirmLabel="Delete?"
+                onConfirm={() => onDelete(s.id)}
+                tone="danger"
+                icon="trash"
+                ariaLabel={`Delete ${s.title}`}
+                style={{ flexShrink: 0 }}
+              />
+            </div>
+          );
+        })}
 
       {/* FIX 3: Clean up empty sessions affordance */}
       <button
         type="button"
         className="hachi-ghost-icon-btn-bg"
-        onClick={() => { onCleanupEmpty(); onClose() }}
+        onClick={() => {
+          onCleanupEmpty();
+          onClose();
+        }}
         style={{
           width: '100%',
           display: 'flex',
@@ -180,5 +208,5 @@ export function SessionPicker({ sessions, activeId, onSwitch, onNew, onDelete, o
         Clean up empty sessions
       </button>
     </div>
-  )
+  );
 }

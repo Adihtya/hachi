@@ -3,19 +3,19 @@
 // Source: logic class state (Hachi Web App.dc.html lines 1476–1722)
 // ============================================================
 
-export type SafetyLevel = "guarded" | "standard" | "open";
+export type SafetyLevel = 'guarded' | 'standard' | 'open';
 export type ScreenKey =
-  | "home"
-  | "chat"
-  | "work"
-  | "approvals"
-  | "memory"
-  | "skills"
-  | "og"
-  | "authoring"
-  | "integrations"
-  | "settings"
-  | "run";
+  | 'home'
+  | 'chat'
+  | 'work'
+  | 'approvals'
+  | 'memory'
+  | 'skills'
+  | 'og'
+  | 'authoring'
+  | 'integrations'
+  | 'settings'
+  | 'run';
 
 // ----- approvals -----
 export interface Approval {
@@ -27,17 +27,17 @@ export interface Approval {
   op: string;
   policy: string;
   touches: string[];
-  risk: "low" | "medium" | "high";
+  risk: 'low' | 'medium' | 'high';
   scope: string;
   expiresAt: number;
   totalMs: number;
 }
 
 export type ApprovalDecision =
-  | "allowed once"
-  | "always allowed"
-  | "declined"
-  | "timed out. Hachi stayed put";
+  | 'allowed once'
+  | 'always allowed'
+  | 'declined'
+  | 'timed out. Hachi stayed put';
 
 export interface HistoryItem {
   id: number;
@@ -56,19 +56,19 @@ export interface AuditEntry {
   op: string;
   target: string;
   policy: string;
-  decision: "allowed" | "allowed once" | "declined" | "automatic" | string;
+  decision: 'allowed' | 'allowed once' | 'declined' | 'automatic' | string;
 }
 
 // ----- runs / routines / work -----
 export interface RunStep {
   label: string;
-  state: "done" | "working" | "pending" | "failed";
+  state: 'done' | 'working' | 'pending' | 'failed';
 }
 
 export interface Run {
   id: number;
   title: string;
-  status: "working" | "on-watch" | "done" | "blocked";
+  status: 'working' | 'on-watch' | 'done' | 'blocked';
   progress: number;
   spent: number;
   budget: number;
@@ -166,7 +166,7 @@ export interface Integration {
   icon: string;
   name: string;
   can: string;
-  status: "connected" | "degraded" | "none";
+  status: 'connected' | 'degraded' | 'none';
   risky: boolean;
 }
 
@@ -178,7 +178,7 @@ export interface McpServer {
    * yet (e.g. a TOML-persisted server before the first conversation boots). It
    * is NOT actively starting, so it must render distinctly from "starting".
    */
-  status: "connected" | "starting" | "blocked" | "loading" | "pending";
+  status: 'connected' | 'starting' | 'blocked' | 'loading' | 'pending';
   tools: number;
   transport: string;
   uptime: string;
@@ -195,7 +195,7 @@ export interface McpTool {
 export interface OgNode {
   id: string;
   name: string;
-  kind: "root" | "skill" | "leaf";
+  kind: 'root' | 'skill' | 'leaf';
   index: number;
   dense: number;
   full: number;
@@ -206,11 +206,11 @@ export interface OgNode {
 export interface AuthTarget {
   name: string;
   path: string;
-  kind: "brain" | "skill" | "config";
+  kind: 'brain' | 'skill' | 'config';
   dirty: boolean;
 }
 
-export type DiffLine = ["" | "add" | "del", string];
+export type DiffLine = ['' | 'add' | 'del', string];
 
 // ----- spend -----
 export interface SpendTurn {
@@ -237,7 +237,7 @@ export interface SpendModel {
 export interface PackMember {
   role: string;
   task: string;
-  status: "working" | "done" | "pending";
+  status: 'working' | 'done' | 'pending';
   outcome: string;
   tokens: number;
 }
@@ -247,7 +247,7 @@ export interface ActivityEvent {
   t: string;
   type: string;
   d: string;
-  lvl: "ok" | "info" | "warn" | "error" | "muted";
+  lvl: 'ok' | 'info' | 'warn' | 'error' | 'muted';
 }
 
 export interface ToolCall {
@@ -297,7 +297,7 @@ export interface OpTool {
 // ----- toast -----
 export interface Toast {
   message: string;
-  tone?: "success" | "working" | "blocked" | "info";
+  tone?: 'success' | 'working' | 'blocked' | 'info';
   /** Optional single action (e.g. "Undo"). Presence extends auto-dismiss to 6s. */
   action?: { label: string; onAction: () => void };
 }
@@ -312,7 +312,7 @@ export interface ActionCard {
   key: string;
   icon: string;
   title: string;
-  status: "done" | "working" | "pending" | "blocked";
+  status: 'done' | 'working' | 'pending' | 'blocked';
   cost: number;
   tool?: string;
   detail?: string;
@@ -331,11 +331,11 @@ export interface RoutineProposal {
 
 export interface ChatMessage {
   id: number;
-  role: "you" | "hachi";
+  role: 'you' | 'hachi';
   text: string;
   cards: ActionCard[];
   routine?: RoutineProposal | null;
-  attachments?: Pick<PendingAttachment, "name" | "mediaType" | "size">[];
+  attachments?: Pick<PendingAttachment, 'name' | 'mediaType' | 'size'>[];
   /** Unix-ms when the message was created; absent for historical messages with no server timestamp. */
   ts?: number;
   /** Structural error flag: true when the hachi bubble represents a failed turn. */
@@ -348,7 +348,7 @@ export interface RunPackMember {
   name: string;
   role: string;
   task: string;
-  status: "working" | "done" | "pending";
+  status: 'working' | 'done' | 'pending';
   tokens: number;
 }
 
@@ -384,7 +384,7 @@ export interface AgentInteraction {
   modelUsed: string;
   tokenCost: number | null;
   tokens: number | null;
-  rating: "up" | "down" | null;
+  rating: 'up' | 'down' | null;
   notes: string | null;
 }
 

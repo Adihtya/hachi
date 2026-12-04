@@ -6,7 +6,7 @@
 // ============================================================
 
 /** Whether the Notification API exists in this environment. */
-const NOTIF_AVAILABLE = typeof window !== "undefined" && typeof Notification !== "undefined";
+const NOTIF_AVAILABLE = typeof window !== 'undefined' && typeof Notification !== 'undefined';
 
 /**
  * Lazily requests `Notification.permission` the first time it is called.
@@ -15,11 +15,11 @@ const NOTIF_AVAILABLE = typeof window !== "undefined" && typeof Notification !==
  */
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (!NOTIF_AVAILABLE) return false;
-  if (Notification.permission === "granted") return true;
-  if (Notification.permission === "denied") return false;
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') return false;
   try {
     const result = await Notification.requestPermission();
-    return result === "granted";
+    return result === 'granted';
   } catch {
     return false;
   }
@@ -35,12 +35,12 @@ export async function ensureNotificationPermission(): Promise<boolean> {
  */
 export function notifyApprovalPending(request: string): void {
   if (!NOTIF_AVAILABLE) return;
-  if (Notification.permission !== "granted") return;
+  if (Notification.permission !== 'granted') return;
   if (!document.hidden) return;
   try {
-    new Notification("Hachi needs your approval", {
+    new Notification('Hachi needs your approval', {
       body: request,
-      tag: "hachi-approval",
+      tag: 'hachi-approval',
     });
   } catch {
     // Notification constructor can throw in some sandboxed environments; ignore it.

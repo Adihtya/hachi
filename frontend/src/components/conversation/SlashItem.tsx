@@ -1,11 +1,11 @@
 // SlashItem: a row in the "/" slash-command autocomplete popup.
 
 interface SlashItemProps {
-  id?: string
-  cmd: string
-  desc: string
-  active: boolean
-  onPick: () => void
+  id?: string;
+  cmd: string;
+  desc: string;
+  active: boolean;
+  onPick: () => void;
 }
 
 export function SlashItem({ id, cmd, desc, active, onPick }: SlashItemProps) {
@@ -43,5 +43,5 @@ export function SlashItem({ id, cmd, desc, active, onPick }: SlashItemProps) {
       </span>
       <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>{desc}</span>
     </button>
-  )
+  );
 }

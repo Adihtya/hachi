@@ -3,8 +3,8 @@
 // Wires: POST /files, GET /files, GET /files/{id}, GET /files/{id}/content
 // ============================================================
 
-import { API_BASE, USE_MOCKS, apiGet, authHeaders } from "../client";
-import type { PendingAttachment } from "../types";
+import { API_BASE, USE_MOCKS, apiGet, authHeaders } from '../client';
+import type { PendingAttachment } from '../types';
 
 export interface GatewayFileMeta {
   file_id: string;
@@ -29,11 +29,11 @@ export interface GatewayFileMeta {
 export async function uploadFile(file: File, knownType?: string): Promise<string> {
   if (USE_MOCKS) {
     await new Promise((r) => setTimeout(r, 400));
-    return "mock-" + Math.random().toString(36).slice(2);
+    return 'mock-' + Math.random().toString(36).slice(2);
   }
 
   const form = new FormData();
-  form.append("file", file);
+  form.append('file', file);
 
   // Prefer the caller-supplied type, then file.type, then guess from extension.
   const mediaType = knownType || file.type || guessMediaType(file.name);
@@ -45,7 +45,7 @@ export async function uploadFile(file: File, knownType?: string): Promise<string
   // injects it server-side so no extra header is needed in dev.
   // Do NOT set Content-Type: the browser sets multipart/form-data + boundary.
   const res = await fetch(url, {
-    method: "POST",
+    method: 'POST',
     body: form,
     headers: authHeaders() as HeadersInit,
   });
@@ -56,8 +56,8 @@ export async function uploadFile(file: File, knownType?: string): Promise<string
   }
 
   const data = (await res.json()) as { file_id?: string };
-  const fileId = data.file_id ?? "";
-  if (!fileId) throw new Error("Server returned no file_id");
+  const fileId = data.file_id ?? '';
+  if (!fileId) throw new Error('Server returned no file_id');
   return fileId;
 }
 
@@ -65,7 +65,7 @@ export async function uploadFile(file: File, knownType?: string): Promise<string
 export async function listFiles(): Promise<GatewayFileMeta[]> {
   if (USE_MOCKS) return [];
   try {
-    const raw = await apiGet<GatewayFileMeta[] | { files?: GatewayFileMeta[] }>("/files");
+    const raw = await apiGet<GatewayFileMeta[] | { files?: GatewayFileMeta[] }>('/files');
     if (Array.isArray(raw)) return raw;
     if (raw && Array.isArray(raw.files)) return raw.files;
     return [];
@@ -97,17 +97,17 @@ export function fileContentUrl(fileId: string): string {
  * This works in both proxied and direct-token modes.
  */
 export async function openFileContent(fileId: string): Promise<boolean> {
-  if (!fileId || fileId.startsWith("local-") || fileId.startsWith("mock-")) return false;
+  if (!fileId || fileId.startsWith('local-') || fileId.startsWith('mock-')) return false;
   if (USE_MOCKS) return false;
   try {
     const res = await fetch(fileContentUrl(fileId), {
-      method: "GET",
-      headers: authHeaders({ Accept: "*/*" }) as HeadersInit,
+      method: 'GET',
+      headers: authHeaders({ Accept: '*/*' }) as HeadersInit,
     });
     if (!res.ok) return false;
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(url, '_blank', 'noopener,noreferrer');
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
   } catch {
@@ -118,7 +118,7 @@ export async function openFileContent(fileId: string): Promise<boolean> {
 /** Build an optimistic (pre-upload) PendingAttachment from a File object. */
 export function makeOptimisticAttachment(file: File, localId: string): PendingAttachment {
   const mediaType = file.type || guessMediaType(file.name);
-  const localUrl = mediaType.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+  const localUrl = mediaType.startsWith('image/') ? URL.createObjectURL(file) : undefined;
   return {
     fileId: localId,
     name: file.name,
@@ -130,27 +130,47 @@ export function makeOptimisticAttachment(file: File, localId: string): PendingAt
 }
 
 function guessMediaType(name: string): string {
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
   const map: Record<string, string> = {
     // Raster images
-    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
-    gif: "image/gif", webp: "image/webp", bmp: "image/bmp",
-    tiff: "image/tiff", tif: "image/tiff", ico: "image/x-icon",
-    avif: "image/avif", heic: "image/heic", heif: "image/heif",
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    bmp: 'image/bmp',
+    tiff: 'image/tiff',
+    tif: 'image/tiff',
+    ico: 'image/x-icon',
+    avif: 'image/avif',
+    heic: 'image/heic',
+    heif: 'image/heif',
     // Vector / other
-    svg: "image/svg+xml",
+    svg: 'image/svg+xml',
     // Documents
-    pdf: "application/pdf",
+    pdf: 'application/pdf',
     // Plain text / data
-    txt: "text/plain", md: "text/markdown", csv: "text/csv",
-    json: "application/json", yaml: "application/yaml", yml: "application/yaml",
-    toml: "application/toml",
+    txt: 'text/plain',
+    md: 'text/markdown',
+    csv: 'text/csv',
+    json: 'application/json',
+    yaml: 'application/yaml',
+    yml: 'application/yaml',
+    toml: 'application/toml',
     // Code
-    ts: "text/x-typescript", tsx: "text/x-typescript",
-    js: "text/x-javascript", jsx: "text/x-javascript",
-    py: "text/x-python", go: "text/x-go", rs: "text/x-rust",
-    java: "text/x-java-source", c: "text/x-c", cpp: "text/x-c++",
-    sh: "text/x-shellscript", rb: "text/x-ruby", kt: "text/x-kotlin",
+    ts: 'text/x-typescript',
+    tsx: 'text/x-typescript',
+    js: 'text/x-javascript',
+    jsx: 'text/x-javascript',
+    py: 'text/x-python',
+    go: 'text/x-go',
+    rs: 'text/x-rust',
+    java: 'text/x-java-source',
+    c: 'text/x-c',
+    cpp: 'text/x-c++',
+    sh: 'text/x-shellscript',
+    rb: 'text/x-ruby',
+    kt: 'text/x-kotlin',
   };
-  return map[ext] ?? "application/octet-stream";
+  return map[ext] ?? 'application/octet-stream';
 }

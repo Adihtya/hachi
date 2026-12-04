@@ -14,10 +14,10 @@
 //   DELETE /schedules/{id}
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { Run, FailedTask, FinishedTask, Routine } from "../types";
+import { apiGet, apiSend, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { Run, FailedTask, FinishedTask, Routine } from '../types';
 import { EMPTY_VALUE } from '../../ui/format';
 
 // ---- Gateway shapes (mirror Python dataclasses / dict exactly) ----
@@ -43,7 +43,7 @@ interface GatewaySchedule {
   schedule_id: string;
   name: string;
   task: string;
-  kind: "interval" | "cron";
+  kind: 'interval' | 'cron';
   interval_seconds?: number | null;
   cron?: string | null;
   timezone: string;
@@ -61,7 +61,15 @@ interface GatewaySchedulesResponse {
 interface GatewayRunStateView {
   run_id: string;
   session_id: string;
-  status: "pending" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | string;
+  status:
+    | 'pending'
+    | 'running'
+    | 'waiting'
+    | 'blocked'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | string;
   wait_kind?: string | null;
   wait_key?: string | null;
   wait_timeout_at?: string | null;
@@ -100,76 +108,77 @@ const _durableRunIdMap = new Map<number, string>();
 function adaptJob(raw: GatewayJob): Run {
   const numId = _idCounter(raw.job_id);
   // Map gateway status to UI status
-  const statusMap: Record<string, Run["status"]> = {
-    running: "working",
-    active: "working",
-    waiting: "on-watch",
-    blocked: "blocked",
-    done: "done",
+  const statusMap: Record<string, Run['status']> = {
+    running: 'working',
+    active: 'working',
+    waiting: 'on-watch',
+    blocked: 'blocked',
+    done: 'done',
   };
-  const status: Run["status"] = statusMap[raw.status] ?? "on-watch";
+  const status: Run['status'] = statusMap[raw.status] ?? 'on-watch';
 
   return {
     id: numId,
     title: raw.label || raw.kind || raw.job_id,
     status,
-    progress: status === "working" ? 0.5 : status === "done" ? 1.0 : 0,
+    progress: status === 'working' ? 0.5 : status === 'done' ? 1.0 : 0,
     spent: 0,
     budget: 1.0,
     meta: raw.kind,
-    when: "running",
+    when: 'running',
   };
 }
 
 function adaptJobFailure(raw: GatewayJobFailure): FailedTask {
   const numId = _idCounter(raw.job_id);
   const when = raw.timestamp
-    ? new Date(raw.timestamp).toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
+    ? new Date(raw.timestamp).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
       })
-    : "unknown";
+    : 'unknown';
 
   return {
     id: numId,
     title: raw.label || raw.kind || raw.job_id,
-    status: "blocked",
+    status: 'blocked',
     when,
     cost: 0,
-    error: raw.error ?? "Unknown error",
+    error: raw.error ?? 'Unknown error',
     owner: raw.kind ?? undefined,
   };
 }
 
 function humanizeSchedule(raw: GatewaySchedule): string {
-  if (raw.kind === "cron" && raw.cron) {
+  if (raw.kind === 'cron' && raw.cron) {
     // Simple humanization for common cron patterns
-    const parts = raw.cron.split(" ");
+    const parts = raw.cron.split(' ');
     if (parts.length >= 5) {
       const [min, hour, dom, month, dow] = parts;
-      if (dom === "*" && month === "*") {
+      if (dom === '*' && month === '*') {
         const dayStr =
-          dow === "*"
-            ? "every day"
-            : dow === "1-5"
-            ? "weekdays"
-            : dow === "1,2,3,4,5"
-            ? "weekdays"
-            : `day ${dow}`;
-        const timeStr = hour !== "*" && min !== "*" ? ` at ${hour.padStart(2, "0")}:${min.padStart(2, "0")}` : "";
+          dow === '*'
+            ? 'every day'
+            : dow === '1-5'
+              ? 'weekdays'
+              : dow === '1,2,3,4,5'
+                ? 'weekdays'
+                : `day ${dow}`;
+        const timeStr =
+          hour !== '*' && min !== '*' ? ` at ${hour.padStart(2, '0')}:${min.padStart(2, '0')}` : '';
         return `${dayStr}${timeStr}`;
       }
     }
     return raw.cron;
   }
-  if (raw.kind === "interval" && raw.interval_seconds != null) {
+  if (raw.kind === 'interval' && raw.interval_seconds != null) {
     const secs = raw.interval_seconds;
     if (secs < 60) return `every ${secs}s`;
     if (secs < 3600) return `every ${Math.round(secs / 60)}m`;
     if (secs < 86400) return `every ${Math.round(secs / 3600)}h`;
     return `every ${Math.round(secs / 86400)}d`;
   }
-  return "scheduled";
+  return 'scheduled';
 }
 
 function humanizeNextRun(nextRun: string | null | undefined): string {
@@ -178,11 +187,11 @@ function humanizeNextRun(nextRun: string | null | undefined): string {
     const d = new Date(nextRun);
     const now = Date.now();
     const diff = d.getTime() - now;
-    if (diff < 0) return "overdue";
-    if (diff < 60000) return "< 1 min";
+    if (diff < 0) return 'overdue';
+    if (diff < 60000) return '< 1 min';
     if (diff < 3600000) return `in ${Math.round(diff / 60000)} min`;
     if (diff < 86400000) return `in ${Math.round(diff / 3600000)}h`;
-    return d.toLocaleDateString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   } catch {
     return nextRun;
   }
@@ -194,10 +203,10 @@ function humanizeLastRun(lastRun: string | null | undefined): string | undefined
     const d = new Date(lastRun);
     const now = Date.now();
     const diff = now - d.getTime();
-    if (diff < 60000) return "just now";
+    if (diff < 60000) return 'just now';
     if (diff < 3600000) return `${Math.round(diff / 60000)}m ago`;
     if (diff < 86400000) return `${Math.round(diff / 3600000)}h ago`;
-    return d.toLocaleDateString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   } catch {
     return undefined;
   }
@@ -222,22 +231,22 @@ function adaptDurableRun(raw: GatewayRunStateView): Run | null {
   const numId = _idCounter(raw.run_id);
   _durableRunIdMap.set(numId, raw.run_id);
 
-  const statusMap: Record<string, Run["status"]> = {
-    pending: "on-watch",
-    running: "working",
-    waiting: "blocked",
-    blocked: "blocked",
-    completed: "done",
+  const statusMap: Record<string, Run['status']> = {
+    pending: 'on-watch',
+    running: 'working',
+    waiting: 'blocked',
+    blocked: 'blocked',
+    completed: 'done',
   };
 
   const uiStatus = statusMap[raw.status];
   if (!uiStatus) return null;
 
-  let when = "durable";
+  let when = 'durable';
   try {
-    when = new Date(raw.updated_at).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
+    when = new Date(raw.updated_at).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     when = raw.updated_at;
@@ -247,25 +256,25 @@ function adaptDurableRun(raw: GatewayRunStateView): Run | null {
     id: numId,
     title: `Run ${raw.run_id.slice(0, 8)}`,
     status: uiStatus,
-    progress: uiStatus === "done" ? 1 : uiStatus === "working" ? 0.5 : 0,
+    progress: uiStatus === 'done' ? 1 : uiStatus === 'working' ? 0.5 : 0,
     spent: 0,
     budget: 1.0,
     meta: `durable/${raw.status}`,
-    owner: raw.wait_kind ?? "runtime",
+    owner: raw.wait_kind ?? 'runtime',
     when,
   };
 }
 
 function adaptDurableFailure(raw: GatewayRunStateView): FailedTask | null {
-  if (raw.status !== "failed" && raw.status !== "cancelled") return null;
+  if (raw.status !== 'failed' && raw.status !== 'cancelled') return null;
   const numId = _idCounter(raw.run_id);
   _durableRunIdMap.set(numId, raw.run_id);
 
-  let when = "unknown";
+  let when = 'unknown';
   try {
-    when = new Date(raw.updated_at).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
+    when = new Date(raw.updated_at).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     when = raw.updated_at;
@@ -277,23 +286,23 @@ function adaptDurableFailure(raw: GatewayRunStateView): FailedTask | null {
     status: raw.status,
     when,
     cost: 0,
-    error: raw.status === "cancelled" ? "Run cancelled" : "Durable run failed",
-    owner: raw.wait_kind ?? "runtime",
+    error: raw.status === 'cancelled' ? 'Run cancelled' : 'Durable run failed',
+    owner: raw.wait_kind ?? 'runtime',
     waitingOn: raw.wait_key ?? undefined,
   };
 }
 
 /** Adapt a completed durable run to the FinishedTask shape for the History tab. */
 function adaptDurableFinished(raw: GatewayRunStateView): FinishedTask | null {
-  if (raw.status !== "completed") return null;
+  if (raw.status !== 'completed') return null;
   const numId = _idCounter(raw.run_id);
   _durableRunIdMap.set(numId, raw.run_id);
 
-  let when = "unknown";
+  let when = 'unknown';
   try {
-    when = new Date(raw.updated_at).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
+    when = new Date(raw.updated_at).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     when = raw.updated_at;
@@ -302,7 +311,7 @@ function adaptDurableFinished(raw: GatewayRunStateView): FinishedTask | null {
   return {
     id: numId,
     title: `Run ${raw.run_id.slice(0, 8)}`,
-    note: raw.wait_kind ? `resumed via ${raw.wait_kind}` : "durable run",
+    note: raw.wait_kind ? `resumed via ${raw.wait_kind}` : 'durable run',
     when,
     cost: 0,
   };
@@ -319,33 +328,35 @@ export async function loadWork(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
     const [rawJobs, rawFailed, rawSchedules, rawRuns] = await Promise.all([
-      apiGet<GatewayJob[]>("/jobs/active"),
-      apiGet<GatewayJobFailure[]>("/jobs/failed", { limit: 20 }),
-      apiGet<GatewaySchedulesResponse>("/schedules"),
-      apiGet<GatewayRunsResponse>("/runs", { limit: 100 }),
+      apiGet<GatewayJob[]>('/jobs/active'),
+      apiGet<GatewayJobFailure[]>('/jobs/failed', { limit: 20 }),
+      apiGet<GatewaySchedulesResponse>('/schedules'),
+      apiGet<GatewayRunsResponse>('/runs', { limit: 100 }),
     ]);
 
     const runs: Run[] = (rawJobs ?? []).map(adaptJob);
     const failed: FailedTask[] = (rawFailed ?? []).map(adaptJobFailure);
     const routines: Routine[] = (rawSchedules?.schedules ?? []).map(adaptSchedule);
 
-    const durableRuns = (rawRuns?.runs ?? []).map(adaptDurableRun).filter((r): r is Run => r !== null);
-    const durableFailed =
-      (rawRuns?.runs ?? [])
-        .map(adaptDurableFailure)
-        .filter((r): r is FailedTask => r !== null);
+    const durableRuns = (rawRuns?.runs ?? [])
+      .map(adaptDurableRun)
+      .filter((r): r is Run => r !== null);
+    const durableFailed = (rawRuns?.runs ?? [])
+      .map(adaptDurableFailure)
+      .filter((r): r is FailedTask => r !== null);
     // Completed durable runs populate the History tab's `finished` slice.
-    const durableFinished =
-      (rawRuns?.runs ?? [])
-        .map(adaptDurableFinished)
-        .filter((r): r is FinishedTask => r !== null);
+    const durableFinished = (rawRuns?.runs ?? [])
+      .map(adaptDurableFinished)
+      .filter((r): r is FinishedTask => r !== null);
 
     const seenRunIds = new Set(runs.map((r) => r.id));
     const mergedRuns = runs.concat(durableRuns.filter((r) => !seenRunIds.has(r.id)));
     const seenFailedIds = new Set(failed.map((f) => f.id));
     const mergedFailed = failed.concat(durableFailed.filter((f) => !seenFailedIds.has(f.id)));
 
-    useStore.getState().hydrate({ runs: mergedRuns, failed: mergedFailed, routines, finished: durableFinished });
+    useStore
+      .getState()
+      .hydrate({ runs: mergedRuns, failed: mergedFailed, routines, finished: durableFinished });
     _hasEverSucceeded = true;
   } catch {
     if (!_hasEverSucceeded) {
@@ -356,11 +367,11 @@ export async function loadWork(): Promise<void> {
     // Reconnecting flag is now managed centrally by client.ts via the
     // registered callback, so no per-domain setReconnecting calls needed here.
   } finally {
-    useStore.getState().setLoaded("work");
+    useStore.getState().setLoaded('work');
   }
 }
 
-registerLoader("work", loadWork);
+registerLoader('work', loadWork);
 
 // ---- Mutation wrappers ----
 
@@ -381,7 +392,7 @@ export async function pauseRoutineLive(numericId: number): Promise<void> {
   const enabled = routine ? !routine.paused : true;
 
   try {
-    await apiSend<unknown>("PUT", `/schedules/${scheduleId}/enabled`, { enabled });
+    await apiSend<unknown>('PUT', `/schedules/${scheduleId}/enabled`, { enabled });
   } catch {
     // Revert the optimistic update on failure.
     // Network errors surface the reconnecting banner via client.ts callback.
@@ -413,7 +424,7 @@ export async function deleteRoutineLive(numericId: number): Promise<void> {
   if (!scheduleId) return; // fixture: optimistic removal was enough
 
   try {
-    await apiSend<unknown>("DELETE", `/schedules/${scheduleId}`);
+    await apiSend<unknown>('DELETE', `/schedules/${scheduleId}`);
   } catch {
     // Revert on failure.
     // Network errors surface the reconnecting banner via client.ts callback.
@@ -451,13 +462,13 @@ export async function wakeDurableRunLive(numericId: number): Promise<boolean> {
   if (!runId) return false;
 
   const current = await getDurableRunLive(numericId);
-  if (!current || current.status !== "waiting") return false;
+  if (!current || current.status !== 'waiting') return false;
 
   try {
     await apiSend<{ status: string; run_id: string }>(
-      "POST",
+      'POST',
       `/runs/${encodeURIComponent(runId)}/wake`,
-      { source: "web", result: {} }
+      { source: 'web', result: {} },
     );
     return true;
   } catch {
@@ -474,7 +485,7 @@ export async function cancelDurableRunLive(numericId: number): Promise<boolean> 
   const runId = _durableRunIdMap.get(numericId);
   if (!runId) return false;
   try {
-    await apiSend<unknown>("DELETE", `/runs/${encodeURIComponent(runId)}`);
+    await apiSend<unknown>('DELETE', `/runs/${encodeURIComponent(runId)}`);
     return true;
   } catch {
     return false;
@@ -505,8 +516,8 @@ export async function runRoutineNowLive(numericId: number): Promise<boolean> {
 
   try {
     const result = await apiSend<{ ok: boolean; schedule_id?: string }>(
-      "POST",
-      `/schedules/${encodeURIComponent(scheduleId)}/run-now`
+      'POST',
+      `/schedules/${encodeURIComponent(scheduleId)}/run-now`,
     );
     return Boolean(result?.ok);
   } catch {

@@ -1,47 +1,46 @@
-import React, { useEffect, useRef } from 'react'
-import { createRootRoute, Outlet } from '@tanstack/react-router'
-import { Sidebar } from '../components/shell/Sidebar'
-import { GovernanceBar } from '../components/shell/GovernanceBar'
-import { GlobalOverlays } from '../components/overlays'
-import { useStore } from '../lib/store/store'
-import { bootstrapLiveData } from '../lib/data/bootstrap'
-import { useIsMobile } from '../lib/hooks/useMediaQuery'
-import { useBodyScrollLock } from '../lib/hooks/useBodyScrollLock'
+import React, { useEffect, useRef } from 'react';
+import { createRootRoute, Outlet } from '@tanstack/react-router';
+import { Sidebar } from '../components/shell/Sidebar';
+import { GovernanceBar } from '../components/shell/GovernanceBar';
+import { GlobalOverlays } from '../components/overlays';
+import { useStore } from '../lib/store/store';
+import { bootstrapLiveData } from '../lib/data/bootstrap';
+import { useIsMobile } from '../lib/hooks/useMediaQuery';
+import { useBodyScrollLock } from '../lib/hooks/useBodyScrollLock';
 
 function RootLayout() {
-  const theme = useStore((s) => s.theme)
-  const dataMode = useStore((s) => s.dataMode)
-  const isMobile = useIsMobile()
+  const theme = useStore((s) => s.theme);
+  const dataMode = useStore((s) => s.dataMode);
+  const isMobile = useIsMobile();
 
   // C5: any page-level overlay (CommandPalette / SetupWizard / KennelConsent) should
   // lock body scroll and make the app behind it inert. Otherwise the page scrolls
   // behind the scrim, a mouse user can click background controls, and a screen-reader
   // virtual cursor walks straight into the page behind the "modal".
   const anyOverlayOpen = useStore(
-    (s) => s.palette.open || s.setup.open || s.kennelConsent !== null || s.kennelBrowseOpen
-  )
-  useBodyScrollLock(anyOverlayOpen)
-  const appRef = useRef<HTMLDivElement>(null)
+    (s) => s.palette.open || s.setup.open || s.kennelConsent !== null || s.kennelBrowseOpen,
+  );
+  useBodyScrollLock(anyOverlayOpen);
+  const appRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = appRef.current
-    if (!el) return
-    // `inert` isn't in this project's React/DOM type defs yet, so set it as a raw property.
-    ;(el as unknown as { inert: boolean }).inert = anyOverlayOpen
-  }, [anyOverlayOpen])
+    const el = appRef.current;
+    if (!el) return; // `inert` isn't in this project's React/DOM type defs yet, so set it as a raw property.
+    (el as unknown as { inert: boolean }).inert = anyOverlayOpen;
+  }, [anyOverlayOpen]);
 
   useEffect(() => {
     if (theme === 'auto') {
-      document.documentElement.removeAttribute('data-theme')
+      document.documentElement.removeAttribute('data-theme');
     } else {
-      document.documentElement.setAttribute('data-theme', theme)
+      document.documentElement.setAttribute('data-theme', theme);
     }
-  }, [theme])
+  }, [theme]);
 
   // Hydrate eager domains (config, sessions, spend) from the gateway on mount.
   // Each loader degrades to seeded fixtures on failure, so this never blanks the UI.
   useEffect(() => {
-    if (dataMode === 'live') void bootstrapLiveData()
-  }, [dataMode])
+    if (dataMode === 'live') void bootstrapLiveData();
+  }, [dataMode]);
 
   return (
     <div
@@ -96,9 +95,9 @@ function RootLayout() {
       </div>
       <GlobalOverlays />
     </div>
-  )
+  );
 }
 
 export const Route = createRootRoute({
   component: RootLayout,
-})
+});

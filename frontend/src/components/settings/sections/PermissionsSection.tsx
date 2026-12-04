@@ -124,13 +124,7 @@ function InlineInput({ placeholder, onConfirm, onCancel }: InlineInputProps) {
   );
 }
 
-function Chip({
-  value,
-  onRemove,
-}: {
-  value: string;
-  onRemove: (v: string) => void;
-}) {
+function Chip({ value, onRemove }: { value: string; onRemove: (v: string) => void }) {
   return (
     <span
       style={{
@@ -264,7 +258,14 @@ export default function PermissionsSection() {
             aria-label="Safety level"
             style={{ display: 'flex', flexDirection: 'column', gap: 9 }}
             onKeyDown={(e) => {
-              const ARROW = new Set(['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End']);
+              const ARROW = new Set([
+                'ArrowDown',
+                'ArrowUp',
+                'ArrowRight',
+                'ArrowLeft',
+                'Home',
+                'End',
+              ]);
               if (ARROW.has(e.key)) {
                 e.preventDefault();
                 const current = highlighted ?? effectiveSafety;
@@ -273,14 +274,18 @@ export default function PermissionsSection() {
                 if (e.key === 'Home') nextIdx = 0;
                 else if (e.key === 'End') nextIdx = SAFETY_LEVELS.length - 1;
                 else {
-                  const dir = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+                  const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
                   nextIdx = (idx + dir + SAFETY_LEVELS.length) % SAFETY_LEVELS.length;
                 }
                 const next = SAFETY_LEVELS[nextIdx];
                 const container = e.currentTarget;
                 setHighlighted(next.k);
                 requestAnimationFrame(() => {
-                  (container?.querySelector(`[data-safety-level="${next.k}"]`) as HTMLElement | null)?.focus();
+                  (
+                    container?.querySelector(
+                      `[data-safety-level="${next.k}"]`,
+                    ) as HTMLElement | null
+                  )?.focus();
                 });
               } else if ((e.key === 'Enter' || e.key === ' ') && highlighted !== null) {
                 e.preventDefault();
@@ -303,8 +308,11 @@ export default function PermissionsSection() {
                   data-safety-level={lvl.k}
                   role="radio"
                   aria-checked={committed}
-                  tabIndex={highlighted !== null ? (isFocused ? 0 : -1) : (committed ? 0 : -1)}
-                  onClick={() => { handleSetSafety(lvl.k); setHighlighted(null); }}
+                  tabIndex={highlighted !== null ? (isFocused ? 0 : -1) : committed ? 0 : -1}
+                  onClick={() => {
+                    handleSetSafety(lvl.k);
+                    setHighlighted(null);
+                  }}
                   style={{
                     display: 'flex',
                     gap: 13,
@@ -318,8 +326,8 @@ export default function PermissionsSection() {
                     background: committed
                       ? 'var(--hachi-brand-tint)'
                       : isFocused
-                      ? 'var(--hachi-cream)'
-                      : 'var(--hachi-canvas)',
+                        ? 'var(--hachi-cream)'
+                        : 'var(--hachi-canvas)',
                     cursor: 'pointer',
                     font: 'inherit',
                   }}
@@ -396,8 +404,7 @@ export default function PermissionsSection() {
                 alignItems: 'center',
                 gap: 14,
                 padding: '11px 0',
-                borderBottom:
-                  idx < askRules.length - 1 ? '0.5px solid var(--hachi-line)' : 'none',
+                borderBottom: idx < askRules.length - 1 ? '0.5px solid var(--hachi-line)' : 'none',
               }}
             >
               <div style={{ flex: 1 }}>
@@ -483,8 +490,7 @@ export default function PermissionsSection() {
                 alignItems: 'center',
                 gap: 14,
                 padding: '11px 0',
-                borderBottom:
-                  idx < opTools.length - 1 ? '0.5px solid var(--hachi-line)' : 'none',
+                borderBottom: idx < opTools.length - 1 ? '0.5px solid var(--hachi-line)' : 'none',
               }}
             >
               <div style={{ flex: 1 }}>
@@ -500,7 +506,11 @@ export default function PermissionsSection() {
                   {tool.scope}
                 </div>
               </div>
-              <Switch checked={tool.on} onChange={() => void toggleOpToolLive(tool.id)} ariaLabel={tool.label} />
+              <Switch
+                checked={tool.on}
+                onChange={() => void toggleOpToolLive(tool.id)}
+                ariaLabel={tool.label}
+              />
             </div>
           ))}
         </div>

@@ -16,7 +16,8 @@ export function LoyalLoop({ size = 48, label = 'Hachi is working' }: LoyalLoopPr
   // The path follows the hachi-loop.svg geometry (viewBox 0 0 100 56, translated +11,0)
   // Stroke length ~240 (matching the keyframe `to { stroke-dashoffset: -240 }`)
   const strokeWidth = 9;
-  const pathD = 'M 39 28 C 39 16 23 16 23 28 C 23 40 39 40 49 28 C 59 16 75 16 75 28 C 75 40 59 40 49 28 Z';
+  const pathD =
+    'M 39 28 C 39 16 23 16 23 28 C 23 40 39 40 49 28 C 59 16 75 16 75 28 C 75 40 59 40 49 28 Z';
 
   const svgStyle: CSSProperties = {
     display: 'block',

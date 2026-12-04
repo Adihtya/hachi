@@ -3,10 +3,10 @@
 // Endpoint: GET /og/graph → { nodes: GatewayOgNode[] } → OgNode[]
 // ============================================================
 
-import { apiGet, USE_MOCKS } from "../client";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import type { OgNode } from "../types";
+import { apiGet, USE_MOCKS } from '../client';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import type { OgNode } from '../types';
 
 // ---- Gateway shape ----
 
@@ -27,14 +27,14 @@ interface GatewayOgGraph {
 // ---- Pure adapter ----
 
 function adaptOgNode(raw: GatewayOgNode): OgNode {
-  const validKinds = new Set<OgNode["kind"]>(["root", "skill", "leaf"]);
-  const kind: OgNode["kind"] = validKinds.has(raw.kind as OgNode["kind"])
-    ? (raw.kind as OgNode["kind"])
-    : "skill";
+  const validKinds = new Set<OgNode['kind']>(['root', 'skill', 'leaf']);
+  const kind: OgNode['kind'] = validKinds.has(raw.kind as OgNode['kind'])
+    ? (raw.kind as OgNode['kind'])
+    : 'skill';
 
   return {
-    id: raw.id ?? "",
-    name: raw.name ?? "",
+    id: raw.id ?? '',
+    name: raw.name ?? '',
     kind,
     index: raw.index ?? 0,
     dense: raw.dense ?? 0,
@@ -58,7 +58,7 @@ export async function loadOg(): Promise<void> {
   if (_inFlight) return _inFlight;
   _inFlight = (async () => {
     try {
-      const raw = await apiGet<GatewayOgGraph>("/og/graph");
+      const raw = await apiGet<GatewayOgGraph>('/og/graph');
       const ogNodes: OgNode[] = (raw.nodes ?? []).map(adaptOgNode);
       useStore.getState().hydrate({ ogNodes });
       _hasEverSucceeded = true;
@@ -71,8 +71,10 @@ export async function loadOg(): Promise<void> {
       // Reconnecting flag is now managed centrally by client.ts via the
       // registered callback, so no per-domain setReconnecting calls needed.
     }
-  })().finally(() => { _inFlight = null; });
+  })().finally(() => {
+    _inFlight = null;
+  });
   return _inFlight;
 }
 
-registerLoader("og", loadOg);
+registerLoader('og', loadOg);

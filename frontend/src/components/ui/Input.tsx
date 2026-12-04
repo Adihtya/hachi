@@ -57,8 +57,8 @@ export function Input({
   const borderColor = hasError
     ? 'var(--hachi-danger)'
     : focused
-    ? 'var(--hachi-brand)'
-    : 'var(--hachi-line)';
+      ? 'var(--hachi-brand)'
+      : 'var(--hachi-line)';
 
   const inputStyle: CSSProperties = {
     height: '40px',
@@ -66,7 +66,9 @@ export function Input({
     borderRadius: 'var(--radius-md)',
     background: disabled ? 'var(--hachi-cream)' : 'var(--hachi-surface)',
     border: `0.5px solid ${borderColor}`,
-    outline: focused ? `2px solid ${hasError ? 'var(--hachi-danger-tint)' : 'var(--hachi-brand-tint)'}` : 'none',
+    outline: focused
+      ? `2px solid ${hasError ? 'var(--hachi-danger-tint)' : 'var(--hachi-brand-tint)'}`
+      : 'none',
     outlineOffset: '2px',
     font: mono ? 'var(--text-mono)' : 'var(--text-body)',
     color: 'var(--text-default)',
@@ -86,7 +88,8 @@ export function Input({
           {label}
           {required && (
             <span aria-hidden="true" style={{ color: 'var(--hachi-danger)' }}>
-              {' '}*
+              {' '}
+              *
             </span>
           )}
         </label>
@@ -95,7 +98,7 @@ export function Input({
         id={inputId}
         type={type}
         value={value}
-        onChange={e => onChange?.(e.target.value)}
+        onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
         style={inputStyle}
         onFocus={() => setFocused(true)}
@@ -107,7 +110,11 @@ export function Input({
         aria-describedby={describedBy}
       />
       {hasError ? (
-        <span id={errorId} role="alert" style={{ font: 'var(--text-small)', color: 'var(--hachi-danger)' }}>
+        <span
+          id={errorId}
+          role="alert"
+          style={{ font: 'var(--text-small)', color: 'var(--hachi-danger)' }}
+        >
           {error}
         </span>
       ) : helperText ? (

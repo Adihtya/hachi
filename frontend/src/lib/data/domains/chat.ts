@@ -10,21 +10,21 @@
 //   because store.ts never statically imports chat.ts).
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS, isNetworkError, ApiError } from "../client";
-import { streamSSE } from "../sse";
-import { registerLoader } from "../live";
-import { useStore } from "../../store/store";
-import { approveFirstMatching, denyFirstMatching, loadApprovals } from "./approvals";
-import { loadDailySpend } from "./spend";
-import { ensureNotificationPermission, notifyApprovalPending } from "../../notifications";
-import type { Session, ActionCard } from "../types";
+import { apiGet, apiSend, USE_MOCKS, isNetworkError, ApiError } from '../client';
+import { streamSSE } from '../sse';
+import { registerLoader } from '../live';
+import { useStore } from '../../store/store';
+import { approveFirstMatching, denyFirstMatching, loadApprovals } from './approvals';
+import { loadDailySpend } from './spend';
+import { ensureNotificationPermission, notifyApprovalPending } from '../../notifications';
+import type { Session, ActionCard } from '../types';
 
 // ============================================================
 // 1. Module-level session id, persisted to sessionStorage
 //    Reusing across same-tab refreshes reconnects to the same session.
 // ============================================================
 
-const SESSION_STORAGE_KEY = "hachi.liveSessionId";
+const SESSION_STORAGE_KEY = 'hachi.liveSessionId';
 
 function persistSessionId(id: string | null): void {
   try {
@@ -69,7 +69,7 @@ let _cursor = 0;
 // preserving retry behavior (retryLastMessage reuses the same hachiMsgId and
 // therefore the same nonce+id pair → same key → cache hit, as intended).
 const _PAGE_NONCE: string =
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID().slice(0, 8)
     : Math.random().toString(36).slice(2, 10);
 
@@ -93,7 +93,7 @@ let _textLineActive = false;
 // runLines text delta here and flush it on the same cadence as flushDeltaBuffer.
 // Non-text run events (tool.call.*, thinking.step, etc.) still write synchronously
 // since they are infrequent and carry structural information.
-let _pendingRunLineText = "";
+let _pendingRunLineText = '';
 let _runLineRafHandle: number | null = null;
 let _runLineLastFlushTs = 0;
 
@@ -102,7 +102,7 @@ function flushRunLineBuffer(): void {
   _runLineLastFlushTs = nowMs();
   if (!_pendingRunLineText) return;
   const text = _pendingRunLineText;
-  _pendingRunLineText = "";
+  _pendingRunLineText = '';
   const store = useStore.getState();
   if (_textLineActive && store.runLines.length > 0) {
     const lines = [...store.runLines];
@@ -119,7 +119,7 @@ function flushRunLineBuffer(): void {
 function scheduleRunLineFlush(): void {
   if (_runLineRafHandle != null) return;
   const elapsed = nowMs() - _runLineLastFlushTs;
-  if (elapsed >= FLUSH_MIN_INTERVAL_MS && typeof requestAnimationFrame !== "undefined") {
+  if (elapsed >= FLUSH_MIN_INTERVAL_MS && typeof requestAnimationFrame !== 'undefined') {
     _runLineRafHandle = requestAnimationFrame(flushRunLineBuffer);
   } else {
     const wait = Math.max(0, FLUSH_MIN_INTERVAL_MS - elapsed);
@@ -129,7 +129,7 @@ function scheduleRunLineFlush(): void {
 
 function flushRunLineBufferSync(): void {
   if (_runLineRafHandle != null) {
-    if (typeof cancelAnimationFrame !== "undefined") {
+    if (typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(_runLineRafHandle);
     } else {
       clearTimeout(_runLineRafHandle as unknown as ReturnType<typeof setTimeout>);
@@ -141,14 +141,14 @@ function flushRunLineBufferSync(): void {
 
 function resetRunLineBuffer(): void {
   if (_runLineRafHandle != null) {
-    if (typeof cancelAnimationFrame !== "undefined") {
+    if (typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(_runLineRafHandle);
     } else {
       clearTimeout(_runLineRafHandle as unknown as ReturnType<typeof setTimeout>);
     }
     _runLineRafHandle = null;
   }
-  _pendingRunLineText = "";
+  _pendingRunLineText = '';
 }
 
 // ── Run-buffer hard cap ───────────────────────────────────────────────────────
@@ -168,13 +168,13 @@ const RUN_LINES_MAX = 400;
 // between flushes. (The conversation view further caps cost by rendering the
 // in-progress message outside the virtualizer; see conversation.tsx.)
 const FLUSH_MIN_INTERVAL_MS = 48;
-let _deltaBuffer = "";
+let _deltaBuffer = '';
 let _deltaTargetId: number | null = null; // hachiMsgId the buffered text belongs to
 let _rafHandle: number | null = null;
 let _lastFlushTs = 0;
 
 function nowMs(): number {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
 /** Flush the pending delta buffer to the store in one update. */
@@ -184,16 +184,14 @@ function flushDeltaBuffer(): void {
   if (!_deltaBuffer || _deltaTargetId == null) return;
   const text = _deltaBuffer;
   const targetId = _deltaTargetId;
-  _deltaBuffer = "";
+  _deltaBuffer = '';
   // Perform the actual store update (same logic as the old per-token appendTextDelta)
   const store = useStore.getState();
   const msgs = store.messages;
   const msg = msgs.find((m) => m.id === targetId);
   if (!msg) return;
   store.hydrate({
-    messages: msgs.map((m) =>
-      m.id === targetId ? { ...m, text: m.text + text } : m
-    ),
+    messages: msgs.map((m) => (m.id === targetId ? { ...m, text: m.text + text } : m)),
   });
 }
 
@@ -205,7 +203,7 @@ function flushDeltaBuffer(): void {
 function scheduleFlush(): void {
   if (_rafHandle != null) return;
   const elapsed = nowMs() - _lastFlushTs;
-  if (elapsed >= FLUSH_MIN_INTERVAL_MS && typeof requestAnimationFrame !== "undefined") {
+  if (elapsed >= FLUSH_MIN_INTERVAL_MS && typeof requestAnimationFrame !== 'undefined') {
     _rafHandle = requestAnimationFrame(flushDeltaBuffer);
   } else {
     const wait = Math.max(0, FLUSH_MIN_INTERVAL_MS - elapsed);
@@ -216,7 +214,7 @@ function scheduleFlush(): void {
 /** Cancel any pending RAF and synchronously flush remaining buffered text. */
 function flushDeltaBufferSync(): void {
   if (_rafHandle != null) {
-    if (typeof cancelAnimationFrame !== "undefined") {
+    if (typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(_rafHandle);
     } else {
       clearTimeout(_rafHandle as unknown as ReturnType<typeof setTimeout>);
@@ -231,14 +229,14 @@ function flushDeltaBufferSync(): void {
 /** Reset the delta buffer between turns. */
 function resetDeltaBuffer(): void {
   if (_rafHandle != null) {
-    if (typeof cancelAnimationFrame !== "undefined") {
+    if (typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(_rafHandle);
     } else {
       clearTimeout(_rafHandle as unknown as ReturnType<typeof setTimeout>);
     }
     _rafHandle = null;
   }
-  _deltaBuffer = "";
+  _deltaBuffer = '';
   _deltaTargetId = null;
   // Also reset the run-line buffer so stale text doesn't bleed into the next turn.
   resetRunLineBuffer();
@@ -317,13 +315,13 @@ function adaptSession(raw: GatewaySession, idx: number): Session {
   // "active" = ended_at is null/missing (open session)
   const active = !raw.ended_at;
   // Format date from ISO string
-  let date = "unknown";
+  let date = 'unknown';
   if (raw.started_at) {
     try {
-      date = new Date(raw.started_at).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
+      date = new Date(raw.started_at).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
       });
     } catch {
       date = raw.started_at;
@@ -332,9 +330,9 @@ function adaptSession(raw: GatewaySession, idx: number): Session {
   return {
     // Use the string id directly; Session.id is typed as string
     id: raw.id ?? String(idx),
-    title: raw.title ?? "Unnamed session",
+    title: raw.title ?? 'Unnamed session',
     turns: raw.total_turns ?? 0,
-    model: raw.model ?? "unknown",
+    model: raw.model ?? 'unknown',
     date,
     active,
   };
@@ -347,10 +345,10 @@ function adaptSession(raw: GatewaySession, idx: number): Session {
 /** Create a new gateway session and cache the id. Throws on failure. */
 async function ensureSession(): Promise<string> {
   if (_liveSessionId) return _liveSessionId;
-  const res = await apiSend<GatewaySessionCreateResponse>("POST", "/sessions", {
-    client_id: "web",
-    surface: "web",
-    protocol_version: "1.0",
+  const res = await apiSend<GatewaySessionCreateResponse>('POST', '/sessions', {
+    client_id: 'web',
+    surface: 'web',
+    protocol_version: '1.0',
     capabilities: [],
   });
   _liveSessionId = res.session_id;
@@ -426,8 +424,8 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
   const store = useStore.getState();
 
   switch (eventType) {
-    case "text.stream.delta": {
-      const text = typeof payload.text === "string" ? payload.text : "";
+    case 'text.stream.delta': {
+      const text = typeof payload.text === 'string' ? payload.text : '';
       if (!text) break;
       // When a conversation delta target is active, the text is already being
       // rendered via the throttled appendTextDelta/flushDeltaBuffer path.
@@ -445,46 +443,50 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
           const lines = [...store.runLines];
           const last = lines[lines.length - 1];
           lines[lines.length - 1] = { ...last, text: last.text + text };
-          store.hydrate({ runLines: lines.length > RUN_LINES_MAX ? lines.slice(-RUN_LINES_MAX) : lines });
+          store.hydrate({
+            runLines: lines.length > RUN_LINES_MAX ? lines.slice(-RUN_LINES_MAX) : lines,
+          });
         } else {
           _textLineActive = true;
           const next = [...store.runLines, { text }];
-          store.hydrate({ runLines: next.length > RUN_LINES_MAX ? next.slice(-RUN_LINES_MAX) : next });
+          store.hydrate({
+            runLines: next.length > RUN_LINES_MAX ? next.slice(-RUN_LINES_MAX) : next,
+          });
         }
       }
       break;
     }
 
-    case "thinking.step": {
+    case 'thinking.step': {
       _textLineActive = false;
       const prev = store.runLines;
-      if (prev.length > 0 && prev[prev.length - 1].text === "· thinking…") break;
-      const next = [...prev, { text: "· thinking…", tone: "muted" }];
+      if (prev.length > 0 && prev[prev.length - 1].text === '· thinking…') break;
+      const next = [...prev, { text: '· thinking…', tone: 'muted' }];
       store.hydrate({ runLines: next.length > RUN_LINES_MAX ? next.slice(-RUN_LINES_MAX) : next });
       break;
     }
 
-    case "tool.call.started": {
+    case 'tool.call.started': {
       _textLineActive = false;
-      const name = typeof payload.name === "string" ? payload.name : "tool";
-      const next = [...store.runLines, { text: "▸ " + name, tone: "muted" }];
+      const name = typeof payload.name === 'string' ? payload.name : 'tool';
+      const next = [...store.runLines, { text: '▸ ' + name, tone: 'muted' }];
       store.hydrate({ runLines: next.length > RUN_LINES_MAX ? next.slice(-RUN_LINES_MAX) : next });
       break;
     }
 
-    case "tool.call.completed": {
+    case 'tool.call.completed': {
       _textLineActive = false;
-      const name = typeof payload.name === "string" ? payload.name : "tool";
-      const next = [...store.runLines, { text: "✓ " + name, tone: "success" }];
+      const name = typeof payload.name === 'string' ? payload.name : 'tool';
+      const next = [...store.runLines, { text: '✓ ' + name, tone: 'success' }];
       store.hydrate({ runLines: next.length > RUN_LINES_MAX ? next.slice(-RUN_LINES_MAX) : next });
       break;
     }
 
-    case "subagent.started": {
+    case 'subagent.started': {
       _textLineActive = false;
-      const role = typeof payload.role === "string" ? payload.role : "agent";
-      const task = typeof payload.task === "string" ? payload.task : "";
-      const memberId = role + ":" + task.slice(0, 24);
+      const role = typeof payload.role === 'string' ? payload.role : 'agent';
+      const task = typeof payload.task === 'string' ? payload.task : '';
+      const memberId = role + ':' + task.slice(0, 24);
       // Deduplicate by id
       const existing = store.runPack.find((p) => p.id === memberId);
       const newPack = existing
@@ -496,13 +498,13 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
               name: role,
               role,
               task,
-              status: "working" as const,
+              status: 'working' as const,
               tokens: 0,
             },
           ];
       const nextLines = [
         ...store.runLines,
-        { text: "→ delegated to " + role + ": " + task, tone: "muted" },
+        { text: '→ delegated to ' + role + ': ' + task, tone: 'muted' },
       ];
       store.hydrate({
         runPack: newPack,
@@ -511,20 +513,15 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
       break;
     }
 
-    case "subagent.completed": {
+    case 'subagent.completed': {
       _textLineActive = false;
-      const role = typeof payload.role === "string" ? payload.role : "agent";
-      const status = typeof payload.status === "string" ? payload.status : "done";
-      const tone = status === "error" || status === "failed" ? "danger" : "success";
+      const role = typeof payload.role === 'string' ? payload.role : 'agent';
+      const status = typeof payload.status === 'string' ? payload.status : 'done';
+      const tone = status === 'error' || status === 'failed' ? 'danger' : 'success';
       const updatedPack = store.runPack.map((p) =>
-        p.role === role || p.id.startsWith(role + ":")
-          ? { ...p, status: "done" as const }
-          : p
+        p.role === role || p.id.startsWith(role + ':') ? { ...p, status: 'done' as const } : p,
       );
-      const nextLines = [
-        ...store.runLines,
-        { text: "✓ " + role + " " + status, tone },
-      ];
+      const nextLines = [...store.runLines, { text: '✓ ' + role + ' ' + status, tone }];
       store.hydrate({
         runPack: updatedPack,
         runLines: nextLines.length > RUN_LINES_MAX ? nextLines.slice(-RUN_LINES_MAX) : nextLines,
@@ -532,12 +529,12 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
       break;
     }
 
-    case "session.chat.completed": {
+    case 'session.chat.completed': {
       _textLineActive = false;
       // Flush any pending buffered run-line text so it appears before "✓ done"
       flushRunLineBufferSync();
-      const doneLines = [...store.runLines, { text: "✓ done", tone: "success" }];
-      const donePack = store.runPack.map((p) => ({ ...p, status: "done" as const }));
+      const doneLines = [...store.runLines, { text: '✓ done', tone: 'success' }];
+      const donePack = store.runPack.map((p) => ({ ...p, status: 'done' as const }));
       store.hydrate({
         runDone: true,
         runStreaming: false,
@@ -571,41 +568,40 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
   }
 
   const store = useStore.getState();
-  const isLive = store.dataMode === "live";
+  const isLive = store.dataMode === 'live';
 
   switch (eventType) {
-    case "text.stream.delta": {
-      const text = typeof payload.text === "string" ? payload.text : "";
+    case 'text.stream.delta': {
+      const text = typeof payload.text === 'string' ? payload.text : '';
       if (text) appendTextDelta(text);
       break;
     }
 
-    case "tool.call.started": {
-      const name = typeof payload.name === "string" ? payload.name : "tool";
-      const key = "tool-" + name;
+    case 'tool.call.started': {
+      const name = typeof payload.name === 'string' ? payload.name : 'tool';
+      const key = 'tool-' + name;
       upsertCard({
         key,
-        icon: "play",
+        icon: 'play',
         title: name,
-        status: "working",
+        status: 'working',
         cost: 0,
         tool: name,
-        detail: "",
+        detail: '',
         expanded: false,
       });
       break;
     }
 
-    case "tool.call.completed": {
-      const name = typeof payload.name === "string" ? payload.name : "tool";
-      const key = "tool-" + name;
-      const preview =
-        typeof payload.result_preview === "string" ? payload.result_preview : "";
+    case 'tool.call.completed': {
+      const name = typeof payload.name === 'string' ? payload.name : 'tool';
+      const key = 'tool-' + name;
+      const preview = typeof payload.result_preview === 'string' ? payload.result_preview : '';
       upsertCard({
         key,
-        icon: "circle-check",
+        icon: 'circle-check',
         title: name,
-        status: "done",
+        status: 'done',
         cost: 0,
         tool: name,
         detail: preview,
@@ -614,10 +610,11 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       break;
     }
 
-    case "permission.requested": {
-      const request = typeof payload.request === "string" ? payload.request : "Permission requested";
-      const action = typeof payload.action === "string" ? payload.action : "";
-      const why = typeof payload.why === "string" ? payload.why : "";
+    case 'permission.requested': {
+      const request =
+        typeof payload.request === 'string' ? payload.request : 'Permission requested';
+      const action = typeof payload.action === 'string' ? payload.action : '';
+      const why = typeof payload.why === 'string' ? payload.why : '';
       const msgId = _hachiMsgId ?? 0;
       store.hydrate({
         inContext: { msgId, request, action, why },
@@ -639,7 +636,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       break;
     }
 
-    case "permission.decided": {
+    case 'permission.decided': {
       // A permission was approved/denied. The backend emits "permission.decided"
       // (there is no "permission.resolved" event). Refresh the approvals list so
       // the now-resolved request drops off the Leash screen.
@@ -647,30 +644,26 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       break;
     }
 
-    case "usage.updated": {
-      const totalTokens =
-        typeof payload.total_tokens === "number" ? payload.total_tokens : null;
+    case 'usage.updated': {
+      const totalTokens = typeof payload.total_tokens === 'number' ? payload.total_tokens : null;
       // estimated_cost_usd is CUMULATIVE (session running total, not a delta).
       // Confirmed: orchestrator.py lines 720-756 comment "cumulative counters"
       // and CostTracker.snapshot() in core/cost.py accumulates via +=.
       // We convert to a per-turn delta using baselines captured at stream start.
       const cumCost =
-        typeof payload.estimated_cost_usd === "number"
-          ? payload.estimated_cost_usd
-          : null;
+        typeof payload.estimated_cost_usd === 'number' ? payload.estimated_cost_usd : null;
       if (cumCost != null) {
         _lastKnownCumCost = cumCost;
         const turnDelta = Math.max(0, cumCost - _costCumAtTurnStart);
         store.hydrate({
           taskSpent: Math.round(turnDelta * 1000) / 1000,
-          spent:     Math.round((_spentAtTurnStart + turnDelta) * 1000) / 1000,
+          spent: Math.round((_spentAtTurnStart + turnDelta) * 1000) / 1000,
           ...(isLive ? { runSpent: Math.round(turnDelta * 1000) / 1000 } : {}),
         });
       }
       // FIX 4: also consume model from usage.updated as a fallback
       // (contract C-MODEL: backend may send it here instead of chat.completed)
-      const usageModel =
-        typeof payload.model === "string" && payload.model ? payload.model : null;
+      const usageModel = typeof payload.model === 'string' && payload.model ? payload.model : null;
       if (usageModel) {
         store.hydrate({ lastUsedModel: usageModel });
       }
@@ -679,16 +672,14 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       break;
     }
 
-    case "session.chat.completed": {
+    case 'session.chat.completed': {
       // Flush any remaining buffered text BEFORE ending streaming state, so
       // the final message is complete when the UI transitions out of streaming.
       flushDeltaBufferSync();
       // FIX 4: capture the model id from this event (contract C-MODEL).
       // The field may be absent; default to null if missing (defensive).
       const completedModel =
-        typeof payload.model === "string" && payload.model
-          ? payload.model
-          : null;
+        typeof payload.model === 'string' && payload.model ? payload.model : null;
       if (completedModel) {
         store.hydrate({ lastUsedModel: completedModel });
       }
@@ -748,7 +739,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
 export async function startTaskLive(
   text: string,
   hachiMsgId: number,
-  attachmentIds: string[] = []
+  attachmentIds: string[] = [],
 ): Promise<void> {
   // Cancel any in-flight stream first
   abortSse();
@@ -766,18 +757,18 @@ export async function startTaskLive(
   // Also clears runLines/runPack so the previous turn's entries don't persist.
   {
     const store = useStore.getState();
-    if (store.dataMode === "live") {
+    if (store.dataMode === 'live') {
       _textLineActive = false;
       store.hydrate({
         runView: {
           id: Date.now(),
-          title: text.slice(0, 60) || "Live run",
-          status: "working",
+          title: text.slice(0, 60) || 'Live run',
+          status: 'working',
           progress: 0,
           spent: 0,
           budget: store.budget ?? 1,
         },
-        runLines: [{ text: "hachi ▸ working on your task", tone: "muted" }],
+        runLines: [{ text: 'hachi ▸ working on your task', tone: 'muted' }],
         runPack: [],
         runSteps: [],
         runDone: false,
@@ -820,118 +811,119 @@ export async function startTaskLive(
   // because the turn streams via SSE. The POST response is the blocking
   // fallback; we rely on SSE events for incremental updates.
   const postPromise = apiSend<{ session_id: string; response: string }>(
-    "POST",
+    'POST',
     `/sessions/${sessionId}/messages`,
     // Ingress idempotency: key the turn on the (stable) assistant-bubble id.
     // retryLastMessage reuses the same hachiMsgId, so a retry or double-submit replays the
     // prior turn server-side instead of double-spending; distinct turns get distinct keys.
-    { prompt: text, attachment_ids: attachmentIds, idempotency_key: buildTurnKey(_PAGE_NONCE, hachiMsgId) },
-    signal
-  ).then((res) => {
-    // If SSE didn't deliver a completed event (e.g. gateway closed stream early),
-    // use the blocking response as the final text.
-    const store = useStore.getState();
-    if (store.streaming && _hachiMsgId === hachiMsgId) {
-      // SSE stream is still open but we already have the full reply:
-      // fill it in and end streaming.
-      const msgs = store.messages;
-      const msg = msgs.find((m) => m.id === hachiMsgId);
-      if (msg && msg.text === "" && res.response) {
+    {
+      prompt: text,
+      attachment_ids: attachmentIds,
+      idempotency_key: buildTurnKey(_PAGE_NONCE, hachiMsgId),
+    },
+    signal,
+  )
+    .then((res) => {
+      // If SSE didn't deliver a completed event (e.g. gateway closed stream early),
+      // use the blocking response as the final text.
+      const store = useStore.getState();
+      if (store.streaming && _hachiMsgId === hachiMsgId) {
+        // SSE stream is still open but we already have the full reply:
+        // fill it in and end streaming.
+        const msgs = store.messages;
+        const msg = msgs.find((m) => m.id === hachiMsgId);
+        if (msg && msg.text === '' && res.response) {
+          store.hydrate({
+            messages: msgs.map((m) => (m.id === hachiMsgId ? { ...m, text: res.response } : m)),
+            streaming: false,
+          });
+          _hachiMsgId = null;
+        }
+      }
+    })
+    .catch(async (err: unknown) => {
+      // POST failed: surface the error to the user and clean up.
+
+      // Handle session expiry and unknown sessions.
+      // "session_expired" → create a new session and show a friendly notice.
+      // Any "Unknown session" / corrupted-id case → silently reset and create new.
+      const isSessionExpired =
+        err instanceof ApiError &&
+        (err.code === 'session_expired' || err.message === 'session_expired');
+      const isUnknownSession =
+        err instanceof ApiError &&
+        (err.code === 'unknown_session' || err.message?.toLowerCase().includes('unknown session'));
+
+      if (isSessionExpired || isUnknownSession) {
+        // Drop stale session id so next ensureSession() mints a fresh one
+        _liveSessionId = null;
+        persistSessionId(null);
+        _cursor = 0;
+
+        // Update sessions list so the stale active marker is cleared
+        const store = useStore.getState();
         store.hydrate({
-          messages: msgs.map((m) =>
-            m.id === hachiMsgId ? { ...m, text: res.response } : m
-          ),
+          sessions: store.sessions.map((s) => ({ ...s, active: false })),
+        });
+
+        if (isSessionExpired) {
+          // Auto-retry: create a fresh session and resend the prompt so
+          // the user doesn't have to re-type their message after a gateway restart.
+          // A new idempotency key is used (the old key was scoped to the dead session).
+          // The daily cost cap still applies server-side (reads from the durable ledger,
+          // not the per-session tracker), so budget-stopped users cannot bypass it.
+          store.showToast('Session refreshed. Resending your message…', 'info');
+          try {
+            const newSessionId = await ensureSession();
+            const retryKey = buildTurnKey(_PAGE_NONCE + '-r', hachiMsgId);
+            await apiSend<{ session_id: string; response: string }>(
+              'POST',
+              `/sessions/${newSessionId}/messages`,
+              { prompt: text, attachment_ids: attachmentIds, idempotency_key: retryKey },
+            );
+          } catch {
+            store.hydrate({ streaming: false });
+            store.showToast('Session expired. Please send your message again.', 'blocked');
+          }
+        } else {
+          // Gateway restarted and lost the in-memory session, so the user must resend.
+          store.showToast('Connection reset. Please send your message again.', 'info');
+        }
+        return;
+      }
+
+      const store = useStore.getState();
+      if (store.streaming && _hachiMsgId === hachiMsgId) {
+        // HACHI-010: abort the SSE reader so it doesn't linger until idle timeout.
+        abortSse();
+
+        // HACHI-002: set the error sentinel on the assistant bubble so the Retry
+        // button in conversation.tsx renders. The store's outer .catch is dead code
+        // (startTaskLive resolves even on POST failure), so we must set it here.
+        const msgs = store.messages;
+        store.hydrate({
           streaming: false,
+          messages: msgs.map((m) =>
+            m.id === hachiMsgId && m.text === ''
+              ? { ...m, text: 'Something went wrong. Please try again.' }
+              : m,
+          ),
         });
         _hachiMsgId = null;
-      }
-    }
-  }).catch(async (err: unknown) => {
-    // POST failed: surface the error to the user and clean up.
 
-    // Handle session expiry and unknown sessions.
-    // "session_expired" → create a new session and show a friendly notice.
-    // Any "Unknown session" / corrupted-id case → silently reset and create new.
-    const isSessionExpired =
-      err instanceof ApiError &&
-      (err.code === "session_expired" || err.message === "session_expired");
-    const isUnknownSession =
-      err instanceof ApiError &&
-      (err.code === "unknown_session" ||
-        err.message?.toLowerCase().includes("unknown session"));
-
-    if (isSessionExpired || isUnknownSession) {
-      // Drop stale session id so next ensureSession() mints a fresh one
-      _liveSessionId = null;
-      persistSessionId(null);
-      _cursor = 0;
-
-      // Update sessions list so the stale active marker is cleared
-      const store = useStore.getState();
-      store.hydrate({
-        sessions: store.sessions.map((s) => ({ ...s, active: false })),
-      });
-
-      if (isSessionExpired) {
-        // Auto-retry: create a fresh session and resend the prompt so
-        // the user doesn't have to re-type their message after a gateway restart.
-        // A new idempotency key is used (the old key was scoped to the dead session).
-        // The daily cost cap still applies server-side (reads from the durable ledger,
-        // not the per-session tracker), so budget-stopped users cannot bypass it.
-        store.showToast("Session refreshed. Resending your message…", "info");
-        try {
-          const newSessionId = await ensureSession();
-          const retryKey = buildTurnKey(_PAGE_NONCE + "-r", hachiMsgId);
-          await apiSend<{ session_id: string; response: string }>(
-            "POST",
-            `/sessions/${newSessionId}/messages`,
-            { prompt: text, attachment_ids: attachmentIds, idempotency_key: retryKey },
-          );
-        } catch {
-          store.hydrate({ streaming: false });
-          store.showToast("Session expired. Please send your message again.", "blocked");
+        // Only flag reconnecting for real connectivity loss
+        // (fetch rejected / proxy-down 502-504), not ordinary gateway 5xx.
+        if (isNetworkError(err)) {
+          store.setReconnecting(true);
+        } else {
+          // HACHI-012: surface the gateway error message via toast so the user
+          // gets actionable feedback instead of a silent failure.
+          const msg =
+            err instanceof ApiError && err.message ? err.message : 'Send failed. Please try again';
+          store.showToast(msg, 'blocked');
         }
-      } else {
-        // Gateway restarted and lost the in-memory session, so the user must resend.
-        store.showToast("Connection reset. Please send your message again.", "info");
       }
-      return;
-    }
-
-    const store = useStore.getState();
-    if (store.streaming && _hachiMsgId === hachiMsgId) {
-      // HACHI-010: abort the SSE reader so it doesn't linger until idle timeout.
-      abortSse();
-
-      // HACHI-002: set the error sentinel on the assistant bubble so the Retry
-      // button in conversation.tsx renders. The store's outer .catch is dead code
-      // (startTaskLive resolves even on POST failure), so we must set it here.
-      const msgs = store.messages;
-      store.hydrate({
-        streaming: false,
-        messages: msgs.map((m) =>
-          m.id === hachiMsgId && m.text === ""
-            ? { ...m, text: "Something went wrong. Please try again." }
-            : m
-        ),
-      });
-      _hachiMsgId = null;
-
-      // Only flag reconnecting for real connectivity loss
-      // (fetch rejected / proxy-down 502-504), not ordinary gateway 5xx.
-      if (isNetworkError(err)) {
-        store.setReconnecting(true);
-      } else {
-        // HACHI-012: surface the gateway error message via toast so the user
-        // gets actionable feedback instead of a silent failure.
-        const msg =
-          err instanceof ApiError && err.message
-            ? err.message
-            : "Send failed. Please try again";
-        store.showToast(msg, "blocked");
-      }
-    }
-  });
+    });
 
   // Open the SSE stream concurrently
   try {
@@ -975,7 +967,7 @@ export async function startTaskLive(
           }
         },
       },
-      { params: { after: startAfter }, signal }
+      { params: { after: startAfter }, signal },
     );
   } catch {
     // streamSSE never throws, but guard anyway
@@ -999,8 +991,8 @@ export function stopStreamingLive(): void {
   // can see is_disconnected(); the explicit interrupt guarantees the worker stops
   // even on HTTP/1.1 where disconnect detection may lag.
   if (_liveSessionId) {
-    apiSend<{ interrupted: boolean }>("POST", `/sessions/${_liveSessionId}/interrupt`).catch(
-      () => void 0 // fire-and-forget: never block the UI
+    apiSend<{ interrupted: boolean }>('POST', `/sessions/${_liveSessionId}/interrupt`).catch(
+      () => void 0, // fire-and-forget: never block the UI
     );
   }
   abortSse();
@@ -1068,7 +1060,7 @@ interface GatewayEventRecord {
   payload?: Record<string, unknown>;
   time?: string;
   // Some backends wrap user input as role/content instead
-  role?: "user" | "assistant";
+  role?: 'user' | 'assistant';
   content?: string;
 }
 
@@ -1096,9 +1088,10 @@ function getHighestSequence(events: GatewayEventRecord[]): number {
   return highest;
 }
 
-function normalizeSessionEventsResponse(
-  raw: SessionEventsResponse | GatewayEventRecord[]
-): { events: GatewayEventRecord[]; nextSequence: number } {
+function normalizeSessionEventsResponse(raw: SessionEventsResponse | GatewayEventRecord[]): {
+  events: GatewayEventRecord[];
+  nextSequence: number;
+} {
   if (Array.isArray(raw)) {
     const highest = getHighestSequence(raw);
     return { events: raw, nextSequence: highest + 1 };
@@ -1107,19 +1100,19 @@ function normalizeSessionEventsResponse(
   const events = Array.isArray(raw.events) ? raw.events : [];
   const highest = getHighestSequence(events);
   const nextSequence =
-    typeof raw.next_sequence === "number" && Number.isFinite(raw.next_sequence)
+    typeof raw.next_sequence === 'number' && Number.isFinite(raw.next_sequence)
       ? raw.next_sequence
       : highest + 1;
   return { events, nextSequence };
 }
 
 async function loadSessionEventsWindow(
-  sessionId: string
+  sessionId: string,
 ): Promise<{ events: GatewayEventRecord[]; lastSeq: number }> {
   // HACHI-020: skip sessions whose events endpoint previously returned 4xx
   // to prevent repeated 400 spam observed in the audit (~8 calls per switch).
   if (_eventsUnavailable.has(sessionId)) {
-    throw new Error("events-unavailable");
+    throw new Error('events-unavailable');
   }
 
   let after = 0;
@@ -1135,7 +1128,7 @@ async function loadSessionEventsWindow(
         {
           after,
           limit: HISTORY_EVENTS_PAGE_SIZE,
-        }
+        },
       );
     } catch (err) {
       // HACHI-020: record 4xx failures so we don't re-fetch the same session.
@@ -1184,7 +1177,7 @@ export function extractInjectedAttachments(text: string): {
   const pattern = /\n?\[Attached (?:image|file): ([^\]]+)\]\n\(Use the \w+ tool with path:[^)]*\)/g;
   const cleaned = text.replace(pattern, (_match, name: string) => {
     attachments.push({ name });
-    return "";
+    return '';
   });
   return { text: cleaned.trimEnd(), attachments };
 }
@@ -1203,10 +1196,10 @@ export function extractInjectedAttachments(text: string): {
  * events).
  */
 export function reconstructMessagesFromEvents(events: GatewayEventRecord[]): {
-  messages: import("../types").ChatMessage[];
+  messages: import('../types').ChatMessage[];
   lastSeq: number;
 } {
-  const reconstructed: import("../types").ChatMessage[] = [];
+  const reconstructed: import('../types').ChatMessage[] = [];
   let currentHachiIndex: number | null = null;
   let lastSeq = 0;
 
@@ -1214,74 +1207,111 @@ export function reconstructMessagesFromEvents(events: GatewayEventRecord[]): {
     const seq = ev.sequence ?? 0;
     if (seq > lastSeq) lastSeq = seq;
 
-    const eventType = ev.event_type ?? "";
+    const eventType = ev.event_type ?? '';
     const payload = ev.payload ?? {};
 
     switch (eventType) {
-      case "session.turn.started": {
+      case 'session.turn.started': {
         // Open a new user + hachi message pair
         const rawUserText =
-          typeof payload.user_text === "string" && payload.user_text
+          typeof payload.user_text === 'string' && payload.user_text
             ? payload.user_text
-            : "(message)";
+            : '(message)';
         const { text: userText, attachments: injectedAttachments } =
           extractInjectedAttachments(rawUserText);
         const youId = Date.now() + reconstructed.length;
         const hachiId = youId + 1;
         reconstructed.push(
           {
-            id: youId, role: "you" as const, text: userText,
-            cards: [], routine: null,
+            id: youId,
+            role: 'you' as const,
+            text: userText,
+            cards: [],
+            routine: null,
             ...(injectedAttachments.length > 0
-              ? { attachments: injectedAttachments.map((a) => ({ name: a.name, mediaType: "", size: 0 })) }
+              ? {
+                  attachments: injectedAttachments.map((a) => ({
+                    name: a.name,
+                    mediaType: '',
+                    size: 0,
+                  })),
+                }
               : {}),
           },
-          { id: hachiId, role: "hachi" as const, text: "", cards: [], routine: null }
+          { id: hachiId, role: 'hachi' as const, text: '', cards: [], routine: null },
         );
         currentHachiIndex = reconstructed.length - 1;
         break;
       }
 
-      case "text.stream.delta": {
+      case 'text.stream.delta': {
         if (currentHachiIndex == null) break;
-        const text = typeof payload.text === "string" ? payload.text : "";
+        const text = typeof payload.text === 'string' ? payload.text : '';
         const message = reconstructed[currentHachiIndex];
         reconstructed[currentHachiIndex] = { ...message, text: message.text + text };
         break;
       }
 
-      case "tool.call.started": {
+      case 'tool.call.started': {
         if (currentHachiIndex == null) break;
-        const name = typeof payload.name === "string" ? payload.name : "tool";
-        const key = "tool-" + name;
+        const name = typeof payload.name === 'string' ? payload.name : 'tool';
+        const key = 'tool-' + name;
         const msg = reconstructed[currentHachiIndex];
         const hasCard = msg.cards.some((c) => c.key === key);
         if (!hasCard) {
           reconstructed[currentHachiIndex] = {
             ...msg,
-            cards: [...msg.cards, { key, icon: "play", title: name, status: "working" as const, cost: 0, tool: name, detail: "", expanded: false }],
+            cards: [
+              ...msg.cards,
+              {
+                key,
+                icon: 'play',
+                title: name,
+                status: 'working' as const,
+                cost: 0,
+                tool: name,
+                detail: '',
+                expanded: false,
+              },
+            ],
           };
         }
         break;
       }
 
-      case "tool.call.completed": {
+      case 'tool.call.completed': {
         if (currentHachiIndex == null) break;
-        const name = typeof payload.name === "string" ? payload.name : "tool";
-        const key = "tool-" + name;
-        const preview = typeof payload.result_preview === "string" ? payload.result_preview : "";
+        const name = typeof payload.name === 'string' ? payload.name : 'tool';
+        const key = 'tool-' + name;
+        const preview = typeof payload.result_preview === 'string' ? payload.result_preview : '';
         const msg = reconstructed[currentHachiIndex];
         const exists = msg.cards.some((c) => c.key === key);
         reconstructed[currentHachiIndex] = {
           ...msg,
           cards: exists
-            ? msg.cards.map((c) => c.key === key ? { ...c, status: "done" as const, icon: "circle-check", detail: preview } : c)
-            : [...msg.cards, { key, icon: "circle-check", title: name, status: "done" as const, cost: 0, tool: name, detail: preview, expanded: false }],
+            ? msg.cards.map((c) =>
+                c.key === key
+                  ? { ...c, status: 'done' as const, icon: 'circle-check', detail: preview }
+                  : c,
+              )
+            : [
+                ...msg.cards,
+                {
+                  key,
+                  icon: 'circle-check',
+                  title: name,
+                  status: 'done' as const,
+                  cost: 0,
+                  tool: name,
+                  detail: preview,
+                  expanded: false,
+                },
+              ],
         };
         break;
       }
 
-      case "session.chat.completed": {
+      case 'session.chat.completed': {
         currentHachiIndex = null;
         break;
       }
@@ -1347,8 +1377,9 @@ export async function loadConversationHistory(): Promise<void> {
   // Guard again: a stream may have started while we were fetching
   if (useStore.getState().streaming) return;
 
-  const { messages: reconstructed, lastSeq: reconstructedLastSeq } =
-    reconstructMessagesFromEvents(history.events);
+  const { messages: reconstructed, lastSeq: reconstructedLastSeq } = reconstructMessagesFromEvents(
+    history.events,
+  );
   const lastSeq = Math.max(reconstructedLastSeq, history.lastSeq);
 
   // Advance cursor so the next live turn only streams new events
@@ -1396,7 +1427,7 @@ export async function switchSessionLive(sessionId: string): Promise<void> {
     streaming: false,
     inContext: null,
     sessions: store.sessions.map((s) =>
-      s.id === sessionId ? { ...s, active: true } : { ...s, active: false }
+      s.id === sessionId ? { ...s, active: true } : { ...s, active: false },
     ),
   });
 
@@ -1406,10 +1437,10 @@ export async function switchSessionLive(sessionId: string): Promise<void> {
     history = await loadSessionEventsWindow(sessionId);
   } catch {
     // History unavailable: show a "resumed" placeholder that says so
-    const resumed: import("../types").ChatMessage = {
+    const resumed: import('../types').ChatMessage = {
       id: Date.now(),
-      role: "hachi" as const,
-      text: "(session resumed, history unavailable)",
+      role: 'hachi' as const,
+      text: '(session resumed, history unavailable)',
       cards: [],
       routine: null,
     };
@@ -1418,8 +1449,9 @@ export async function switchSessionLive(sessionId: string): Promise<void> {
   }
 
   // 4. Replay events using the shared helper
-  const { messages: reconstructed, lastSeq: reconstructedLastSeq } =
-    reconstructMessagesFromEvents(history.events);
+  const { messages: reconstructed, lastSeq: reconstructedLastSeq } = reconstructMessagesFromEvents(
+    history.events,
+  );
   const lastSeq = Math.max(reconstructedLastSeq, history.lastSeq);
 
   // Advance cursor so the next live turn only sees new events
@@ -1439,7 +1471,7 @@ export async function deleteSessionLive(sessionId: string): Promise<boolean> {
 
   const encoded = encodeURIComponent(sessionId);
   try {
-    await apiSend<unknown>("DELETE", `/sessions/${encoded}`);
+    await apiSend<unknown>('DELETE', `/sessions/${encoded}`);
   } catch {
     return false;
   }
@@ -1497,7 +1529,7 @@ export function newSessionLive(): void {
 export async function cleanupEmptySessionsLive(): Promise<void> {
   if (USE_MOCKS) return;
   try {
-    await apiSend<unknown>("POST", "/sessions/cleanup-empty");
+    await apiSend<unknown>('POST', '/sessions/cleanup-empty');
   } catch {
     // Best-effort: even if the route doesn't exist yet, refresh the list.
   }
@@ -1511,7 +1543,7 @@ export async function cleanupEmptySessionsLive(): Promise<void> {
 export async function loadSessions(): Promise<void> {
   if (USE_MOCKS) return; // keep seeded fixtures
   try {
-    const raw = await apiGet<GatewaySession[]>("/sessions", { limit: 10 });
+    const raw = await apiGet<GatewaySession[]>('/sessions', { limit: 10 });
     const list = Array.isArray(raw) ? raw : [];
     // FIX 4: mark the live session active so `activeSessionId` resolves (otherwise the
     // picker stays empty and loadConversationHistory never fires for the current chat).
@@ -1533,7 +1565,7 @@ export async function loadSessions(): Promise<void> {
 }
 
 // Self-register so bootstrapLiveData() picks this up on app mount.
-registerLoader("chat", loadSessions);
+registerLoader('chat', loadSessions);
 
 // ============================================================
 // 12. Load a past session's transcript from GET /sessions/{id}/messages
@@ -1555,13 +1587,15 @@ interface GatewaySessionMessagesResponse {
  * Other errors propagate (the caller should handle them).
  */
 export async function loadSessionMessages(
-  sessionId: string
-): Promise<import("../types").ChatMessage[] | null> {
+  sessionId: string,
+): Promise<import('../types').ChatMessage[] | null> {
   if (USE_MOCKS) return null;
 
   let raw: GatewaySessionMessagesResponse;
   try {
-    raw = await apiGet<GatewaySessionMessagesResponse>(`/sessions/${encodeURIComponent(sessionId)}/messages`);
+    raw = await apiGet<GatewaySessionMessagesResponse>(
+      `/sessions/${encodeURIComponent(sessionId)}/messages`,
+    );
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
@@ -1572,17 +1606,21 @@ export async function loadSessionMessages(
 
   // Build a minimal ChatMessage[] from role/content pairs.
   // Each user message is paired with the following assistant message.
-  const result: import("../types").ChatMessage[] = [];
+  const result: import('../types').ChatMessage[] = [];
   let baseId = Date.now();
   for (const m of msgs) {
-    const role = m.role === "user" ? "you" as const : "hachi" as const;
-    const rawText = typeof m.content === "string" ? m.content : "";
-    if (role === "you") {
+    const role = m.role === 'user' ? ('you' as const) : ('hachi' as const);
+    const rawText = typeof m.content === 'string' ? m.content : '';
+    if (role === 'you') {
       const { text, attachments: injected } = extractInjectedAttachments(rawText);
       result.push({
-        id: baseId++, role, text, cards: [], routine: null,
+        id: baseId++,
+        role,
+        text,
+        cards: [],
+        routine: null,
         ...(injected.length > 0
-          ? { attachments: injected.map((a) => ({ name: a.name, mediaType: "", size: 0 })) }
+          ? { attachments: injected.map((a) => ({ name: a.name, mediaType: '', size: 0 })) }
           : {}),
       });
     } else {

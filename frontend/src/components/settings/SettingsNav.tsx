@@ -56,7 +56,12 @@ function NavButton({
         transition: 'background var(--dur-fast) var(--ease)',
       }}
     >
-      <span style={{ display: 'inline-flex', color: active ? 'var(--hachi-brand)' : 'var(--hachi-muted)' }}>
+      <span
+        style={{
+          display: 'inline-flex',
+          color: active ? 'var(--hachi-brand)' : 'var(--hachi-muted)',
+        }}
+      >
         <Icon name={section.icon} size={16} />
       </span>
       {section.label}

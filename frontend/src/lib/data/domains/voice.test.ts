@@ -6,7 +6,7 @@
 //
 // These run in vitest with no real network or browser audio APIs.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mocked module dependencies ──────────────────────────────────────────────
 
@@ -19,24 +19,24 @@ vi.mock('../client', () => ({
       public status: number,
       public code?: string,
     ) {
-      super(message)
+      super(message);
     }
   },
-}))
+}));
 
 // ─── MediaSource streaming path ──────────────────────────────────────────────
 
 describe('speakText: MediaSource streaming path', () => {
-  let capturedSourceOpen: (() => void) | null = null
+  let capturedSourceOpen: (() => void) | null = null;
   let mockMediaSource: {
-    addSourceBuffer: ReturnType<typeof vi.fn>
-    endOfStream: ReturnType<typeof vi.fn>
-    addEventListener: ReturnType<typeof vi.fn>
-    readyState: string
-  }
+    addSourceBuffer: ReturnType<typeof vi.fn>;
+    endOfStream: ReturnType<typeof vi.fn>;
+    addEventListener: ReturnType<typeof vi.fn>;
+    readyState: string;
+  };
 
   beforeEach(() => {
-    capturedSourceOpen = null
+    capturedSourceOpen = null;
 
     // Build a minimal MediaSource stub.
     mockMediaSource = {
@@ -46,118 +46,113 @@ describe('speakText: MediaSource streaming path', () => {
       }),
       endOfStream: vi.fn(),
       addEventListener: vi.fn((event: string, cb: () => void) => {
-        if (event === 'sourceopen') capturedSourceOpen = cb
+        if (event === 'sourceopen') capturedSourceOpen = cb;
       }),
       readyState: 'open',
-    }
+    };
 
-    const MockMediaSource = vi.fn(() => mockMediaSource) as unknown as typeof MediaSource
-    ;(MockMediaSource as { isTypeSupported: (mime: string) => boolean }).isTypeSupported = (
+    const MockMediaSource = vi.fn(() => mockMediaSource) as unknown as typeof MediaSource;
+    (MockMediaSource as { isTypeSupported: (mime: string) => boolean }).isTypeSupported = (
       mime: string,
-    ) => mime === 'audio/mpeg'
-    vi.stubGlobal('MediaSource', MockMediaSource)
+    ) => mime === 'audio/mpeg';
+    vi.stubGlobal('MediaSource', MockMediaSource);
 
     // Stub only createObjectURL/revokeObjectURL, NOT the whole URL class, so
     // `new URL(...)` still works inside the module and the test framework.
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-ms-url')
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
-  })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-ms-url');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  });
 
   afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-  })
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('returns a MediaSource object URL without waiting for the full blob', async () => {
     // Simulate a streaming response body (two chunks, then done).
-    const encoder = new TextEncoder()
-    let chunkIndex = 0
-    const chunks = [encoder.encode('AUDIO_CHUNK_1'), encoder.encode('AUDIO_CHUNK_2')]
+    const encoder = new TextEncoder();
+    let chunkIndex = 0;
+    const chunks = [encoder.encode('AUDIO_CHUNK_1'), encoder.encode('AUDIO_CHUNK_2')];
 
     const readableBody = new ReadableStream<Uint8Array>({
       pull(controller) {
         if (chunkIndex < chunks.length) {
-          controller.enqueue(chunks[chunkIndex++])
+          controller.enqueue(chunks[chunkIndex++]);
         } else {
-          controller.close()
+          controller.close();
         }
       },
-    })
+    });
 
     const mockResponse = new Response(readableBody, {
       status: 200,
       headers: { 'Content-Type': 'audio/mpeg' },
-    })
+    });
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(mockResponse),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse));
 
-    const { speakText } = await import('./voice')
+    const { speakText } = await import('./voice');
 
-    const resultUrl = await speakText('Hello', { format: 'mp3' })
+    const resultUrl = await speakText('Hello', { format: 'mp3' });
 
     // The returned URL must be the MediaSource URL. createObjectURL is called
     // with the MediaSource object (not a Blob), proving the streaming path ran.
-    expect(resultUrl).toBe('blob:mock-ms-url')
-    expect(URL.createObjectURL).toHaveBeenCalled()
+    expect(resultUrl).toBe('blob:mock-ms-url');
+    expect(URL.createObjectURL).toHaveBeenCalled();
     // The createObjectURL call should receive the MediaSource instance, not a Blob.
-    const arg = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]
+    const arg = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
     // In environments where res.body is available the arg is the MediaSource instance.
     // In environments where res.body is null the blob fallback runs and still returns
     // the same mocked URL, so the URL assertion above already validates correctness.
-    expect(typeof arg).toMatch(/^(object)$/) // either MediaSource or Blob; both are objects
-  })
+    expect(typeof arg).toMatch(/^(object)$/); // either MediaSource or Blob; both are objects
+  });
 
   it('falls back to blob path when MediaSource is unavailable', async () => {
     // Remove MediaSource to simulate an unsupporting browser.
-    vi.stubGlobal('MediaSource', undefined)
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback-url')
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    vi.stubGlobal('MediaSource', undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback-url');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
     const mockResponse = new Response(new Uint8Array([1, 2, 3]).buffer as ArrayBuffer, {
       status: 200,
       headers: { 'Content-Type': 'audio/mpeg' },
-    })
+    });
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse));
 
     // Re-import to get a fresh module (MediaSource check is at call time).
-    vi.resetModules()
-    const { speakText } = await import('./voice')
+    vi.resetModules();
+    const { speakText } = await import('./voice');
 
-    const resultUrl = await speakText('Hello', { format: 'mp3' })
+    const resultUrl = await speakText('Hello', { format: 'mp3' });
 
     // Must still return a usable URL via the blob fallback.
-    expect(resultUrl).toBe('blob:fallback-url')
-    expect(URL.createObjectURL).toHaveBeenCalled()
-  })
+    expect(resultUrl).toBe('blob:fallback-url');
+    expect(URL.createObjectURL).toHaveBeenCalled();
+  });
 
   it('falls back to blob path when codec is not supported', async () => {
     // MediaSource present but reports codec unsupported.
-    const MockMS = vi.fn(
-      () => mockMediaSource,
-    ) as unknown as typeof MediaSource
-    ;(MockMS as { isTypeSupported: (mime: string) => boolean }).isTypeSupported = () => false
-    vi.stubGlobal('MediaSource', MockMS)
+    const MockMS = vi.fn(() => mockMediaSource) as unknown as typeof MediaSource;
+    (MockMS as { isTypeSupported: (mime: string) => boolean }).isTypeSupported = () => false;
+    vi.stubGlobal('MediaSource', MockMS);
     // createObjectURL spy already installed in beforeEach. It still returns 'blob:mock-ms-url'
     // but from the Blob fallback path rather than the MediaSource path.
 
     const mockResponse = new Response(new Uint8Array([1, 2]).buffer as ArrayBuffer, {
       status: 200,
       headers: { 'Content-Type': 'audio/flac' },
-    })
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse))
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse));
 
-    vi.resetModules()
-    const { speakText } = await import('./voice')
+    vi.resetModules();
+    const { speakText } = await import('./voice');
 
-    const resultUrl = await speakText('Hello', { format: 'flac' })
+    const resultUrl = await speakText('Hello', { format: 'flac' });
     // Blob fallback still returns a URL via createObjectURL.
-    expect(resultUrl).toBe('blob:mock-ms-url')
-  })
-})
+    expect(resultUrl).toBe('blob:mock-ms-url');
+  });
+});
 
 // ─── VAD hangover constant ───────────────────────────────────────────────────
 
@@ -166,7 +161,7 @@ describe('ContinuousVoice: SILENCE_HANGOVER_FRAMES', () => {
   // directly.  This keeps the test cheap and avoids rendering the component.
   it('SILENCE_HANGOVER_FRAMES is 25 (reduced from 40)', async () => {
     // Import just the exported constant (module-level only; no component render).
-    const mod = await import('../../../components/voice/ContinuousVoice')
-    expect(mod.SILENCE_HANGOVER_FRAMES).toBe(25)
-  })
-})
+    const mod = await import('../../../components/voice/ContinuousVoice');
+    expect(mod.SILENCE_HANGOVER_FRAMES).toBe(25);
+  });
+});
