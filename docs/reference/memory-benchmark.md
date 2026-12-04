@@ -47,17 +47,18 @@ When a change affects recall, rerun the benchmark, update `results.json` and the
 
 ## Results
 
-Recall at 10 by query kind, measured on 2026-12-05:
+Measured on 2026-12-05, after the recall distance fix (BB-136):
 
-| Backend | All | Keyword | Natural | Paraphrase | MRR |
-|:--|--:|--:|--:|--:|--:|
-| `fts5_only` | 0.29 | 0.87 | 0.00 | 0.00 | 0.29 |
-| `chroma` | 0.64 | 0.93 | 0.87 | 0.13 | 0.64 |
-| `hybrid` | 0.67 | 1.00 | 0.87 | 0.13 | 0.67 |
+| Backend | Recall at 1 | Recall at 10 | MRR | Keyword, at 1 | Natural, at 1 | Paraphrase, at 1 |
+|:--|--:|--:|--:|--:|--:|--:|
+| `fts5_only` | 0.29 | 0.29 | 0.29 | 0.87 | 0.00 | 0.00 |
+| `chroma` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
+| `hybrid` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 
-Recall at 1, 5, and 10 are equal for every backend, because each backend returns the right fact first or not at all.
-The benchmark found two bugs behind these numbers:
+With 60 facts, recall at 10 says little once a backend returns ten results, so recall at 1 and MRR are the numbers to compare.
 
-- The keyword backend requires every word of a query to appear in one fact, and doesn't stem, so natural questions find nothing (#283).
-- The ChromaDB recall filter compares squared L2 distances against a threshold meant for cosine distance, so it keeps at most one result per query.
-  With the filter off, `chroma` reaches recall at 10 of 1.00 for every kind (#282).
+What changed the numbers:
+
+- BB-136: the ChromaDB recall filter compared squared L2 distances against a threshold written for cosine distance, so it kept at most one result per query.
+  Before the fix, `chroma` had recall at 10 of 0.64 overall and 0.13 on paraphrased questions.
+- The keyword backend still requires every word of a query to appear in one fact, and doesn't stem, so natural questions find nothing (#283).
