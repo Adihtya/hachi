@@ -19,6 +19,7 @@ from hachi.core.memory import MemoryManager
 from hachi.core.memory_index import MemoryIndex
 from hachi.core.memory_provider import FTS5MemoryProvider
 from hachi.core.memory_writer import MemoryWriter
+from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import handle_extract_fact
 from hachi.jobs import InMemoryJobQueue
 from hachi.tools.keyword_memory_tools import use_keyword_memory
@@ -37,6 +38,23 @@ class _NodeExtractingLLM:
         node = {"name": "editor", "role": "preference", "dense": _FACT, "keywords": ["neovim"]}
         call = ToolCall(id="call-1", name="extract_memory_nodes", input={"nodes": [node]})
         return LLMResponse(content="", tool_calls=[call], usage=TokenUsage())
+
+
+@pytest.fixture
+def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
+    """Point Hachi at folders of its own, so no other test's memories are visible."""
+    import hachi.core.paths
+    import hachi.gateway.orchestrator
+
+    isolated = HachiPaths(
+        config_dir=tmp_path / "config",
+        data_dir=tmp_path / "data",
+        cache_dir=tmp_path / "cache",
+        state_dir=tmp_path / "state",
+    )
+    for module in (hachi.core.paths, hachi.gateway.orchestrator):
+        monkeypatch.setattr(module, "get_hachi_paths", lambda: isolated)
+    return isolated
 
 
 def _keyword_provider(memory_dir: Path, db_path: Path) -> FTS5MemoryProvider:
@@ -62,11 +80,11 @@ def _booted_keyword_session(monkeypatch: pytest.MonkeyPatch) -> Any:
     return orchestrator.boot_agent()
 
 
-def test_keyword_backend_session_recalls_a_saved_fact(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_keyword_backend_session_recalls_a_saved_fact(
+    paths: HachiPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """BB-138: recall read only the ChromaDB vault, so the keyword backend recalled nothing."""
-    from hachi.core.paths import get_hachi_paths
-
-    MemoryWriter(memory_dir=get_hachi_paths().memory_dir).write_fact(_FACT)
+    MemoryWriter(memory_dir=paths.memory_dir).write_fact(_FACT)
     session = _booted_keyword_session(monkeypatch)
     try:
         assert session.vault is None
@@ -123,3 +141,21 @@ def test_typed_extraction_without_a_vault_writes_memory_files(
     assert result == "extracted_typed:1"
     written = "".join(p.read_text(encoding="utf-8") for p in memory_dir.rglob("*.og"))
     assert "Neovim" in written
+
+
+def test_extracted_fact_is_searchable_without_a_restart(
+    paths: HachiPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job's MemoryWriter refreshes the shared keyword index, so recall sees the fact."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key")
+    index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
+    index.refresh()
+    result = handle_extract_fact(
+        session_id="session-1",
+        text="I switched to Neovim last week and I like it a lot.",
+        typed=True,
+        _vault_factory=lambda: None,
+        _llm_client_factory=_NodeExtractingLLM,
+    )
+    assert result == "extracted_typed:1"
+    assert any("Neovim" in row["content"] for row in index.search(_QUESTION))

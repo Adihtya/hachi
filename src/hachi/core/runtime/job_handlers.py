@@ -109,11 +109,15 @@ def build_job_context(
                 logger.debug("build_job_context: injected MemoryWriter factory failed")
         else:
             try:
+                from hachi.core.memory_index import MemoryIndex
                 from hachi.core.memory_writer import MemoryWriter
                 from hachi.core.paths import get_hachi_paths
 
                 paths = get_hachi_paths()
-                ctx.memory_writer = MemoryWriter(paths.memory_dir)
+                # Refresh the keyword index that sessions search, so recall sees the
+                # new facts without a restart (BB-138).
+                index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
+                ctx.memory_writer = MemoryWriter(paths.memory_dir, graph_index=index)
             except Exception:
                 logger.debug(
                     "build_job_context: MemoryWriter not available; falling back to flat path"

@@ -1827,8 +1827,9 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Facts already in the `.og` memory files didn't reach the turn's recall, the recall endpoint returned nothing, and `core_save_memory` and `core_search_memory` answered that long-term memory wasn't available.
 - Root cause: the engine reached memory only through the ChromaDB `MemoryVault`, and every path returned early when there was no vault: turn recall and its prefetch in `AgentSession`, `MemoryManager.sync_turn`, `handle_extract_fact`, and the memory tools.
   The memory provider protocol was used only at boot, so the `FTS5MemoryProvider` that the fallback selected was never searched.
+  Background extraction jobs also wrote the `.og` files without refreshing the keyword index, so new facts weren't searchable until a restart.
 - Avoid: a fallback backend needs a test that saves and recalls through it end to end, not only a test that it's selected.
-  `AgentSession._search_memory` searches the provider when there is no vault, typed extraction writes the `.og` files without a vault, and `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` points the save and search tools at the provider.
+  `AgentSession._search_memory` searches the provider when there is no vault, typed extraction writes the `.og` files without a vault and refreshes the shared keyword index, and `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` points the save and search tools at the provider.
 - Locked by: `tests/test_memory_without_vault.py`.
 
 <!--
