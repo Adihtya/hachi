@@ -219,7 +219,7 @@ The [guides](docs/guides/) cover configuration, memory, recipes, and syncing wit
 | Credentials | Stored in the OS keyring and read when a call needs them, never at startup. |
 | Memory writes | Content from untrusted sources waits in quarantine until you approve it. |
 | CI | `security-audit` and `pip-audit` block pull requests, and `bandit` reports without blocking. |
-| Secret scan | `scripts/preflight.py` scans tracked files for committed credentials. CI doesn't run this scan yet, and neither covers git history. |
+| Secret scan | CI and `scripts/preflight.py` scan every tracked file for committed credentials and fail on a match. The scan doesn't cover git history. |
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
