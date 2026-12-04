@@ -8,6 +8,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Added
 
+- A memory recall benchmark (`uv run python -m benchmarks.memory_bench`) that scores each memory backend on 60 facts and 45 queries.
 - A writing style guide in `docs/style-guide.md`, checked on every commit and in CI, where a finding now blocks the change.
 - `pre-commit` hooks for writing style, commit messages, and ruff.
 - Pull request checks for the title, the description, a linked issue, and commit messages.

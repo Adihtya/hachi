@@ -15,6 +15,7 @@ Start with the [README](../README.md) for what Hachi is and how to install it.
 
 - [ObjectGraph format](reference/objectgraph-spec.md): the `.og` format, the reasoning behind it, and how the reader and transpiler work.
 - [Benchmark](reference/benchmark.md): how the `.og` token-savings number is measured.
+- [Memory recall benchmark](reference/memory-benchmark.md): how well each memory backend finds what Hachi stored, with the current results.
 - [`.og` security](reference/og-security.md): the trust tiers for skill files.
 - [Normative spec](../spec/og-spec-v1.0.md) and its [conformance fixtures](../spec/conformance/README.md): the machine-checked definition of the format.
 
