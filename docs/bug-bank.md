@@ -1813,6 +1813,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `src/hachi/core/vector_distance.py` converts ChromaDB distances to cosine distance before the threshold and recency decay see them.
 - Locked by: `tests/test_memory_recall_distance.py::test_paraphrased_question_recalls_its_fact_at_the_default_threshold`, and the numbers in `docs/reference/memory-benchmark.md`.
 
+### BB-137: Keyword memory search found nothing for natural questions
+
+- Symptom: without the `memory` extra, Hachi's keyword memory search returned nothing for questions such as "What editor does the user prefer?", though "Neovim theme" worked.
+  On the memory recall benchmark, `fts5_only` had recall of 0.00 for natural and paraphrased questions.
+- Root cause: `MemoryIndex.search` passed the query to FTS5 `MATCH` as plain words, which FTS5 joins with AND, so every word of the question, including "what" and "the", had to appear in one fact.
+- Avoid: build FTS5 queries explicitly; `_match_expression` in `src/hachi/core/memory_index.py` drops common words and joins the rest with OR, so BM25 ranks facts by the words they share.
+- Locked by: `tests/test_p2_04_memory_index.py::test_natural_question_finds_the_fact_that_shares_its_words` and `test_query_of_only_common_words_finds_nothing`, and the numbers in `docs/reference/memory-benchmark.md`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

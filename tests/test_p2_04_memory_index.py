@@ -308,3 +308,40 @@ def test_sanitize_removes_fts5_operators() -> None:
 def test_sanitize_empty_query() -> None:
     assert _sanitize_fts5("") == ""
     assert _sanitize_fts5("   ") == ""
+
+
+# ---------------------------------------------------------------------------
+# Natural-language queries (BB-137)
+# ---------------------------------------------------------------------------
+
+
+def _index_with_facts(tmp_path: Path, facts: list[str]) -> MemoryIndex:
+    from hachi.core.memory_writer import MemoryWriter
+
+    index = MemoryIndex(memory_dir=tmp_path / "memory", db_path=tmp_path / "index.db")
+    writer = MemoryWriter(memory_dir=tmp_path / "memory", graph_index=index)
+    for fact in facts:
+        writer.write_fact(fact)
+    index.refresh()
+    return index
+
+
+def test_natural_question_finds_the_fact_that_shares_its_words(tmp_path: Path) -> None:
+    """BB-137: every query word had to appear in one fact, so questions found nothing."""
+    index = _index_with_facts(
+        tmp_path,
+        [
+            "The user prefers Neovim as their code editor.",
+            "The billing service is deployed to AWS us-east-1.",
+            "The weekly team sync is on Tuesdays at 10:00.",
+        ],
+    )
+    results = index.search("What editor does the user prefer?", top_k=3)
+    assert results, "a natural question should find something"
+    assert "Neovim" in results[0]["content"]
+    assert "billing" in index.search("Where is the billing service deployed?")[0]["content"]
+
+
+def test_query_of_only_common_words_finds_nothing(tmp_path: Path) -> None:
+    index = _index_with_facts(tmp_path, ["The user prefers Neovim as their code editor."])
+    assert index.search("what is the") == []
