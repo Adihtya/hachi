@@ -1,5 +1,4 @@
-"""
-MemoryWriter: the write side of memory, which serializes typed nodes to memory/*.og files.
+"""MemoryWriter: the write side of memory, which serializes typed nodes to memory/*.og files.
 
 Nodes are written in the OG format that MemoryIndex can immediately
 index, so the read path (semantic_search via RRF) sees new facts on the next
@@ -22,6 +21,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from hachi.core.atomic_io import atomic_write_text
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +162,32 @@ class MemoryWriter:
         self.write_nodes([node])
         return node_name
 
+    def remove_node(self, node_id: str) -> bool:
+        """Remove a node from its memory file and refresh the attached index.
+
+        Args:
+            node_id: The node's id in the index, such as ``profile:pref-1a2b3c``.
+
+        Returns:
+            True when the node was found and removed. An id whose file would fall
+            outside the memory folder is refused.
+        """
+        relative, _, name = node_id.rpartition(":")
+        if not relative or not name:
+            return False
+        root = self._memory_dir.resolve()
+        path = (self._memory_dir / f"{relative}.og").resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            return False
+        text = path.read_text(encoding="utf-8")
+        remaining = _without_node(text, name)
+        if remaining == text:
+            return False
+        atomic_write_text(path, remaining)
+        if self._graph_index is not None:
+            self._graph_index.refresh()
+        return True
+
     def write_nodes(
         self,
         nodes: list[MemoryNode],
@@ -249,6 +276,16 @@ class MemoryWriter:
 # ---------------------------------------------------------------------------
 
 _NODE_ID_RE = re.compile(r"^::node\[([^\]]+)\]", re.MULTILINE)
+
+
+def _without_node(text: str, name: str) -> str:
+    """Return the file text without the block of the node called *name*."""
+    header = re.search(rf"^::node\[{re.escape(name)}\][^\n]*\n", text, re.MULTILINE)
+    if header is None:
+        return text
+    following = re.compile(r"^::node\[", re.MULTILINE).search(text, header.end())
+    end = following.start() if following else len(text)
+    return text[: header.start()] + text[end:]
 
 
 def _read_node_ids(path: Path) -> set[str]:

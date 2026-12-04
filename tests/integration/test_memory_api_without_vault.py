@@ -91,12 +91,29 @@ def test_remember_says_so_when_the_fact_was_not_saved(
     paths: HachiPaths, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """BB-140: a failed save must not be reported as remembered."""
-    # The memory folder can't be created, so the write fails on the file system.
+    # profile.og is a folder, so writing the fact to it fails on the file system.
     paths.data_dir.mkdir(parents=True, exist_ok=True)
     (paths.data_dir / "memory").mkdir(exist_ok=True)
-    blocker = paths.memory_dir / "core_memory.og"
+    blocker = paths.memory_dir / "profile.og"
     blocker.mkdir(parents=True, exist_ok=True)
     session_id = client.headers["X-Test-Session"]
     reply = client.post(f"/sessions/{session_id}/messages", json={"prompt": f"/remember {FACT}"})
     assert "Hachi will remember" not in reply.json()["response"]
     assert "Couldn't save" in reply.json()["response"]
+
+
+def test_a_profile_fact_from_the_api_goes_to_the_profile(
+    paths: HachiPaths, client: TestClient
+) -> None:
+    """A user_profile fact is saved in profile.og, not with the workspace facts (#292)."""
+    saved = client.post("/memory/facts", json={"group": "user_profile", "text": FACT}).json()
+    assert saved["id"].startswith("profile:")
+    assert "Neovim" in (paths.memory_dir / "profile.og").read_text(encoding="utf-8")
+
+
+def test_the_api_deletes_a_fact_from_the_memory_files(client: TestClient) -> None:
+    saved = client.post("/memory/facts", json={"group": "core_memory", "text": FACT}).json()
+    deleted = client.delete(f"/memory/facts/{saved['id']}").json()
+    assert deleted["ok"] is True
+    hits = client.get("/memory/recall", params={"query": QUESTION}).json()
+    assert not any("Neovim" in hit["fact"] for hit in hits)

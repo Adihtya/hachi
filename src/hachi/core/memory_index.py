@@ -164,11 +164,19 @@ class MemoryIndex:
     # Search
     # ------------------------------------------------------------------
 
-    def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+    def search(
+        self, query: str, top_k: int = 5, *, file_name: str | None = None
+    ) -> list[dict[str, Any]]:
         """BM25-ranked search over memory nodes.
 
-        Returns dicts compatible with ``MemoryVault.semantic_search()`` results:
-        ``{id, content, raw_content, category, timestamp}``.
+        Args:
+            query: The text to search for.
+            top_k: The most results to return.
+            file_name: Only search one top-level memory file, such as ``profile``.
+
+        Returns:
+            Dicts compatible with ``MemoryVault.semantic_search()`` results:
+            ``{id, content, raw_content, category, timestamp}``.
         """
         if not query.strip():
             return []
@@ -184,11 +192,11 @@ class MemoryIndex:
                     SELECT n.node_id, n.node_type, n.dense, n.name
                     FROM mem_fts AS f
                     JOIN mem_nodes n ON n.node_id = f.node_id
-                    WHERE mem_fts MATCH ?
+                    WHERE mem_fts MATCH ? AND (? IS NULL OR n.node_id LIKE ?)
                     ORDER BY bm25(mem_fts)
                     LIMIT ?
                     """,
-                    (safe_query, top_k),
+                    (safe_query, file_name, f"{file_name}:%", top_k),
                 ).fetchall()
         except sqlite3.OperationalError as exc:
             logger.debug("MemoryIndex search error (%s): %s", query, exc)
