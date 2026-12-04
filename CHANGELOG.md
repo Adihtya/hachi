@@ -8,6 +8,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Added
 
+- On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files, as it does with ChromaDB.
 - A `sqlite` memory backend (`memory.backend = "sqlite"`, with the `memory` extra) that keeps vectors with `sqlite-vec` next to the keyword index over the `.og` memory files and matches ChromaDB on the memory recall benchmark.
 - A memory recall benchmark (`uv run python -m benchmarks.memory_bench`) that scores each memory backend on 60 facts and 45 queries.
 - A writing style guide in `docs/style-guide.md`, checked on every commit and in CI, where a finding now blocks the change.

@@ -2460,3 +2460,19 @@ Why.
 The backend then matches ChromaDB on every benchmark number.
 A fact that only keyword search finds, such as an exact name or code, appears only when fewer vector results than asked for are within the cutoff, which the benchmark doesn't measure.
 Revisit this if the benchmark gains queries where keyword search finds what vector search misses.
+
+
+## Reach memory through the provider interface, starting with each turn's snapshot (2026-12-05)
+
+Found.
+ADR-0009 says every memory backend implements the `MemoryProvider` interface, so the agent doesn't change when the store does.
+The code never got there: the provider was used only at boot, and the engine called about twenty `MemoryVault` methods directly, including ChromaDB collection objects.
+Each backend without a vault then needed its own `if self.vault ... else` branch (BB-138 to BB-141), and features without one, such as each turn's memory snapshot, were missing on `sqlite`.
+
+Decided.
+The session keeps its memory provider on every backend (`set_memory_provider`, and `set_vault` wraps a vault in `ChromaMemoryProvider`), and engine features move from `self.vault` to provider methods one at a time, in the order of #292.
+The first is `read_memory_snapshot`: `ChromaMemoryProvider` builds it from the vault as before, and the keyword and `sqlite` providers build it from `profile.og`, `agent.og`, and the newest facts, through `src/hachi/core/memory_snapshot.py`.
+`MemoryIndex` now stores each node's own write time, read from its `updated` attribute, and keeps its refresh time in a separate `mem_meta` table for the vector sync.
+
+Why.
+One interface keeps the fallback in one place per feature instead of a branch at every caller, and makes the switch of the default backend a configuration change, as ADR-0009 intends.

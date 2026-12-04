@@ -525,8 +525,9 @@ class AgentSession:
       task, extracting facts in the background without tool calls.
     """
 
-    # The keyword-only memory backend, which recall searches when there is no vault.
-    _recall_provider: MemoryProvider | None = None
+    # The memory backend: it searches when there is no vault, and builds each turn's
+    # long-term memory block on every backend (#292).
+    _memory_provider: MemoryProvider | None = None
 
     def __init__(
         self,
@@ -622,6 +623,11 @@ class AgentSession:
 
     def set_vault(self, vault: MemoryVault):
         self.vault = vault
+        self._memory_provider = ChromaMemoryProvider(vault=vault) if vault is not None else None
+
+    def set_memory_provider(self, provider: MemoryProvider | None) -> None:
+        """Use *provider* for recall without a vault and for each turn's memory block."""
+        self._memory_provider = provider
 
     def reload_search_provider(self) -> bool:
         """Re-evaluate search-provider availability after a credential change (BB-11).
@@ -835,15 +841,15 @@ class AgentSession:
 
     @property
     def memory_provider(self) -> MemoryProvider | None:
-        """The memory backend that reads the ``.og`` files, when the session has no vault."""
-        return self._recall_provider
+        """The session's memory backend, which the gateway uses when there is no vault."""
+        return self._memory_provider
 
     def search_memory(self, query: str, top_k: int) -> list[dict[str, Any]]:
         """Search the vault, or the keyword-only provider when there is no vault (BB-138)."""
         if self.vault:
             return self.vault.semantic_search(query, top_k=top_k)
-        if self._recall_provider is not None:
-            return self._recall_provider.search(query, top_k=top_k)
+        if self._memory_provider is not None:
+            return self._memory_provider.search(query, top_k=top_k)
         return []
 
     def query_memory_recall(self, query: str, top_k: int = 8) -> tuple[MemoryRecallSnapshot, ...]:
@@ -1181,61 +1187,21 @@ class AgentSession:
     def _build_frozen_snapshot(self) -> str:
         """Build the memory snapshot used for the current chat turn.
 
-        Called at the start of each chat() call. Combines user profile facts
-        with top workspace facts so explicit memory saves are reflected on the
-        very next turn.
+        Called at the start of each chat() call. The session's memory provider builds
+        the user profile, the agent's directives, and the newest facts, from the vault
+        or the memory files, so explicit memory saves show on the very next turn.
 
         Returns:
-            A formatted string block, or empty string if no vault/facts exist.
+            A formatted string block, or an empty string when memory holds none of them.
         """
-        if not self.vault:
+        if self._memory_provider is None:
             return ""
-
-        parts = []
-
-        # User profile (bounded, high-value)
-        profile = self.vault.get_user_snapshot()
-        if profile:
-            parts.append(profile)
-
-        # Agent persona (bounded, evolving)
-        agent_persona = self.vault.get_agent_snapshot()
-        if agent_persona:
-            parts.append(agent_persona)
-
-        # Top workspace facts (general context).
-        # Use get_recent_facts() instead of a semantic_search probe, because the fixed
-        # query "important context" would skew which facts surface here.
-        # Expected signature: vault.get_recent_facts(collection="core_memory", limit=8) -> list[str]
-        try:
-            if hasattr(self.vault, "get_recent_facts"):
-                top_fact_texts: list[str] = self.vault.get_recent_facts(
-                    collection="core_memory", limit=8
-                )
-            else:
-                # Fallback for vaults that don't implement get_recent_facts().
-                raw_facts = self.vault.semantic_search("important context", top_k=8)
-                top_fact_texts = [
-                    f.get("raw_content", "") for f in raw_facts if f.get("raw_content")
-                ]
-            if top_fact_texts:
-                lines = [f"- {t}" for t in top_fact_texts if t]
-                parts.append("## Known Context\n" + "\n".join(lines))  # prose: ignore
-        except Exception:
-            # Log vault recall failures instead of dropping them silently.
-            logger.warning(
-                "_build_frozen_snapshot: get_recent_facts failed; "
-                "workspace context will be absent this turn",
-                exc_info=True,
-            )
-
-        if not parts:
+        body = self._memory_provider.read_memory_snapshot()
+        if not body:
             return ""
 
         # prose: off
-        return (
-            "\n\n--- LONG-TERM MEMORY (frozen at session start) ---\n" + "\n\n".join(parts) + "\n"
-        )
+        return "\n\n--- LONG-TERM MEMORY (frozen at session start) ---\n" + body + "\n"
         # prose: on
 
     # ==========================================
@@ -1264,7 +1230,7 @@ class AgentSession:
         in docs/DECISIONS.md).
         """
         results: list[dict] = []
-        if self.vault or self._recall_provider is not None:
+        if self.vault or self._memory_provider is not None:
             try:
                 results = self.search_memory(query, top_k=5)
             except Exception:
@@ -1650,7 +1616,7 @@ class AgentSession:
         #    Prefetch includes both semantic + episodic recall so the turn path
         #    is non-blocking on turns 2+.  Turn 1 falls back to inline for both.
         recalled = self._pop_prefetch()
-        if not recalled and (self.vault or self._recall_provider is not None):
+        if not recalled and (self.vault or self._memory_provider is not None):
             # Turn 1 (no prefetch available yet): run semantic + episodic inline.
             try:
                 recalled = self.search_memory(user_input, top_k=5)
@@ -3562,7 +3528,7 @@ def boot_agent(
     session._episodic_top_k = _memory_settings.episodic_top_k
     # Stage-C: graph recall enabled flag from memory settings (default True).
     session._graph_recall = _memory_settings.graph_recall
-    session._recall_provider = _provider if _is_fts5_only else None
+    session.set_memory_provider(_provider)
     # Activate the durable title job path when the flag is on.
     if _jobs_cfg.durable_handlers:
         session._durable_title = True

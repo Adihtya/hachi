@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
 from hachi.core.memory_embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
+from hachi.core.memory_snapshot import file_snapshot, vault_snapshot
 from hachi.core.memory_vectors import (
     VectorStore,
     vector_packages_installed,
@@ -122,6 +123,17 @@ class MemoryProvider(ABC):
     def shutdown(self) -> None:  # noqa: B027
         """Optional: release resources."""
 
+    def read_memory_snapshot(self) -> str:
+        """Return the long-term memory block for the start of a turn.
+
+        Backends that keep profiles return the user's profile, the agent's directives,
+        and the newest facts, each under its heading (``memory_snapshot.py``).
+
+        Returns:
+            The block, or an empty string for a backend without profiles.
+        """
+        return ""
+
 
 class ChromaMemoryProvider(MemoryProvider):
     """Default provider that wraps the existing MemoryVault.
@@ -198,6 +210,10 @@ class ChromaMemoryProvider(MemoryProvider):
     def shutdown(self) -> None:
         """ChromaDB PersistentClient handles its own cleanup."""
         pass
+
+    def read_memory_snapshot(self) -> str:
+        """Return the memory block from the vault's profiles and newest facts."""
+        return vault_snapshot(self._vault)
 
 
 class InMemoryProvider(MemoryProvider):
@@ -318,6 +334,12 @@ class FTS5MemoryProvider(MemoryProvider):
     def delete(self, fact_id: str) -> bool:
         """Not supported for file-based facts; always returns False."""
         return False
+
+    def read_memory_snapshot(self) -> str:
+        """Return the memory block from ``profile.og``, ``agent.og``, and the newest facts."""
+        if self._graph_index is None:
+            return ""
+        return file_snapshot(self._graph_index)
 
     def shutdown(self) -> None:
         """No resources to release."""

@@ -83,6 +83,8 @@ Recall is query-driven, not bulk-injected, for the workspace store:
   It now calls `get_recent_facts(limit=8)`, an unbiased recency fetch, so the snapshot reflects what's recent.
 - Profiles: `user_profile` and `agent_profile` are small (≤25) and injected into the session-stable, prefix-cached system block.
   Bulk injection here is acceptable because the size is bounded; it is not done for the unbounded `core_memory`.
+- Without a vault, on the `sqlite` and `fts5_only` backends, the same block comes from the memory files: the user profile from `profile.og`, the agent's directives from `agent.og`, and the eight newest fact and task nodes, newest first, each read with the memory guard.
+  `memory_snapshot.py` builds the block for both kinds of backend, with the same headings.
 
 ### Retrieval-quality controls (issue 10)
 
