@@ -90,6 +90,8 @@ It is off by default.
 
 ## Benchmark-style assessment
 
+The [memory recall benchmark](../reference/memory-benchmark.md) measures recall on a fixed corpus; the table below is the earlier design estimate.
+
 This is a design-level estimate from the audit (no live corpus; reasoned from the code):
 
 | Axis | Before | After |

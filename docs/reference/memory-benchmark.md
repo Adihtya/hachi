@@ -1,0 +1,63 @@
+# Memory recall benchmark
+
+The memory recall benchmark measures how well each memory backend finds a fact Hachi stored, so backends can be compared with numbers ([ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md)).
+The code and the corpus are in `benchmarks/memory_bench`.
+
+## What it measures
+
+The corpus in `benchmarks/memory_bench/corpus.json` holds 60 facts about a fictional user and their workspace, and 45 queries.
+Each query lists the fact it should find, and belongs to one of three kinds, 15 each:
+
+| Kind | Example | Fact it should find |
+|:--|:--|:--|
+| `keyword` | `Neovim theme` | The user prefers Neovim as their code editor, with the Gruvbox theme. |
+| `natural` | `What editor does the user prefer?` | the same fact |
+| `paraphrase` | `Which text tool does the user write software in?` | the same fact |
+
+Many facts are close to each other on purpose, such as several services, meetings, and people, so the ranking matters.
+
+For each backend, the benchmark creates a throwaway folder, stores every fact through the memory provider protocol (`upsert`), checks that all 60 were stored, and runs each query (`search`, top 10).
+A result matches a fact when it contains the fact's text.
+It reports:
+
+- Recall at 1, 5, and 10: the share of queries whose fact is in the top 1, 5, or 10 results.
+- Mean reciprocal rank (MRR): the average of 1 divided by the rank of the right fact, or 0 when it's missing.
+
+## Backends
+
+| Backend | What it is |
+|:--|:--|
+| `fts5_only` | Keyword search over the `.og` memory files, which an install without the `memory` extra uses. |
+| `chroma` | Semantic search on ChromaDB, the default with the `memory` extra. |
+| `hybrid` | ChromaDB and the keyword index merged with reciprocal rank fusion (`memory.graph = true`). |
+
+## Running it
+
+```bash
+uv run python -m benchmarks.memory_bench                         # every backend
+uv run python -m benchmarks.memory_bench fts5_only               # one backend
+uv run python -m benchmarks.memory_bench --output benchmarks/memory_bench/results.json
+```
+
+`fts5_only` runs offline in a few seconds.
+`chroma` and `hybrid` need the `memory` extra, and ChromaDB downloads its embedding model the first time, so that run needs a network connection.
+None of them needs a model key.
+
+When a change affects recall, rerun the benchmark, update `results.json` and the table below in the same pull request, and say what changed.
+
+## Results
+
+Recall at 10 by query kind, measured on 2026-12-05:
+
+| Backend | All | Keyword | Natural | Paraphrase | MRR |
+|:--|--:|--:|--:|--:|--:|
+| `fts5_only` | 0.29 | 0.87 | 0.00 | 0.00 | 0.29 |
+| `chroma` | 0.64 | 0.93 | 0.87 | 0.13 | 0.64 |
+| `hybrid` | 0.67 | 1.00 | 0.87 | 0.13 | 0.67 |
+
+Recall at 1, 5, and 10 are equal for every backend, because each backend returns the right fact first or not at all.
+The benchmark found two bugs behind these numbers:
+
+- The keyword backend requires every word of a query to appear in one fact, and doesn't stem, so natural questions find nothing (#283).
+- The ChromaDB recall filter compares squared L2 distances against a threshold meant for cosine distance, so it keeps at most one result per query.
+  With the filter off, `chroma` reaches recall at 10 of 1.00 for every kind (#282).
