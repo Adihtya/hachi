@@ -36,6 +36,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- Without the `memory` extra, Hachi saves facts from conversations to the `.og` memory files and recalls them in later turns; before, it did neither.
 - Without the `memory` extra, keyword memory search finds facts for natural questions; recall at 1 on the memory benchmark rose from 0.29 to 0.71.
 - With the `memory` extra, recall returns every relevant fact under the distance threshold instead of at most one; recall at 1 on the memory benchmark rose from 0.64 to 0.91.
 - Validating a routing change (`POST /config/routing/validate`) reports when a capability is routed to a much pricier model than the default.

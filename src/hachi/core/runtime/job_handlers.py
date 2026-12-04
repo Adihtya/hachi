@@ -173,7 +173,8 @@ def handle_extract_fact(
         _memory_writer_factory=_memory_writer_factory,
     )
 
-    if ctx.vault is None:
+    # Typed extraction needs only the MemoryWriter; the vault is optional (BB-138).
+    if ctx.vault is None and ctx.memory_writer is None:
         logger.warning(
             "handle_extract_fact: vault not available (ChromaDB not configured?); skipping. "
             "session=%r text_len=%d",
@@ -397,7 +398,7 @@ def _try_index_attachment(file_id: str, name: str, raw_text: str, guarded_text: 
         pass  # Default: index when we can
 
     try:
-        import chromadb  # type: ignore[import-untyped]
+        import chromadb
 
         from hachi.core.paths import get_hachi_paths
 

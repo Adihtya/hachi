@@ -1,5 +1,4 @@
-"""
-Gateway Orchestrator
+"""The gateway orchestrator.
 
 Binds the LLM client, workspace, skill engine, memory manager, integration runtime,
 MCP servers, and all tools into a cohesive agent session.
@@ -39,7 +38,7 @@ from hachi.core.llm import BaseLLMClient, Message, UnconfiguredLLMClient, create
 from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.mcp_client import MCPManager, MCPServerConfig
 from hachi.core.memory import MemoryManager
-from hachi.core.memory_provider import ChromaMemoryProvider, resolve_provider
+from hachi.core.memory_provider import ChromaMemoryProvider, MemoryProvider, resolve_provider
 from hachi.core.memory_vault import MemoryVault
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
@@ -91,7 +90,12 @@ from hachi.core.session_titler import generate_title
 from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
 from hachi.core.tracing import configure_from_env, span
 from hachi.core.turn_context import TurnContext
-from hachi.gateway.tool_registration import BootDeps, ToolRegistrar, ToolSpec
+from hachi.gateway.tool_registration import (
+    BootDeps,
+    ToolRegistrar,
+    ToolSpec,
+    register_memory_tool_set,
+)
 from hachi.gateway.workspace import (
     get_skills_dir,
     get_workspace_dir,
@@ -121,7 +125,7 @@ from hachi.tools.config_tools import register_config_tools
 from hachi.tools.delegation_tools import register_delegation_tools
 from hachi.tools.file_tools import register_file_tools
 from hachi.tools.google_tools import GOOGLE_TOOL_NAMES, register_google_tools
-from hachi.tools.memory_tools import register_memory_tools, register_session_tools
+from hachi.tools.memory_tools import register_session_tools
 from hachi.tools.messaging_tools import register_messaging_tools
 from hachi.tools.notification_tools import register_notification_tools
 from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools, register_og_tools
@@ -139,6 +143,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass(slots=True)
 class CapabilityDescriptor:
+    """One capability, such as an integration, and whether it is ready to use."""
+
     id: str
     kind: str
     enabled: bool
@@ -519,6 +525,9 @@ class AgentSession:
       task, extracting facts in the background without tool calls.
     """
 
+    # The keyword-only memory backend, which recall searches when there is no vault.
+    _recall_provider: MemoryProvider | None = None
+
     def __init__(
         self,
         loop: ExecutionLoop,
@@ -824,11 +833,17 @@ class AgentSession:
             return False
         return self._session_store.delete_session(session_id)
 
+    def _search_memory(self, query: str, top_k: int) -> list[dict[str, Any]]:
+        """Search the vault, or the keyword-only provider when there is no vault (BB-138)."""
+        if self.vault:
+            return self.vault.semantic_search(query, top_k=top_k)
+        if self._recall_provider is not None:
+            return self._recall_provider.search(query, top_k=top_k)
+        return []
+
     def query_memory_recall(self, query: str, top_k: int = 8) -> tuple[MemoryRecallSnapshot, ...]:
         """Immutable memory recall search snapshots."""
-        if not self.vault:
-            return tuple()
-        rows = self.vault.semantic_search(query, top_k=top_k)
+        rows = self._search_memory(query, top_k)
         return tuple(
             MemoryRecallSnapshot(
                 fact_id=row.get("id", ""),
@@ -1244,9 +1259,9 @@ class AgentSession:
         in docs/DECISIONS.md).
         """
         results: list[dict] = []
-        if self.vault:
+        if self.vault or self._recall_provider is not None:
             try:
-                results = self.vault.semantic_search(query, top_k=5)
+                results = self._search_memory(query, top_k=5)
             except Exception:
                 # Log prefetch recall failures instead of swallowing them.
                 logger.warning(
@@ -1257,7 +1272,7 @@ class AgentSession:
                 results = []
 
             # Episodic recall merged in-place; dedup by id.
-            if self._episodic_top_k > 0:
+            if self.vault and self._episodic_top_k > 0:
                 try:
                     episodic = self.vault.search_episodic(query, top_k=self._episodic_top_k)
                     if episodic:
@@ -1523,8 +1538,10 @@ class AgentSession:
             )
 
     def _persist_suspended_run_if_any(self, *, turn_id: str) -> None:
-        """If the turn ended by ``core_suspend_workflow``, record a durable WAITING run and
-        arm its wait condition. This is the producer half of the durable-run subsystem.
+        """Record a durable WAITING run when the turn ended by ``core_suspend_workflow``.
+
+        It also arms the run's wait condition. This is the producer half of the
+        durable-run subsystem.
 
         Without it, the loop's ``[WORKFLOW SUSPENDED]`` string would be the only trace and
         the structured wait condition would be lost, so no ``RunState(WAITING)`` would exist
@@ -1628,10 +1645,10 @@ class AgentSession:
         #    Prefetch includes both semantic + episodic recall so the turn path
         #    is non-blocking on turns 2+.  Turn 1 falls back to inline for both.
         recalled = self._pop_prefetch()
-        if not recalled and self.vault:
+        if not recalled and (self.vault or self._recall_provider is not None):
             # Turn 1 (no prefetch available yet): run semantic + episodic inline.
             try:
-                recalled = self.vault.semantic_search(user_input, top_k=5)
+                recalled = self._search_memory(user_input, top_k=5)
             except Exception:
                 # Log synchronous recall failures instead of swallowing them.
                 logger.warning(
@@ -1640,7 +1657,7 @@ class AgentSession:
                     exc_info=True,
                 )
                 recalled = []
-            if self._episodic_top_k > 0:
+            if self.vault and self._episodic_top_k > 0:
                 try:
                     episodic = self.vault.search_episodic(user_input, top_k=self._episodic_top_k)
                     if episodic:
@@ -2612,8 +2629,7 @@ def boot_agent(
     on_permission_request: Callable[[PermissionRequest], PermissionDecision] | None = None,
     resume_session_id: str | None = None,
 ) -> AgentSession:
-    """
-    Factory function to initialize and boot the Hachi agent.
+    """Factory function to initialize and boot the Hachi agent.
 
     Boot Sequence:
         0. Load device permissions (PermissionGate)
@@ -2628,6 +2644,10 @@ def boot_agent(
 
     Args:
         on_event: Optional callback for real-time UI event rendering.
+        on_permission_request: Optional callback that decides permission requests,
+            for example by asking the user.
+        resume_session_id: The id of a persisted session whose history the new
+            session starts from, or None for a fresh session.
 
     Returns:
         An active AgentSession ready to receive user input.
@@ -3209,6 +3229,7 @@ def boot_agent(
             router=_model_router,
             provider_registry=_provider_registry,
             session_llm=client,
+            memory_provider=_provider if _is_fts5_only else None,
         )
 
     TOOL_SPECS: list[ToolSpec] = [
@@ -3316,9 +3337,7 @@ def boot_agent(
         ),
         ToolSpec(
             name="memory",
-            register_fn=lambda d: register_memory_tools(
-                d.tool_registry, d.vault, job_queue=d.job_queue
-            ),
+            register_fn=register_memory_tool_set,
         ),
         ToolSpec(
             name="session",
@@ -3538,6 +3557,7 @@ def boot_agent(
     session._episodic_top_k = _memory_settings.episodic_top_k
     # Stage-C: graph recall enabled flag from memory settings (default True).
     session._graph_recall = _memory_settings.graph_recall
+    session._recall_provider = _provider if _is_fts5_only else None
     # Activate the durable title job path when the flag is on.
     if _jobs_cfg.durable_handlers:
         session._durable_title = True
