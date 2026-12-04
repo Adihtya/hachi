@@ -11,6 +11,7 @@ MemoryIndex only reads from ``memory/*.og`` files.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import sqlite3
@@ -18,7 +19,10 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -179,16 +183,44 @@ class MemoryIndex:
             logger.debug("MemoryIndex search error (%s): %s", query, exc)
             return []
 
-        return [
-            {
-                "id": row["node_id"],
-                "content": row["dense"] or row["name"],
-                "raw_content": row["dense"] or row["name"],
-                "category": row["node_type"],
-                "timestamp": "",
-            }
-            for row in rows
-        ]
+        return [_result(row) for row in rows]
+
+    @property
+    def db_path(self) -> Path:
+        """The SQLite file that holds the index."""
+        return self._db_path
+
+    def read_refresh_time(self) -> str:
+        """Return when the index was last rebuilt, or an empty string when it is empty."""
+        with self._conn() as conn:
+            row = conn.execute("SELECT MAX(updated_at) FROM mem_nodes").fetchone()
+            return str(row[0] or "")
+
+    def read_node_texts(self) -> dict[str, str]:
+        """Return each node's text, the fact itself or else its name, by node id."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT node_id, dense, name FROM mem_nodes").fetchall()
+        return {row["node_id"]: row["dense"] or row["name"] for row in rows}
+
+    def read_nodes(self, node_ids: Sequence[str]) -> list[dict[str, str]]:
+        """Return the nodes with these ids, shaped like search results and in the same order.
+
+        Args:
+            node_ids: The ids to look up; ids that aren't indexed are skipped.
+
+        Returns:
+            One result per indexed id.
+        """
+        if not node_ids:
+            return []
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT node_id, node_type, dense, name FROM mem_nodes"
+                " WHERE node_id IN (SELECT value FROM json_each(?))",
+                (json.dumps(list(node_ids)),),
+            ).fetchall()
+        found = {row["node_id"]: _result(row) for row in rows}
+        return [found[node_id] for node_id in node_ids if node_id in found]
 
     @property
     def node_count(self) -> int:
@@ -265,6 +297,17 @@ _STOPWORDS = frozenset(
     }
 )
 _WORD = re.compile(r"[A-Za-z0-9]+")
+
+
+def _result(row: sqlite3.Row) -> dict[str, str]:
+    """Shape an indexed node like a ``MemoryVault.semantic_search()`` result."""
+    return {
+        "id": row["node_id"],
+        "content": row["dense"] or row["name"],
+        "raw_content": row["dense"] or row["name"],
+        "category": row["node_type"],
+        "timestamp": "",
+    }
 
 
 def _match_expression(query: str) -> str:

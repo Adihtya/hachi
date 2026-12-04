@@ -2444,3 +2444,19 @@ The Docker image takes a `HACHI_EXTRAS` build argument for installs that want th
 Why.
 The base install drops from 112 packages to 58 and loses the open advisories.
 Installs without the extra keep keyword recall over the same `.og` files instead of failing, and nobody's stored memories are deleted.
+
+
+## List vector results before keyword results in the sqlite memory backend (2026-12-05)
+
+Found.
+ADR-0009 planned to merge the `sqlite` backend's vector and keyword results with the reciprocal rank fusion that hybrid ChromaDB recall uses.
+On the memory recall benchmark, that fusion ranked the right fact first for 6 of 15 paraphrased questions, against 11 for vector search alone.
+The two searches share node ids, so a keyword match on a wrong fact added to its vector score and pushed it above the right one.
+
+Decided.
+`SqliteMemoryProvider.search` in `src/hachi/core/memory_provider.py` returns the vector results, closest first and within `memory.recall_distance_max`, and fills the places left with the keyword results they missed.
+
+Why.
+The backend then matches ChromaDB on every benchmark number.
+A fact that only keyword search finds, such as an exact name or code, appears only when fewer vector results than asked for are within the cutoff, which the benchmark doesn't measure.
+Revisit this if the benchmark gains queries where keyword search finds what vector search misses.

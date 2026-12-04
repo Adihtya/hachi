@@ -130,3 +130,10 @@ ADR-0009 replaces chromadb with SQLite, which removes it entirely.
 
 To ignore an advisory in CI, add `--ignore-vuln <ID>` to the `pip-audit` step in `.github/workflows/ci.yml`, with a comment that links the public tracking issue.
 Don't add an ignore without one.
+
+#### The embedding model
+
+The `sqlite` memory backend embeds text with `all-MiniLM-L6-v2`.
+The first time it embeds, Hachi downloads two files, the ONNX model and its tokenizer, from Hugging Face at a pinned revision, and keeps them in its cache folder.
+Each file is checked against a SHA-256 hash pinned in `src/hachi/core/memory_embeddings.py` before it's used, so a changed file is rejected.
+The model is an ONNX graph run by ONNX Runtime, not Python code, and nothing from the download is executed as code.

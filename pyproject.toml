@@ -84,8 +84,9 @@ dev = [
     # The tests cover the chroma memory backend, so development installs include it.
     "hachi-og[memory]",
 ]
-# Semantic memory on ChromaDB (ADR-0009). Without this extra, the chroma backend falls
-# back to keyword search over the .og memory files.
+# Semantic memory (ADR-0009): the chroma backend, and the sqlite backend, which stores
+# vectors with sqlite-vec and embeds text with all-MiniLM-L6-v2 on ONNX Runtime.
+# Without this extra, both backends fall back to keyword search over the .og memory files.
 # chromadb 1.5.9 is the newest release and carries four unpatched advisories:
 # CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830 (high), and
 # CVE-2026-45831 (high), all in its HTTP server, which Hachi doesn't run (SECURITY.md).
@@ -93,6 +94,10 @@ dev = [
 # Hachi never imports it.
 memory = [
     "chromadb>=1.5.9",
+    "numpy>=1.26",
+    "onnxruntime>=1.20",
+    "sqlite-vec>=0.1.6",
+    "tokenizers>=0.20",
 ]
 local-models = [
     "httpx>=0.28.0",

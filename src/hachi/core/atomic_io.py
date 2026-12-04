@@ -1,4 +1,4 @@
-"""Shared atomic JSON write + corrupt-file quarantine helpers.
+"""Shared atomic file writes and corrupt-file quarantine helpers.
 
 JSON-backed state stores (``secret_store.py``'s encrypted-file/metadata stores,
 ``onboarding.py``'s ``onboarding_state.json``, the OG engine's
@@ -24,13 +24,19 @@ recoverable, inspectable ``<path>.corrupt-<timestamp>`` sibling file.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from hachi.core.errors import HachiError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +72,50 @@ def atomic_write_json(path: Path, payload: Any, *, indent: int | None = 2) -> No
             os.unlink(tmp_name)
         except OSError:
             pass
+        raise
+
+
+class ChecksumError(HachiError):
+    """A written file's SHA-256 hash didn't match the expected one."""
+
+    def __init__(self, path: Path) -> None:
+        """Create the error.
+
+        Args:
+            path: The file that wasn't written.
+        """
+        super().__init__(f"{path} doesn't match its expected SHA-256 hash", code="io.checksum")
+
+
+def atomic_write_chunks(path: Path, chunks: Iterable[bytes], *, sha256: str) -> None:
+    """Write a stream of bytes to *path* atomically, if its SHA-256 hash matches.
+
+    The bytes go to a temp file alongside *path*, which replaces *path* only when the
+    hash of everything written equals *sha256*. On any failure the temp file is
+    removed and *path* is left as it was.
+
+    Args:
+        path: Destination file path. Parent directory is created if missing.
+        chunks: The bytes to write, in order.
+        sha256: The expected hash, as lowercase hex.
+
+    Raises:
+        ChecksumError: When the hash doesn't match.
+        OSError: When the file can't be written.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-", suffix=".tmp")
+    digest = hashlib.sha256()
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            for chunk in chunks:
+                digest.update(chunk)
+                fh.write(chunk)
+        if digest.hexdigest() != sha256:
+            raise ChecksumError(path)
+        Path(tmp_name).replace(path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
         raise
 
 

@@ -22,17 +22,33 @@ All writes are routed through the durable jobs queue (`jobs/queue.py`) so a turn
 
 ## Semantic memory and the memory extra
 
-The MemoryVault runs on ChromaDB, which comes with the optional `memory` extra:
+Semantic memory comes with the optional `memory` extra, which installs both semantic backends:
 
 ```bash
 pip install 'hachi-og[memory]'   # or, from a clone: uv sync --extra memory
 ```
 
-Without it, the default `chroma` backend falls back to `fts5_only`: keyword search over the `.og` memory files, merged into recall the same way.
+- `chroma`, the default: the MemoryVault on ChromaDB.
+- `sqlite`: keyword and vector search over the `.og` memory files, in the SQLite index next to them.
+  Vectors come from `sqlite-vec`, and text is embedded with `all-MiniLM-L6-v2` on ONNX Runtime, the model ChromaDB uses, so both backends give the same vectors.
+  The model files, about 90 MB, are downloaded from Hugging Face at a pinned revision the first time Hachi embeds text, checked against their SHA-256 hashes, and kept in Hachi's cache folder.
+  The vector index rebuilds from the `.og` files, so deleting it loses nothing.
+
+Without the extra, both fall back to `fts5_only`: keyword search over the `.og` memory files.
+`sqlite` also falls back when Python's `sqlite3` module can't load extensions, as with the python.org installer for macOS.
+A Python that uv installs (`uv python install 3.11`) can load them on Linux, macOS, and Windows.
 Hachi logs a warning at startup, and `hachi doctor` shows the backend in use as `memory_backend`.
 Facts already stored in ChromaDB stay on disk, and Hachi uses them again once the extra is installed.
 
+To try the SQLite backend, set it in `settings.toml`:
+
+```toml
+[memory]
+backend = "sqlite"
+```
+
 [ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md) moves semantic memory to SQLite, with the `.og` files as the source of truth, so that semantic recall no longer needs ChromaDB.
+The `sqlite` backend is its third step; making it the default, with a migration for existing vaults, is the next.
 
 ## Writing
 

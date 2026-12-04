@@ -143,12 +143,18 @@ class StorageProvider(Protocol):
 
 @runtime_checkable
 class Embedder(Protocol):
-    """Vendor adapter for embedding models."""
+    """Adapter for an embedding model, local or a vendor's API.
+
+    Attributes:
+        name: Identifies the model; vectors stored by another model are embedded again.
+        dimensions: The length of every vector the model returns.
+    """
 
     name: str
+    dimensions: int
 
-    def embed(self, texts: list[str], **opts: Any) -> list[list[float]]:
-        """Return dense embedding vectors for *texts*."""
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """Return dense embedding vectors for *texts*, one unit-length vector per text."""
         ...
 
     def capabilities(self) -> set[Capability]:

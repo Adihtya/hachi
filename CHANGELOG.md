@@ -8,6 +8,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Added
 
+- A `sqlite` memory backend (`memory.backend = "sqlite"`, with the `memory` extra) that keeps vectors with `sqlite-vec` next to the keyword index over the `.og` memory files and matches ChromaDB on the memory recall benchmark.
 - A memory recall benchmark (`uv run python -m benchmarks.memory_bench`) that scores each memory backend on 60 facts and 45 queries.
 - A writing style guide in `docs/style-guide.md`, checked on every commit and in CI, where a finding now blocks the change.
 - `pre-commit` hooks for writing style, commit messages, and ruff.

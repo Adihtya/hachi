@@ -200,7 +200,7 @@ class ProcessSharedServices:
         healthy because there is nothing to revive.
         """
         try:
-            servers: dict[str, Any] = mcp_manager._servers  # type: ignore[attr-defined]
+            servers: dict[str, Any] = mcp_manager._servers
         except AttributeError:
             return True  # unknown manager type: assume healthy
 
@@ -269,7 +269,11 @@ class ProcessSharedServices:
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
         from hachi.core.mcp_client import MCPManager
-        from hachi.core.memory_provider import ChromaMemoryProvider, resolve_provider
+        from hachi.core.memory_provider import (
+            ChromaMemoryProvider,
+            FTS5MemoryProvider,
+            resolve_provider,
+        )
         from hachi.core.paths import get_hachi_paths
         from hachi.core.settings import MemorySettings
         from hachi.og_engine.engine import SkillEngine
@@ -308,7 +312,8 @@ class ProcessSharedServices:
         # --- MemoryIndex / MemoryWriter (when memory.graph=true) ---
         graph_index: Any = None
         memory_writer: Any = None
-        if _memory_settings.graph or _memory_settings.backend == "fts5_only":
+        # The keyword-only and sqlite backends search the memory files, so they need it.
+        if _memory_settings.graph or isinstance(_provider, FTS5MemoryProvider):
             try:
                 from hachi.core.memory_index import MemoryIndex
                 from hachi.core.memory_writer import MemoryWriter
