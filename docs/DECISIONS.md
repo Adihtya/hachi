@@ -2330,3 +2330,17 @@ The shim kept a second name alive for settings that hold credentials, and it alr
 Anyone still using the old names gets an entry in `CHANGELOG.md` telling them to rename the variables.
 The brain.og migration in `hachi/gateway/workspace.py`, which renames an old identity in a user's workspace, is a separate data migration and stays.
 
+## Check docstring layout file by file (2026-12-04)
+
+Found.
+Docstring text follows the style guide after the writing cleanup, but the layout varies.
+With the Google convention, ruff's pydocstyle rules report about 350 layout problems in `src/`, and about 420 more places where a method, module, or `__init__` has no docstring at all.
+
+Decided.
+`scripts/check_docstrings.py` runs those rules on the files a change touches under `src/`, through pre-commit, preflight, and CI, and the whole file has to pass.
+Public classes and functions need a docstring; methods, modules, packages, magic methods, and `__init__` don't.
+
+Why.
+Checking only touched files converts the codebase one file at a time, so no single pull request has to reformat hundreds of docstrings.
+Requiring a docstring on every method would push contributors to write filler, which the style guide asks them to avoid.
+

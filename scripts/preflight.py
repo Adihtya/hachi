@@ -118,6 +118,14 @@ STEPS: list[Step] = [
     Step("adr-lint (docs)", [["uv", "run", "python", "scripts/check_adrs.py"]], blocking=False),
     # Writing style (docs/style-guide.md). Prints counts per rule; run the script
     # without --stats for the full list.
+    # Docstring layout (Google style) in files changed since origin/main. Advisory here,
+    # because a local origin/main may be stale or far behind the branch you build on;
+    # CI blocks on it, comparing each pull request with its own base.
+    Step(
+        "docstrings (changed files)",
+        [["uv", "run", "python", "scripts/check_docstrings.py"]],
+        blocking=False,
+    ),
     Step("prose (style guide)", [["uv", "run", "python", "scripts/check_prose.py", "--stats"]]),
     Step("eval regression", [["uv", "run", "hachi", "eval", "run"]]),
     # CI parity. CI had a blocking `benchmark` job (removed on 2026-11-23; see the note
