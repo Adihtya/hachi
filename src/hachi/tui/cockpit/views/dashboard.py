@@ -13,6 +13,7 @@ from textual.app import ComposeResult
 from textual.containers import Grid
 from textual.widgets import Static
 
+from hachi.core.display import EMPTY_VALUE
 from hachi.tui import art as _art
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.theme import (
@@ -90,8 +91,8 @@ def _spend_text(tb: object) -> Text:
     cost = getattr(tb, "total_cost_usd", 0.0)
     jobs = getattr(tb, "active_job_count", 0)
     approvals = getattr(tb, "approval_count", 0)
-    model = getattr(tb, "model", "—")  # prose: ignore[em-dash]
-    tier = getattr(tb, "tier", "—")  # prose: ignore[em-dash]
+    model = getattr(tb, "model", EMPTY_VALUE)
+    tier = getattr(tb, "tier", EMPTY_VALUE)
 
     t.append("  cost       ", style=MUTED)
     t.append(f"${cost:.4f}", style=GREEN)

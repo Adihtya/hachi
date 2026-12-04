@@ -12,6 +12,7 @@ import { apiGet, USE_MOCKS } from "../client";
 import { registerLoader } from "../live";
 import { useStore } from "../../store/store";
 import type { PackMember, ActivityEvent, ToolCall } from "../types";
+import { EMPTY_VALUE } from '../../ui/format';
 
 // ---- Gateway shapes ----
 
@@ -47,9 +48,9 @@ function adaptSubAgentReport(raw: GatewaySubAgentReport): PackMember {
 
   return {
     role: raw.role ?? "agent",
-    task: raw.summary ?? "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    task: raw.summary ?? EMPTY_VALUE,
     status: statusMap[raw.status] ?? "pending",
-    outcome: raw.summary ?? raw.status ?? "—", // prose: ignore[em-dash] (placeholder glyph)
+    outcome: raw.summary ?? raw.status ?? EMPTY_VALUE,
     tokens: 0, // no token field in the gateway report
   };
 }
@@ -62,7 +63,7 @@ function formatTimestamp(ts: string): string {
       second: "2-digit",
     });
   } catch {
-    return ts ?? "—"; // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    return ts ?? EMPTY_VALUE;
   }
 }
 
@@ -129,9 +130,9 @@ function adaptToolCalls(events: GatewayRuntimeEvent[]): ToolCall[] {
     const out =
       (compPayload.result_preview as string | undefined) ??
       (compPayload.detail as string | undefined) ??
-      "—"; // prose: ignore[em-dash] (placeholder glyph for a missing value)
+      EMPTY_VALUE;
 
-    let dur = "—"; // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    let dur = EMPTY_VALUE;
     if (comp?.timestamp && s.tsMs) {
       const compMs = new Date(comp.timestamp).getTime();
       const diffMs = compMs - s.tsMs;

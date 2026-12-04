@@ -32,6 +32,7 @@ import {
   ALLOWED_MCP_COMMANDS,
 } from '../lib/data/domains/integrations'
 import type { McpCommand, McpTransport, CredentialFieldSpec, CredentialTestResult } from '../lib/data/domains/integrations'
+import { EMPTY_VALUE } from '../lib/ui/format'
 
 // ---- status meta --------------------------------------------------------
 
@@ -755,7 +756,7 @@ interface McpServerRowProps {
 
 function McpServerRow({ server: s, isLast }: McpServerRowProps) {
   const m = getMcpMeta(s.status)
-  const toolCount = s.tools === 0 ? '—' : s.tools // prose: ignore[em-dash]
+  const toolCount = s.tools === 0 ? EMPTY_VALUE : s.tools
   const ext = s as Partial<McpServerExtended>
   // Default enabled=true when the backend hasn't sent the field yet (older gateway).
   const enabled = ext.enabled ?? true

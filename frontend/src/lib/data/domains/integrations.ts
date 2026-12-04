@@ -16,6 +16,7 @@ import { apiGet, apiSend, USE_MOCKS } from "../client";
 import { registerLoader } from "../live";
 import { useStore } from "../../store/store";
 import type { Integration, McpServer, McpTool } from "../types";
+import { EMPTY_VALUE } from '../../ui/format';
 
 // ============================================================
 // 1. Raw gateway shapes (mirror Python dicts exactly)
@@ -327,8 +328,8 @@ export function adaptMcpServer(raw: GatewayMcpServer): McpServerExtended {
     name: raw.name ?? "unknown",
     status,
     tools: raw.tool_count ?? 0,
-    transport: raw.transport ?? "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
-    uptime: raw.uptime ?? "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    transport: raw.transport ?? EMPTY_VALUE,
+    uptime: raw.uptime ?? EMPTY_VALUE,
     err: raw.err,
     enabled: raw.enabled ?? true,
   };

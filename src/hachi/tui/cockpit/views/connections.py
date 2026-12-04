@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from textual.app import ComposeResult
 
 from hachi.client.models import Capability, McpServer
+from hachi.core.display import EMPTY_VALUE
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.cockpit.views.table import (
     CockpitTable,
@@ -63,7 +64,7 @@ class _ConnRow:
 
 def _from_capability(cap: Capability) -> _ConnRow:
     status = cap.status  # "connected" | "degraded" | "none"
-    tools_label = "—"  # prose: ignore[em-dash]
+    tools_label = EMPTY_VALUE
     return _ConnRow(
         name=cap.name,
         status=status,
@@ -85,11 +86,13 @@ def _from_mcp(srv: McpServer) -> _ConnRow:
     return _ConnRow(
         name=srv.name,
         status=status,
-        tools=str(srv.tools) if srv.tools else "—",  # prose: ignore[em-dash]
-        # hachi.client uses the dash placeholder for an unknown transport.
-        # prose: off
-        can=f"MCP · {srv.transport}" if srv.transport and srv.transport != "—" else "MCP server",
-        # prose: on
+        tools=str(srv.tools) if srv.tools else EMPTY_VALUE,
+        # hachi.client reports an unknown transport as EMPTY_VALUE.
+        can=(
+            f"MCP · {srv.transport}"
+            if srv.transport and srv.transport != EMPTY_VALUE
+            else "MCP server"
+        ),
         risky=False,
         source="mcp",
         raw_status=srv.status,

@@ -57,3 +57,10 @@ export function fmtRelative(ts: number): string {
   if (hours < 24) return `${hours}h ago`
   return fmtDate(ts)
 }
+
+/**
+ * The marker for an empty or unknown value in tables and fields. It is the one em dash
+ * the style guide allows in source text (docs/style-guide.md), so use this constant
+ * instead of writing the character.
+ */
+export const EMPTY_VALUE = '\u2014' // prose: ignore[em-dash]

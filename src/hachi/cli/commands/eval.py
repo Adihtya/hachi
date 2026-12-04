@@ -32,6 +32,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from hachi.core.display import EMPTY_VALUE
+
 if TYPE_CHECKING:
     from hachi.core.session_store import SessionStore
 
@@ -186,7 +188,7 @@ def eval_report(
                 rf.ts[:19],
                 rf.user_input[:40],
                 rf.agent_output_head[:50],
-                ", ".join(rf.tool_calls) or "-",
+                ", ".join(rf.tool_calls) or EMPTY_VALUE,
             )
         console.print(ftable)
 

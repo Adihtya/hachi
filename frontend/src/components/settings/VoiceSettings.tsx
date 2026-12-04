@@ -1,8 +1,8 @@
-﻿// VoiceSettings â€” the "Voice" settings panel.
+// VoiceSettings: the "Voice" settings panel.
 //
 // Friendly front: a status hero with a one-click "Test voice", a provider toggle,
 // and a voice picker you can audition (click a voice to hear it). The technical
-// bits â€” API-key env-var names, models, custom base URLs â€” collapse under
+// bits (API-key env-var names, models, custom base URLs) collapse under
 // "Advanced". One "Save voice settings" button persists the whole form.
 //
 // Data: GET/PUT /voice/config, POST /voice/speak (preview/test). UI-only redesign.
@@ -108,7 +108,7 @@ export default function VoiceSettings() {
       await audio.play();
     } catch (e: unknown) {
       setPreviewError(
-        e instanceof Error ? e.message : 'Could not play â€” check your API key under Advanced.'
+        e instanceof Error ? e.message : 'Could not play. Check your API key under Advanced.'
       );
       setPreviewing(null);
     }
@@ -151,7 +151,7 @@ export default function VoiceSettings() {
       <div>
         <PanelHeader title="Voice" subtitle="Talk to Hachi, and let it talk back." />
         <div style={{ ...cardStyle, fontSize: 13, color: 'var(--hachi-muted)' }}>
-          Loading voice configâ€¦
+          Loading voice config…
         </div>
       </div>
     );
@@ -184,7 +184,7 @@ export default function VoiceSettings() {
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--hachi-muted)', marginTop: 2 }}>
               {configured
-                ? `Listening with Whisper Â· speaking with ${spokenVoice} (${ttsProvider})`
+                ? `Listening with Whisper · speaking with ${spokenVoice} (${ttsProvider})`
                 : 'Add an API key under Advanced to enable speech.'}
             </div>
           </div>
@@ -207,7 +207,7 @@ export default function VoiceSettings() {
             }}
           >
             <Icon name={previewing === '__test__' ? 'volume-2' : 'play'} size={14} />
-            {previewing === '__test__' ? 'Playingâ€¦' : 'Test voice'}
+            {previewing === '__test__' ? 'Playing…' : 'Test voice'}
           </button>
         </div>
 
@@ -279,13 +279,13 @@ export default function VoiceSettings() {
                 }}
               >
                 <Icon name={previewing === 'voice:el' ? 'volume-2' : 'play'} size={13} />
-                {previewing === 'voice:el' ? 'Playingâ€¦' : 'Preview voice'}
+                {previewing === 'voice:el' ? 'Playing…' : 'Preview voice'}
               </button>
             </div>
           ) : (
             <>
               <div style={{ fontSize: 12, color: 'var(--hachi-muted)', marginBottom: 8 }}>
-                Voice <span style={{ opacity: 0.8 }}>â€” click one to hear it</span>
+                Voice <span style={{ opacity: 0.8 }}>(click one to hear it)</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {voices.map((v) => {
@@ -394,7 +394,7 @@ export default function VoiceSettings() {
           {advancedOpen && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 18 }}>
               <div style={{ fontSize: 12.5, color: 'var(--hachi-muted)' }}>
-                Keys are referenced by the name of the environment variable that holds them â€” they
+                Keys are referenced by the name of the environment variable that holds them; they
                 are never stored in settings directly.
               </div>
 
@@ -504,7 +504,7 @@ export default function VoiceSettings() {
               opacity: saving ? 0.6 : 1,
             }}
           >
-            {saving ? 'Savingâ€¦' : 'Save voice settings'}
+            {saving ? 'Saving…' : 'Save voice settings'}
           </button>
           {saveOk && <span style={{ fontSize: 13, color: 'var(--hachi-trust)' }}>Saved</span>}
           {saveError && <span style={{ fontSize: 13, color: 'var(--hachi-danger)' }}>{saveError}</span>}

@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from hachi.core.display import EMPTY_VALUE
 from hachi.core.paths import get_hachi_paths
 
 console = Console()
@@ -124,7 +125,7 @@ def ogpack_list() -> None:
         scopes_str = ", ".join(pack.scope_ids) if pack.scope_ids else "none"
         console.print(
             f"[bold]{pack.id}[/bold] v{pack.semver}  ({pack.og_file_count} skill(s))\n"
-            f"  {pack.description or '-'}\n"
+            f"  {pack.description or EMPTY_VALUE}\n"
             f"  scopes: {scopes_str}"
         )
 
@@ -273,7 +274,7 @@ def ogpack_search(
         scopes_str = ", ".join(entry.scopes) if entry.scopes else "none"
         console.print(
             f"[bold]{entry.id}[/bold] v{entry.semver}\n"
-            f"  {entry.description or '-'}\n"
+            f"  {entry.description or EMPTY_VALUE}\n"
             f"  source: {entry.source}  scopes: {scopes_str}"
         )
 
@@ -311,4 +312,5 @@ def pack_index_show() -> None:
         return
 
     for entry in index.packs:
-        console.print(f"[bold]{entry.id}[/bold] v{entry.semver}  {entry.description or '-'}")
+        description = entry.description or EMPTY_VALUE
+        console.print(f"[bold]{entry.id}[/bold] v{entry.semver}  {description}")

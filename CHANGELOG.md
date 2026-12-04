@@ -21,6 +21,11 @@ Until 1.0, a minor version can include breaking changes.
 - The code of conduct is now Contributor Covenant 3.0.
 - The root docs were rewritten to follow the style guide, and claims were checked against the code.
 
+### Fixed
+
+- Garbled text in the TUI's schedule rows and the web UI's voice settings panel.
+- Empty values now show the same marker in the CLI, the TUI, and the web UI.
+
 ### Removed
 
 - Internal audit, strategy, and planning documents.

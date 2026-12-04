@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 from textual.app import ComposeResult
 
 from hachi.client.models import AgentRow
+from hachi.core.display import EMPTY_VALUE
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.cockpit.views.table import (
     CockpitTable,
@@ -34,19 +35,17 @@ def _agent_inspector(agent: AgentRow) -> tuple[list[InspectorField], list[Inspec
     """Build inspector fields + actions for a single AgentRow."""
     color = status_color(agent.status)
     # The em dash marks an empty value in the inspector.
-    # prose: off
     fields: list[InspectorField] = [
         InspectorField(line=True, value=agent.role, color=FOREGROUND),
         InspectorField(divider=True),
         InspectorField(row=True, label="task", value=agent.task, color=FOREGROUND),
         InspectorField(row=True, label="status", value=status_word(agent.status), color=color),
-        InspectorField(row=True, label="outcome", value=agent.outcome or "—", color=MUTED),
+        InspectorField(row=True, label="outcome", value=agent.outcome or EMPTY_VALUE, color=MUTED),
         InspectorField(divider=True),
         InspectorField(row=True, label="tokens", value=str(agent.tokens), color=NAVY),
-        InspectorField(row=True, label="model", value="—", color=_DIM),
-        InspectorField(row=True, label="cost", value="—", color=_DIM),
+        InspectorField(row=True, label="model", value=EMPTY_VALUE, color=_DIM),
+        InspectorField(row=True, label="cost", value=EMPTY_VALUE, color=_DIM),
     ]
-    # prose: on
     actions: list[InspectorAction] = [
         InspectorAction(key="t", label="open trace", primary=True, action="trace"),
         InspectorAction(key="r", label="re-run role", primary=False, action="rerun"),
@@ -110,10 +109,10 @@ class AgentsView(CockpitView):  # type: ignore[misc]
                         TableCell(status_word(agent.status), color=color),
                         TableCell(agent.role, color=FOREGROUND),
                         TableCell(agent.task, color=MUTED),
-                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
-                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
+                        TableCell(EMPTY_VALUE, color=_DIM, align="right"),
+                        TableCell(EMPTY_VALUE, color=_DIM, align="right"),
                         TableCell(
-                            str(agent.tokens) if agent.tokens else "—",  # prose: ignore[em-dash]
+                            str(agent.tokens) if agent.tokens else EMPTY_VALUE,
                             color=NAVY,
                             align="right",
                         ),
@@ -176,10 +175,10 @@ class AgentsView(CockpitView):  # type: ignore[misc]
                         TableCell(status_word(agent.status), color=color),
                         TableCell(agent.role, color=FOREGROUND),
                         TableCell(agent.task, color=MUTED),
-                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
-                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
+                        TableCell(EMPTY_VALUE, color=_DIM, align="right"),
+                        TableCell(EMPTY_VALUE, color=_DIM, align="right"),
                         TableCell(
-                            str(agent.tokens) if agent.tokens else "—",  # prose: ignore[em-dash]
+                            str(agent.tokens) if agent.tokens else EMPTY_VALUE,
                             color=NAVY,
                             align="right",
                         ),
