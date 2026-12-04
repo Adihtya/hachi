@@ -31,7 +31,7 @@ Tool configuration goes in `pyproject.toml` when the tool supports it.
 | `install.sh`, `install.ps1`, `hachi`, `hachi.bat` | Installers and the launchers that run the CLI from the project's virtual environment. |
 | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | The container build. |
 | `settings.example.toml` | An annotated example of the user settings file. |
-| `.gitattributes`, `.gitignore`, `.pre-commit-config.yaml`, `.secret-scan-allowlist`, `CODEOWNERS` | Git, commit hook, secret scan, and review settings. |
+| `.gitattributes`, `.git-blame-ignore-revs`, `.gitignore`, `.pre-commit-config.yaml`, `.secret-scan-allowlist`, `CODEOWNERS` | Git, blame, commit hook, secret scan, and review settings. |
 
 ## Layers
 
