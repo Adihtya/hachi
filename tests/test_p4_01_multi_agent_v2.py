@@ -91,7 +91,7 @@ def test_lease_ttl_expiry() -> None:
 
     mgr = LeaseManager()
     mgr.acquire("researcher", ["projects/old"], ttl_seconds=0.001)
-    time.sleep(0.01)  # let it expire
+    time.sleep(0.05)  # let it expire; longer than a Windows clock tick (about 15.6 ms)
 
     ok, _ = mgr.acquire("analyst", ["projects/old"])
     assert ok is True, "Expired lease should not block new acquisition"

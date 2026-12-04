@@ -70,8 +70,10 @@ def test_permissions_hint_names_the_file_the_gate_actually_reads(
     paths = _paths_under(tmp_path, fake_home)
     monkeypatch.setattr(permissions, "get_hachi_paths", lambda: paths)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
-    # Path.expanduser() reads $HOME, which conftest redirects for hermeticity.
+    # Path.expanduser() reads HOME on POSIX and USERPROFILE on Windows; conftest
+    # redirects both for hermeticity, so point both at the fake home.
     monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("USERPROFILE", str(fake_home))
 
     hint = permissions.permissions_hint()
 

@@ -20,6 +20,12 @@ Until 1.0, a minor version can include breaking changes.
 - The code of conduct is now Contributor Covenant 3.0.
 - The root docs were rewritten to follow the style guide, and claims were checked against the code.
 
+### Fixed
+
+- On Windows, unknown API paths return 404 instead of the web app.
+- On Windows, the test suite no longer writes to an installed Hachi's settings, permissions, sessions, or memory.
+- Recent jobs and interactions list newest first even when their timestamps are equal.
+
 ### Removed
 
 - Internal audit, strategy, and planning documents.
