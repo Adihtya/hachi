@@ -2413,7 +2413,7 @@ One formatting commit keeps every later diff about its real change, and `git bla
 Found.
 CI has run no tests since the test matrix was removed on 2026-11-23 to save runner time, and the test step in preflight became advisory to match.
 The code standard asks for a coverage floor that only goes up, which can only hold where the tests block.
-The suite passes with `--import-mode=importlib` (4,768 passed, 26 skipped), which the mirrored `tests/unit` layout needs, and line coverage over `src/hachi` is 77%.
+The suite passes with `--import-mode=importlib` (4,768 passed, 26 skipped), which the mirrored unit test layout needs, and line coverage over `src/hachi` is 77%.
 
 Decided.
 This partly reverses the 2026-11-23 decision.
