@@ -7,13 +7,13 @@ API-key check result (which is network/env-bound) and renders the report.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from hachi.core.settings import PermissionTier, ProviderKind
 
 # Derived from the settings Literals so this stays in sync with the schema.
-_VALID_KINDS = set(ProviderKind.__args__)
-_VALID_TIERS = set(PermissionTier.__args__)
+_VALID_KINDS = set(get_args(ProviderKind))
+_VALID_TIERS = set(get_args(PermissionTier))
 
 
 def _check(name: str, ok: bool, detail: str = "") -> dict[str, Any]:

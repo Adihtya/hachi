@@ -59,3 +59,22 @@ def test_gate_config_covers_core_and_og_engine_and_gateway() -> None:
     assert "core/" in content
     assert "og_engine/" in content
     assert "gateway/" in content
+
+
+def test_gate_resolves_hachi_imports(tmp_path: Path) -> None:
+    """BB-135: the gate read every hachi import as Any, so it missed errors across modules."""
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "from hachi.core.net_guard import validate_outbound_url\n\n"
+        "count: int = validate_outbound_url('https://example.com').reason\n",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "mypy", "--config-file", str(_GATE_CONFIG), str(probe)],
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Incompatible types in assignment" in result.stdout

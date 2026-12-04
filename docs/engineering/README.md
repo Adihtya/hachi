@@ -66,6 +66,7 @@ Most of the code predates this standard, so the rules apply with a ratchet:
   Fixing those in a file you touch is part of your change, not a drive-by edit.
 - A file or function already over a size limit must not grow, except for up to 10 lines in a file for an import, a call into new code, or a registration line (see [the structure page](structure.md#file-and-function-size)).
   A fix that needs more puts the new code in a new module.
+  In Python files, only lines of code count toward the allowance, so fixing docstrings never runs into it.
 - The checks compare each changed file with its version at the merge base, so there is no baseline file: what the code looked like before the change is the baseline.
   A cleanup lowers it for every later change, and nothing can raise it.
   Size and complexity are compared function by function, and the other rules file by file.

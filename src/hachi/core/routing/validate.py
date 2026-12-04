@@ -43,7 +43,7 @@ def validate_routing(
         :class:`~hachi.core.routing.capability.Capability` value.
 
     Advisory warnings (non-blocking):
-      - Re-uses ``policy.costly_capability_warnings()`` (BB-30 guard) to flag
+      - Re-uses ``policy.costly_capability_warnings(registry)`` (BB-30 guard) to flag
         any explicit per-capability override that prices orders-of-magnitude
         more than the default model.
 
@@ -75,10 +75,8 @@ def validate_routing(
                 + ", ".join(sorted(valid_cap_values))
             )
 
-    # Advisory: costly capability overrides (BB-30).
-    try:
-        warnings.extend(policy.costly_capability_warnings())
-    except Exception:
-        pass
+    # Advisory: costly capability overrides (BB-30). The guard handles its own lookup
+    # errors, so no catch-all here; one used to hide a missing argument (BB-133).
+    warnings.extend(policy.costly_capability_warnings(registry))
 
     return RoutingValidationResult(ok=not issues, issues=issues, warnings=warnings)

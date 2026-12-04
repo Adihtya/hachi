@@ -143,9 +143,9 @@ def serialize_og_file(og: OGFile) -> str:
 
     if og.changelog:
         log_lines = ["::changelog"]
-        for entry in og.changelog:
+        for change in og.changelog:
             log_lines.append(
-                f"  {entry.date} | {entry.action} | {entry.target} | {entry.description}"
+                f"  {change.date} | {change.action} | {change.target} | {change.description}"
             )
         blocks.append("\n".join(log_lines))
 

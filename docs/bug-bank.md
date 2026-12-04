@@ -1776,6 +1776,32 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: stub every call a test makes to the host (audio devices, the OS keyring), not only the one the test is about.
 - Locked by: the `host_has_player` fixture in `tests/test_play_audio.py`, and `tests/test_secret_store.py::test_keyring_delete_metadata_desync_is_self_healed`, both run on Linux in CI.
 
+### BB-133: Routing validation never reported a costly model override
+
+- Symptom: `validate_routing` never returned the BB-30 cost warning, even for a policy that sends every reasoning turn to a model 16 times the default's price.
+- Root cause: `src/hachi/core/routing/validate.py` called `policy.costly_capability_warnings()` without its required `registry` argument, and an `except Exception: pass` around the call swallowed the `TypeError` on every run.
+- Avoid: don't wrap a call in a catch-all to make it "advisory"; a wrong call then fails silently forever.
+  Let the callee handle the errors it expects.
+- Locked by: `tests/test_routing_cost_guard.py::test_validate_routing_reports_the_cost_warning`.
+
+### BB-134: The run wake endpoint called a job queue that doesn't exist
+
+- Symptom: every `POST /runs/{run_id}/wake` logged "failed to enqueue resume job" and then resumed the run inline; the durable path its docstring described never ran.
+- Root cause: the endpoint called `control_plane.job_queue.enqueue`, but `GatewayControlPlane` has no `job_queue`; each session's orchestrator owns its own queue.
+  The `AttributeError` landed in an `except Exception` that fell back to the inline resume.
+- Avoid: a fallback that runs on every call hides a broken primary path; log at error level or let it fail, so someone notices.
+  The endpoint now resumes inline directly, and #276 tracks durable dispatch.
+- Locked by: `tests/test_run_wake_endpoint.py::test_wake_resumes_the_run_without_a_job_queue_detour`.
+
+### BB-135: The strict mypy gate treated every hachi import as untyped
+
+- Symptom: the strict gate passed while gated files had real type errors across modules, including the two bugs in BB-133 and BB-134.
+- Root cause: `src/hachi` has no `__init__.py`, so mypy named the gated files `core.x` instead of `hachi.core.x`.
+  It couldn't resolve any `from hachi...` import, and `ignore_missing_imports` turned each one into `Any` without a warning.
+- Avoid: when a mypy gate passes surprisingly easily, check that it resolves the project's own imports (`mypy -v` shows the module names it found).
+  `mypy-strict-gate.ini` now sets `mypy_path` and `explicit_package_bases`.
+- Locked by: `tests/test_p1_14_mypy_gate.py::test_gate_resolves_hachi_imports`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
