@@ -1709,6 +1709,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a check that gates CI must give the same answer on a clean checkout; never let it depend on build output or other untracked files being present.
 - Locked by: `tests/test_check_prose.py::test_gitignored_directory_counts_as_existing_even_when_absent`.
 
+### BB-124: Empty values showed garbled text, and each surface used a different marker
+
+- Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
+  Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
+- Root cause: `src/hachi/client/models.py` and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
+  Every surface also wrote its empty marker as its own literal.
+- Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
+  `scripts/check_prose.py` flags garbled text with the `mojibake` rule.
+- Locked by: `tests/test_empty_value_marker.py::test_missing_next_run_shows_the_empty_marker` and `tests/test_check_prose.py::test_garbled_encoding_is_flagged_everywhere`.
+
 ### BB-125: Unknown API paths returned the web app instead of a 404 on Windows
 
 - Symptom: with the web UI mounted, `GET /api/definitely-not-a-route` returned `index.html` with status 200 on Windows, and a 404 on Linux and macOS.
@@ -1732,15 +1742,6 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   The queries sorted on the timestamp alone, the in-memory queue's stable sort kept equal items in insertion order, and cleanup removed only jobs strictly older than the cutoff.
 - Avoid: give every "newest first" sort a tie-breaker in insertion order (`rowid` in SQLite), and treat a cutoff as inclusive.
 - Locked by: `tests/test_interaction_log.py::test_get_interactions_newest_first_and_respects_limit`, `tests/test_p2_02_job_queue.py::test_get_recent_jobs_returns_most_recent_first`, `tests/test_p2_02_job_queue.py::test_cleanup_completed_removes_old_jobs`, `tests/test_job_dead_letter.py::test_no_handler_job_is_cleaned_up_by_cleanup`.
-### BB-124: Empty values showed garbled text, and each surface used a different marker
-
-- Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
-  Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
-- Root cause: `src/hachi/client/models.py` and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
-  Every surface also wrote its empty marker as its own literal.
-- Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
-  `scripts/check_prose.py` flags garbled text with the `mojibake` rule.
-- Locked by: `tests/test_empty_value_marker.py::test_missing_next_run_shows_the_empty_marker` and `tests/test_check_prose.py::test_garbled_encoding_is_flagged_everywhere`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
