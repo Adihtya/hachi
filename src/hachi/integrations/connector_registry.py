@@ -6,7 +6,7 @@ Each entry drives:
   - Status computation: ``configured`` (client creds present in env),
     ``connected`` (valid token stored), ``auth_type``.
 
-Adding a new connector: add an entry to ``CONNECTORS`` — nothing else needs changing.
+Adding a new connector: add an entry to ``CONNECTORS``. Nothing else needs changing.
 
 Env var naming convention for OAuth2 connectors (canonical):
     HACHI_OAUTH_{PROVIDER_UPPER}_CLIENT_ID
@@ -33,7 +33,7 @@ The ``redirect_uri`` registered in the provider's OAuth app must be:
 
 Env-var → connector → UI-state mapping
 ---------------------------------------
-The table below documents every recognised env var and the resulting UI state.
+The table below documents every recognized env var and the resulting UI state.
 A checkmark in "configured" means the connector shows "Ready to connect" in the
 integrations panel.
 
@@ -52,9 +52,10 @@ OAuth2 connectors (client_id is the minimum requirement):
 
 NOTE: GitHub OAuth is intentionally absent from this registry.  The OAuth flow
 itself (authorize → token) would work, but there is no hachi GitHub tool backend
-to invoke after connecting — surfacing a "Connect GitHub" button with no callable
-tools would be a dead UI affordance.  Add a GitHub entry here once a
-``src/hachi/integrations/github/`` tool module exists (see DECISIONS.md P1-9).
+to invoke after connecting, so a "Connect GitHub" button would lead to no callable
+tools.  Add a GitHub entry here once a GitHub tool module exists in
+``hachi.integrations`` (see the "Backup/restore CLI + Windows CI + GitHub connector"
+entry in DECISIONS.md).
 
 API-key connectors (field_key.upper() is already the conventional env var):
 
@@ -138,7 +139,7 @@ class ConnectorDef:
         id: Slug identifier, unique across the registry (e.g. ``"google"``).
         name: Human-readable display name.
         category: Grouping hint for the UI (e.g. ``"productivity"``, ``"messaging"``).
-        auth_type: Authentication mechanism — ``"oauth2"``, ``"apikey"``, or ``"none"``.
+        auth_type: Authentication mechanism: ``"oauth2"``, ``"apikey"``, or ``"none"``.
         authorize_url: OAuth2 authorization endpoint URL (``oauth2`` only).
         token_url: OAuth2 token exchange endpoint URL (``oauth2`` only).
         revoke_url: Optional OAuth2 token revocation endpoint.
@@ -149,7 +150,7 @@ class ConnectorDef:
             Defaults to ``True`` for oauth2 connectors.
         extra_auth_params: Optional extra query params for the authorize URL
             (e.g. ``{"prompt": "select_account"}``).
-        credential_fields: For ``apikey`` connectors — ordered list of field specs
+        credential_fields: For ``apikey`` connectors, the ordered list of field specs
             describing which credentials must be submitted via the UI / vault.
             Empty for ``oauth2`` / ``none`` connectors.
     """
@@ -325,7 +326,7 @@ CONNECTORS: list[ConnectorDef] = [
         needs_offline=False,  # Notion tokens are long-lived
         extra_auth_params={"owner": "user"},
     ),
-    # --- WhatsApp (Meta Business API) — not standard OAuth2; listed as apikey ---
+    # --- WhatsApp (Meta Business API): not standard OAuth2, so listed as apikey ---
     # Users must provision a permanent token via Meta Business Suite.
     # No OAuth2 flow is available for WhatsApp Business API.
     # Supports both Meta Cloud API (recommended) and Twilio sandbox paths.
@@ -335,7 +336,7 @@ CONNECTORS: list[ConnectorDef] = [
         category="messaging",
         auth_type="apikey",
         credential_fields=[
-            # Meta Cloud API (recommended — permanent system-user token)
+            # Meta Cloud API (recommended: permanent system-user token)
             _field(
                 "META_WHATSAPP_TOKEN",
                 "Meta Access Token",
@@ -352,7 +353,7 @@ CONNECTORS: list[ConnectorDef] = [
                 optional=False,
                 help_text="Sender phone-number ID from Meta for Developers dashboard.",
             ),
-            # Twilio Sandbox path (optional — only needed if using Twilio instead of Meta)
+            # Twilio Sandbox path (optional; only needed if using Twilio instead of Meta)
             _field(
                 "TWILIO_ACCOUNT_SID",
                 "Twilio Account SID",
@@ -379,7 +380,7 @@ CONNECTORS: list[ConnectorDef] = [
             ),
         ],
     ),
-    # --- Telegram (Bot API — long-polling, no public URL required) ---
+    # --- Telegram (Bot API with long polling, no public URL required) ---
     # Users create a bot via @BotFather and paste the bot token here.
     # The token is stored in the credential vault; the channel reads it at startup.
     ConnectorDef(
@@ -403,7 +404,7 @@ CONNECTORS: list[ConnectorDef] = [
     ),
     # --- Tavily (web search provider) ---
     # Users get an API key from tavily.com and paste it here. Stored under the
-    # vault ref "tavily_api_key" / env TAVILY_API_KEY — exactly what the Tavily
+    # vault ref "tavily_api_key" / env TAVILY_API_KEY, which is what the Tavily
     # search provider reads, so configuring it here takes effect.
     ConnectorDef(
         id="tavily",
@@ -418,7 +419,7 @@ CONNECTORS: list[ConnectorDef] = [
                 placeholder="tvly-...",
                 optional=False,
                 help_text=(
-                    "Get a key from tavily.com — Hachi uses it for live web search. "
+                    "Get a key from tavily.com. Hachi uses it for live web search. "
                     "The key starts with 'tvly-'."
                 ),
             ),

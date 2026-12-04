@@ -1,8 +1,8 @@
-"""File checkpoints / rollback — an undo buffer for agent file mutations.
+"""File checkpoints / rollback: an undo buffer for agent file mutations.
 
 Before the agent overwrites (or creates) a file, the current state is snapshotted
-here. ``rollback`` restores the most recent snapshot — letting a non-technical
-user safely undo a mistaken edit. Snapshots are disk-backed so undo survives a
+here. ``rollback`` restores the most recent snapshot, so a non-technical user can
+safely undo a mistaken edit. Snapshots are disk-backed so undo survives a
 restart within the workspace.
 
 Design: each ``snapshot`` records whether the target existed and (if so) a copy
@@ -98,7 +98,7 @@ class CheckpointManager:
                         snap_file.unlink(missing_ok=True)
                     outcome = "restored"
                 else:
-                    # File was created by the agent (didn't exist before) — undo = delete.
+                    # File was created by the agent (didn't exist before), so undo = delete.
                     if file_path.exists():
                         file_path.unlink()
                     outcome = "removed"

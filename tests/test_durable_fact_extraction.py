@@ -1,4 +1,4 @@
-"""P1-5: Durable fact-extraction tests.
+"""Durable fact-extraction tests.
 
 Verifies:
 1. handle_extract_fact performs REAL extraction given injected fake LLM + vault.
@@ -177,7 +177,7 @@ def test_no_queue_sync_path_calls_in_process_extraction() -> None:
     """Without a job queue, sync_turn just logs a warning (no crash, no extraction)."""
     # Per the existing design, the no-queue path logs a WARNING and returns.
     # It does NOT try to call _run_fact_extraction inline (that's the legacy design
-    # and tests confirm it — a queue-less MemoryManager silently skips extraction).
+    # and tests confirm it: a queue-less MemoryManager silently skips extraction).
     memory = MemoryManager(job_queue=None)
     vault = _FakeVault()
     memory.set_vault(vault)

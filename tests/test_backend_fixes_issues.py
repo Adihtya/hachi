@@ -1,6 +1,7 @@
-"""Tests for supporting-backend fixes (Issues 3, 4, 5, 9, 11, 12).
+"""Tests for fixes to the supporting backend.
 
-New file only — does not modify existing test files.
+Covers the session store, Tavily activation, MCP inventory errors, voice settings,
+voice and title cost tracking, and the model field on usage events.
 """
 
 from __future__ import annotations
@@ -13,13 +14,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 # ---------------------------------------------------------------------------
-# Issue 12: SessionStore — empty-session exclusion, delete_empty_sessions,
-#            lazy row creation
+# SessionStore: empty-session exclusion, delete_empty_sessions,
+#               lazy row creation
 # ---------------------------------------------------------------------------
 
 
 class TestSessionStoreGhostSessions:
-    """Issue 12: ghost session prevention and cleanup."""
+    """Ghost session prevention and cleanup."""
 
     def _make_store(self) -> Any:
         from hachi.core.session_store import SessionStore
@@ -95,9 +96,9 @@ class TestSessionStoreGhostSessions:
             store.shutdown()
 
     def test_empty_session_persisted_but_hidden_and_cleanable(self) -> None:
-        """Issue 12 (eager design): start_session writes the row immediately so
+        """start_session writes the row immediately (eager design) so
         foreign-key integrity and synchronous-commit hold, but a message-less session
-        is hidden from get_recent_sessions and removed by delete_empty_sessions — so
+        is hidden from get_recent_sessions and removed by delete_empty_sessions, so
         ghosts never reach the UI or linger. (Lazy non-persistence was reverted because
         it broke FK integrity / synchronous commit; see DECISIONS.md.)"""
         store = self._make_store()
@@ -105,9 +106,7 @@ class TestSessionStoreGhostSessions:
             sid = store.start_session(model="ghost-test")
             # Eager: the row exists immediately (FK integrity for later message writes).
             with store._lock:
-                row = store._conn.execute(
-                    "SELECT id FROM sessions WHERE id = ?", (sid,)
-                ).fetchone()
+                row = store._conn.execute("SELECT id FROM sessions WHERE id = ?", (sid,)).fetchone()
             assert row is not None, "start_session must commit the row eagerly (FK integrity)"
 
             # ...but it is a ghost: excluded from the listing and removable on demand.
@@ -136,12 +135,12 @@ class TestSessionStoreGhostSessions:
 
 
 # ---------------------------------------------------------------------------
-# Issue 5: registry.py — Tavily auto-activate
+# registry.py: Tavily auto-activate
 # ---------------------------------------------------------------------------
 
 
 class TestTavilyAutoActivate:
-    """Issue 5: TavilySearchProvider registered when TAVILY_API_KEY is in env."""
+    """TavilySearchProvider registered when TAVILY_API_KEY is in env."""
 
     def _make_minimal_config(self) -> Any:
         """Return a minimal ResolvedConfig-like object."""
@@ -191,12 +190,12 @@ class TestTavilyAutoActivate:
 
 
 # ---------------------------------------------------------------------------
-# Issue 4: mcp_client.py — per-server err field in get_inventory
+# mcp_client.py: per-server err field in get_inventory
 # ---------------------------------------------------------------------------
 
 
 class TestMCPInventoryErr:
-    """Issue 4: err field and status values in get_inventory."""
+    """err field and status values in get_inventory."""
 
     def test_err_populated_on_failed_server(self) -> None:
         """get_inventory must include a non-None err when server failed to start."""
@@ -233,9 +232,9 @@ class TestMCPInventoryErr:
         mgr._servers["ok-server"] = server
 
         # Force transport to appear alive via monkey-patch.
-        with patch.object(type(server._transport), "is_alive", new_callable=lambda: property(
-            lambda self: True
-        )):
+        with patch.object(
+            type(server._transport), "is_alive", new_callable=lambda: property(lambda self: True)
+        ):
             inventory = mgr.get_inventory()
 
         entry = next((e for e in inventory if e["name"] == "ok-server"), None)
@@ -259,12 +258,12 @@ class TestMCPInventoryErr:
 
 
 # ---------------------------------------------------------------------------
-# Issue 3: settings.py — VoiceSettings fields
+# settings.py: VoiceSettings fields
 # ---------------------------------------------------------------------------
 
 
 class TestVoiceSettingsFields:
-    """Issue 3: VoiceSettings must expose all required fields with sensible defaults."""
+    """VoiceSettings must expose all required fields with sensible defaults."""
 
     def test_default_fields_present(self) -> None:
         from hachi.core.settings import VoiceSettings
@@ -302,12 +301,12 @@ class TestVoiceSettingsFields:
 
 
 # ---------------------------------------------------------------------------
-# Issue 9: cost.py — record_voice_usage pricing math
+# cost.py: record_voice_usage pricing math
 # ---------------------------------------------------------------------------
 
 
 class TestVoicePricing:
-    """Issue 9: voice pricing math for STT and TTS, including ElevenLabs."""
+    """Voice pricing math for STT and TTS, including ElevenLabs."""
 
     def test_stt_whisper_cost_per_minute(self) -> None:
         """whisper-1 STT: $0.006 per minute."""
@@ -375,6 +374,7 @@ class TestVoicePricing:
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
                 from hachi.core.cost import record_voice_usage
+
                 result = record_voice_usage("stt", "whisper-1", 5.0)
 
         # $0.006 / min × 5 min = $0.030
@@ -387,23 +387,23 @@ class TestVoicePricing:
 
         # Force the store constructor to raise so we exercise the except path.
         with patch.object(_ss_module, "SessionStore", side_effect=RuntimeError("boom")):
-
             fake_orch = MagicMock()
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
                 from hachi.core.cost import record_voice_usage
+
                 result = record_voice_usage("tts", "tts-1", 500.0)
         # Must not raise; result is 0.0 (inner exception swallowed).
         assert isinstance(result, float)
 
 
 # ---------------------------------------------------------------------------
-# Issue 9: session_titler.py — cost_tracker param
+# session_titler.py: cost_tracker param
 # ---------------------------------------------------------------------------
 
 
 class TestTitlerCostTracker:
-    """Issue 9: generate_title must record token usage when cost_tracker is provided."""
+    """generate_title must record token usage when cost_tracker is provided."""
 
     def test_cost_tracker_receives_usage(self) -> None:
         """When cost_tracker is supplied, its record() method must be called."""
@@ -478,12 +478,12 @@ class TestTitlerCostTracker:
 
 
 # ---------------------------------------------------------------------------
-# Issues 9 & 11: runtime_events.py — model field on usage event
+# runtime_events.py: model field on usage event
 # ---------------------------------------------------------------------------
 
 
 class TestUsageEventModelField:
-    """Issues 9 & 11: usage/turn event must carry model and token fields."""
+    """The usage/turn event must carry model and token fields."""
 
     def test_model_field_forwarded(self) -> None:
         """adapt_event('usage', ...) must include model in the USAGE_UPDATED payload."""
@@ -552,26 +552,35 @@ class TestUsageEventModelField:
 
         p = UsageUpdatedPayload()
         d = p.to_payload()
-        for field in ("model", "input_tokens", "output_tokens", "cache_read_tokens",
-                      "cache_write_tokens", "estimated_cost_usd"):
+        for field in (
+            "model",
+            "input_tokens",
+            "output_tokens",
+            "cache_read_tokens",
+            "cache_write_tokens",
+            "estimated_cost_usd",
+        ):
             assert d[field] is None, f"Expected None for {field}, got {d[field]!r}"
 
 
 # ---------------------------------------------------------------------------
-# Issue 9: MODEL_PRICING completeness
+# MODEL_PRICING completeness
 # ---------------------------------------------------------------------------
 
 
 class TestModelPricingCompleteness:
-    """Issue 9: MODEL_PRICING must include current Claude model ids."""
+    """MODEL_PRICING must include current Claude model ids."""
 
-    @pytest.mark.parametrize("model_id", [
-        "claude-opus-4-8",
-        "claude-haiku-4-5",
-        "claude-opus-4",
-        "claude-sonnet-4",
-        "claude-haiku-4",
-    ])
+    @pytest.mark.parametrize(
+        "model_id",
+        [
+            "claude-opus-4-8",
+            "claude-haiku-4-5",
+            "claude-opus-4",
+            "claude-sonnet-4",
+            "claude-haiku-4",
+        ],
+    )
     def test_model_has_pricing(self, model_id: str) -> None:
         from hachi.core.cost import pricing_for
 
@@ -587,8 +596,9 @@ class TestModelPricingCompleteness:
         tracker = CostTracker()
         tracker.record(
             "claude-haiku-4-5",
-            TokenUsage(input_tokens=10, output_tokens=5, cache_read_tokens=0,
-                       cache_creation_tokens=0),
+            TokenUsage(
+                input_tokens=10, output_tokens=5, cache_read_tokens=0, cache_creation_tokens=0
+            ),
         )
         result = tracker.per_model_snapshot()
         assert "claude-haiku-4-5" in result

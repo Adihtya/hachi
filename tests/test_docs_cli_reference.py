@@ -1,6 +1,6 @@
 """Guard: every CLI command referenced in the user-facing docs must exist.
 
-This locks the doc-vs-CLI drift class that this audit uncovered — the cookbook
+This locks out a class of doc-vs-CLI drift: the cookbook
 and security guide referenced commands/subcommands that were never registered
 (`hachi secret set`, `hachi schedule delete`, …), so copy-pasting from the docs
 errored with ``No such command``. The test introspects the live Typer app for
@@ -73,7 +73,7 @@ def test_documented_cli_commands_exist() -> None:
         # Only validate the second token when the first is a command *group*
         # (for leaf commands the second token is a positional argument).
         if t1 in groups and t2 is not None and t2 not in groups[t1]:
-            problems.append(f"{source}: `hachi {t1} {t2}` — no such subcommand of `{t1}`")
+            problems.append(f"{source}: `hachi {t1} {t2}` is not a subcommand of `{t1}`")
 
     assert not problems, "Docs reference non-existent CLI commands:\n" + "\n".join(problems)
 

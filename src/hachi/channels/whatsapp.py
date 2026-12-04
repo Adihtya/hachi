@@ -2,11 +2,11 @@
 
 Supports two providers (auto-detected from environment variables):
 
-- **Meta Cloud API** (official WhatsApp Business API) — POST to
+- **Meta Cloud API** (official WhatsApp Business API): POST to
   ``https://graph.facebook.com/v18.0/{phone_number_id}/messages`` with a
   Bearer token.  Requires ``META_WHATSAPP_TOKEN`` and ``META_WHATSAPP_PHONE_ID``.
 
-- **Twilio WhatsApp API** — POST to the Twilio Messages endpoint with HTTP
+- **Twilio WhatsApp API**: POST to the Twilio Messages endpoint with HTTP
   Basic Auth.  Requires ``TWILIO_ACCOUNT_SID``, ``TWILIO_AUTH_TOKEN``, and
   ``TWILIO_WHATSAPP_FROM`` (e.g. ``whatsapp:+14155238886``).
 
@@ -53,7 +53,7 @@ def _default_poster(url: str, payload: dict[str, Any], headers: dict[str, str]) 
     import httpx
 
     with httpx.Client(timeout=15.0, follow_redirects=False) as client:
-        # Twilio uses form-encoded bodies; Meta uses JSON — detect via Content-Type.
+        # Twilio uses form-encoded bodies; Meta uses JSON. Detect via Content-Type.
         if headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
             resp = client.post(url, data=payload, headers=headers)
         else:
@@ -115,7 +115,7 @@ def build_twilio_request(
         raise WhatsAppError("recipient phone number is required")
     url = _TWILIO_API.format(account_sid=account_sid)
     # Twilio uses form-encoded bodies, but we handle it as a JSON-keyed dict
-    # for consistency — the sender converts to form data internally.
+    # for consistency; the sender converts to form data internally.
     payload = {
         "From": from_number if from_number.startswith("whatsapp:") else f"whatsapp:{from_number}",
         "To": to if to.startswith("whatsapp:") else f"whatsapp:{to}",
@@ -201,7 +201,7 @@ class WhatsAppSender:
 
         Args:
             to: Recipient phone number (E.164 for Meta; ``whatsapp:+NNN`` or
-                bare number for Twilio — the prefix is added automatically).
+                bare number for Twilio; the prefix is added automatically).
             text: Message body (truncated to :data:`MAX_TEXT` characters).
 
         Returns:
@@ -250,7 +250,7 @@ class WhatsAppAdapter(ChannelAdapter):
     """Outbound WhatsApp adapter for the ChannelRouter.
 
     Inbound messages from WhatsApp arrive through the generic
-    ``POST /channels/{channel}/inbound`` webhook — no polling required.
+    ``POST /channels/{channel}/inbound`` webhook, so no polling is required.
     This adapter only handles outbound sends.
     """
 
@@ -265,7 +265,7 @@ class WhatsAppAdapter(ChannelAdapter):
         """Send a WhatsApp message to ``message.recipient_id``."""
         if not self._sender.is_configured():
             raise WhatsAppError(
-                "WhatsApp is not configured — set META_WHATSAPP_TOKEN + "
+                "WhatsApp is not configured. Set META_WHATSAPP_TOKEN + "
                 "META_WHATSAPP_PHONE_ID or Twilio credentials."
             )
         self._sender.send(to=message.recipient_id, text=message.text)
@@ -343,7 +343,7 @@ def parse_twilio_webhook(body: bytes) -> list[InboundMessage]:
     raw_from = params.get("From", [""])[0]
     text = params.get("Body", [""])[0].strip()
 
-    # Twilio prefixes sender with "whatsapp:" — strip it for a clean sender_id.
+    # Twilio prefixes sender with "whatsapp:"; strip it for a clean sender_id.
     sender_id = raw_from.removeprefix("whatsapp:").strip()
     if not sender_id or not text:
         return []
@@ -359,7 +359,7 @@ def parse_twilio_webhook(body: bytes) -> list[InboundMessage]:
 
 
 # ---------------------------------------------------------------------------
-# Webhook HTTP server (stdlib — no external deps)
+# Webhook HTTP server (stdlib only, no external deps)
 # ---------------------------------------------------------------------------
 
 # Dispatcher: receives an InboundMessage, returns reply text (or "").

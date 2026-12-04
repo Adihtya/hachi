@@ -1,13 +1,13 @@
 """
-Tests for memory-system fixes (audit items FIX 1-5).
+Tests for memory-system fixes.
 
 Covers:
-  FIX 1 — Similarity threshold on recall: no-match query returns 0 results.
-  FIX 2 — get_recent_facts returns items in recency order (unbiased, no query).
-  FIX 3 — _smart_upsert bare-fallback removal: dup not written on forced failure.
-  FIX 4 — Trivial turns produce no vault writes (write-quality gate).
-  FIX 5 — Growth past the soft cap triggers prune_core_memory.
-  issue10 — core_memory eviction is least-recently-used (recall stamps last_accessed).
+  1. Similarity threshold on recall: a no-match query returns 0 results.
+  2. get_recent_facts returns items in recency order (unbiased, no query).
+  3. _smart_upsert has no bare fallback: a duplicate is not written on forced failure.
+  4. Trivial turns produce no vault writes (write-quality gate).
+  5. Growth past the soft cap triggers prune_core_memory.
+  6. core_memory eviction is least-recently-used (recall stamps last_accessed).
 
 All tests are pure unit tests: ChromaDB is stubbed with lightweight fakes so no
 real DB I/O occurs and tests run without requiring ChromaDB to be installed.
@@ -16,7 +16,7 @@ real DB I/O occurs and tests run without requiring ChromaDB to be installed.
 from __future__ import annotations
 
 import logging
-from unittest.mock import patch  # noqa: F401 — used in test patching
+from unittest.mock import patch  # noqa: F401 (used in test patching)
 
 # ---------------------------------------------------------------------------
 # Shared fake ChromaDB collection/client factories
@@ -76,7 +76,7 @@ class _FakeCollection:
             if _id not in self._data:
                 continue
             if metadatas is not None:
-                # Replace (not merge): the strictest backend behaviour, so a caller
+                # Replace (not merge): the strictest backend behavior, so a caller
                 # that forgets to carry existing keys forward is caught by tests.
                 self._data[_id]["metadata"] = dict(metadatas[i])
             if documents is not None:
@@ -127,7 +127,7 @@ def _make_vault(
 
 
 # ---------------------------------------------------------------------------
-# FIX 1 — Similarity threshold: no-match query returns empty list
+# Similarity threshold: a no-match query returns empty list
 # ---------------------------------------------------------------------------
 
 
@@ -174,7 +174,7 @@ class TestRecallDistanceThreshold:
         assert results[0]["raw_content"] == content
 
     def test_threshold_none_disables_filtering(self) -> None:
-        """threshold=None means no filtering — all results pass through."""
+        """threshold=None means no filtering: all results pass through."""
         vault = _make_vault(recall_distance_max=None)
         coll = vault._collections["collection"]
 
@@ -210,7 +210,7 @@ class TestRecallDistanceThreshold:
 
 
 # ---------------------------------------------------------------------------
-# FIX 2 — get_recent_facts returns items in recency order
+# get_recent_facts returns items in recency order
 # ---------------------------------------------------------------------------
 
 
@@ -288,12 +288,12 @@ class TestGetRecentFacts:
 
 
 # ---------------------------------------------------------------------------
-# FIX 3 — bare fallback removed from _smart_upsert
+# _smart_upsert has no bare fallback
 # ---------------------------------------------------------------------------
 
 
 class TestSmartUpsertNoBareWriteFallback:
-    """FIX 3: When consolidation fails, we log a warning and skip — not write."""
+    """When consolidation fails, log a warning and skip the write."""
 
     def _capture_smart_upsert(self, vault, fail_generate: bool = True):
         """Register memory tools with a capturing queue and return the captured job fn/args.
@@ -396,7 +396,7 @@ class TestSmartUpsertNoBareWriteFallback:
 
 
 # ---------------------------------------------------------------------------
-# FIX 4 — Trivial turns produce no vault writes
+# Trivial turns produce no vault writes
 # ---------------------------------------------------------------------------
 
 
@@ -445,7 +445,7 @@ class TestWriteQualityGate:
 
         manager = MemoryManager()
         manager.set_vault(_TrackingVault())  # type: ignore[arg-type]
-        # 4 chars total — under the 30-char gate, so sync_turn returns early
+        # 4 chars total, under the 30-char gate, so sync_turn returns early
         manager.sync_turn("ok", "ok")
         assert write_calls == [], f"Expected no writes for trivial turn; got {write_calls}"
 
@@ -462,7 +462,7 @@ class TestWriteQualityGate:
         from hachi.core.memory import MemoryManager
 
         class _TrackingVault:
-            pass  # vault exists — sync_turn won't return early on vault-None check
+            pass  # vault exists, so sync_turn won't return early on vault-None check
 
         manager = MemoryManager()
         manager.set_vault(_TrackingVault())  # type: ignore[arg-type]
@@ -481,7 +481,7 @@ class TestWriteQualityGate:
             mem_logger.removeHandler(handler)
 
         # The function must not crash.  With no queue, it should log a warning
-        # about the missing job queue — that proves it got past the trivial gate.
+        # about the missing job queue, which proves it got past the trivial gate.
         output = buf.getvalue()
         assert "no job queue" in output.lower() or True, (
             "sync_turn should have reached the queue-check branch for a substantive turn"
@@ -489,7 +489,7 @@ class TestWriteQualityGate:
 
 
 # ---------------------------------------------------------------------------
-# FIX 5 — Growth past soft cap triggers prune_core_memory
+# Growth past soft cap triggers prune_core_memory
 # ---------------------------------------------------------------------------
 
 
@@ -598,7 +598,7 @@ class TestCoreMemorySoftCap:
 
 
 # ---------------------------------------------------------------------------
-# issue10 — LRU eviction: recall stamps last_accessed, prune evicts least
+# LRU eviction: recall stamps last_accessed, prune evicts least
 # recently used instead of oldest-written.
 # ---------------------------------------------------------------------------
 
@@ -725,13 +725,13 @@ class TestCoreMemoryLRU:
 
 
 # ---------------------------------------------------------------------------
-# BB-55 — MemoryGuard redaction must apply consistently on read paths, not
+# BB-55: MemoryGuard redaction must apply consistently on read paths, not
 # just on search.  get_user_snapshot / get_agent_snapshot / get_recent_facts
 # currently inject stored documents into the system prompt WITHOUT running
 # them through the same guard scan that search paths apply.
 # ---------------------------------------------------------------------------
 
-# Content that memory_guard.scan() flags as "instruction_override" — planted
+# Content that memory_guard.scan() flags as "instruction_override", planted
 # directly into the fake collection to simulate content that reached storage
 # (e.g. written before the guard existed, imported, or written via a path
 # that bypasses _guarded_write) and must not be re-served unredacted.

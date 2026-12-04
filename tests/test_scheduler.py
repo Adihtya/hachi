@@ -1,6 +1,6 @@
 """Tests for the recurring-schedule engine (proactive agents).
 
-All time-dependent behaviour is driven by an injected ``now`` so the tests are
+All time-dependent behavior is driven by an injected ``now`` so the tests are
 deterministic.
 """
 
@@ -68,7 +68,7 @@ def test_cron_zero_step_raises_valueerror_not_zerodivision() -> None:
 
 
 def test_cron_out_of_range_value_raises() -> None:
-    # A minute of 99 can never match — reject it instead of creating a dead schedule.
+    # A minute of 99 can never match, so reject it instead of creating a dead schedule.
     with pytest.raises(ValueError):
         cron_matches("99 * * * *", datetime(2026, 6, 5, 9, 0, tzinfo=UTC))
 
@@ -146,7 +146,7 @@ def test_failed_fire_does_not_advance(tmp_path: Path) -> None:
     assert sched.get(s.schedule_id).is_due(t0 + timedelta(minutes=2))  # still due
 
 
-# ---- run_now (BB-36 — Work screen "Run now" force-trigger) ----
+# ---- run_now (BB-36: Work screen "Run now" force-trigger) ----
 
 
 def test_run_now_fires_regardless_of_next_run(tmp_path: Path) -> None:
@@ -154,7 +154,7 @@ def test_run_now_fires_regardless_of_next_run(tmp_path: Path) -> None:
     sched = _scheduler(tmp_path)
     t0 = datetime(2026, 6, 5, 12, 0, tzinfo=UTC)
     s = sched.add(name="daily", task="say hi", kind="cron", cron="0 9 * * *", now=t0)
-    # Freshly created cron schedule is not due for hours — run_now must not care.
+    # Freshly created cron schedule is not due for hours; run_now must not care.
     assert not sched.get(s.schedule_id).is_due(t0)
 
     fired: list[Schedule] = []
@@ -223,7 +223,7 @@ def test_persistence_and_cancel_round_trip(tmp_path: Path) -> None:
     assert Scheduler(ScheduleStore(path)).get(s.schedule_id) is None
 
 
-# ---- idempotent add(): no duplicate schedules on retry (AUDIT P0-3) ----
+# ---- idempotent add(): no duplicate schedules on retry ----
 
 
 def test_add_dedups_identical_within_window(tmp_path: Path) -> None:
@@ -246,7 +246,7 @@ def test_add_creates_new_after_window(tmp_path: Path) -> None:
     sched = _scheduler(tmp_path)
     t0 = datetime(2026, 6, 24, 12, 0, tzinfo=UTC)
     a = sched.add(name="standup", task="post standup", kind="cron", cron="0 9 * * *", now=t0)
-    # Past the window, a genuinely intentional re-creation is honored.
+    # Past the window, an intentional re-creation is honored.
     b = sched.add(
         name="standup",
         task="post standup",
@@ -262,7 +262,7 @@ def test_add_distinct_identity_is_not_deduped(tmp_path: Path) -> None:
     sched = _scheduler(tmp_path)
     t0 = datetime(2026, 6, 24, 12, 0, tzinfo=UTC)
     sched.add(name="standup", task="post standup", kind="cron", cron="0 9 * * *", now=t0)
-    # A different task within the window is a genuinely distinct schedule.
+    # A different task within the window is a distinct schedule.
     sched.add(
         name="standup",
         task="a different instruction",
@@ -282,7 +282,7 @@ def test_add_dedup_disabled_with_zero_window(tmp_path: Path) -> None:
 
 
 def test_add_dedups_against_persisted_schedule_after_restart(tmp_path: Path) -> None:
-    # Dedup must survive a process restart — it keys on the persisted created_at, not on
+    # Dedup must survive a process restart: it keys on the persisted created_at, not on
     # any in-memory bookkeeping.
     store_path = tmp_path / "schedules.json"
     t0 = datetime(2026, 6, 24, 12, 0, tzinfo=UTC)
@@ -296,11 +296,11 @@ def test_add_dedups_against_persisted_schedule_after_restart(tmp_path: Path) -> 
     assert again.schedule_id == first.schedule_id
 
 
-# ---- H3: shared-scheduler singleton (BB-45) ----
+# ---- shared-scheduler singleton (BB-45) ----
 
 
 class _FakeShared:
-    """Minimal stand-in for ProcessSharedServices' two new H3 fields."""
+    """Minimal stand-in for ProcessSharedServices' two shared-scheduler fields."""
 
     def __init__(self) -> None:
         self.scheduler = None
@@ -308,8 +308,8 @@ class _FakeShared:
 
 
 def test_get_or_create_shared_scheduler_returns_the_same_instance(tmp_path: Path) -> None:
-    """H3: two 'sessions' booting in the same process must share one Scheduler
-    over the same schedules_file — a private per-call instance would double-fire
+    """Two 'sessions' booting in the same process must share one Scheduler
+    over the same schedules_file. A private per-call instance would double-fire
     due schedules and let each session's writes clobber the other's.
     """
     from hachi.gateway.orchestrator import _get_or_create_shared_scheduler
@@ -328,8 +328,8 @@ def test_get_or_create_shared_scheduler_writes_are_visible_across_callers(
     tmp_path: Path,
 ) -> None:
     """A schedule added via the instance one caller received must be visible to
-    another caller that fetches the 'shared' scheduler afterward — proving they
-    are truly the same in-memory object, not two independent copies of the
+    another caller that fetches the 'shared' scheduler afterward. This proves they
+    are the same in-memory object, not two independent copies of the
     same on-disk file that would silently clobber each other's writes.
     """
     from hachi.gateway.orchestrator import _get_or_create_shared_scheduler

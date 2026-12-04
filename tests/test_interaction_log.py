@@ -1,4 +1,4 @@
-"""interaction_log — per-turn eval/audit ground truth (AUDIT P0-2).
+"""Tests for interaction_log, the per-turn ground truth for evals and audits.
 
 Covers the durable SessionStore layer: write one row per turn, read it back (with JSON
 fields decoded), per-session scoping, newest-first ordering + limit, and the rating write
@@ -74,7 +74,7 @@ def test_get_interactions_newest_first_and_respects_limit(tmp_path: Path) -> Non
         )
     rows = store.get_interactions("s", limit=3)
     assert len(rows) == 3
-    # Newest first — the last-written turn id appears first.
+    # Newest first: the last-written turn id appears first.
     assert rows[0]["turn_id"] == "t4"
 
 
@@ -112,7 +112,7 @@ def test_interaction_log_survives_restart(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Orchestrator write site (_write_interaction_log) — the live-turn wiring
+# Orchestrator write site (_write_interaction_log): the live-turn wiring
 # ---------------------------------------------------------------------------
 
 

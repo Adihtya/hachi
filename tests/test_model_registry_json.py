@@ -73,7 +73,7 @@ class TestJsonStructure:
 
 
 # ---------------------------------------------------------------------------
-# load_model_registry_json() behaviour
+# load_model_registry_json() behavior
 # ---------------------------------------------------------------------------
 
 
@@ -242,7 +242,7 @@ class TestRegistryRoundTrip:
 
 
 # ---------------------------------------------------------------------------
-# Phase 2 — new provider entries (Gemini, Grok)
+# Provider entries for Gemini and Grok
 # ---------------------------------------------------------------------------
 
 
@@ -310,6 +310,6 @@ class TestPhase2NewProviders:
 
         for mid in self.GEMINI_MODELS + self.GROK_MODELS:
             assert mid in MODEL_PRICING, (
-                f"{mid} present in registry JSON but missing from MODEL_PRICING shim — "
+                f"{mid} present in registry JSON but missing from MODEL_PRICING shim; "
                 "add the entry to model-registry.json"
             )

@@ -1,4 +1,4 @@
-"""P3-04: Hybrid BM25 + cosine embedding rank option.
+"""Hybrid BM25 + cosine embedding rank option.
 
 Tests:
   1. BM25-only search still works when embedding rank is off (default).
@@ -83,6 +83,7 @@ def test_enable_embedding_rank_builds_collection(tmp_path: Path) -> None:
         engine.enable_embedding_rank()
     except ImportError:
         import pytest
+
         pytest.skip("chromadb not available")
 
     assert engine._emb_collection is not None
@@ -99,6 +100,7 @@ def test_search_with_embedding_rank_returns_results(tmp_path: Path) -> None:
         engine.enable_embedding_rank()
     except ImportError:
         import pytest
+
         pytest.skip("chromadb not available")
 
     results = engine.search("what is the weather today")
@@ -158,6 +160,7 @@ def test_env_flag_enables_embedding_rank(tmp_path: Path) -> None:
             engine.load_directory(og_file.parent)
         except Exception:
             import pytest
+
             pytest.skip("chromadb not available or setup failed")
     # Either collection was built (chromadb available) or the flag was checked
     # without error. Either way, no exception means the env path was exercised.

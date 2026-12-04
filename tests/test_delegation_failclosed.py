@@ -1,14 +1,14 @@
-"""Tests for ADV-006 (fail-closed on role .og parse failure) and
-ADV-012 (delegation depth/cycle backstop).
+"""Tests for delegation failing closed on a role .og parse failure, and for the
+delegation depth/cycle backstop.
 
 Covers:
-1.  ADV-006: RoleResolver.resolve raises → delegate_task returns abort message,
+1.  RoleResolver.resolve raises → delegate_task returns abort message,
     _build_scoped_registry is NOT called, SubAgentRuntime is NOT constructed.
-2.  ADV-006: parse_og_file raises → same abort, no sub-agent started.
-3.  ADV-006: delegation_complete event emitted with status="aborted" on .og failure.
-4.  ADV-012: depth >= MAX_DEPTH → blocked with clear message.
-5.  ADV-012: role already in ancestry → cycle blocked with clear message.
-6.  ADV-012: depth/cycle event emitted with status="aborted".
+2.  parse_og_file raises → same abort, no sub-agent started.
+3.  delegation_complete event emitted with status="aborted" on .og failure.
+4.  depth >= MAX_DEPTH → blocked with clear message.
+5.  role already in ancestry → cycle blocked with clear message.
+6.  depth/cycle event emitted with status="aborted".
 7.  Happy path: valid role, depth=0 → sub-agent is constructed (sanity check).
 8.  Lease released even when .og parse fails (no leak).
 """
@@ -61,7 +61,7 @@ def _make_fn(
 
 
 def test_resolve_failure_returns_abort_message() -> None:
-    """ADV-006: when RoleResolver.resolve raises, delegate_task aborts (fail closed)."""
+    """When RoleResolver.resolve raises, delegate_task aborts (fail closed)."""
     build_registry_calls: list = []
     runtime_calls: list = []
 
@@ -100,7 +100,7 @@ def test_resolve_failure_returns_abort_message() -> None:
 
 
 def test_parse_og_failure_returns_abort_message() -> None:
-    """ADV-006: when parse_og_file raises, delegate_task aborts (fail closed)."""
+    """When parse_og_file raises, delegate_task aborts (fail closed)."""
     build_registry_calls: list = []
     runtime_calls: list = []
 
@@ -140,7 +140,7 @@ def test_parse_og_failure_returns_abort_message() -> None:
 
 
 def test_og_failure_emits_aborted_event() -> None:
-    """ADV-006: a delegation_complete event with status='aborted' is emitted."""
+    """On .og failure, a delegation_complete event with status='aborted' is emitted."""
     events: list[tuple[str, dict]] = []
 
     def capture(name: str, data: dict) -> None:
@@ -164,12 +164,12 @@ def test_og_failure_emits_aborted_event() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. ADV-012: depth >= MAX_DEPTH → blocked
+# 4. depth >= MAX_DEPTH → blocked
 # ---------------------------------------------------------------------------
 
 
 def test_depth_limit_blocks_delegation() -> None:
-    """ADV-012: when depth >= MAX_DEPTH, delegation is refused."""
+    """When depth >= MAX_DEPTH, delegation is refused."""
     runtime_calls: list = []
 
     with patch("hachi.tools.delegation_tools.SubAgentRuntime") as mock_runtime:
@@ -183,23 +183,23 @@ def test_depth_limit_blocks_delegation() -> None:
 
 
 def test_depth_one_below_max_is_allowed() -> None:
-    """ADV-012: depth = MAX_DEPTH - 1 should not be blocked by the depth check alone."""
+    """depth = MAX_DEPTH - 1 should not be blocked by the depth check alone."""
     # We only check that the depth guard itself does not trigger; the subsequent
     # .og resolve will fail (no real .og file in tests), which is expected to
-    # abort with ADV-006 — but the depth guard message must NOT appear.
+    # abort as a role .og failure. The depth guard message must NOT appear.
     fn = _make_fn(depth=_DELEGATION_MAX_DEPTH - 1)
     result = fn(role="coder", task="write code")
-    # The ADV-006 abort fires (no real .og), but NOT the depth-limit abort.
+    # The .og failure abort fires (no real .og), but NOT the depth-limit abort.
     assert "maximum delegation depth" not in result
 
 
 # ---------------------------------------------------------------------------
-# 5. ADV-012: role already in ancestry → cycle blocked
+# 5. role already in ancestry → cycle blocked
 # ---------------------------------------------------------------------------
 
 
 def test_cycle_detection_blocks_delegation() -> None:
-    """ADV-012: if the role is already in the ancestry chain, delegation is refused."""
+    """If the role is already in the ancestry chain, delegation is refused."""
     runtime_calls: list = []
 
     with patch("hachi.tools.delegation_tools.SubAgentRuntime") as mock_runtime:
@@ -214,16 +214,16 @@ def test_cycle_detection_blocks_delegation() -> None:
 
 
 def test_different_role_not_blocked_by_ancestry() -> None:
-    """ADV-012: a role NOT in the ancestry chain should not be cycle-blocked."""
-    # The subsequent .og resolve will fail (no real .og file), producing an ADV-006
-    # abort — but the cycle message must NOT appear.
+    """A role NOT in the ancestry chain should not be cycle-blocked."""
+    # The subsequent .og resolve will fail (no real .og file), producing a role .og
+    # failure abort, but the cycle message must NOT appear.
     fn = _make_fn(depth=1, ancestry=("orchestrator", "coder"))
     result = fn(role="researcher", task="research stuff")
     assert "cyclic" not in result.lower()
 
 
 # ---------------------------------------------------------------------------
-# 6. ADV-012: depth/cycle events emitted with status="aborted"
+# 6. depth/cycle events emitted with status="aborted"
 # ---------------------------------------------------------------------------
 
 
@@ -235,7 +235,7 @@ def test_different_role_not_blocked_by_ancestry() -> None:
     ],
 )
 def test_backstop_emits_aborted_event(depth: int, ancestry: tuple[str, ...], role: str) -> None:
-    """ADV-012: depth/cycle violations emit a delegation_complete event with status='aborted'."""
+    """Depth/cycle violations emit a delegation_complete event with status='aborted'."""
     events: list[tuple[str, dict]] = []
 
     def capture(name: str, data: dict) -> None:
@@ -304,7 +304,7 @@ def test_happy_path_constructs_sub_agent() -> None:
 
 
 def test_lease_released_on_og_failure() -> None:
-    """ADV-006: write-target leases are released even when .og parsing fails."""
+    """Write-target leases are released even when .og parsing fails."""
     mock_lease = MagicMock()
     mock_lease.acquire.return_value = (True, None)
 

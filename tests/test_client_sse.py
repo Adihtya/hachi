@@ -1,5 +1,5 @@
 """
-Unit tests for ``hachi.client.sse`` — SSE frame parsing.
+Unit tests for ``hachi.client.sse``: SSE frame parsing.
 
 Tests feed synthetic byte sequences directly to ``_parse_sse_frames``
 to verify the parsing logic without any network calls.
@@ -58,7 +58,7 @@ class TestSseFrameParsing:
         assert events[0].sequence == 5
 
     def test_multi_data_lines_joined(self) -> None:
-        # split JSON across two data: lines — unusual but allowed by SSE spec
+        # split JSON across two data: lines, unusual but allowed by SSE spec
         part1 = '{"sequence":3,"event_type":"ev","payload":{},'
         part2 = '"time":"t"}'
         raw = f"data: {part1}\ndata: {part2}\n\n"
@@ -81,7 +81,7 @@ class TestSseFrameParsing:
         assert events[0].sequence == 0
 
     def test_carriage_return_stripped(self) -> None:
-        raw = "data: {\"sequence\":7,\"event_type\":\"cr\",\"payload\":{},\"time\":\"\"}\r\n\r\n"
+        raw = 'data: {"sequence":7,"event_type":"cr","payload":{},"time":""}\r\n\r\n'
         events = _collect(raw)
         assert events[0].sequence == 7
 
@@ -122,7 +122,7 @@ def test_stop_event_halts_iteration() -> None:
 
     events = list(_parse_sse_frames(controlled_iter(), stop_event=stop))
     # The first frame should be parsed; the second may or may not appear depending
-    # on buffer state — what matters is the generator doesn't hang.
+    # on buffer state. What matters is the generator doesn't hang.
     assert events[0].sequence == 1
 
 

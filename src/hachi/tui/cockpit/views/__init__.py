@@ -1,7 +1,7 @@
-"""View registry — maps view_id → CockpitView subclass.
+"""View registry: maps view_id → CockpitView subclass.
 
-Wave-3 agents: import your class here and add it to VIEW_REGISTRY.
-The canonical class names are fixed — do not rename them.
+To add a view, import its class here and add it to VIEW_REGISTRY.
+The canonical class names are fixed; do not rename them.
 """
 
 from __future__ import annotations

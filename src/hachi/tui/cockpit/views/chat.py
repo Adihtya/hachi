@@ -1,15 +1,15 @@
-"""ChatView — full-altitude chat focus view with live gateway streaming.
+"""ChatView: full-altitude chat focus view with live gateway streaming.
 
 Faithful recreation of the Chat (focus) panel from the Hachi Cockpit design
-(lines 79–147 of Hachi Cockpit.dc.html), now wired to the live gateway via
+(the Chat focus section of Hachi Cockpit.dc.html), wired to the live gateway via
 REST + SSE.
 
 Layout:
   Horizontal
-  ├── Vertical (flex:1) — transcript pane + composer Input
+  ├── Vertical (flex:1): transcript pane + composer Input
   │     ├── transcript (scrollable Static)
   │     └── composer row: glyph Static + Input
-  └── right-rail Static (300-cell wide) — plan + context + approval card
+  └── right-rail Static (300-cell wide): plan + context + approval card
 
 Live behavior:
   1. On first send (if is_live), calls cockpit_data.start_session() once.
@@ -19,7 +19,7 @@ Live behavior:
   4. Offline / error path falls back to the local-echo stub (no crash).
 
 Hooks:
-  activate_selected() — focuses the composer Input widget.
+  activate_selected(): focuses the composer Input widget.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
 _DIM = "#6E6A74"
 
 # Representative plan steps shown only in offline/demo mode (CockpitData(None)).
-# There is currently no gateway data model for a live per-turn "plan" — the
+# There is currently no gateway data model for a live per-turn "plan". The
 # frontend's run.tsx hides its Plan section for the same reason ("live mode
 # emits no plan events"). Do NOT show these once a live CockpitData is wired;
 # see BB-60.
@@ -110,7 +110,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
         ``self.app.call_from_thread(_apply_event)``.
 
     Hooks:
-        activate_selected() — focuses the composer Input.
+        activate_selected(): focuses the composer Input.
     """
 
     view_id: ClassVar[str] = "chat"
@@ -179,7 +179,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
             _TranscriptMessage(
                 "you", "research the latest AI funding rounds and draft a one-pager"
             ),
-            _TranscriptMessage("hachi", "On it — gathering sources, then drafting. Delegating."),
+            _TranscriptMessage("hachi", "On it. Gathering sources, then drafting. Delegating."),
         ]
 
     def compose(self) -> ComposeResult:
@@ -258,8 +258,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
 
         data = self._data
         if data is None or not data.is_live:
-            # Offline / demo mode — local echo stub
-            self._messages.append(_TranscriptMessage("hachi", "Got it — working on that now."))
+            # Offline / demo mode: local echo stub
+            self._messages.append(_TranscriptMessage("hachi", "Got it. Working on that now."))
             self._render_transcript()
             return
 
@@ -268,8 +268,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
         if self._session_id is None:
             sid = data.start_session()
             if sid is None:
-                # start_session failed — fall back to local echo
-                self._messages.append(_TranscriptMessage("hachi", "Got it — working on that now."))
+                # start_session failed: fall back to local echo
+                self._messages.append(_TranscriptMessage("hachi", "Got it. Working on that now."))
                 self._render_transcript()
                 return
             self._session_id = sid
@@ -313,7 +313,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
                 self._last_seq = max(self._last_seq, ev.sequence)
                 self.app.call_from_thread(self._apply_event, ev)
         except Exception:
-            # Stream errors (no LLM key, network, etc.) — degrade gracefully
+            # Stream errors (no LLM key, network, etc.): degrade gracefully
             self.app.call_from_thread(self._on_stream_error)
 
     # ------------------------------------------------------------------
@@ -379,7 +379,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
                 msg.text += delta
                 self._render_transcript()
                 return
-        # No in-progress line — create one
+        # No in-progress line: create one
         self._messages.append(_TranscriptMessage("hachi", delta, is_streaming=True))
         self._render_transcript()
 
@@ -396,13 +396,13 @@ class ChatView(CockpitView):  # type: ignore[misc]
 
         The ``permission.requested`` payload (from hachi/core/approvals.py) always
         carries ``request_id``, ``operation``, ``tool``, ``target``, ``reason``,
-        and ``policy_summary`` — verified by reading the emit calls in
-        RegistryApprover.require() at approvals.py:328.
+        and ``policy_summary``, as emitted by ``RegistryApprover.require()`` in
+        hachi/core/approvals.py.
         """
         request_id = str(payload.get("request_id") or "")
 
         if not request_id:
-            # GAP: payload did not carry request_id — cannot wire the modal.
+            # The payload did not carry request_id, so the modal can't be wired.
             # Degrade gracefully: show an inline card so the user is not blocked.
             op = str(payload.get("operation") or "action")
             tool = str(payload.get("tool") or "?")
@@ -436,7 +436,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
             screen = self.app.screen
             self.app.push_screen(ApprovalModal(approval, screen))
         except Exception:
-            # Modal push failed (e.g. screen type mismatch) — show inline card
+            # Modal push failed (e.g. screen type mismatch): show inline card
             self._messages.append(
                 _TranscriptMessage(
                     "tool",
@@ -452,7 +452,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
         for msg in reversed(self._messages):
             if msg.speaker == "hachi":
                 if not msg.text:
-                    msg.text = "(stream ended — no reply)"
+                    msg.text = "(stream ended, no reply)"
                 break
         self._render_transcript()
 
@@ -479,7 +479,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
                     t.append("█", style=BRAND)  # streaming caret
                 t.append("\n")
             elif msg.speaker == "tool":
-                # Tool card — indented, with separator lines
+                # Tool card: indented, with separator lines
                 t.append("━" * 40 + "\n", style=BORDER_MUTED)
                 # Parse glyph prefix to pick color
                 raw = msg.text
@@ -503,7 +503,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
         """Build the right-rail content from live config + session data."""
         t = Text()
 
-        # Plan checklist — no gateway data model backs a live per-turn plan
+        # Plan checklist. No gateway data model backs a live per-turn plan
         # today (see BB-60), so only show the representative steps in
         # offline/demo mode. Live sessions omit the section entirely rather
         # than showing fabricated steps, mirroring frontend run.tsx.
@@ -525,8 +525,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
         active_sid = self._session_id or (sess.id if sess else None)
         turns = sess.turns if sess else 0
 
-        model_name = cfg.model if cfg else "—"
-        sess_id_display = (active_sid[:6] if active_sid else "—").upper()
+        model_name = cfg.model if cfg else "—"  # prose: ignore[em-dash]
+        sess_id_display = (active_sid[:6] if active_sid else "—").upper()  # prose: ignore[em-dash]
 
         total_cost = 0.0
         if self._data:
@@ -553,10 +553,9 @@ class ChatView(CockpitView):  # type: ignore[misc]
         t.append("\n")
         t.append("─" * 28 + "\n", style=BORDER_MUTED)
 
-        # Approval card — reflects CockpitData.approvals() (real pending
+        # Approval card: reflects CockpitData.approvals() (real pending
         # approvals when live, representative placeholder data offline).
-        # Previously hardcoded to "1 approval waiting / browse_web
-        # (researcher)" regardless of actual state; see BB-60.
+        # Never hardcode it regardless of actual state; see BB-60.
         approvals = self._data.approvals() if self._data else []
         if approvals:
             first = approvals[0]

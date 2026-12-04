@@ -1,4 +1,4 @@
-"""IANA timezone resolution — one resolver for the whole engine (BB-122).
+"""IANA timezone resolution: one resolver for the whole engine (BB-122).
 
 Two consumers need to know "what is the user's timezone?":
 
@@ -7,11 +7,11 @@ Two consumers need to know "what is the user's timezone?":
   event's ``timeZone``),
 * :mod:`hachi.jobs.scheduler` evaluates ``timezone = "local"`` cron schedules.
 
-Before this module each guessed on its own, and Calendar's guess was always
-wrong: ``datetime.now().astimezone().tzinfo`` is a fixed-offset
-``datetime.timezone`` that never exposes ``.key``, so the ``hasattr`` branch was
-unreachable and the helper returned ``"UTC"`` for every host — sending IST
-meetings 5h30m into the future.
+Both use this resolver instead of guessing on their own. A local guess is
+unreliable: ``datetime.now().astimezone().tzinfo`` is a fixed-offset
+``datetime.timezone`` that never exposes ``.key``, so a ``hasattr(tz, "key")``
+check never matches and the result falls back to ``"UTC"`` on every host, which
+sends IST meetings 5h30m into the future (BB-122).
 
 Resolution precedence (highest first):
 
@@ -56,7 +56,7 @@ ETC_TIMEZONE_FILE = Path("/etc/timezone")
 #: Component that precedes the zone name in a zoneinfo database path.
 _ZONEINFO_COMPONENT = "zoneinfo"
 
-#: Values that mean "not configured — ask the host instead".
+#: Values that mean "not configured; ask the host instead".
 _UNSET_VALUES = frozenset({"", "local"})
 
 
@@ -76,7 +76,7 @@ def _valid(name: str | None) -> str | None:
     try:
         zoneinfo.ZoneInfo(candidate)
     except Exception:
-        # Unknown / malformed / missing tzdata — fall through rather than emit a
+        # Unknown / malformed / missing tzdata: fall through rather than emit a
         # name the Calendar API would reject with a 400.
         logger.debug("Ignoring invalid timezone %r", candidate)
         return None
@@ -131,7 +131,7 @@ def _settings_timezone() -> str | None:
 
         configured: object = load_effective_config().locale.timezone
         # ResolvedConfig is pydantic-typed, but load_effective_config is annotated
-        # Any at this seam; narrow explicitly so mypy --strict stays honest.
+        # Any at this seam; narrow explicitly so mypy --strict checks the real type.
         return configured if isinstance(configured, str) else None
     except Exception:
         # A broken/unreadable config must never take down calendar or schedules.

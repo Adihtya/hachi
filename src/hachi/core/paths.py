@@ -84,12 +84,12 @@ class HachiPaths:
 
     @property
     def blobs_dir(self) -> Path:
-        """Root directory for raw file blobs (Initiative E — file attachment platform)."""
+        """Root directory for raw file blobs used by file attachments."""
         return self.data_dir / "blobs"
 
     @property
     def files_db(self) -> Path:
-        """SQLite database for file metadata (Initiative E — file attachment platform)."""
+        """SQLite database for file attachment metadata."""
         return self.state_dir / "files.db"
 
     def journal_shard_path(self, device_id: str | None = None) -> Path:

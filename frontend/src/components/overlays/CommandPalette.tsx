@@ -1,5 +1,5 @@
 // ============================================================
-// CommandPalette — global ⌘K / Ctrl+K overlay
+// CommandPalette: global ⌘K / Ctrl+K overlay
 // ============================================================
 
 import React, { useEffect, useRef, useState, CSSProperties } from 'react';
@@ -147,7 +147,7 @@ export function CommandPalette() {
   const actionsAll = [
     { label: 'Start a new task',               icon: 'plus',     shortcut: 'N',  go: () => go('/conversation') },
     { label: 'Watch a live run',               icon: 'eye',      shortcut: null, go: () => { closePalette(); openRun(undefined, 'home'); } },
-    { label: 'Create a routine',               icon: 'repeat',   shortcut: null, go: () => { closePalette(); startTask('Every weekday at 8, summarise my inbox and message me the urgent ones'); navigate({ to: '/conversation' }); } },
+    { label: 'Create a routine',               icon: 'repeat',   shortcut: null, go: () => { closePalette(); startTask('Every weekday at 8, summarize my inbox and message me the urgent ones'); navigate({ to: '/conversation' }); } },
     { label: 'Tighten a spend limit',          icon: 'dollar',   shortcut: null, go: () => go('/settings') },
     { label: 'Connect an account',             icon: 'plug',     shortcut: null, go: () => go('/integrations') },
     { label: 'Re-run setup',                   icon: 'sparkles', shortcut: null, go: () => { closePalette(); openSetup(); } },
@@ -161,7 +161,7 @@ export function CommandPalette() {
     go: () => { switchSession(sess.id); closePalette(); navigate({ to: '/conversation' }); },
   }));
 
-  // Fuzzy filter + sort — score > 0 means "matches"
+  // Fuzzy filter + sort; score > 0 means "matches"
   const fuzzyFilt = <T extends { label: string }>(arr: T[]): T[] => {
     if (!pq) return arr;
     return arr

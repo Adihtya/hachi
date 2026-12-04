@@ -1,27 +1,29 @@
-"""Turn complexity classifier for hot-path model tiering (P1-2).
+"""Turn complexity classifier for hot-path model tiering.
+
+See the "Hot-path model tiering" entry in docs/DECISIONS.md.
 
 Maps a single user turn to a :class:`~hachi.core.routing.capability.Capability`
-using cheap lexical heuristics — no extra LLM call.  The result is a *routing hint*,
+using cheap lexical heuristics, with no extra LLM call.  The result is a *routing hint*,
 not a correctness gate: a wrong classification degrades routing quality, not output.
 
 Rules (evaluated top-to-bottom; first match wins):
 
-1. **LONG_CONTEXT** — estimated token count ≥ 4 000  (roughly 16 000 chars), or
+1. **LONG_CONTEXT**: estimated token count ≥ 4 000  (roughly 16 000 chars), or
    the prompt explicitly mentions large documents / files ("entire file", "full doc",
    "whole codebase", "all pages", etc.).
-2. **CODING** — prompt contains a code fence (`` ``` ``), or two or more
+2. **CODING**: prompt contains a code fence (`` ``` ``), or two or more
    coding-specific keywords: ``def``, ``class``, ``import``, ``function``,
    ``implement``, ``refactor``, ``debug``, ``bug``, ``error``, ``exception``,
    ``syntax``, ``compile``, ``build``, ``test``, ``unittest``, ``pytest``,
    ``lint``, ``type hint``, ``type annotation``.
-3. **REASONING** — multi-step / analytical cues: ``step by step``, ``explain``,
-   ``analyse`` / ``analyze``, ``compare``, ``evaluate``, ``pros and cons``,
+3. **REASONING**: multi-step / analytical cues: ``step by step``, ``explain``,
+   ``analyze`` (either spelling), ``compare``, ``evaluate``, ``pros and cons``,
    ``trade-off``, ``why``, ``reasoning``, ``cause``, ``because``, ``therefore``,
-   ``conclusion``, ``summarize`` / ``summarise`` — but only when the prompt is at
+   ``conclusion``, ``summarize`` (either spelling), but only when the prompt is at
    least 200 characters (short "why?" questions don't warrant a reasoning upgrade).
-4. **SUMMARIZATION** — contains ``summarize``, ``summarise``, ``tl;dr``,
+4. **SUMMARIZATION**: contains ``summarize`` (either spelling), ``tl;dr``,
    ``key points``, ``main points``, or ``abstract``.
-5. **GENERAL** (default) — all other turns.
+5. **GENERAL** (default): all other turns.
 
 Note: ``GENERAL`` is not a member of :class:`Capability`; callers should treat it as
 a sentinel and fall back to :attr:`~hachi.core.routing.router.ModelRouter.default_client`.
@@ -91,7 +93,7 @@ _REASONING_PHRASES: tuple[str, ...] = (
     "explain ",
     "explain,",
     "explain.",
-    "analyse",
+    "analyse",  # prose: ignore[spelling]
     "analyze",
     "compare",
     "evaluate",
@@ -105,12 +107,12 @@ _REASONING_PHRASES: tuple[str, ...] = (
     "therefore",
     "conclusion",
     "summarize",
-    "summarise",
+    "summarise",  # prose: ignore[spelling]
 )
 
 _SUMMARIZATION_PHRASES: tuple[str, ...] = (
     "summarize",
-    "summarise",
+    "summarise",  # prose: ignore[spelling]
     "tl;dr",
     "tldr",
     "key points",
@@ -138,7 +140,7 @@ def classify_turn_capability(user_input: str) -> Capability:
 
     Returns:
         The best-guess :class:`Capability` for routing purposes.
-        Falls back to :attr:`Capability.SUMMARIZATION` for summarise-style
+        Falls back to :attr:`Capability.SUMMARIZATION` for summarize-style
         prompts, :attr:`Capability.REASONING` for analytical multi-step
         prompts, :attr:`Capability.CODING` for code-heavy prompts,
         :attr:`Capability.LONG_CONTEXT` for very long inputs, and
@@ -153,31 +155,31 @@ def classify_turn_capability(user_input: str) -> Capability:
     lower = user_input.lower()
     char_count = len(user_input)
 
-    # Rule 1 — LONG_CONTEXT
+    # Rule 1: LONG_CONTEXT
     if char_count >= _LONG_CONTEXT_CHAR_THRESHOLD:
         return Capability.LONG_CONTEXT
     for phrase in _LONG_CONTEXT_PHRASES:
         if phrase in lower:
             return Capability.LONG_CONTEXT
 
-    # Rule 2 — CODING
+    # Rule 2: CODING
     if _CODE_FENCE_RE.search(user_input):
         return Capability.CODING
     coding_hits = sum(1 for kw in _CODING_KEYWORDS if kw in lower)
     if coding_hits >= _CODING_KEYWORD_THRESHOLD:
         return Capability.CODING
 
-    # Rule 4 — SUMMARIZATION (checked before REASONING to avoid confusion:
+    # Rule 4: SUMMARIZATION (checked before REASONING to avoid confusion:
     # "summarize" is a REASONING phrase too, so we give it its own tier)
     for phrase in _SUMMARIZATION_PHRASES:
         if phrase in lower:
             return Capability.SUMMARIZATION
 
-    # Rule 3 — REASONING (only for longer prompts to avoid over-routing terse questions)
+    # Rule 3: REASONING (only for longer prompts to avoid over-routing terse questions)
     if char_count >= _REASONING_MIN_CHARS:
         for phrase in _REASONING_PHRASES:
             if phrase in lower:
                 return Capability.REASONING
 
-    # Default: route as REASONING — every model supports it and it's the widest net.
+    # Default: route as REASONING; every model supports it and it's the widest net.
     return Capability.REASONING

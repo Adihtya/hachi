@@ -160,7 +160,7 @@ def advance_activity(
 ) -> ActivitySnapshot:
     """Fold one runtime event into the activity projection.
 
-    Pure function — the single owner of event→activity derivation. Both the
+    Pure function and the single owner of event→activity derivation. Both the
     read model and the TUI status header call this so the two can never drift.
     Events that don't affect activity return ``prev`` unchanged.
     """
@@ -194,10 +194,10 @@ def advance_activity(
     if event_name == "job.started":
         return replace(prev, label=f"Running job: {payload.get('label', 'job')}", state="running")
     if event_name in ("session.chat.completed", "job.completed", "job.failed"):
-        # A finished background job — success OR failure — returns activity to idle.
+        # A finished background job (success OR failure) returns activity to idle.
         # A failed job is already surfaced via the warn counter and the jobs snapshot;
         # it must NOT flip the main activity status to "Failed", or a successful chat
-        # turn would render the whole session as failed. Only a genuine boot failure
+        # turn would render the whole session as failed. Only a real boot failure
         # (the runtime itself is broken) marks the activity "Failed".
         return replace(prev, label="Idle", state="idle")
     if event_name == "boot.failed":
@@ -270,7 +270,7 @@ class RuntimeReadModelStore:
 
             if event.name == "tool.call.completed":
                 name = str(event.payload.get("name", "tool"))
-                # ADV-022/UC-MOB-001: apply a defensive redaction pass here even though
+                # Apply a defensive redaction pass here even though
                 # adapt_event() already scrubs result_preview upstream.  This ensures the
                 # ToolCallSnapshot.detail stored in the read model (and served to the web
                 # companion) is clean regardless of how the event was produced.
@@ -343,7 +343,7 @@ class RuntimeReadModelStore:
                     label=label,
                     status=str(event.payload.get("status", "failed")),
                 )
-                # ADV-022: scrub the raw error string before it lands in the web-facing
+                # Scrub the raw error string before it lands in the web-facing
                 # job-failure surface (gateway /sessions/{id}/events + memory browser).
                 raw_error, _ = redact_secrets(str(event.payload.get("error", "")))
                 self._job_failures.append(
@@ -381,7 +381,7 @@ class RuntimeReadModelStore:
                 )
 
             if event.name == "subagent.completed":
-                # ADV-022/UC-MOB-001: scrub the sub-agent summary before it lands in
+                # Scrub the sub-agent summary before it lands in
                 # the web companion's memory browser / subagent report surface.
                 raw_summary, _ = redact_secrets(str(event.payload.get("summary") or ""))
                 self._subagent_reports.append(

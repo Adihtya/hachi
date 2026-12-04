@@ -1,4 +1,4 @@
-// Self-contained Markdown renderer — no external dependencies.
+// Self-contained Markdown renderer with no external dependencies.
 // Supports a pragmatic subset suitable for streaming assistant output:
 //   - Headings (#, ##, …, ######)
 //   - Unordered lists (- / * prefix)
@@ -36,7 +36,7 @@ function safeHref(href: string): string | null {
     return trimmed
   }
 
-  // Extract the scheme — everything up to and including the first colon,
+  // Extract the scheme (everything up to and including the first colon),
   // then collapse any embedded whitespace/control chars that browsers ignore.
   const colonIdx = trimmed.indexOf(':')
   if (colonIdx === -1) {
@@ -55,7 +55,7 @@ function safeHref(href: string): string | null {
 }
 
 // ---- Inline parser --------------------------------------------------
-// Tokenises a single text run into spans with optional formatting.
+// Tokenizes a single text run into spans with optional formatting.
 
 type InlineToken =
   | { kind: 'text'; value: string }
@@ -64,28 +64,28 @@ type InlineToken =
   | { kind: 'code'; value: string }
   | { kind: 'link'; href: string; children: InlineToken[] }
 
-// Marker table: order matters — longer markers must come before sub-matches.
+// Marker table: order matters. Longer markers must come before sub-matches.
 // We check ** before * so ** isn't accidentally consumed as two * tokens.
 //
 // IMPORTANT: this is only the PATTERN SOURCE. `parseInline` is recursive (bold/
 // italic/link children are parsed by recursing), so it MUST NOT share a single
 // stateful (`g`-flag) RegExp across calls: a nested call would reset the shared
-// `lastIndex`, making the outer loop re-match the same token forever — an
+// `lastIndex`, making the outer loop re-match the same token forever: an
 // infinite loop that hangs the main thread on any text containing emphasis or a
 // link. Each parseInline call therefore builds its own RegExp instance below.
-// NOTE (HACHI-015 — LOW): The link href pattern `\(([^)]*)\)` stops at the
+// Known limitation: the link href pattern `\(([^)]*)\)` stops at the
 // first `)`, which truncates URLs that legally contain parentheses (e.g.
 // Wikipedia links like `/wiki/Foo_(bar)`). Fixing this requires a more
 // complex regex (e.g. balanced-paren counting) that cannot share the `g`-flag
 // instance safety constraints documented above without careful testing. Given
-// that the XSS fix (HACHI-001) and recursion safety take precedence, this
+// that the link-href XSS fix and recursion safety take precedence, this
 // limitation is left in place and documented here. URLs with parens should be
 // encoded as `%28`/`%29` to work correctly with this renderer.
 const INLINE_RE_SOURCE =
   '(`[^`]*`?)|(\\*\\*(?:[^*]|\\*(?!\\*))*\\*\\*)|(__(?:[^_]|_(?!_))*__)|(\\*(?:[^*])*\\*(?!\\*))|(_(?:[^_])*_(?!_))|(\\[([^\\]]*)\\]\\(([^)]*)\\))'
 
 function parseInline(text: string): InlineToken[] {
-  // Local, per-call regex instance — recursion-safe (see INLINE_RE_SOURCE note).
+  // Local, per-call regex instance, so recursion is safe (see INLINE_RE_SOURCE note).
   const re = new RegExp(INLINE_RE_SOURCE, 'g')
   const tokens: InlineToken[] = []
   let lastIndex = 0
@@ -107,7 +107,7 @@ function parseInline(text: string): InlineToken[] {
     const [full, code, boldStar, boldUnd, italicStar, italicUnd, , linkText, linkHref] = m
 
     if (code !== undefined) {
-      // Inline code — strip surrounding backticks; tolerate unclosed (trailing `)
+      // Inline code: strip surrounding backticks; tolerate unclosed (trailing `)
       const inner = full.startsWith('`') && full.endsWith('`') && full.length > 1
         ? full.slice(1, -1)
         : full.slice(1)
@@ -164,8 +164,8 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string): ReactNode
       case 'link': {
         const allowedHref = safeHref(tok.href)
         if (allowedHref === null) {
-          // Disallowed scheme (javascript:, data:, vbscript:, etc.) — render
-          // the link text as plain inline content, no <a> wrapper.
+          // Disallowed scheme (javascript:, data:, vbscript:, etc.): render
+          // the link text as plain inline content, with no <a> wrapper.
           return <span key={key}>{renderInlineTokens(tok.children, key)}</span>
         }
         return (
@@ -275,7 +275,7 @@ function parseBlocks(text: string, opts: ParseOptions = {}): BlockNode[] {
       continue
     }
 
-    // Blockquote — collect consecutive `> ` lines
+    // Blockquote: collect consecutive `> ` lines
     if (line.startsWith('> ') || line === '>') {
       const bqLines: string[] = []
       while (i < rawLines.length && (rawLines[i].startsWith('> ') || rawLines[i] === '>')) {
@@ -286,7 +286,7 @@ function parseBlocks(text: string, opts: ParseOptions = {}): BlockNode[] {
       continue
     }
 
-    // Table — pipe-row followed immediately by a separator row
+    // Table: pipe-row followed immediately by a separator row
     if (TABLE_ROW_RE.test(line) && i + 1 < rawLines.length && TABLE_SEP_RE.test(rawLines[i + 1])) {
       const parseRow = (l: string): string[] =>
         l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
@@ -301,7 +301,7 @@ function parseBlocks(text: string, opts: ParseOptions = {}): BlockNode[] {
       continue
     }
 
-    // Unordered list — collect consecutive UL lines (including indented sub-items)
+    // Unordered list: collect consecutive UL lines (including indented sub-items)
     if (UL_RE.test(line)) {
       const items: ListItem[] = []
       let mm: RegExpExecArray | null
@@ -314,7 +314,7 @@ function parseBlocks(text: string, opts: ParseOptions = {}): BlockNode[] {
       continue
     }
 
-    // Ordered list — collect consecutive OL lines (including indented sub-items)
+    // Ordered list: collect consecutive OL lines (including indented sub-items)
     if (OL_RE.test(line)) {
       const items: ListItem[] = []
       let mm: RegExpExecArray | null
@@ -327,9 +327,9 @@ function parseBlocks(text: string, opts: ParseOptions = {}): BlockNode[] {
       continue
     }
 
-    // Regular paragraph — collect non-blank, non-structural lines.
+    // Regular paragraph: collect non-blank, non-structural lines.
     // Note: pipe-delimited lines that don't form a valid table (no separator row)
-    // are allowed in paragraphs — they must not be excluded here or the outer
+    // are allowed in paragraphs. They must not be excluded here or the outer
     // while loop would spin forever without advancing `i`.
     const lines: string[] = []
     while (
@@ -1003,7 +1003,7 @@ function renderBlock(block: BlockNode, blockIdx: number): ReactNode {
 // Wrapped in React.memo so that parent re-renders (e.g. store flushes that only
 // change the streaming message) do NOT re-render completed message bubbles.
 // parseBlocks is additionally memoized on `text` so re-parsing only happens when
-// the text prop actually changes — not on every store flush that re-creates the
+// the text prop actually changes, not on every store flush that re-creates the
 // parent component's subtree.
 
 export const Markdown = memo(function Markdown({
@@ -1019,7 +1019,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div
       style={{
-        // Inherit font, color, lineHeight from parent — no overrides needed.
+        // Inherit font, color, lineHeight from parent; no overrides needed.
         // whiteSpace is NOT set here; the block structure handles newlines.
         // min-height prevents the container collapsing to zero while text===''
         // then expanding on first token, which causes a layout shift (FIX 1).

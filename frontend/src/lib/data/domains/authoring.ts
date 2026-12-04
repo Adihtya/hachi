@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Authoring domain loader
+// Hachi Web App: Authoring domain loader
 //
 // Endpoints:
 //   GET  /authoring/targets                             → GatewayTarget[] → AuthTarget[]
@@ -32,7 +32,7 @@ interface GatewayGenerateResponse {
   diff: Array<["" | "add" | "del", string]>;
 }
 
-/** Returned by generateAuthoring — callers hold this in local state. */
+/** Returned by generateAuthoring. Callers hold this in local state. */
 export interface GenerateResult {
   diff: DiffLine[];
   error?: string;
@@ -80,7 +80,7 @@ export async function loadAuthoring(): Promise<void> {
       useStore.getState().hydrate({ authTargets: [], authSource: [] });
     }
     // Reconnecting flag is now managed centrally by client.ts via the
-    // registered callback — no per-domain setReconnecting calls needed here.
+    // registered callback, so no per-domain setReconnecting calls needed here.
   }
 }
 
@@ -91,7 +91,7 @@ registerLoader("authoring", loadAuthoring);
 /**
  * Fetch the source text for a named target, convert to DiffLine[], and return it.
  * Also hydrates the store's authSource so the editor reflects the loaded content.
- * Never throws — on error returns empty content and a non-null error message.
+ * Never throws. On error it returns empty content and a non-null error message.
  *
  * HACHI-019: returns a `fetchError` field so callers can surface inline errors
  * rather than silently falling back to a generic placeholder.
@@ -109,7 +109,7 @@ export async function loadAuthoringSource(
   // This prevents 400 errors for stale/fixture targets like deep_research.og.
   const liveTargets = useStore.getState().authTargets;
   if (liveTargets.length > 0 && !liveTargets.some((t) => t.name === name)) {
-    // Target is not in the live set — clear source and signal the caller.
+    // Target is not in the live set: clear source and signal the caller.
     useStore.getState().hydrate({ authSource: [] });
     return {
       source: "",
@@ -140,7 +140,7 @@ export async function loadAuthoringSource(
 
 /**
  * Call POST /authoring/targets/{name}/generate with a natural-language prompt.
- * Returns a GenerateResult with the diff lines. Never throws — errors are surfaced
+ * Returns a GenerateResult with the diff lines. Never throws; errors are surfaced
  * as { diff: [], error: "<message>" } so callers can render inline error state.
  *
  * NOTE: The backend endpoint is under construction. Until it lands, a 404 (or any
@@ -174,7 +174,7 @@ export async function generateAuthoring(
     return { diff };
   } catch (err: unknown) {
     const message =
-      err instanceof Error ? err.message : "Generate failed — try again.";
+      err instanceof Error ? err.message : "Generate failed. Try again.";
     return { diff: [], error: message };
   }
 }
@@ -201,7 +201,7 @@ export async function applyAuthoring(name: string): Promise<void> {
     // Refresh the targets list to pick up server-side state
     await loadAuthoring();
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Apply failed — please try again";
+    const msg = err instanceof Error ? err.message : "Apply failed. Try again.";
     useStore.getState().showToast(msg, "blocked");
     // Network errors surface the reconnecting banner via client.ts callback.
   }
@@ -218,7 +218,7 @@ interface GatewaySaveSourceResponse {
  * Save hand-edited source content for a named target.
  * CONTRACT-AUTHORING-SAVE: POST /authoring/targets/{name}/source  body { content }
  * Returns { ok: true } on success, or { ok: false, message } on validation failure.
- * Never throws — network errors are returned as { ok: false, message }.
+ * Never throws. Network errors are returned as { ok: false, message }.
  */
 export async function saveAuthoringSource(
   name: string,
@@ -244,7 +244,7 @@ export async function saveAuthoringSource(
     return { ok: true };
   } catch (err: unknown) {
     const message =
-      err instanceof Error ? err.message : "Save failed — please try again.";
+      err instanceof Error ? err.message : "Save failed. Try again.";
     return { ok: false, message };
   }
 }
@@ -270,7 +270,7 @@ export async function revertAuthoring(name: string): Promise<void> {
     // Refresh target list
     await loadAuthoring();
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Revert failed — please try again";
+    const msg = err instanceof Error ? err.message : "Revert failed. Try again.";
     useStore.getState().showToast(msg, "blocked");
     // Network errors surface the reconnecting banner via client.ts callback.
   }

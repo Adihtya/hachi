@@ -1,8 +1,8 @@
-"""AgentsView — sub-agent roster table (Hachi Cockpit Wave-3).
+"""AgentsView: sub-agent roster table for the Hachi Cockpit.
 
 Displays running and completed sub-agents with status/role/task/iter/time/tok
 columns. The right-hand inspector shows a per-agent trace (task summary, tool
-lines, model/cost/status). Row accent colour is driven by ``status_color``.
+lines, model/cost/status). Row accent color is driven by ``status_color``.
 """
 
 from __future__ import annotations
@@ -26,13 +26,15 @@ from hachi.tui.theme import FOREGROUND, MUTED, NAVY, status_color, status_word
 if TYPE_CHECKING:
     from hachi.tui.cockpit.data import CockpitData
 
-# Dim colour reused from the table widget internals.
+# Dim color reused from the table widget internals.
 _DIM = "#6E6A74"
 
 
 def _agent_inspector(agent: AgentRow) -> tuple[list[InspectorField], list[InspectorAction], str]:
     """Build inspector fields + actions for a single AgentRow."""
     color = status_color(agent.status)
+    # The em dash marks an empty value in the inspector.
+    # prose: off
     fields: list[InspectorField] = [
         InspectorField(line=True, value=agent.role, color=FOREGROUND),
         InspectorField(divider=True),
@@ -44,6 +46,7 @@ def _agent_inspector(agent: AgentRow) -> tuple[list[InspectorField], list[Inspec
         InspectorField(row=True, label="model", value="—", color=_DIM),
         InspectorField(row=True, label="cost", value="—", color=_DIM),
     ]
+    # prose: on
     actions: list[InspectorAction] = [
         InspectorAction(key="t", label="open trace", primary=True, action="trace"),
         InspectorAction(key="r", label="re-run role", primary=False, action="rerun"),
@@ -107,10 +110,10 @@ class AgentsView(CockpitView):  # type: ignore[misc]
                         TableCell(status_word(agent.status), color=color),
                         TableCell(agent.role, color=FOREGROUND),
                         TableCell(agent.task, color=MUTED),
-                        TableCell("—", color=_DIM, align="right"),
-                        TableCell("—", color=_DIM, align="right"),
+                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
+                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
                         TableCell(
-                            str(agent.tokens) if agent.tokens else "—",
+                            str(agent.tokens) if agent.tokens else "—",  # prose: ignore[em-dash]
                             color=NAVY,
                             align="right",
                         ),
@@ -173,10 +176,10 @@ class AgentsView(CockpitView):  # type: ignore[misc]
                         TableCell(status_word(agent.status), color=color),
                         TableCell(agent.role, color=FOREGROUND),
                         TableCell(agent.task, color=MUTED),
-                        TableCell("—", color=_DIM, align="right"),
-                        TableCell("—", color=_DIM, align="right"),
+                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
+                        TableCell("—", color=_DIM, align="right"),  # prose: ignore[em-dash]
                         TableCell(
-                            str(agent.tokens) if agent.tokens else "—",
+                            str(agent.tokens) if agent.tokens else "—",  # prose: ignore[em-dash]
                             color=NAVY,
                             align="right",
                         ),

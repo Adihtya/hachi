@@ -1,9 +1,9 @@
 """Per-request cache & cost observability.
 
 Turns a single LLM call's :class:`~hachi.core.llm.TokenUsage` into a rich,
-serialisable breakdown: how much input was fresh vs served from cache, the cache
-hit-rate, the actual USD cost, and — crucially for governance — what the same
-call *would* have cost with no cache and with a full cache. That spread makes the
+serializable breakdown: how much input was fresh vs served from cache, the cache
+hit-rate, the actual USD cost, and (for governance) what the same call *would*
+have cost with no cache and with a full cache. That spread makes the
 value (or absence) of prompt caching visible per request instead of hidden inside
 an aggregate spend number.
 
@@ -29,7 +29,7 @@ class CacheCallMetrics:
     Costs are USD. ``cache_hit_rate`` is the fraction of *input* tokens served from
     cache (0.0–1.0). ``cost_if_no_cache_usd`` prices every input token at the full
     rate; ``cost_if_fully_cached_usd`` prices the non-output input as if it had all
-    been a cache read — the two bracket what caching can save on this call.
+    been a cache read. The two bracket what caching can save on this call.
     """
 
     model: str
@@ -64,7 +64,7 @@ def cache_call_metrics(
         usage: The call's token usage. ``input_tokens`` is the FRESH (non-cached)
             portion; ``cache_read_tokens`` / ``cache_creation_tokens`` are separate
             mutually-exclusive counters (Anthropic-style accounting, which the
-            OpenAI path is normalised to as well).
+            OpenAI path is normalized to as well).
         input_price: USD per 1M input tokens for *model*.
         output_price: USD per 1M output tokens for *model*.
         cache_read_mult: Cache-read price multiplier vs input (Anthropic ~0.1,

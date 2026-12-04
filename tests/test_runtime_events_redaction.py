@@ -2,9 +2,9 @@
 event stream, TUI transcript, gateway SSE, or persisted SQLite.
 
 Covers:
-  - ADV-009 (tool_call input redaction at the choke point)
-  - ADV-009 (tool_result preview redaction before truncation)
-  - Redaction is unconditional — not subject to HACHI_ALLOW_OUTBOUND_SECRETS.
+  - tool_call input redaction at the choke point
+  - tool_result preview redaction before truncation
+  - Redaction is unconditional, not subject to HACHI_ALLOW_OUTBOUND_SECRETS.
 """
 
 from __future__ import annotations
@@ -14,13 +14,13 @@ import pytest
 from hachi.core.runtime_events import TOOL_CALL_COMPLETED, TOOL_CALL_STARTED, adapt_event
 from hachi.core.secret_scanner import REDACTION_PLACEHOLDER
 
-# Canonical secret fixtures — just long enough to match the scanner patterns.
+# Canonical secret fixtures, just long enough to match the scanner patterns.
 _ANTHROPIC = "sk-ant-" + "A" * 40
 _AWS = "AKIA" + "IOSFODNN7EXAMPLE"
 
 
 # ---------------------------------------------------------------------------
-# tool_call branch — input dict (flat and nested)
+# tool_call branch: input dict (flat and nested)
 # ---------------------------------------------------------------------------
 
 
@@ -69,7 +69,7 @@ def test_tool_call_clean_input_passes_through_unchanged() -> None:
 
 
 # ---------------------------------------------------------------------------
-# tool_result branch — result_preview
+# tool_result branch: result_preview
 # ---------------------------------------------------------------------------
 
 
@@ -114,7 +114,7 @@ def test_tool_result_clean_passes_through_unchanged() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Unconditional redaction — env opt-out must NOT disable internal scrubbing
+# Unconditional redaction: env opt-out must NOT disable internal scrubbing
 # ---------------------------------------------------------------------------
 
 

@@ -29,7 +29,7 @@ def verify_wheel(wheel_path: Path) -> list[str]:
     if size < MIN_WHEEL_BYTES:
         errors.append(
             f"{wheel_path.name}: suspiciously small ({size:,} bytes < {MIN_WHEEL_BYTES:,}) "
-            "— possible empty wheel (BB-94)"
+            "and may be empty (BB-94)"
         )
 
     with zipfile.ZipFile(wheel_path, "r") as zf:

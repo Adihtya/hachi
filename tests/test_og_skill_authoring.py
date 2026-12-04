@@ -127,10 +127,10 @@ def test_name_cannot_escape_skills_dir(tmp_path: Path) -> None:
 
 def test_lint_errors_reject_the_write(tmp_path: Path) -> None:
     """A skill whose ::dense block is empty trips a lint ERROR ("missing-dense" for a
-    skill-role node) and must never be committed to disk — the whole 3-pass model
-    depends on every skill having a routable dense block. Regression for M2: lint
-    previously ran only *after* the write and only surfaced warnings/info, so a
-    lint-invalid skill would land on disk and be hot-loaded anyway.
+    skill-role node) and must never be committed to disk. The whole 3-pass model
+    depends on every skill having a routable dense block. Lint must run before the
+    write and block on errors; when it ran only *after* the write and surfaced only
+    warnings/info, a lint-invalid skill landed on disk and was hot-loaded anyway.
     """
     engine = _engine(tmp_path)
     result = engine.upsert_skill(

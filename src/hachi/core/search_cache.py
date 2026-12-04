@@ -1,11 +1,11 @@
-"""In-memory search result cache with TTL and dedup (Initiative A — Search Platform).
+"""In-memory search result cache with TTL and dedup for the search platform.
 
 :class:`SearchCache` is keyed on ``(provider_name, normalized_key, params_hash)``
 and evicts entries after ``ttl_seconds``.  Identical in-session queries collapse
 to a single provider call (dedup via same cache key).
 
 The seam accepts a persistent backend later (e.g. SQLite or Redis) without
-touching the call sites — swap the backing store, not the interface.
+touching the call sites: swap the backing store, not the interface.
 
 Design doc 17 §5.
 """
@@ -26,7 +26,7 @@ def _normalize_query(query: str) -> str:
     """Return a canonical form of *query* for cache keying.
 
     Lowercases and strips leading/trailing whitespace so trivially equivalent
-    queries (different capitalisation, extra spaces) share a cache entry.
+    queries (different capitalization, extra spaces) share a cache entry.
     """
     return " ".join(query.lower().split())
 
@@ -56,7 +56,7 @@ class SearchCache:
     within one session collapse to the first result until TTL expiry.
 
     Thread-safe via a single ``threading.Lock`` (single-writer, single-reader
-    per key; contention is low in practice).
+    per key; contention is low).
 
     Args:
         ttl_seconds: Time-to-live per entry in seconds.  ``0`` or negative
@@ -118,7 +118,7 @@ class SearchCache:
             if entry is None:
                 return None
             if now - entry.stored_at > self._ttl:
-                # Expired — evict lazily.
+                # Expired: evict lazily.
                 del self._store[key]
                 try:
                     self._insertion_order.remove(key)

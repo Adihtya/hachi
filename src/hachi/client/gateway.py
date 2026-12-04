@@ -1,8 +1,8 @@
 """
-Hachi Cockpit — synchronous HTTP gateway client.
+Hachi Cockpit synchronous HTTP gateway client.
 
 Built on ``httpx.Client`` (already a project dependency).  Construction is
-lazy — no network calls are made until the first method is called.  Every
+lazy: no network calls are made until the first method is called.  Every
 method raises ``GatewayError`` on HTTP or transport failure; callers should
 catch it and fall back to placeholder data from ``gaps.py``.
 
@@ -101,7 +101,7 @@ class GatewayClient:
     # ------------------------------------------------------------------
 
     def _get_client(self) -> httpx.Client:
-        """Lazy init — not called at construction time."""
+        """Create the HTTP client on first use, not at construction time."""
         with self._lock:
             if self._client is None:
                 headers: dict[str, str] = {}
@@ -117,7 +117,7 @@ class GatewayClient:
     def _get(self, path: str, **params: Any) -> Any:
         """GET request returning parsed JSON body."""
         client = self._get_client()
-        # Strip None params — match TS buildUrl behaviour
+        # Strip None params to match the TS buildUrl behavior
         clean_params = {k: v for k, v in params.items() if v is not None}
         try:
             resp = client.get(path, params=clean_params)
@@ -185,7 +185,7 @@ class GatewayClient:
         """POST /memory/facts → raw dict {id: ...}.
 
         Args:
-            group: Collection name — one of core_memory, user_profile, agent_profile.
+            group: Collection name: one of core_memory, user_profile, agent_profile.
             text:  Plain-text fact to persist.
 
         Returns:
@@ -555,8 +555,12 @@ def _derive_tool_calls(events: list[dict[str, Any]]) -> list[ToolCallRow]:
     for s in started:
         comp = completed.get(s["tool"])
         comp_payload = (comp or {}).get("payload") or {}
-        out = comp_payload.get("result_preview") or comp_payload.get("detail") or "—"
-        dur = "—"
+        out = (
+            comp_payload.get("result_preview")
+            or comp_payload.get("detail")
+            or "—"  # prose: ignore[em-dash]
+        )
+        dur = "—"  # prose: ignore[em-dash]
         if comp and s["ts"]:
             try:
                 t_start = _dt.datetime.fromisoformat(s["ts"].replace("Z", "+00:00"))
@@ -583,7 +587,7 @@ def _format_ts_local(iso_ts: str) -> str:
     import datetime as _dt
 
     if not iso_ts:
-        return "—"
+        return "—"  # prose: ignore[em-dash]
     try:
         d = _dt.datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
         return d.strftime("%H:%M:%S")

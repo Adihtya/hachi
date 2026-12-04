@@ -137,7 +137,7 @@ def test_quick_setup_rejects_unknown_provider(tmp_path: Path) -> None:
 
 def test_quick_setup_persists_openrouter(tmp_path: Path) -> None:
     # Exercises the full path: validates against settings.ProviderKind Literal and
-    # writes config — would raise if "openrouter" weren't a permitted kind.
+    # writes config. It would raise if "openrouter" weren't a permitted kind.
     paths = _paths(tmp_path)
     service = OnboardingService(paths=paths)
     plan = service.quick_setup(kind="openrouter", permission_tier="guided")

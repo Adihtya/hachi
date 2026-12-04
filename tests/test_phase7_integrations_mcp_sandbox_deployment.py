@@ -261,7 +261,7 @@ def test_compose_enforces_auth_persistence_and_restart_contract() -> None:
     text = Path("docker-compose.yml").read_text(encoding="utf-8")
 
     assert "HACHI_GATEWAY_API_TOKEN_FILE" in text
-    # P0-4: persistent state/config now use NAMED volumes targeting the non-root user's
+    # Persistent state/config use NAMED volumes targeting the non-root user's
     # home. The previous `/root` bind mounts were unwritable by the non-root container user
     # (uid 10001), so `docker compose up` could not actually persist anything.
     assert "hachi-state:/home/hachi/.local/state/hachi" in text

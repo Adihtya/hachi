@@ -1,4 +1,4 @@
-// VoiceOption — a row in the "Talk to Hachi" menu.
+// VoiceOption: a row in the "Talk to Hachi" menu.
 
 import { Icon } from '../icons/Icon'
 

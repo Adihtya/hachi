@@ -205,7 +205,7 @@ class TestParseTwilioWebhook:
 
 
 # ---------------------------------------------------------------------------
-# WhatsAppWebhookServer — live HTTP tests (bind on 127.0.0.1, free port)
+# WhatsAppWebhookServer: live HTTP tests (bind on 127.0.0.1, free port)
 # ---------------------------------------------------------------------------
 
 

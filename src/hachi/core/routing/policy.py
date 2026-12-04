@@ -1,11 +1,11 @@
-"""RoutingPolicy — the capability-to-candidates map.
+"""RoutingPolicy: the capability-to-candidates map.
 
-This is the "Capability Registry" of the design brief — it maps each
+This is the "Capability Registry" of the design brief. It maps each
 :class:`~hachi.core.routing.capability.Capability` to an ordered list of model ids.
 
 Back-compat (critical): when ``[routing]`` is absent from config, ``from_config``
-synthesises a policy that maps EVERY capability to the single configured
-``provider.model`` — identical to today's behaviour.
+synthesizes a policy that maps EVERY capability to the single configured
+``provider.model``, the same behavior as having no routing at all.
 
 Amendment A1: ``auto=True`` derives a sensible default from the registry (cheapest
 capable model for title_generation/compaction, any vision-capable model for vision,
@@ -54,15 +54,15 @@ class RoutingPolicy(BaseModel):
         return self.capabilities.get(cap, [])
 
     def costly_capability_warnings(self, registry: ModelRegistry) -> list[str]:
-        """Cost-governance guard (pure — never mutates routing).
+        """Cost-governance guard (pure; never mutates routing).
 
         Flag when a high-volume chat capability (reasoning/coding) is pinned to a
         model substantially pricier (>= 3x input price) than this policy's
         ``default_model``, while ``default_model`` itself supports that capability.
 
         This surfaces the silent "every chat turn is routed to the priciest model"
-        trap — e.g. ``default_model = "gpt-4o-mini"`` but
-        ``routing.capabilities.reasoning = ["gpt-4o"]`` (~16x the input price) — so it
+        trap (e.g. ``default_model = "gpt-4o-mini"`` but
+        ``routing.capabilities.reasoning = ["gpt-4o"]``, ~16x the input price), so it
         shows up loudly at boot instead of hiding in the routing table. It does NOT
         change routing; an explicit choice is respected, only surfaced.
         """
@@ -100,7 +100,7 @@ class RoutingPolicy(BaseModel):
             if ratio >= 3.0:
                 warnings.append(
                     f"[cost] routing.capabilities.{cap.value} = {resolved!r} costs "
-                    f"${resolved_price:.2f}/Mtok input — {ratio:.0f}x your routing "
+                    f"${resolved_price:.2f}/Mtok input, {ratio:.0f}x your routing "
                     f"default_model {self.default_model!r} (${default_price:.2f}/Mtok), "
                     f"which also supports {cap.value}. Every {cap.value} turn pays the "
                     f"higher rate. Repoint [routing.capabilities].{cap.value} to a cheaper "
@@ -116,9 +116,9 @@ class RoutingPolicy(BaseModel):
     def from_config(cls, config: object) -> RoutingPolicy:
         """Build a :class:`RoutingPolicy` from a :class:`~hachi.core.settings.ResolvedConfig`.
 
-        When ``config.routing`` is absent (no ``[routing]`` TOML section), synthesises
+        When ``config.routing`` is absent (no ``[routing]`` TOML section), synthesizes
         a back-compat policy that maps every capability to the single configured
-        ``provider.model`` — byte-for-byte today's behaviour through the new mechanism.
+        ``provider.model``, so every turn uses that one model.
 
         Args:
             config: A :class:`~hachi.core.settings.ResolvedConfig` instance (or any
@@ -134,8 +134,8 @@ class RoutingPolicy(BaseModel):
             # Back-compat synthesis: no [routing] section → single model for everything.
             default_model = _get_provider_model(config)
             logger.debug(
-                "RoutingPolicy.from_config: no [routing] section — "
-                "synthesising back-compat policy (model=%s)",
+                "RoutingPolicy.from_config: no [routing] section; "
+                "synthesizing back-compat policy (model=%s)",
                 default_model,
             )
             all_caps = {cap: [default_model] for cap in Capability}
@@ -152,9 +152,7 @@ class RoutingPolicy(BaseModel):
             try:
                 caps[Capability(key)] = list(val)
             except ValueError:
-                logger.warning(
-                    "RoutingPolicy.from_config: unknown capability key %r — skipped", key
-                )
+                logger.warning("RoutingPolicy.from_config: unknown capability key %r; skipped", key)
 
         return cls(default_model=default_model, capabilities=caps, auto=auto)
 

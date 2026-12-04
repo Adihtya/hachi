@@ -1,4 +1,4 @@
-"""Tests for validate_routing() — Phase 3 routing validation rules."""
+"""Tests for the validate_routing() routing validation rules."""
 
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ import { useStore } from '../../lib/store/store'
 // single-item-consent render. React detects this across a mount->update of the same
 // component instance and throws ("Rendered fewer hooks than expected"), crashing the
 // overlay tree. If this regresses, the assertions below throw instead of passing.
-describe('KennelConsent — Rules of Hooks across browse <-> consent transitions', () => {
+describe('KennelConsent: Rules of Hooks across browse <-> consent transitions', () => {
   afterEach(() => {
     cleanup()
     useStore.setState({ kennelConsent: null, kennelBrowseOpen: false })
@@ -42,7 +42,7 @@ describe('KennelConsent — Rules of Hooks across browse <-> consent transitions
 
 const sampleKennelItem = { id: 'github', icon: 'skills', name: 'GitHub', desc: 'Code hosting' }
 
-describe('askKennel — closes browse panel before showing consent (BB-79)', () => {
+describe('askKennel: closes browse panel before showing consent (BB-79)', () => {
   afterEach(() => {
     cleanup()
     useStore.setState({ kennelConsent: null, kennelBrowseOpen: false })

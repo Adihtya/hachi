@@ -1,4 +1,4 @@
-"""Tests for the `hachi memory` CLI — search/stats over the MemoryVault.
+"""Tests for the `hachi memory` CLI: search/stats over the MemoryVault.
 
 The vault is faked (ChromaDB + an embedding model are heavy and not needed to
 test the command's plumbing/formatting). The command imports MemoryVault inside

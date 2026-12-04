@@ -57,7 +57,7 @@ def test_peek_returns_dense_and_manifest_not_bodies() -> None:
     assert "steps" in entry["available_blocks"]
     assert entry["available_blocks"]["full"] > 0
 
-    # crucially, the heavy bodies are NOT present anywhere in the peek payload
+    # the heavy bodies are NOT present anywhere in the peek payload
     assert DEPLOY_FULL_MARKER not in json.dumps(peeked)
 
 
@@ -95,10 +95,10 @@ def test_resolve_node_all_expands_everything() -> None:
 
 
 def test_load_time_nudges_to_check_skill_assertions() -> None:
-    """M2: a Pass-3 load of a skill with ::assertions must point the agent at
-    check_skill_assertions right in the load response — previously this instruction
-    only lived in brain.og's system prompt, so it was easy for the loop to skip
-    calling it despite the "MANDATORY" label right above it.
+    """A Pass-3 load of a skill with ::assertions must point the agent at
+    check_skill_assertions right in the load response. When this instruction
+    lived only in brain.og's system prompt, the loop could easily skip calling
+    it despite the "MANDATORY" label right above it.
     """
     engine = _engine()
     everything = engine.resolve_node("deploy_to_prod", blocks=["all"])

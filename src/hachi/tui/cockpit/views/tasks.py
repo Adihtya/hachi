@@ -1,4 +1,4 @@
-"""TasksView — work-queue table with lifecycle tabs (Hachi Cockpit Wave-3).
+"""TasksView: work-queue table with lifecycle tabs for the Hachi Cockpit.
 
 Displays active and failed tasks under tabbed lifecycle views. Columns:
 state · kind · label · owner · age · retry. The right inspector shows full
@@ -39,6 +39,8 @@ def _task_inspector(task: TaskRow) -> tuple[list[InspectorField], list[Inspector
     """Build inspector fields + actions for a single TaskRow."""
     color = status_color(task.status)
     pct = f"{int(task.progress * 100)}%"
+    # The em dash marks an empty value in the inspector.
+    # prose: off
     fields: list[InspectorField] = [
         InspectorField(line=True, value=task.title, color=FOREGROUND),
         InspectorField(divider=True),
@@ -51,6 +53,7 @@ def _task_inspector(task: TaskRow) -> tuple[list[InspectorField], list[Inspector
         InspectorField(row=True, label="spent", value=f"${task.spent:.4f}", color=NAVY),
         InspectorField(row=True, label="budget", value=f"${task.budget:.2f}", color=_DIM),
     ]
+    # prose: on
     if task.error:
         fields.append(InspectorField(divider=True))
         fields.append(InspectorField(line=True, value=task.error, color=DANGER))
@@ -109,7 +112,7 @@ class TasksView(CockpitView):  # type: ignore[misc]
             return [t for t in self._active if t.status == "blocked"]
         if tab == "completed":
             return [t for t in self._active if t.status == "done"]
-        # scheduled / paused — no direct gateway data yet; return all active as fallback.
+        # scheduled / paused: no direct gateway data yet; return all active as fallback.
         return self._active
 
     def _build_tabs(self) -> list[TableTab]:
@@ -121,14 +124,14 @@ class TasksView(CockpitView):  # type: ignore[misc]
         rows: list[TableRow] = []
         for task in tasks:
             color = status_color(task.status)
-            retry_label = "—" if not task.error else "1"
+            retry_label = "—" if not task.error else "1"  # prose: ignore[em-dash]
             rows.append(
                 TableRow(
                     cells=[
                         TableCell(status_word(task.status), color=color),
-                        TableCell(task.meta or "—", color=MUTED),
+                        TableCell(task.meta or "—", color=MUTED),  # prose: ignore[em-dash]
                         TableCell(task.title, color=FOREGROUND),
-                        TableCell("—", color=_DIM),  # owner (not in model)
+                        TableCell("—", color=_DIM),  # owner (not in model); prose: ignore[em-dash]
                         TableCell(task.when, color=MUTED),
                         TableCell(retry_label, color=DANGER if task.error else _DIM, align="right"),
                     ],

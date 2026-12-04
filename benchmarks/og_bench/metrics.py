@@ -1,22 +1,22 @@
-"""ObjectGraph benchmark metrics (P2-03b/c).
+"""ObjectGraph benchmark metrics.
 
 Metrics implemented:
-  M1 — Retrieval quality
+  M1: Retrieval quality
     P@1   Precision at 1: fraction of queries where rank-1 result is correct.
     P@5   Precision at 5: fraction of queries with ≥1 correct result in top-5.
     R@5   Recall at 5: identical to P@5 when each query has ≥1 expected item.
     MRR   Mean Reciprocal Rank: mean of 1/(rank of first correct result).
     FPR   False-Positive Rate on N-queries: fraction returning any result.
 
-  M2 — Token cost model
+  M2: Token cost model
     Estimates billed tokens per query using Anthropic pricing (input/cache/output).
     Reports avg tokens_per_query and estimated $/1k-queries.
 
-  M4 — Engine latency model
+  M4: Engine latency model
     Wall-clock time for engine ops (search + peek + resolve) per query.
     Reports avg_engine_ms, rtt_estimate_ms (N_passes × configurable RTT).
 
-  M7 — Pass-depth distribution
+  M7: Pass-depth distribution
     Fraction of queries resolved at Pass-1 / Pass-2 / Pass-3.
     Substantiates (or kills) the "most queries stop at Pass 2" claim.
 
@@ -144,7 +144,7 @@ def pick_representative_query(engine: Any) -> str | None:
     C3 fix: the token-savings headline previously picked its "representative"
     query by raw index order (``keywords[0]`` of the first node) with no check
     that it actually loads. On the shipped corpus this could land on a bare
-    name defined once per ``roles/*.og`` file (e.g. "identity") — a 6-way
+    name defined once per ``roles/*.og`` file (e.g. "identity"), a 6-way
     collision ``resolve_node`` refuses as ambiguous, returning an ``"Error: ..."``
     sentinel string. Measuring that error string's length as "savings" produced
     a dishonest headline number.
@@ -171,7 +171,7 @@ def pick_representative_query(engine: Any) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# M7 — Pass-depth distribution
+# M7: Pass-depth distribution
 # ---------------------------------------------------------------------------
 
 
@@ -247,10 +247,10 @@ def compute_m7(
 
 
 # ---------------------------------------------------------------------------
-# M2 — Token cost model
+# M2: Token cost model
 # ---------------------------------------------------------------------------
 
-# Anthropic Claude pricing (USD / 1M tokens) — 2026-06 figures.
+# Anthropic Claude pricing (USD / 1M tokens), 2026-06 figures.
 _PRICE_INPUT = 3.00
 _PRICE_CACHE_WRITE = 3.75
 _PRICE_CACHE_READ = 0.30
@@ -270,7 +270,7 @@ class M2Result:
 
 
 def _tok(text: str) -> int:
-    """Estimate token count — uses estimate_tokens if available, else len/4."""
+    """Estimate token count with estimate_tokens if available, else len/4."""
     try:
         from hachi.og_engine.engine import estimate_tokens
 
@@ -336,7 +336,7 @@ def compute_m2(
 
 
 # ---------------------------------------------------------------------------
-# M4 — Engine latency model
+# M4: Engine latency model
 # ---------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-// AttachmentChip — a pending/uploaded attachment pill in the composer.
+// AttachmentChip: a pending/uploaded attachment pill in the composer.
 
 import { Icon } from '../icons/Icon'
 import type { PendingAttachment } from '../../lib/data/types'
@@ -19,7 +19,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
   const sub = hasError
     ? attachment.error && attachment.error.length <= 32
       ? attachment.error
-      : 'Upload failed — hover for detail'
+      : 'Upload failed. Hover for details'
     : attachment.uploading
       ? 'Uploading…'
       : meta.label + (attachment.size ? ' · ' + sizeStr(attachment.size) : '')
@@ -71,7 +71,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
         </div>
       )}
 
-      {/* Name + meta — clicking opens the uploaded file */}
+      {/* Name + meta: clicking opens the uploaded file */}
       <button
         type="button"
         onClick={() => {

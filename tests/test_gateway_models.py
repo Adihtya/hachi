@@ -1,4 +1,4 @@
-"""Regression tests for gateway list_models — H6 fix.
+"""Regression tests for the gateway's list_models.
 
 Asserts that the gateway ``GET /models`` endpoint:
   1. Returns the currently configured model (always present, even on fallback).
@@ -60,7 +60,7 @@ def _build_gateway(list_models_fn: Any) -> TestClient:
 
 
 # ---------------------------------------------------------------------------
-# Tests — live discovery path
+# Tests: live discovery path
 # ---------------------------------------------------------------------------
 
 
@@ -105,9 +105,7 @@ class TestGatewayModelsLiveDiscovery:
             f"claude-opus-4-8 missing from live-discovery result: {ids}"
         )
 
-    def test_recommended_flag_marks_configured_model(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_recommended_flag_marks_configured_model(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The currently configured model must be marked recommended=True."""
         cfg = _cfg(model="claude-opus-4-8")
         fake_client = _make_fake_client(
@@ -128,7 +126,7 @@ class TestGatewayModelsLiveDiscovery:
 
 
 # ---------------------------------------------------------------------------
-# Tests — static fallback path
+# Tests: static fallback path
 # ---------------------------------------------------------------------------
 
 
@@ -152,9 +150,7 @@ class TestGatewayModelsStaticFallback:
         result = support.list_models()
         ids = [m["id"] for m in result]
 
-        assert "claude-opus-4-8" in ids, (
-            f"claude-opus-4-8 missing from static fallback: {ids}"
-        )
+        assert "claude-opus-4-8" in ids, f"claude-opus-4-8 missing from static fallback: {ids}"
 
     def test_fallback_includes_configured_model(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Configured model must appear in fallback even when discovery fails."""
@@ -199,7 +195,7 @@ class TestGatewayModelsStaticFallback:
 
 
 # ---------------------------------------------------------------------------
-# Tests — gateway HTTP route integration
+# Tests: gateway HTTP route integration
 # ---------------------------------------------------------------------------
 
 
@@ -209,12 +205,24 @@ class TestGatewayModelsHTTPRoute:
     def test_http_route_returns_200_with_model_list(self) -> None:
         """GET /models must return HTTP 200 with a non-empty list including opus-4-8."""
         models_payload = [
-            {"id": "claude-haiku-4-5", "label": "claude-haiku-4-5",
-             "provider": "anthropic", "recommended": False},
-            {"id": "claude-sonnet-4-6", "label": "claude-sonnet-4-6",
-             "provider": "anthropic", "recommended": False},
-            {"id": "claude-opus-4-8", "label": "claude-opus-4-8",
-             "provider": "anthropic", "recommended": True},
+            {
+                "id": "claude-haiku-4-5",
+                "label": "claude-haiku-4-5",
+                "provider": "anthropic",
+                "recommended": False,
+            },
+            {
+                "id": "claude-sonnet-4-6",
+                "label": "claude-sonnet-4-6",
+                "provider": "anthropic",
+                "recommended": False,
+            },
+            {
+                "id": "claude-opus-4-8",
+                "label": "claude-opus-4-8",
+                "provider": "anthropic",
+                "recommended": True,
+            },
         ]
 
         with _build_gateway(list_models_fn=lambda: models_payload) as client:
@@ -229,11 +237,11 @@ class TestGatewayModelsHTTPRoute:
     def test_http_route_no_hardcoded_stale_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The route must not silently return a stale list that omits claude-opus-4-8.
 
-        This is the primary regression guard for H6: the old list was
+        This is the primary regression guard for this bug: the old list was
         ['claude-haiku-4-5', 'claude-sonnet-4-5'] and missed opus-4-8 entirely.
         """
         # Force Anthropic config with no usable API key so the static fallback is
-        # exercised — same isolation pattern as TestGatewayModelsStaticFallback.
+        # exercised (same isolation pattern as TestGatewayModelsStaticFallback).
         cfg = _cfg(model="claude-sonnet-4-6")
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
@@ -254,5 +262,5 @@ class TestGatewayModelsHTTPRoute:
         data = resp.json()
         ids = [m["id"] for m in data]
         assert "claude-opus-4-8" in ids, (
-            f"H6 regression: claude-opus-4-8 missing from gateway /models: {ids}"
+            f"Regression: claude-opus-4-8 missing from gateway /models: {ids}"
         )

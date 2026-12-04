@@ -1,5 +1,5 @@
 // ============================================================
-// SetupWizard — 5-step onboarding modal + edit-provider mode
+// SetupWizard: 5-step onboarding modal + edit-provider mode
 // Prototype markup: Hachi Web App.dc.html lines 1337–1426
 // Logic: lines 2139–2158 (setup actions), 2434–2449 (setup renderVals)
 // ============================================================
@@ -26,7 +26,7 @@ async function startIntegrationOAuth(id: string): Promise<void> {
     if (typeof fn === 'function') {
       await (fn as (id: string) => Promise<void>)(id);
     } else {
-      // Function not yet implemented — open integrations tab as fallback.
+      // Function not yet implemented, so open the integrations tab as a fallback.
       throw new Error(`startIntegrationOAuth not yet exported from integrations.ts (id=${id})`);
     }
   } catch (err: unknown) {
@@ -64,7 +64,7 @@ export function SetupWizard() {
   const toggleSetupRoutine  = useStore((s) => s.toggleSetupRoutine);
   const setSetupField    = useStore((s) => s.setSetupField);
 
-  // Transient validation state — local only, not in store.
+  // Transient validation state: local only, not in store.
   const [keyValidation, setKeyValidation] = useState<KeyValidationResult>({ status: 'idle' });
   // Track which key value was last validated so we can reset to idle on change.
   const lastValidatedKey = useRef<string>('');
@@ -114,7 +114,7 @@ export function SetupWizard() {
   const isEditProvider = setup.mode === 'edit-provider';
   const step = setup.step;
 
-  // Key border colour derived from validation state.
+  // Key border color derived from validation state.
   const keyBorder = (() => {
     switch (keyValidation.status) {
       case 'valid':        return 'var(--hachi-success)';
@@ -140,7 +140,7 @@ export function SetupWizard() {
   const keyOk = setup.keyAlreadySet || keyValidation.status === 'valid';
 
   const nextLabel = isEditProvider ? 'Save' : step >= 4 ? 'Finish' : step === 0 ? 'Get started' : 'Next';
-  // Skip is hidden on the key step unless the user already has a key — they can
+  // Skip is hidden on the key step unless the user already has a key; then they can
   // skip past without re-entering it. On all other steps Skip advances normally.
   const showSkip = !isEditProvider && step < 4 && !(step === KEY_STEP && !setup.keyAlreadySet);
   // "Set up later" is a soft-exit only on the key step in onboard mode.
@@ -238,7 +238,7 @@ export function SetupWizard() {
           <CloseBtn onClick={closeSetup} />
         </div>
 
-        {/* Body — step-specific content */}
+        {/* Body: step-specific content */}
         <div className="hachi-setup-body" style={bodyStyle}>
           {isEditProvider ? (
             /* Edit-provider mode: always show only the provider/key step */
@@ -305,7 +305,7 @@ function Step0() {
           A good dog, on your machine
         </div>
         <div style={{ fontSize: 15, color: 'var(--hachi-muted)', lineHeight: '23px', maxWidth: 400 }}>
-          Hachi does long, autonomous work locally — and asks before anything risky. You hold the leash. This takes about three minutes.
+          Hachi does long, autonomous work locally, and asks before anything risky. You hold the leash. This takes about three minutes.
         </div>
       </div>
     </div>
@@ -357,7 +357,7 @@ function Step1({
             marginBottom: 6,
           }}>
             <Icon name="check" size={15} />
-            <span>••••••••  (key configured — stored securely)</span>
+            <span>••••••••  (key configured and stored securely)</span>
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -384,7 +384,7 @@ function Step1({
               opacity: isChecking ? 0.6 : 1,
             }}
           />
-          {/* Validate button — visible once the user has typed something */}
+          {/* Validate button, visible once the user has typed something */}
           {setupKey.trim().length > 0 && (
             <button
               type="button"
@@ -419,7 +419,7 @@ function Step1({
         {keyValidation.status === 'valid' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--hachi-success-fg)', marginTop: 8 }}>
             <Icon name="check" size={15} />
-            Gateway confirmed — key is valid.
+            Gateway confirmed. The key is valid.
           </div>
         )}
         {keyValidation.status === 'format-error' && (
@@ -559,7 +559,7 @@ function Step3({ integrations }: { integrations: { id: string; icon: string; nam
       // startIntegrationOAuth opens the provider OAuth flow and refreshes status;
       // the integrations store will update when the flow completes.
     } catch {
-      showToast(`Could not start OAuth for ${id} — try again in Integrations`, 'blocked');
+      showToast(`Could not start OAuth for ${id}. Try again in Integrations`, 'blocked');
     } finally {
       setPending((prev) => {
         const next = new Set(prev);
@@ -573,7 +573,7 @@ function Step3({ integrations }: { integrations: { id: string; icon: string; nam
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 18 }}>Connect your accounts</div>
       <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-        Optional — you can do this any time in Integrations. Hachi only ever uses what you connect.
+        Optional. You can do this any time in Integrations. Hachi only ever uses what you connect.
       </div>
 
       {connectables.length === 0 ? (
@@ -585,7 +585,7 @@ function Step3({ integrations }: { integrations: { id: string; icon: string; nam
           fontSize: 13,
           color: 'var(--hachi-muted)',
         }}>
-          No integrations available yet — configure them any time in the Integrations tab.
+          No integrations available yet. Configure them any time in the Integrations tab.
         </div>
       ) : (
         connectables.map((integration) => {
@@ -709,7 +709,7 @@ function Step4({
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 500, fontSize: 15 }}>Morning briefing</div>
           <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginTop: 3, lineHeight: '20px' }}>
-            Every weekday at 8:00, Hachi summarises your inbox and calendar and flags anything urgent. ≈ $0.04 per run.
+            Every weekday at 8:00, Hachi summarizes your inbox and calendar and flags anything urgent. ≈ $0.04 per run.
           </div>
         </div>
       </div>

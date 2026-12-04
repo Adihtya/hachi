@@ -79,7 +79,7 @@ describe('fmtRelative', () => {
 
   beforeEach(() => {
     // Pin Date.now() to a fixed point so relative diffs are deterministic.
-    // @ts-ignore — vitest supports setSystemTime via fake timers
+    // @ts-ignore: vitest supports setSystemTime via fake timers
     // We avoid importing vi from vitest at top-level to keep imports tidy.
   })
 

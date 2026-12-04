@@ -1,4 +1,4 @@
-"""Tests for E8/T8.2 — loopback gate for NO_AUTH and hard-error on non-loopback without token.
+"""Tests for the NO_AUTH loopback gate and the hard error on non-loopback without a token.
 
 Requirements verified:
 (a) NO_AUTH=1 on a non-loopback host raises at startup (fastapi_app + CLI layer).
@@ -96,9 +96,7 @@ class TestNoAuthLoopbackAllowed:
         app = create_gateway_app(cp, auth_token=_TOKEN, bind_host=host)
         assert app is not None
 
-    def test_no_auth_no_bind_host_does_not_raise(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_no_auth_no_bind_host_does_not_raise(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """When bind_host is None (unit-test mode), NO_AUTH guard is skipped entirely."""
         monkeypatch.setenv("HACHI_GATEWAY_NO_AUTH", "1")
         cp = GatewayControlPlane()
@@ -115,25 +113,19 @@ class TestNonLoopbackNoTokenFastapiLayer:
     """create_gateway_app raises ValueError for non-loopback bind_host without a token."""
 
     @pytest.mark.parametrize("host", ["0.0.0.0", "10.0.0.1"])
-    def test_non_loopback_no_token_raises(
-        self, host: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_non_loopback_no_token_raises(self, host: str, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
         cp = GatewayControlPlane()
         with pytest.raises(ValueError, match="without an auth token"):
             create_gateway_app(cp, auth_token=None, bind_host=host)
 
-    def test_non_loopback_with_token_does_not_raise(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_non_loopback_with_token_does_not_raise(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
         cp = GatewayControlPlane()
         app = create_gateway_app(cp, auth_token=_TOKEN, bind_host="0.0.0.0")
         assert app is not None
 
-    def test_no_bind_host_no_token_does_not_raise(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_no_bind_host_no_token_does_not_raise(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Unit-test helpers call create_gateway_app without bind_host; must not error."""
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
         cp = GatewayControlPlane()
@@ -177,7 +169,7 @@ class TestNoAuthNonLoopbackCLILayer:
 
 
 # ---------------------------------------------------------------------------
-# (b) NO_AUTH=1 on loopback passes CLI layer guard (server may fail to bind — that's OK)
+# (b) NO_AUTH=1 on loopback passes CLI layer guard (server may fail to bind; that's OK)
 # ---------------------------------------------------------------------------
 
 

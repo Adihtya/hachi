@@ -106,7 +106,7 @@ def ogpack_install(
     action = "Updated" if is_update else "Installed"
     console.print(
         f"[green]{action}[/green] [bold]{manifest.id}[/bold] v{manifest.semver}"
-        f" — {len(files)} skill file(s)"
+        f" ({len(files)} skill file(s))"
     )
 
 
@@ -124,7 +124,7 @@ def ogpack_list() -> None:
         scopes_str = ", ".join(pack.scope_ids) if pack.scope_ids else "none"
         console.print(
             f"[bold]{pack.id}[/bold] v{pack.semver}  ({pack.og_file_count} skill(s))\n"
-            f"  {pack.description or '—'}\n"
+            f"  {pack.description or '-'}\n"
             f"  scopes: {scopes_str}"
         )
 
@@ -205,7 +205,7 @@ def ogpack_update(
     if old_manifest is None:
         console.print(
             f"[yellow]Pack '{manifest_preview.id}' is not installed"
-            " — use 'pack install' instead.[/yellow]"
+            ". Use 'pack install' instead.[/yellow]"
         )
         raise typer.Exit(1)
 
@@ -273,7 +273,7 @@ def ogpack_search(
         scopes_str = ", ".join(entry.scopes) if entry.scopes else "none"
         console.print(
             f"[bold]{entry.id}[/bold] v{entry.semver}\n"
-            f"  {entry.description or '—'}\n"
+            f"  {entry.description or '-'}\n"
             f"  source: {entry.source}  scopes: {scopes_str}"
         )
 
@@ -292,7 +292,7 @@ def pack_index_refresh(
     except RuntimeError as exc:
         console.print(f"[red]Refresh failed:[/red] {exc}")
         raise typer.Exit(1) from exc
-    console.print(f"[green]Index refreshed[/green] — {len(index.packs)} pack(s) available.")
+    console.print(f"[green]Index refreshed[/green]: {len(index.packs)} pack(s) available.")
 
 
 @_pack_index_app.command("show")
@@ -311,4 +311,4 @@ def pack_index_show() -> None:
         return
 
     for entry in index.packs:
-        console.print(f"[bold]{entry.id}[/bold] v{entry.semver}  {entry.description or '—'}")
+        console.print(f"[bold]{entry.id}[/bold] v{entry.semver}  {entry.description or '-'}")

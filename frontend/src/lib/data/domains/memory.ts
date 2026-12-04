@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Memory domain loader
+// Hachi Web App: Memory domain loader
 //
 // Endpoints:
 //   GET  /memory              → GatewayMemory → memGroups, blocked, proposed
@@ -109,7 +109,7 @@ function adaptRecallHit(raw: GatewayRecallHit): RecallHit {
 // In live mode: until the first successful fetch, seeded fixtures must NOT be
 // shown, so on failure we clear the slices instead of leaving them in place.
 let _hasEverSucceeded = false;
-// F3: in-flight guard — concurrent calls coalesce into the running promise so
+// In-flight guard: concurrent calls coalesce into the running promise so
 // bootstrapLiveData + the on-navigate useEffect don't double-fetch on mount.
 // Resets to null on completion so subsequent navigations get a fresh fetch.
 let _inFlight: Promise<void> | null = null;
@@ -134,7 +134,7 @@ export async function loadMemory(): Promise<void> {
         useStore.getState().hydrate({ memGroups: [], blocked: [], proposed: null });
       }
       // Reconnecting flag is now managed centrally by client.ts via the
-      // registered callback — no per-domain setReconnecting calls needed here.
+      // registered callback, so no per-domain setReconnecting calls needed here.
     } finally {
       useStore.getState().setLoaded("memory");
     }
@@ -168,7 +168,7 @@ export async function recallMemory(query: string): Promise<void> {
 registerLoader("memory", loadMemory);
 
 // ============================================================
-// Mutation wrappers — POST /memory/facts and DELETE /memory/facts/{id}
+// Mutation wrappers: POST /memory/facts and DELETE /memory/facts/{id}
 //
 // Pattern (mirrors approvals.ts):
 //   1. Optimistic store update (always, instant)
@@ -221,7 +221,7 @@ export async function addFact(groupId: string, text: string): Promise<void> {
  *
  * For brand-new (locally-created) facts whose id starts with "fn" (the store's
  * temp-id prefix), the DELETE step is skipped because the fact does not exist
- * on the server yet — only the POST runs.
+ * on the server yet. Only the POST runs.
  *
  * In MOCK mode: delegates entirely to the store action (optimistic-only).
  */
@@ -270,6 +270,6 @@ export async function delFact(groupId: string, factId: string): Promise<void> {
   } catch {
     // Network errors surface the reconnecting banner via client.ts callback.
     invalidate("memory");
-    void loadMemory(); // best-effort revert — puts the fact back if it still exists
+    void loadMemory(); // best-effort revert: puts the fact back if it still exists
   }
 }

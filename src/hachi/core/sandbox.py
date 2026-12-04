@@ -3,7 +3,7 @@ Hachi Ephemeral Sandbox Execution Engine
 
 Backend options:
     - ``process`` (default): working-directory confinement via ``uv run`` subprocess.
-      Dev-grade only — no namespace, seccomp, or network isolation.
+      Dev-grade only: no namespace, seccomp, or network isolation.
     - ``container``: hardened Docker backend (operator opt-in).
       Set ``HACHI_SANDBOX_BACKEND=container`` and ensure Docker is available.
       Provides: network isolation (``--network none`` default), read-only filesystem,
@@ -12,7 +12,7 @@ Backend options:
 
 Select backend: ``HACHI_SANDBOX_BACKEND=process|container`` (default: ``process``).
 
-WARNING — the process backend is defence-in-depth only, NOT a hardened boundary:
+WARNING: the process backend is defense-in-depth only, NOT a hardened boundary:
     * Working-directory confinement: the subprocess ``cwd`` is set to the per-execution
       directory inside ``sandbox_root``, and the minimal environment prevents accidental
       credential exposure via ``PATH``-style variables.
@@ -20,7 +20,7 @@ WARNING — the process backend is defence-in-depth only, NOT a hardened boundar
     * Env-gate: tool is only registered when ``HACHI_SANDBOX_PRODUCTION=1`` is set.
 
     True isolation (Linux namespaces / seccomp / gVisor / container) requires the
-    container backend.  Until that is in place this layer is defence-in-depth and
+    container backend.  Without it, this layer is defense-in-depth and
     must not be used to execute untrusted third-party code in a multi-tenant context.
 """
 
@@ -128,7 +128,7 @@ class SandboxBackend(ABC):
 
 
 # ---------------------------------------------------------------------------
-# Process backend (existing behaviour, preserved exactly)
+# Process backend (the default)
 # ---------------------------------------------------------------------------
 
 
@@ -235,7 +235,7 @@ class SandboxExecutor(SandboxBackend):
                 cmd.extend(["--with", dep])
             cmd.append(str(script_path))
 
-            # G4-T4 (CRIT-005): cwd is explicitly set to the per-execution directory inside
+            # cwd is explicitly set to the per-execution directory inside
             # sandbox_root, providing working-directory confinement.  Relative file access
             # by the script stays within execution_dir.  True namespace/seccomp isolation
             # requires the container backend (see module docstring).
@@ -301,19 +301,19 @@ class ContainerSandboxExecutor(SandboxBackend):
     to use this backend.
 
     Environment variables:
-        ``HACHI_SANDBOX_IMAGE``    — Docker image (default ``python:3.12-slim``)
-        ``HACHI_SANDBOX_MEMORY``   — Memory limit (default ``512m``)
-        ``HACHI_SANDBOX_PIDS``     — PID limit (default ``256``)
-        ``HACHI_SANDBOX_CPUS``     — CPU quota (default ``1.0``)
-        ``HACHI_SANDBOX_NETWORK``  — Network mode (default ``none``)
-        ``HACHI_SANDBOX_USER``     — Run as user (default ``65534:65534`` — nobody:nogroup)
+        ``HACHI_SANDBOX_IMAGE``: Docker image (default ``python:3.12-slim``)
+        ``HACHI_SANDBOX_MEMORY``: Memory limit (default ``512m``)
+        ``HACHI_SANDBOX_PIDS``: PID limit (default ``256``)
+        ``HACHI_SANDBOX_CPUS``: CPU quota (default ``1.0``)
+        ``HACHI_SANDBOX_NETWORK``: Network mode (default ``none``)
+        ``HACHI_SANDBOX_USER``: Run as user (default ``65534:65534``, nobody:nogroup)
     """
 
     name = "container"
     is_hardened = True
 
     def __init__(self, sandbox_root: str | None = None) -> None:
-        """Initialise the container backend from environment variables.
+        """Initialize the container backend from environment variables.
 
         Args:
             sandbox_root: Host scratch directory for per-execution script files.
@@ -377,7 +377,7 @@ class ContainerSandboxExecutor(SandboxBackend):
         deps = dependencies or []
         validate_dependencies(deps)
 
-        # Fail-fast: deps + no-network is incoherent — tell the operator clearly.
+        # Fail-fast: deps + no-network is incoherent, so tell the operator clearly.
         if deps and self._network == "none":
             return SandboxResult(
                 stdout="",
@@ -407,23 +407,37 @@ class ContainerSandboxExecutor(SandboxBackend):
 
             # Build the fully-hardened docker run command (never shell=True).
             cmd: list[str] = [
-                self._docker_path, "run",
+                self._docker_path,
+                "run",
                 "--rm",
-                "--network", self._network,
+                "--network",
+                self._network,
                 "--read-only",
-                "--cap-drop", "ALL",
-                "--security-opt", "no-new-privileges",
-                "--user", self._user,
-                "--memory", self._memory,
-                "--memory-swap", self._memory,   # == memory ⇒ no swap
-                "--pids-limit", self._pids,
-                "--cpus", self._cpus,
-                "--tmpfs", "/tmp:rw,size=64m",
-                "-v", f"{execution_dir}:/work:ro",
-                "-w", "/work",
-                "--name", container_name,
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges",
+                "--user",
+                self._user,
+                "--memory",
+                self._memory,
+                "--memory-swap",
+                self._memory,  # == memory ⇒ no swap
+                "--pids-limit",
+                self._pids,
+                "--cpus",
+                self._cpus,
+                "--tmpfs",
+                "/tmp:rw,size=64m",
+                "-v",
+                f"{execution_dir}:/work:ro",
+                "-w",
+                "/work",
+                "--name",
+                container_name,
                 self._image,
-                "python", "/work/main.py",
+                "python",
+                "/work/main.py",
             ]
 
             try:
@@ -501,13 +515,11 @@ def create_sandbox_backend(
 
     Raises:
         OSError: When ``backend="container"`` but Docker is not available.
-            **Never** silently downgrades to the weaker process backend — that
+            **Never** silently downgrades to the weaker process backend; that
             would be a security surprise.
         ValueError: For unknown backend names.
     """
-    resolved = (
-        backend or os.environ.get("HACHI_SANDBOX_BACKEND", "process")
-    ).strip().lower()
+    resolved = (backend or os.environ.get("HACHI_SANDBOX_BACKEND", "process")).strip().lower()
 
     if resolved == "process":
         return SandboxExecutor(sandbox_root=sandbox_root)
@@ -521,8 +533,7 @@ def create_sandbox_backend(
         return ContainerSandboxExecutor(sandbox_root=sandbox_root)
 
     raise ValueError(
-        f"Unknown sandbox backend {resolved!r}. "
-        "Valid values: 'process' (default), 'container'."
+        f"Unknown sandbox backend {resolved!r}. Valid values: 'process' (default), 'container'."
     )
 
 
@@ -543,16 +554,16 @@ def sandbox_audit_finding(
             (pass ``container_backend_available()``).
 
     Returns:
-        ``None`` if the active backend is hardened and operational — no finding to emit.
+        ``None`` if the active backend is hardened and operational (no finding to emit).
         Otherwise a ``(severity, id, message, recommendation)`` tuple.
     """
     resolved = backend.strip().lower()
 
     if resolved == "container":
         if docker_available:
-            # Hardened backend active and operational — no finding.
+            # Hardened backend active and operational: no finding.
             return None
-        # Container selected but Docker is missing — HIGH finding.
+        # Container selected but Docker is missing: HIGH finding.
         return (
             "high",
             "sandbox.container_unavailable",
@@ -563,7 +574,7 @@ def sandbox_audit_finding(
             "Install Docker or set HACHI_SANDBOX_BACKEND=process.",
         )
 
-    # Process backend (or any unrecognised value) — emit the existing medium finding.
+    # Process backend (or any unrecognized value): emit the medium finding.
     return (
         "medium",
         "sandbox.process_backend",

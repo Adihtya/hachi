@@ -1,4 +1,4 @@
-"""Regression tests for ExecutionLoop correctness fixes (audit P0/P1).
+"""Regression tests for ExecutionLoop correctness fixes.
 
 - On workflow suspend, every assistant tool_use block must get a paired
   tool_result (else the next turn's history is rejected by the Anthropic API).

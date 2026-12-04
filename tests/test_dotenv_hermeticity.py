@@ -32,7 +32,7 @@ def test_autoload_skipped_when_flag_set(
 
     # Ensure the key is absent before calling the function.
     assert _SENTINEL_KEY not in os.environ, (
-        f"{_SENTINEL_KEY} already in os.environ — test isolation failure"
+        f"{_SENTINEL_KEY} already in os.environ, so the test is not isolated"
     )
 
     _load_dotenv_into_environ(dotenv_file)
@@ -54,7 +54,7 @@ def test_autoload_active_when_flag_zero(
     # Ensure the key is absent before calling the function so the non-overwrite
     # logic doesn't hide a bug.
     assert _SENTINEL_KEY not in os.environ, (
-        f"{_SENTINEL_KEY} already in os.environ — test isolation failure"
+        f"{_SENTINEL_KEY} already in os.environ, so the test is not isolated"
     )
 
     try:
@@ -71,7 +71,7 @@ def test_autoload_active_when_flag_zero(
 def test_conftest_default_flag_is_set() -> None:
     """Regression guard: conftest.py must default HACHI_DISABLE_DOTENV_AUTOLOAD to '1'.
 
-    If this fails the test harness is no longer hermetic — the developer's .env
+    If this fails, the test harness is no longer hermetic: the developer's .env
     would be merged at import time, flipping import-time skipif guards on live-
     gateway tests and leaking real provider secrets into the test process.
     """

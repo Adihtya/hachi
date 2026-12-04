@@ -1,4 +1,4 @@
-"""Tests for graceful iteration-limit exit (P1-04).
+"""Tests for graceful iteration-limit exit.
 
 The loop must return a partial-summary string (not raise AgentException) when
 max_iterations is reached, and must emit a SESSION_ITERATION_LIMIT event.
@@ -48,6 +48,7 @@ def _make_loop(max_iterations: int = 1) -> tuple[ExecutionLoop, list]:
 
     # Prime the memory with a user message
     from hachi.core.llm import Message
+
     memory.add_message(Message(role="user", content="do something long"))
 
     return loop, events
@@ -111,6 +112,7 @@ def test_normal_completion_unaffected() -> None:
     )
 
     from hachi.core.llm import Message
+
     memory.add_message(Message(role="user", content="hello"))
 
     result = loop.run(max_iterations=5)

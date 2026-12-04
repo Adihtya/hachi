@@ -1,4 +1,4 @@
-// PermissionsSection — the leash (safety level), "Ask before…" rules, and the
+// PermissionsSection: the leash (safety level), "Ask before…" rules, and the
 // operator-only folders / commands / tools reach. Carried over from the previous
 // single-scroll Settings page. Safety changes still persist live via the gateway;
 // the flicker guard (pendingSafety) is preserved.
@@ -201,7 +201,7 @@ export default function PermissionsSection() {
 
   // Hold the user's chosen value until setSafetyLive's full round-trip
   // (PUT + re-read) settles. Previously cleared as soon as the optimistic
-  // store update matched pendingSafety — before the PUT response arrived —
+  // store update matched pendingSafety (before the PUT response arrived),
   // which let a concurrent loadConfig() overwrite the UI mid-flight.
   const [pendingSafety, setPendingSafety] = useState<SafetyLevel | null>(null);
   // Keyboard cursor: set on arrow-key navigation, cleared on commit or blur-out.
@@ -235,7 +235,7 @@ export default function PermissionsSection() {
           <span style={{ color: 'var(--hachi-brand)', display: 'inline-flex' }}>
             <Icon name="leash" size={18} />
           </span>
-          <h3 style={sectionHeadingStyle}>Permissions &amp; safety — the leash</h3>
+          <h3 style={sectionHeadingStyle}>Permissions &amp; safety: the leash</h3>
         </div>
         <div style={{ fontSize: 13, color: 'var(--hachi-muted)', marginBottom: 16 }}>
           How much Hachi can do before it asks you.

@@ -1,13 +1,13 @@
-"""Tests for the new gateway endpoints added in the backend-wiring pass.
+"""Tests for gateway endpoints that the web client uses.
 
 Covers:
-  Step 1 — GET /config limits round-trip (per_task_cap_usd / daily_cap_usd)
-  Step 2 — POST /authoring/targets/{name}/source (CONTRACT-AUTHORING-SAVE)
-  Step 3 — GET /og/graph (verify already-wired stub path still works)
-  Step 4 — GET /spend (verify already-wired stub path still works)
-  Step 5 — GET /capabilities includes ``configured`` field
-  Step 6 — POST /memory/facts accepts all three group values
-  Step 7 — Slash-command handling for /model, /help, /unknown
+  Step 1: GET /config limits round-trip (per_task_cap_usd / daily_cap_usd)
+  Step 2: POST /authoring/targets/{name}/source (CONTRACT-AUTHORING-SAVE)
+  Step 3: GET /og/graph (verify the existing stub path still works)
+  Step 4: GET /spend (verify the existing stub path still works)
+  Step 5: GET /capabilities includes ``configured`` field
+  Step 6: POST /memory/facts accepts all three group values
+  Step 7: Slash-command handling for /model, /help, /unknown
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _app(cp: GatewayControlPlane) -> TestClient:
 
 
 # ---------------------------------------------------------------------------
-# Step 1 — GET /config limits round-trip
+# Step 1: GET /config limits round-trip
 # ---------------------------------------------------------------------------
 
 
@@ -126,7 +126,7 @@ def test_get_config_endpoint_includes_limits_keys(monkeypatch: pytest.MonkeyPatc
 
 
 # ---------------------------------------------------------------------------
-# BB-57 — GET /config must mask secret refs / base URLs / raw headers
+# BB-57: GET /config must mask secret refs / base URLs / raw headers
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +206,7 @@ def test_get_config_endpoint_masks_secrets_via_http(monkeypatch: pytest.MonkeyPa
 
 
 # ---------------------------------------------------------------------------
-# Step 2 — POST /authoring/targets/{name}/source
+# Step 2: POST /authoring/targets/{name}/source
 # ---------------------------------------------------------------------------
 
 
@@ -300,7 +300,7 @@ def test_authoring_save_source_non_og_skips_parse(
 
 
 # ---------------------------------------------------------------------------
-# Step 3 — GET /og/graph (already wired, verify shape)
+# Step 3: GET /og/graph (already wired, verify shape)
 # ---------------------------------------------------------------------------
 
 
@@ -340,7 +340,7 @@ def test_og_graph_empty_when_not_attached() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Step 4 — GET /spend (already wired, verify shape)
+# Step 4: GET /spend (already wired, verify shape)
 # ---------------------------------------------------------------------------
 
 
@@ -362,7 +362,7 @@ def test_spend_returns_correct_shape() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Step 5 — GET /capabilities includes ``configured`` field
+# Step 5: GET /capabilities includes ``configured`` field
 # ---------------------------------------------------------------------------
 
 
@@ -381,7 +381,7 @@ def test_capabilities_includes_configured_field(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
 
-    # connector_status import may fail in test env — suppress gracefully.
+    # connector_status import may fail in the test env, so suppress the error.
     monkeypatch.setattr(
         "hachi.cli.main._InProcessGatewayRuntime.capabilities",
         lambda self: [
@@ -435,7 +435,7 @@ def test_capabilities_configured_field_via_http(monkeypatch: pytest.MonkeyPatch)
 
 
 # ---------------------------------------------------------------------------
-# Step 6 — POST /memory/facts accepts all three group values
+# Step 6: POST /memory/facts accepts all three group values
 # ---------------------------------------------------------------------------
 
 
@@ -540,7 +540,7 @@ def test_memory_fact_add_all_three_groups_via_runtime(
 
 
 # ---------------------------------------------------------------------------
-# Step 7 — Slash-command handling
+# Step 7: Slash-command handling
 # ---------------------------------------------------------------------------
 
 
@@ -588,7 +588,7 @@ def test_slash_model_returns_model_info_without_llm() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert "response" in data
-    # Synthetic slash replies omit session_id — the client already knows the
+    # Synthetic slash replies omit session_id: the client already knows the
     # session it posted to, and echoing it risked a literal "None".
     assert "session_id" not in data
     # Must mention a model name (not LLM forwarding).
@@ -638,7 +638,7 @@ def test_slash_unknown_returns_error_message() -> None:
 
 
 # ---------------------------------------------------------------------------
-# H4 — /memory and /remember must be real slash commands, not "Unknown command"
+# /memory and /remember must be real slash commands, not "Unknown command"
 # ---------------------------------------------------------------------------
 
 
@@ -717,7 +717,7 @@ def test_slash_memory_without_query_returns_usage_hint() -> None:
             json={"prompt": "/memory"},
         )
     assert resp.status_code == 200
-    assert not recall_calls, "no query given — memory_recall must not be called"
+    assert not recall_calls, "no query given, so memory_recall must not be called"
     assert "usage" in resp.json()["response"].lower() or "query" in resp.json()["response"].lower()
 
 
@@ -761,7 +761,7 @@ def test_slash_remember_without_fact_returns_usage_hint() -> None:
             json={"prompt": "/remember"},
         )
     assert resp.status_code == 200
-    assert not added_facts, "no fact given — add_memory_fact must not be called"
+    assert not added_facts, "no fact given, so add_memory_fact must not be called"
     assert "usage" in resp.json()["response"].lower() or "fact" in resp.json()["response"].lower()
 
 
@@ -796,7 +796,7 @@ def test_normal_message_not_affected_by_slash_handler() -> None:
     assert forwarded_prompts == ["Hello, what is the weather?"]
     body = resp.json()
     assert body["response"] == "LLM says hi"
-    # The normal (non-slash) path still echoes the real session_id — only the
+    # The normal (non-slash) path still echoes the real session_id; only the
     # synthetic slash replies omit it. response_model_exclude_none keeps it here.
     assert body.get("session_id") == session_id
 
@@ -830,13 +830,13 @@ def test_slash_not_sent_to_llm() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Step 8 — attachment_ids augment the forwarded prompt (file-platform wiring)
+# Step 8: attachment_ids augment the forwarded prompt (file-platform wiring)
 #
 # The frontend uploads files (POST /files) and sends their ids alongside a
 # message (POST /sessions/{id}/messages, body {prompt, attachment_ids}). The
 # gateway's _build_augmented_prompt() looks each id up in the FileMetaStore and
 # appends a context block before forwarding to the LLM. These tests exercise
-# that wiring through the HTTP layer — _make_cp_with_chat() echoes the prompt it
+# that wiring through the HTTP layer. _make_cp_with_chat() echoes the prompt it
 # receives, so the response body reveals exactly what reached the LLM.
 # ---------------------------------------------------------------------------
 
@@ -898,7 +898,7 @@ def test_message_without_attachments_is_not_augmented() -> None:
 
 
 def test_message_with_unknown_attachment_id_degrades_gracefully(tmp_path) -> None:
-    """An unknown attachment_id is skipped, not fatal — prompt forwarded unchanged."""
+    """An unknown attachment_id is skipped, not fatal; the prompt is forwarded unchanged."""
     from hachi.core.files.store import FileMetaStore
 
     FileMetaStore(tmp_path / "files.db")  # empty store → get() returns None

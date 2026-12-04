@@ -1,15 +1,15 @@
 """Tests for .og scope-based RBAC enforcement in SkillEngine.
 
 The parser's ``OGFile.filter_by_scope`` has always existed, but ``SkillEngine``
-previously ignored it — every agent role could see every node.  These tests
+previously ignored it, so every agent role could see every node.  These tests
 verify that scope filtering is now applied at query time in all four engine
 methods: ``search``, ``list_all_skills``, ``peek``, and ``resolve_node`` (and
 their dependent accessors ``get_node`` / ``get_all_nodes``).
 
 The fixture ``tests/fixtures/sample_skill.og`` contains:
-  - ``deploy_to_prod``   scope=all          — always visible
-  - ``run_tests``        scope=all          — always visible
-  - ``secret_rotation``  scope=orchestrator — hidden from non-orchestrators
+  - ``deploy_to_prod``   scope=all: always visible
+  - ``run_tests``        scope=all: always visible
+  - ``secret_rotation``  scope=orchestrator: hidden from non-orchestrators
 """
 
 from __future__ import annotations

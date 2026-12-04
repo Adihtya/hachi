@@ -1,4 +1,4 @@
-// SessionPicker (M8 MED-020) — the "recent sessions" dropdown in the
+// SessionPicker: the "recent sessions" dropdown in the
 // conversation header.
 
 import { useEffect, useRef } from 'react'
@@ -83,7 +83,7 @@ export function SessionPicker({ sessions, activeId, onSwitch, onNew, onDelete, o
         New conversation
       </button>
 
-      {/* Session list — FIX 3: filter out obviously-empty unnamed sessions (0 turns, no title) */}
+      {/* Session list: filter out empty unnamed sessions (0 turns, no title) */}
       {sessions.filter((s) => s.active || !(s.turns === 0 && (s.title === 'Unnamed session' || !s.title))).length === 0 && (
         <div style={{ padding: '12px 14px', fontSize: 13, color: 'var(--hachi-muted)' }}>
           No recent sessions

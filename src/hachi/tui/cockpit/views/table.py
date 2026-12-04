@@ -1,19 +1,19 @@
-"""CockpitTable — reusable selectable table widget for cockpit data views.
+"""CockpitTable: reusable selectable table widget for cockpit data views.
 
 Used by: agents, tasks, approvals, audit, connections (the 'isTable' views in the design).
 
-Public API (Wave-3 agent D)
----------------------------
+Public API
+----------
 Feed it via ``load(columns, rows, inspector_fields, inspector_actions, ...)`` then call
 ``move_selection(delta)``, ``toggle_inspector()``, and ``clear()`` from the view.
 
 Data structures you must provide
 ---------------------------------
-TableColumn  — defines a column (label, width, grow, align)
-TableCell    — a single cell (text, color, align override)
-TableRow     — a row (cells list + accent_color for the left selection border)
-InspectorField — a label/value pair or divider in the inspector panel
-InspectorAction — a button in the inspector panel
+TableColumn: defines a column (label, width, grow, align)
+TableCell: a single cell (text, color, align override)
+TableRow: a row (cells list + accent_color for the left selection border)
+InspectorField: a label/value pair or divider in the inspector panel
+InspectorAction: a button in the inspector panel
 """
 
 from __future__ import annotations

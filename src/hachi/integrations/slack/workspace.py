@@ -14,7 +14,7 @@ class SlackWorkspace(SlackService):
         """
         Searches for messages across the entire Slack workspace.
 
-        Requires a user OAuth token (``xoxp-``) with the ``search:read`` scope — bot tokens
+        Requires a user OAuth token (``xoxp-``) with the ``search:read`` scope. Bot tokens
         (``xoxb-``) cannot call ``search.messages``.  Configure the user token via:
         ``hachi secrets --set slack_user_token``
         """

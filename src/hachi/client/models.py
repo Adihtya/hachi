@@ -1,10 +1,10 @@
-﻿"""
-Hachi Cockpit â€” display models.
+"""
+Hachi Cockpit display models.
 
 Frozen dataclasses mirroring ``frontend/src/lib/data/types.ts``.
 Every class exposes a ``from_api(d: dict[str, Any]) -> Self`` classmethod that
 adapts raw gateway JSON to the model, replicating the TypeScript
-domain-adapter logic (defaults / fallbacks / normalisation included).
+domain-adapter logic (defaults / fallbacks / normalization included).
 """
 
 from __future__ import annotations
@@ -215,7 +215,7 @@ class AuditEntry:
         }
         decision = decision_map.get(raw_decision, raw_decision)
         return cls(
-            ts=_format_ts(None),  # no ts from gateway â€” use now
+            ts=_format_ts(None),  # no ts from gateway; use now
             op=d.get("operation") or d.get("tool") or "unknown",
             target=d.get("target") or "",
             policy=d.get("reason") or d.get("operation") or "",
@@ -592,9 +592,7 @@ class SpendSnapshot:
     def from_api(cls, d: dict[str, Any]) -> SpendSnapshot:
         turns = tuple(SpendTurn.from_api(t) for t in (d.get("turns") or []))
         tidies = tuple(SpendTidy.from_api(t) for t in (d.get("tidies") or []))
-        models = tuple(
-            SpendModel.from_api(m, i) for i, m in enumerate(d.get("models") or [])
-        )
+        models = tuple(SpendModel.from_api(m, i) for i, m in enumerate(d.get("models") or []))
         return cls(turns=turns, tidies=tidies, models=models)
 
 
@@ -983,6 +981,3 @@ class DashboardSnapshot:
     pending_approvals: tuple[Approval, ...]
     recent_sessions: tuple[SessionInfo, ...]
     trust_bar: TrustBarSnapshot
-
-
-

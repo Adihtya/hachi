@@ -1,4 +1,4 @@
-"""ApprovalsView — pending approval requests table (Hachi Cockpit Wave-3).
+"""ApprovalsView: pending approval requests table for the Hachi Cockpit.
 
 Columns: age · agent · action · target · risk. The inspector shows full
 request detail with allow / deny / always action buttons and an auto-deny
@@ -35,9 +35,9 @@ _RISK_COLOR: dict[str, str] = {
     "high": DANGER,
 }
 
-_COUNTDOWN_TEXT = "⧖ approvals auto-deny in 180s — you decide before then"
-_UNGATED_FLAG = "⚠ ungated tool — this approval bypasses your policy"
-_EMPTY_TEXT = "✓ no approvals waiting — Hachi is resting"
+_COUNTDOWN_TEXT = "⧖ approvals auto-deny in 180s; you decide before then"
+_UNGATED_FLAG = "⚠ ungated tool: this approval bypasses your policy"
+_EMPTY_TEXT = "✓ no approvals waiting. Hachi is resting"
 
 
 def _approval_inspector(
@@ -112,7 +112,7 @@ class ApprovalsView(CockpitView):  # type: ignore[misc]
             rows.append(
                 TableRow(
                     cells=[
-                        TableCell("now", color=_DIM),  # age — no timestamp in model
+                        TableCell("now", color=_DIM),  # age: no timestamp in model
                         TableCell(appr.scope, color=MUTED),  # agent / scope
                         TableCell(appr.action, color=FOREGROUND),
                         TableCell(target, color=MUTED),
@@ -200,7 +200,7 @@ class ApprovalsView(CockpitView):  # type: ignore[misc]
         idx = max(0, min(table.selected_index, len(self._approvals) - 1))
         approval_id = self._approvals[idx].id
         self._data.decide_approval(approval_id, action)
-        # Refresh — in offline mode the approval list is unchanged, but in
+        # Refresh. In offline mode the approval list is unchanged, but in
         # live mode the decided entry will be removed on the next gateway poll.
         self._approvals = self._data.approvals()
         self._rebuild()

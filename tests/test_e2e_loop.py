@@ -1,4 +1,4 @@
-"""P2-06 — E2E loop harness.
+"""End-to-end loop harness.
 
 Scripted fake LLM drives ExecutionLoop + real ToolRegistry through multi-turn
 scenarios. This is the regression net for all loop-adjacent features.
@@ -11,11 +11,11 @@ Scenarios covered here:
   - Malformed/empty LLM response exits gracefully
   - Compaction event fires after skill switch
   - on_event fires in correct order (thinking, tool_call, tool_result, text_delta)
-  - Iteration limit returns [INCOMPLETE], not raises (P1-04)
+  - Iteration limit returns [INCOMPLETE] instead of raising
   - Session budget stop (session-level cap)
 
-Stream-cancel (P2-01b) is added when streaming lands.
-Concurrent-chat regression lives in test_session_concurrency.py (P1-01).
+Stream-cancel is added when streaming lands.
+The concurrent-chat regression lives in test_session_concurrency.py.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from hachi.core.memory import MemoryManager
 from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
-# Harness primitives — reused by all scenarios
+# Harness primitives, reused by all scenarios
 # ---------------------------------------------------------------------------
 
 _EMPTY_SCHEMA: dict[str, Any] = {"type": "object", "properties": {}}
@@ -96,7 +96,7 @@ def _make_loop(
 
 
 def test_single_tool_call_then_text_finish() -> None:
-    """LLM calls one tool, receives the result, then returns text — basic happy path."""
+    """LLM calls one tool, receives the result, then returns text (the basic happy path)."""
     reg = ToolRegistry()
     reg.register(_tool("echo"), lambda text="": f"echoed:{text}")
 
@@ -123,7 +123,7 @@ def test_single_tool_call_then_text_finish() -> None:
 
 
 def test_two_sequential_tool_calls() -> None:
-    """Two separate tool calls across two iterations — history stays valid."""
+    """Two separate tool calls across two iterations; history stays valid."""
     reg = ToolRegistry()
     reg.register(_tool("get_a"), lambda: "value_a")
     reg.register(_tool("get_b"), lambda: "value_b")
@@ -143,7 +143,7 @@ def test_two_sequential_tool_calls() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Batch tool calls — all in one response
+# Batch tool calls, all in one response
 # ---------------------------------------------------------------------------
 
 
@@ -251,7 +251,7 @@ def test_tool_error_does_not_abort_loop() -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-54 — a ToolCall with a parse_error (malformed/truncated tool-arg JSON)
+# BB-54: a ToolCall with a parse_error (malformed/truncated tool-arg JSON)
 # must FAIL that specific tool call (is_error=True) instead of silently
 # executing the underlying tool with empty/wrong arguments.
 # ---------------------------------------------------------------------------
@@ -283,7 +283,7 @@ def test_tool_call_with_parse_error_fails_instead_of_running_with_empty_input() 
     result = loop.run(max_iterations=3)
 
     assert result == "I saw the error."
-    # The dangerous behaviour this guards against: executing transfer_funds
+    # The dangerous behavior this guards against: executing transfer_funds
     # with empty/wrong arguments instead of failing loudly.
     assert calls == [], "tool must NOT execute when the call carries a parse_error"
 
@@ -416,7 +416,7 @@ def test_event_order_thinking_tool_result_text() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Iteration limit — [INCOMPLETE] not exception (P1-04)
+# Iteration limit returns [INCOMPLETE], not an exception
 # ---------------------------------------------------------------------------
 
 
@@ -439,7 +439,7 @@ def test_iteration_limit_returns_incomplete_string() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Budget stop — session token cap
+# Budget stop: session token cap
 # ---------------------------------------------------------------------------
 
 
@@ -498,7 +498,7 @@ def test_tool_result_reaches_next_llm_call() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Cooperative cancel (P2-01b)
+# Cooperative cancel
 # ---------------------------------------------------------------------------
 
 
@@ -673,7 +673,7 @@ def test_text_chunk_emitted_as_non_streaming_fallback() -> None:
 
     def _empty_stream(**_kwargs: Any):  # type: ignore[return]
         def _gen():
-            if False:  # never yields — non-streaming client shape
+            if False:  # never yields: non-streaming client shape
                 yield ""
             return LLMResponse(content="final answer")
 
@@ -695,7 +695,7 @@ def test_text_chunk_emitted_as_non_streaming_fallback() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Per-turn tool-call record for the interaction_log (AUDIT P0-2)
+# Per-turn tool-call record for the interaction_log
 # ---------------------------------------------------------------------------
 
 

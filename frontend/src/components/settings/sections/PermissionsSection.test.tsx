@@ -25,7 +25,7 @@ afterEach(() => {
   useStore.setState({ safety: 'standard', configLoaded: false, askRules: [], allowedFolders: [], allowedCommands: [], opTools: [], operator: false })
 })
 
-describe('PermissionsSection safety radiogroup — WAI-ARIA commit on activation (T14)', () => {
+describe('PermissionsSection safety radiogroup: WAI-ARIA commit on activation', () => {
   async function setup() {
     useStore.setState({ safety: 'guarded', configLoaded: true, askRules: [], allowedFolders: [], allowedCommands: [], opTools: [] })
     const { default: PermissionsSection } = await import('./PermissionsSection')

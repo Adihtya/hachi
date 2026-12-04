@@ -1,4 +1,4 @@
-"""P4-02: Shared-services gateway — process singletons.
+"""Shared-services gateway: process singletons.
 
 Tests:
   1. ProcessSharedServices.get_or_create() returns the same instance on repeat calls.
@@ -54,7 +54,7 @@ def test_get_or_create_returns_singleton() -> None:
 
     try:
         inst1 = _patched_shared()
-        # Second call with no patching — _init should NOT be called again
+        # Second call with no patching: _init should NOT be called again
         inst2 = ProcessSharedServices.get_or_create(config={}, brain_dir="/tmp/fake_brain")
         assert inst1 is inst2, "Second call must return the same instance"
     finally:
@@ -72,7 +72,7 @@ def test_clear_destroys_singleton() -> None:
 
     _patched_shared()
     ProcessSharedServices.clear()
-    # ADV-024: the singleton store is now a fingerprint-keyed dict; clear() empties it.
+    # The singleton store is a fingerprint-keyed dict; clear() empties it.
     assert _mod._INSTANCES == {}
 
 
@@ -167,7 +167,7 @@ def test_force_reinit_creates_new_instance() -> None:
 
 # ---------------------------------------------------------------------------
 # 8. load_directory (not index_directory) populates the shared skill engine
-#    with the bundled default_skills — confirming the fix for the OG Explorer
+#    with the bundled default_skills. This locks the fix for the OG Explorer
 #    showing zero nodes.
 # ---------------------------------------------------------------------------
 
@@ -198,7 +198,7 @@ def test_skill_engine_loads_default_skills() -> None:
 
 # ---------------------------------------------------------------------------
 # 9. og_graph_from_engine returns non-empty nodes and count when engine is loaded
-#    — confirming the pre-session fallback path in get_og_graph().
+#    (the pre-session fallback path in get_og_graph()).
 # ---------------------------------------------------------------------------
 
 
@@ -223,12 +223,9 @@ def test_og_graph_from_engine_returns_nodes() -> None:
     assert "nodes" in result, "Result must contain 'nodes' key"
     assert "count" in result, "Result must contain 'count' key"
     assert len(result["nodes"]) > 0, (
-        "og_graph_from_engine must return >0 nodes when engine is loaded "
-        "with default_skills"
+        "og_graph_from_engine must return >0 nodes when engine is loaded with default_skills"
     )
-    assert result["count"] == len(result["nodes"]), (
-        "'count' must equal len(nodes)"
-    )
+    assert result["count"] == len(result["nodes"]), "'count' must equal len(nodes)"
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +254,7 @@ def test_get_og_graph_runtime_populated_without_session() -> None:
         "OG Explorer must show skill nodes before any conversation is started"
     )
     assert len(graph.get("nodes", [])) == graph["count"]
-    # Node ids must be unique — the OG Explorer keys the SVG diagram by id, and
+    # Node ids must be unique: the OG Explorer keys the SVG diagram by id, and
     # multiple skill files define same-named nodes (e.g. "identity").
     ids = [n["id"] for n in graph["nodes"]]
     assert len(ids) == len(set(ids)), "OG graph node ids must be unique"

@@ -1,5 +1,5 @@
 // ============================================================
-// GovernanceBar — persistent status strip shown on every route.
+// GovernanceBar: persistent status strip shown on every route.
 // Shows: safety posture · spent / budget (spent-first) · connection status
 // ============================================================
 
@@ -56,7 +56,7 @@ export function GovernanceBar() {
 
       <span style={{ width: "1px", height: "12px", background: "var(--hachi-line)", flexShrink: 0 }} />
 
-      {/* Live cost readout — spent-first, links to Work→Spend */}
+      {/* Live cost readout: spent-first, links to Work→Spend */}
       <button
         type="button"
         onClick={handleCostClick}

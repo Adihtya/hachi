@@ -5,7 +5,7 @@ Derives a short, human-readable title for a session from its opening exchange.
 
 Titles make ``hachi session list`` scannable: instead of a wall of opaque
 16-char IDs, each session shows what it was actually about. Generation is
-best-effort — a model call produces a concise title, and a deterministic
+best-effort: a model call produces a concise title, and a deterministic
 fallback (the first line of the user's message, trimmed) is used whenever no
 LLM client is available or the call fails. Generation never raises.
 """
@@ -25,6 +25,7 @@ MAX_TITLE_CHARS = 72
 
 UNTITLED = "Untitled session"
 
+# prose: off
 _TITLE_SYSTEM_PROMPT = (
     "You write a short, specific title for a conversation between a user and an AI "
     "agent, based on its opening exchange. Respond with ONLY the title: no quotes, "
@@ -32,6 +33,7 @@ _TITLE_SYSTEM_PROMPT = (
     "to 8 words or fewer, and capture the user's actual intent (e.g. "
     "'Fix Failing Login Tests', 'Plan Q3 Marketing Budget')."
 )
+# prose: on
 
 
 def _truncate(text: str) -> str:
@@ -56,7 +58,7 @@ def fallback_title(user_message: str) -> str:
 
 
 def _clean_title(raw: str) -> str:
-    """Normalise a model-produced title: first line, no wrapping quotes or trailing
+    """Normalize a model-produced title: first line, no wrapping quotes or trailing
     punctuation, length-capped. Returns "" if nothing usable remains."""
     for line in (raw or "").splitlines():
         candidate = line.strip()
@@ -102,11 +104,13 @@ def generate_title(
     # need fallback_title (e.g. the SessionStore migration path).
     from hachi.core.llm import Message
 
+    # prose: off
     prompt = f"User: {user_message[:600]}"
     assistant_message = (assistant_message or "").strip()
     if assistant_message:
         prompt += f"\nAgent: {assistant_message[:300]}"
     prompt += "\n\nTitle:"
+    # prose: on
 
     try:
         response = llm_client.generate(

@@ -7,9 +7,7 @@ from rich.console import Console
 
 console = Console()
 
-channel_app = typer.Typer(
-    help="Talk to Hachi from external chat apps (Telegram, WhatsApp, …)."
-)
+channel_app = typer.Typer(help="Talk to Hachi from external chat apps (Telegram, WhatsApp, …).")
 
 
 @channel_app.command("telegram")
@@ -29,8 +27,8 @@ def channel_telegram(
 ):
     """Run a Telegram bot that relays messages to Hachi (one session per chat).
 
-    Like OpenClaw, this runs entirely on your machine via Telegram long-polling —
-    no deployment and no public URL. Run ``--setup`` once to store your bot token
+    The bot runs on your machine and uses Telegram long-polling, so it needs no
+    deployment and no public URL. Run ``--setup`` once to store your bot token
     in the OS credential vault and pick who's allowed to talk to it.
     """
     import time
@@ -49,7 +47,7 @@ def channel_telegram(
 
     if setup:
         console.print(
-            "[bold]Telegram setup[/bold] — create a bot with [cyan]@BotFather[/cyan] "
+            "[bold]Telegram setup[/bold]: create a bot with [cyan]@BotFather[/cyan] "
             "(/newbot) and copy the token it gives you."
         )
         entered = typer.prompt("Paste your bot token", default="", show_default=False).strip()
@@ -95,7 +93,7 @@ def channel_telegram(
         allowlist = load_allowlist()
     if not allowlist:
         console.print(
-            "[yellow]Heads up:[/yellow] no allowlist set — anyone who finds this bot can "
+            "[yellow]Heads up:[/yellow] no allowlist set, so anyone who finds this bot can "
             "use your agent. Restrict it with --setup or --allow <chat-id>."
         )
 

@@ -1,4 +1,4 @@
-"""graph_recall.py — Stage-C graph-expansion recall helper.
+"""Graph-expansion recall helper (Stage C of recall).
 
 Provides :func:`build_graph_recall_section`, a pure, typed, testable helper that
 orchestrators call once per turn to augment the semantic recall block with a
@@ -35,7 +35,7 @@ from hachi.core.memory_graph import (
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Per-process cache — keyed on (memory_dir_str, mtime_signature)
+# Per-process cache, keyed on (memory_dir_str, mtime_signature)
 # ---------------------------------------------------------------------------
 
 _CACHE_LOCK = threading.Lock()
@@ -142,7 +142,7 @@ def build_graph_recall_section(
     This is the per-turn call site.  It:
     1. Looks up (or reloads) the cached node index for *memory_dir*.
     2. Seeds the graph with token-overlap scoring (same as retrieve_and_compose's
-       own seeder — see *Seeding approach* note below).
+       own seeder; see the *Seeding approach* note below).
     3. Expands ≤2 hops along typed edges.
     4. Composes a ≤400-token pack.
     5. Strips lines already present verbatim in *existing_recall* (dedup).
@@ -151,7 +151,7 @@ def build_graph_recall_section(
     **Seeding approach**: we use ``retrieve_and_compose``'s own token-overlap
     seeder (by calling it with the cached index via *expand_graph* + *compose*)
     rather than trying to map semantic-hit content strings back to ``.og`` node
-    names.  The semantic hits are raw content blobs from ChromaDB — they don't
+    names.  The semantic hits are raw content blobs from ChromaDB. They don't
     carry node names, so mapping them to node names would require a fuzzy
     reverse-lookup with uncertain correctness.  Token-overlap seeding over the
     node index is fast (O(n_nodes × n_query_tokens)) and already proven in the

@@ -1,10 +1,8 @@
-"""Safe tar archive extraction — path traversal and tar-bomb protection.
+"""Safe tar archive extraction with path traversal and tar-bomb protection.
 
 These guards are version-independent: they perform explicit member checks so
 the protection is identical on Python 3.11, 3.12, and 3.14 regardless of
 whether the interpreter's default ``extractall`` filter has been updated.
-
-ADV-010 / ADV-025 remediation (UAT meta-risk MR-4).
 """
 
 from __future__ import annotations
@@ -48,7 +46,7 @@ def safe_extract(
                          (tar-bomb guard).
 
     Raises:
-        ArchiveSecurityError: On any security violation — path traversal,
+        ArchiveSecurityError: On any security violation: path traversal,
             dangerous member type, or resource-limit breach.
     """
     dest_resolved = dest.resolve()
@@ -79,7 +77,7 @@ def safe_extract(
             )
 
         # --- Path traversal: dot-dot component ---
-        # Split on both POSIX and Windows separators for robustness.
+        # Split on both POSIX and Windows separators so either style is caught.
         parts = member.name.replace("\\", "/").split("/")
         if ".." in parts:
             raise ArchiveSecurityError(
@@ -91,7 +89,7 @@ def safe_extract(
         try:
             # Path.is_relative_to is available in Python 3.9+.
             within_dest = candidate.is_relative_to(dest_resolved)
-        except AttributeError:  # pragma: no cover — only 3.8
+        except AttributeError:  # pragma: no cover (only 3.8)
             within_dest = os.path.commonpath([dest_resolved, candidate]) == str(dest_resolved)
 
         if not within_dest:
@@ -124,7 +122,7 @@ def safe_extract(
             )
 
         # --- Extract the validated member ---
-        # As defence-in-depth, pass filter="data" where available (3.12+),
+        # As defense-in-depth, pass filter="data" where available (3.12+),
         # but the manual checks above are the primary protection.
         try:
             tar.extract(member, path=dest, filter="data")  # type: ignore[call-arg]

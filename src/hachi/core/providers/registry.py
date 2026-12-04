@@ -1,4 +1,4 @@
-"""ProviderRegistry — capability-indexed store of provider adapters.
+"""ProviderRegistry: capability-indexed store of provider adapters.
 
 All provider types (AIProvider, SpeechProvider, SearchProvider, StorageProvider,
 Embedder) are registered here and looked up by capability.
@@ -186,7 +186,7 @@ class ProviderRegistry:
                 )
             else:
                 logger.warning(
-                    "ProviderRegistry.from_config: unknown provider kind %r — skipped", kind
+                    "ProviderRegistry.from_config: unknown provider kind %r; skipped", kind
                 )
 
         # Primary provider.

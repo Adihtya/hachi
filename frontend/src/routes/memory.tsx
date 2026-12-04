@@ -1,11 +1,11 @@
 // ============================================================
-// Memory screen — /memory
+// Memory screen: /memory
 // Recreates prototype lines 669–797 faithfully.
 // Screen-local state: memSearch, recallQuery, recallDone, hovered buttons.
 // All domain mutations via useStore.
 //
-// Layout: two tabs — "Recall" (semantic search) and "Audit" (history/sessions).
-// This reduces cognitive load on a trust-critical feature (MED-019).
+// Layout: two tabs, "Recall" (semantic search) and "Audit" (history/sessions).
+// This reduces cognitive load on a trust-critical feature.
 // ============================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -83,7 +83,7 @@ function TextBtn({
   onClick: () => void
   children: React.ReactNode
   style: React.CSSProperties
-  /** Only `background` is honored — carried to CSS via the --hover-bg custom property. */
+  /** Only `background` is honored, carried to CSS via the --hover-bg custom property. */
   hoverStyle: React.CSSProperties
   disabled?: boolean
 }) {
@@ -104,7 +104,7 @@ function TextBtn({
 }
 
 // ============================================================
-// Fact card — view or edit mode
+// Fact card: view or edit mode
 // ============================================================
 function FactCard({
   fact,
@@ -225,7 +225,7 @@ function FactCard({
 }
 
 // ============================================================
-// Tab bar — local sub-view switcher
+// Tab bar: local sub-view switcher
 // ============================================================
 type MemTab = 'recall' | 'audit'
 
@@ -310,13 +310,13 @@ function Memory() {
 
   // --- local state ---
   const [memSearch, setMemSearch] = useState('')
-  // LOW-006: start empty; placeholder communicates intent without pre-filling a repo-specific example
+  // Start empty; placeholder communicates intent without pre-filling a repo-specific example
   const [recallQuery, setRecallQuery] = useState('')
-  // HIGH-010: start false so "Closest Matches" only renders after the user submits a query
+  // Start false so "Closest Matches" only renders after the user submits a query
   const [recallDone, setRecallDone] = useState(false)
-  // LOW-008: disable Recall button while a fetch is in-flight
+  // Disable Recall button while a fetch is in-flight
   const [recallLoading, setRecallLoading] = useState(false)
-  // MED-019: sub-view tabs — "Recall" vs "Audit & History"
+  // Sub-view tabs: "Recall" vs "Audit & History"
   const [activeTab, setActiveTab] = useState<MemTab>('recall')
 
   const addFactInputRef = useRef<HTMLTextAreaElement>(null)
@@ -353,8 +353,8 @@ function Memory() {
     turnsLabel: s.turns + ' turns',
     label: s.active ? 'Current' : 'Resume',
     icon: s.active ? 'eye' : 'chat',
-    // HIGH-011: Navigate to /conversation. The gateway has no dedicated resume
-    // endpoint — session history is display-only; the chat module's ensureSession()
+    // Navigate to /conversation. The gateway has no dedicated resume
+    // endpoint: session history is display-only; the chat module's ensureSession()
     // creates a fresh session when the user sends their first message. For the
     // active session navigate immediately; for past sessions pass the session id
     // as a search param so the conversation screen loads that session's transcript.
@@ -363,12 +363,12 @@ function Memory() {
         void navigate({ to: '/conversation' })
         return
       }
-      showToast('Opening conversation — context from "' + s.title + '" is shown above for reference', 'info')
+      showToast('Opening conversation. Context from "' + s.title + '" is shown above for reference', 'info')
       void navigate({ to: '/conversation', search: { session: s.id } })
     },
   }))
 
-  // skill usage — calls as string + saved with minus sign
+  // skill usage: calls as string + saved with minus sign
   const skillRows = skillUsage.map((k: SkillUsage) => ({
     ...k,
     callsLabel: k.calls + ' calls',
@@ -405,7 +405,7 @@ function Memory() {
           what Hachi knows about you
         </span>
         <div style={{ flex: 1 }} />
-        {/* add a fact — only shown on Recall tab where groups are visible */}
+        {/* add a fact: only shown on Recall tab where groups are visible */}
         {activeTab === 'recall' && (
           <TextBtn
             onClick={() => {
@@ -481,11 +481,11 @@ function Memory() {
             gap: '26px',
           }}
         >
-          {/* ---- MED-019: tab switcher ---- */}
+          {/* ---- tab switcher ---- */}
           <TabBar active={activeTab} onChange={setActiveTab} />
 
           {/* ============================================================
-              TAB: Recall — semantic search + proposed change + memory groups
+              Recall tab: semantic search + proposed change + memory groups
               ============================================================ */}
           {activeTab === 'recall' && (
             <>
@@ -518,7 +518,7 @@ function Memory() {
                       setRecallQuery(e.target.value)
                       setRecallDone(false)
                     }}
-                    // LOW-006: placeholder communicates intent; no pre-filled example
+                    // Placeholder communicates intent; no pre-filled example
                     placeholder="What do you want Hachi to recall?"
                     aria-label="Ask memory anything"
                     style={{
@@ -535,7 +535,7 @@ function Memory() {
                       outline: 'none',
                     }}
                   />
-                  {/* LOW-008: disabled + loading state during fetch */}
+                  {/* Disabled + loading state during fetch */}
                   <TextBtn
                     disabled={recallLoading}
                     onClick={() => {
@@ -566,7 +566,7 @@ function Memory() {
                   </TextBtn>
                 </div>
 
-                {/* LOW-010: only render results section after a query has been submitted */}
+                {/* Only render results section after a query has been submitted */}
                 {recallDone && (
                   <>
                     <div
@@ -827,7 +827,7 @@ function Memory() {
                           .then(() => {
                             setAddFormOpen(false)
                             setAddFactText('')
-                            showToast('Saved — Hachi remembers it', 'success')
+                            showToast('Saved. Hachi remembers it', 'success')
                           })
                           .catch((err: unknown) => {
                             const msg = err instanceof Error ? err.message : 'Failed to save fact'
@@ -861,7 +861,7 @@ function Memory() {
               )}
               {filteredGroups.map((g: MemGroup) => (
                 <div key={g.id}>
-                  {/* LOW-004: group header always visible (groups are filtered to non-empty) */}
+                  {/* Group header always visible (groups are filtered to non-empty) */}
                   <h2
                     style={{
                       margin: '0 0 12px',
@@ -899,7 +899,7 @@ function Memory() {
                             const msg = err instanceof Error ? err.message : 'Failed to delete fact'
                             showToast(msg, 'blocked')
                           })
-                          // 3. Undo toast — re-adds the fact content to recover from deletion
+                          // 3. Undo toast: re-adds the fact content to recover from deletion
                           showToast('Fact forgotten', 'success', {
                             label: 'Undo',
                             onAction: () => { void addFactRemote(groupId, factText) },
@@ -976,12 +976,12 @@ function Memory() {
           )}
 
           {/* ============================================================
-              TAB: Audit — blocked items + skill usage + sessions
+              Audit tab: blocked items + skill usage + sessions
               ============================================================ */}
           {activeTab === 'audit' && (
             <>
               {/* ---- blocked / quarantined ---- */}
-              {/* LOW-004: only render section when blocked array is non-empty */}
+              {/* Only render section when blocked array is non-empty */}
               {blocked.length > 0 && (
                 <div>
                   <h2
@@ -993,7 +993,7 @@ function Memory() {
                       color: 'var(--hachi-muted)',
                     }}
                   >
-                    Blocked — Hachi refused to store
+                    Blocked: Hachi refused to store
                   </h2>
                   <div
                     style={{
@@ -1033,7 +1033,7 @@ function Memory() {
               )}
 
               {/* ---- skills Hachi leans on ---- */}
-              {/* LOW-004: only render section when skillRows array is non-empty */}
+              {/* Only render section when skillRows array is non-empty */}
               {skillRows.length > 0 && (
                 <div>
                   <h2
@@ -1114,7 +1114,7 @@ function Memory() {
               )}
 
               {/* ---- resumable sessions ---- */}
-              {/* LOW-004: only render section when sessionRows array is non-empty */}
+              {/* Only render section when sessionRows array is non-empty */}
               {sessionRows.length > 0 && (
                 <div>
                   <h2
@@ -1126,7 +1126,7 @@ function Memory() {
                       color: 'var(--hachi-muted)',
                     }}
                   >
-                    Sessions — pick up where you left off
+                    Sessions: pick up where you left off
                   </h2>
                   <div
                     style={{
@@ -1197,7 +1197,7 @@ function Memory() {
                     fontSize: '14px',
                   }}
                 >
-                  No audit data yet — history will appear here as Hachi works.
+                  No audit data yet. History will appear here as Hachi works.
                 </div>
               )}
             </>

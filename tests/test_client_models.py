@@ -1,5 +1,5 @@
 """
-Unit tests for ``hachi.client.models`` — adapter (from_api) logic.
+Unit tests for ``hachi.client.models``: adapter (from_api) logic.
 
 All tests are pure Python, no network calls.  Run with:
     PYTHONPATH=src python -m pytest tests/test_client_models.py -q
@@ -192,8 +192,13 @@ class TestAuditEntryFromApi:
 class TestOgNodeFromApi:
     def test_full(self) -> None:
         raw = {
-            "id": "n1", "name": "brain-main", "kind": "root",
-            "index": 30, "dense": 80, "full": 400, "deps": ["n2"],
+            "id": "n1",
+            "name": "brain-main",
+            "kind": "root",
+            "index": 30,
+            "dense": 80,
+            "full": 400,
+            "deps": ["n2"],
         }
         node = OgNode.from_api(raw)
         assert node.kind == "root"
@@ -302,8 +307,11 @@ class TestMcpServerFromApi:
 class TestSessionInfoFromApi:
     def test_active(self) -> None:
         raw = {
-            "id": "s1", "started_at": "2026-06-18T10:00:00Z",
-            "ended_at": None, "total_turns": 5, "model": "claude-haiku-4-5",
+            "id": "s1",
+            "started_at": "2026-06-18T10:00:00Z",
+            "ended_at": None,
+            "total_turns": 5,
+            "model": "claude-haiku-4-5",
         }
         si = SessionInfo.from_api(raw)
         assert si.active is True
@@ -349,7 +357,8 @@ class TestSetupStateFromApi:
     def test_full(self) -> None:
         raw = {
             "state": {
-                "setup_version": 1, "selected_tier": "lightning",
+                "setup_version": 1,
+                "selected_tier": "lightning",
                 "completed_steps": ["welcome", "finish"],
             },
             "needs_setup": False,
@@ -453,8 +462,13 @@ class TestRoutineFromApi:
 
     def test_interval(self) -> None:
         r = Routine.from_api(
-            {"schedule_id": "s2", "name": "fast", "kind": "interval",
-             "interval_seconds": 3600, "enabled": False}
+            {
+                "schedule_id": "s2",
+                "name": "fast",
+                "kind": "interval",
+                "interval_seconds": 3600,
+                "enabled": False,
+            }
         )
         assert r.paused is True
         assert "every 1h" in r.schedule

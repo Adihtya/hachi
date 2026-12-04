@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { Icon } from './Icon'
 
-describe('Icon registry — no silently-blank icons (BB-36)', () => {
+describe('Icon registry: no silently-blank icons (BB-36)', () => {
   it('renders real markup (not an empty <svg/>) for "bar-chart"', () => {
     const html = renderToString(<Icon name="bar-chart" size={17} />)
     expect(html).toMatch(/<(path|circle|line|polygon|rect)/)
   })
 
-  it('falls back to an empty <svg/> for a genuinely unregistered name', () => {
+  it('falls back to an empty <svg/> for an unregistered name', () => {
     const html = renderToString(<Icon name="loader" size={15} />)
     expect(html).not.toMatch(/<(path|circle|line|polygon|rect)/)
   })
@@ -25,8 +25,8 @@ describe('Icon registry — no silently-blank icons (BB-36)', () => {
   })
 })
 
-// T32a — console.warn for unknown icon names in dev
-describe('Icon — unknown name warning (T32a)', () => {
+// console.warn for unknown icon names in dev
+describe('Icon: unknown name warning', () => {
   let warnSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
@@ -48,8 +48,8 @@ describe('Icon — unknown name warning (T32a)', () => {
   })
 })
 
-// T32c — alias dedup: message-square ≡ chat, file-text ≡ file
-describe('Icon — aliases (T32c)', () => {
+// Alias dedup: message-square ≡ chat, file-text ≡ file
+describe('Icon: aliases', () => {
   it('message-square renders the same SVG paths as chat', () => {
     const chat = renderToString(<Icon name="chat" size={16} />)
     const msg = renderToString(<Icon name="message-square" size={16} />)

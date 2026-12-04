@@ -13,7 +13,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ConfirmButton — arm-then-confirm (BB-83)', () => {
+describe('ConfirmButton: arm-then-confirm (BB-83)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -30,7 +30,7 @@ describe('ConfirmButton — arm-then-confirm (BB-83)', () => {
     render(<ConfirmButton label="Delete" confirmLabel="Delete?" onConfirm={onConfirm} cooldownMs={400} />);
     const btn = screen.getByRole('button');
     fireEvent.click(btn);  // arm
-    // Advance time by less than cooldown — should still be ignored
+    // Advance time by less than cooldown; the click should still be ignored
     act(() => { vi.advanceTimersByTime(10); });
     fireEvent.click(btn);  // within cooldown → ignored
     expect(onConfirm).not.toHaveBeenCalled();

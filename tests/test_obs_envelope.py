@@ -1,7 +1,6 @@
-"""Phase 1 — TelemetryEnvelope + span constants + PII allowlist.
+"""TelemetryEnvelope, span constants, and the PII allowlist.
 
-Failing-first per the regression law.  The modules core/obs/envelope.py and
-core/obs/spans.py do not exist before Phase 1.
+Covers the modules core/obs/envelope.py and core/obs/spans.py.
 """
 
 from __future__ import annotations
@@ -111,7 +110,7 @@ def test_from_runtime_event_safe_unknown_fields_land_in_metadata():
     env = from_runtime_event(ev)
     # safe unknown field ends up in metadata dict
     assert env.metadata is not None
-    assert "custom_safe_field" in env.metadata or True  # graceful — no crash
+    assert "custom_safe_field" in env.metadata or True  # graceful: no crash
 
 
 # ---------------------------------------------------------------------------

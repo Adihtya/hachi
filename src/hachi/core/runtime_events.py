@@ -131,7 +131,7 @@ class UsageUpdatedPayload:
     estimated_cost_usd: float | None = None
 
     def to_payload(self) -> dict[str, Any]:
-        """Serialise to a plain dict for inclusion in a :class:`RuntimeEvent`."""
+        """Serialize to a plain dict for inclusion in a :class:`RuntimeEvent`."""
         return {
             "model": self.model,
             "input_tokens": self.input_tokens,
@@ -158,7 +158,7 @@ def _event(name: str, payload: dict[str, Any] | None = None) -> RuntimeEvent:
         if tc is not None:
             base.setdefault("trace_id", tc.trace_id)
             base.setdefault("session_id", tc.session_id)
-    except Exception:  # pragma: no cover — obs module not yet available
+    except Exception:  # pragma: no cover (obs module not available)
         pass
     return RuntimeEvent(name=name, payload=base, timestamp=now_iso())
 
@@ -243,9 +243,9 @@ def adapt_event(event_type: str, data: dict[str, Any] | None = None) -> list[Run
     if event_type == "tool_call":
         tool_name = payload.get("name", "unknown")
         raw_input = payload.get("input", {})
-        # ADV-009: always scrub secrets from tool inputs before they enter the event
+        # Always scrub secrets from tool inputs before they enter the event
         # stream, TUI transcript, gateway SSE, or persisted SQLite.  This is NOT
-        # subject to HACHI_ALLOW_OUTBOUND_SECRETS — that env var governs only
+        # subject to HACHI_ALLOW_OUTBOUND_SECRETS; that env var governs only
         # user-visible outbound messaging; internal event/transcript redaction is
         # unconditional.
         safe_input = redact_structure(raw_input)
@@ -265,7 +265,7 @@ def adapt_event(event_type: str, data: dict[str, Any] | None = None) -> list[Run
     if event_type == "tool_result":
         tool_name = payload.get("name", "unknown")
         raw_result = str(payload.get("result", ""))
-        # ADV-009: redact BEFORE truncating so a secret near the start of a long
+        # Redact BEFORE truncating so a secret near the start of a long
         # result is not preserved inside the preview window.
         safe_result, _ = redact_secrets(raw_result)
         return [

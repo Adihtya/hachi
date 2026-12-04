@@ -1,17 +1,17 @@
-"""EventBus — publish/subscribe over the Hachi runtime event taxonomy.
+"""EventBus: publish/subscribe over the Hachi runtime event taxonomy.
 
 Sync subscribers run inline in publish order, wrapped in log-and-continue (never
 propagate exceptions into the loop).  A sync subscriber must NOT re-enter
-publish() — doing so risks infinite recursion; enqueue a job instead.
+publish(), because doing so risks infinite recursion; enqueue a job instead.
 
 Async subscribers dispatch via the job queue as named handler jobs so they are
 durable across restarts.
 
 Pattern matching uses the dotted taxonomy:
-  "*"           — matches everything
-  "session.*"   — matches any event whose name starts with "session."
-  "tool.call.*" — matches any event whose name starts with "tool.call."
-  Exact strings — exact match only
+  "*": matches everything
+  "session.*": matches any event whose name starts with "session."
+  "tool.call.*": matches any event whose name starts with "tool.call."
+  Exact strings: exact match only
 """
 
 from __future__ import annotations
@@ -46,9 +46,9 @@ def _pattern_matches(pattern: str, event_name: str) -> bool:
     """Return True if *pattern* matches *event_name*.
 
     Supported forms:
-    - ``"*"``           — matches any event
-    - ``"prefix.*"``    — matches any event whose name starts with ``"prefix."``
-    - exact string      — literal equality
+    - ``"*"``: matches any event
+    - ``"prefix.*"``: matches any event whose name starts with ``"prefix."``
+    - exact string: literal equality
     """
     if pattern == "*":
         return True
@@ -96,8 +96,8 @@ class EventBus:
         Args:
             pattern: Dotted event pattern (``"*"``, ``"session.*"``, exact name).
             handler: Callable accepting a :class:`~hachi.core.runtime_events.RuntimeEvent`.
-            mode:    ``"sync"`` — run inline during :meth:`publish`;
-                     ``"async"`` — dispatch as a named job via the job queue.
+            mode:    ``"sync"``: run inline during :meth:`publish`;
+                     ``"async"``: dispatch as a named job via the job queue.
             name:    Optional stable handler name (required for async durability).
 
         Returns:
@@ -128,7 +128,7 @@ class EventBus:
 
         Assigns a monotonic sequence number before fan-out.  Sync subscribers run
         in registration order.  Exceptions in sync handlers are caught, logged, and
-        swallowed — they never propagate into the caller.
+        swallowed; they never propagate into the caller.
 
         Args:
             event: The event to publish.
@@ -152,7 +152,7 @@ class EventBus:
                     sub.handler(event)
                 except Exception:
                     logger.exception(
-                        "EventBus: sync subscriber %r raised for event %r — continuing",
+                        "EventBus: sync subscriber %r raised for event %r; continuing",
                         sub.name or repr(sub.handler),
                         event.name,
                     )
@@ -162,7 +162,7 @@ class EventBus:
         """Dispatch *event* to an async subscriber via the job queue (or inline)."""
         queue = self._job_queue
         if queue is None:
-            # No queue injected — run inline as sync fallback (useful in tests).
+            # No queue injected: run inline as sync fallback (useful in tests).
             try:
                 sub.handler(event)
             except Exception:

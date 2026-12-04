@@ -3,7 +3,7 @@
 Accumulates :class:`~hachi.core.llm.TokenUsage` across a session and
 estimates spend from a per-model price table. Pure and thread-safe, so it can be
 unit-tested without an agent and read from any thread (the loop records, the TUI
-reads). Prices are USD per 1M tokens and are best-effort estimates — they are
+reads). Prices are USD per 1M tokens and are best-effort estimates. They are
 meant to give the user live feedback on spend, not billing-grade accuracy.
 """
 
@@ -30,7 +30,7 @@ class _PricingProvider(Protocol):
 
 # USD per 1,000,000 tokens, as (input, output). Prefix match on the model id so
 # dated variants (e.g. "claude-opus-4-8-20260101") resolve to the family price.
-# Single source of truth is src/hachi/data/model-registry.json — add models there,
+# Prices come from src/hachi/data/model-registry.json, so add models there,
 # not here. This dict is a computed shim so call-sites that key into MODEL_PRICING
 # by exact id continue to work.
 def _build_model_pricing() -> dict[str, tuple[float, float]]:
@@ -44,18 +44,18 @@ def _build_model_pricing() -> dict[str, tuple[float, float]]:
 
 
 MODEL_PRICING: dict[str, tuple[float, float]] = _build_model_pricing()
-# BB-56 (M14): a genuinely unrecognised model id (e.g. an Ollama-served local
-# model, or any other id with no entry in MODEL_PRICING/the registry) prices at
-# $0 rather than a fictional nonzero guess. The previous (1.0, 5.0) default made
-# up a real-looking bill for models nobody ever priced — for a free local model
-# this could trip a user's daily spend cap on usage that cost nothing. "Unknown
-# pricing" already means "0 known cost" elsewhere in this module (see
-# ModelDescriptor.pricing: Pricing | None, where None means "cost unknown");
-# this default now honours that same convention instead of contradicting it.
+# BB-56: an unrecognized model id (e.g. an Ollama-served local model, or any
+# other id with no entry in MODEL_PRICING/the registry) prices at $0 rather than
+# a fictional nonzero guess. A nonzero default makes up a real-looking bill for
+# models nobody ever priced; for a free local model this could trip a user's
+# daily spend cap on usage that cost nothing. "Unknown pricing" already means
+# "0 known cost" elsewhere in this module (see ModelDescriptor.pricing:
+# Pricing | None, where None means "cost unknown"), and this default follows
+# the same convention.
 _DEFAULT_PRICING = (0.0, 0.0)
 
 # ---------------------------------------------------------------------------
-# Voice / modality pricing (Issue 9)
+# Voice / modality pricing
 # ---------------------------------------------------------------------------
 
 # STT: USD per minute of audio.
@@ -69,10 +69,10 @@ _DEFAULT_PRICING = (0.0, 0.0)
 #   eleven_turbo_v2_5:  $0.30  / 1k chars  (ElevenLabs Turbo, ~0.3 USD/1k)
 #   eleven_multilingual_v2: $0.30 / 1k chars
 VOICE_PRICING: dict[str, dict[str, float]] = {
-    # STT models — keyed by model id prefix, value = { "per_minute": <float> }
+    # STT models, keyed by model id prefix, value = { "per_minute": <float> }
     "whisper-1": {"per_minute": 0.006},
     "whisper": {"per_minute": 0.006},
-    # TTS models — keyed by model id prefix, value = { "per_1k_chars": <float> }
+    # TTS models, keyed by model id prefix, value = { "per_1k_chars": <float> }
     "tts-1-hd": {"per_1k_chars": 0.030},
     "tts-1": {"per_1k_chars": 0.015},
     "eleven_turbo_v2_5": {"per_1k_chars": 0.30},
@@ -90,13 +90,12 @@ def _get_shared_session_store() -> Any:
     Mirrors ``hachi.core.runtime.resume._get_process_bus``'s pattern for reaching
     the shared-services singleton from ``core`` without a hard import-time
     dependency on the gateway: the import is lazy and any failure (including the
-    module simply not existing at this fingerprint) degrades to ``None``, which
-    callers treat as "no shared store yet — open a short-lived fallback".
+    module not existing at this fingerprint) degrades to ``None``, which
+    callers treat as "no shared store yet; open a short-lived fallback".
 
-    BB-42: the previous code imported a ``_get_session_store`` symbol from
-    ``hachi.gateway.orchestrator`` that has never existed there, so this lookup
-    always raised ``ImportError`` and every call silently fell through to the
-    fallback branch.
+    BB-42: the lookup goes through ``hachi.gateway.shared_services``. Importing a
+    symbol that doesn't exist would raise ``ImportError`` on every call and
+    silently send every caller to the fallback branch.
     """
     try:
         from hachi.gateway.shared_services import ProcessSharedServices
@@ -112,18 +111,18 @@ def _get_shared_session_store() -> Any:
 def today_utc_str() -> str:
     """Return today's date as an ISO string (``YYYY-MM-DD``), keyed on UTC.
 
-    BB-56 (M14): the daily-spend ledger (``SessionStore.record_daily_cost`` /
+    BB-56: the daily-spend ledger (``SessionStore.record_daily_cost`` /
     ``get_daily_spend``) must be bucketed by ONE consistent timezone. Using the
-    host's local ``datetime.date.today()`` here (as this module and
-    ``gateway/orchestrator.py``'s daily-cap check previously did) misattributes
-    spend to the wrong day for any user not in UTC — e.g. a turn at 23:45 IST
+    host's local ``datetime.date.today()`` (in this module or in
+    ``gateway/orchestrator.py``'s daily-cap check) misattributes
+    spend to the wrong day for any user not in UTC. For example, a turn at 23:45 IST
     (UTC+5:30) lands on "tomorrow" in UTC, so a write keyed on local time and a
     later read keyed on local time can silently split what should be one day's
     total across two ledger rows near midnight, in either direction depending
     on which side of midnight each call lands on relative to the other.
 
     Every caller that reads or writes the daily-spend ledger must derive its
-    date key from this function (or an equivalent UTC computation) — never from
+    date key from this function (or an equivalent UTC computation), never from
     bare ``datetime.date.today()``.
     """
     return datetime.datetime.now(datetime.UTC).date().isoformat()
@@ -132,12 +131,11 @@ def today_utc_str() -> str:
 def clamp_nonnegative_cost_delta(delta_usd: float, *, context: str) -> float:
     """Clamp a per-turn cost delta to zero, logging a warning if it went negative.
 
-    BB-56 (M14): a per-turn cost delta is computed as
+    BB-56: a per-turn cost delta is computed as
     ``current_cumulative_cost - previous_cumulative_cost``. This is normally
     monotonic (cost only accumulates), but a tracker reset mid-session (or any
-    other cumulative-total regression) can make it negative. The previous
-    behaviour silently dropped/ignored a negative delta with no trace — this
-    hides a real anomaly instead of surfacing it. Clamping to 0.0 keeps the
+    other cumulative-total regression) can make it negative. Dropping a negative
+    delta with no trace would hide a real anomaly. Clamping to 0.0 keeps the
     ledger from ever recording negative spend, while the warning makes the
     anomaly visible instead of invisible.
 
@@ -151,7 +149,7 @@ def clamp_nonnegative_cost_delta(delta_usd: float, *, context: str) -> float:
     """
     if delta_usd < 0:
         logger.warning(
-            "cost: negative per-turn cost delta (%.6f) clamped to 0.0 [%s] — "
+            "cost: negative per-turn cost delta (%.6f) clamped to 0.0 [%s]; "
             "likely a cost-tracker reset mid-session; investigate if this recurs",
             delta_usd,
             context,
@@ -166,7 +164,7 @@ def _voice_cost(modality: Literal["stt", "tts"], model: str, units: float) -> fl
     Args:
         modality: ``"stt"`` (units = minutes) or ``"tts"`` (units = chars).
         model: Model identifier. Prefix-matched against :data:`VOICE_PRICING`.
-        units: Quantity — minutes for STT, character count for TTS.
+        units: Quantity: minutes for STT, character count for TTS.
 
     Returns:
         Estimated cost in USD (0.0 on pricing miss).
@@ -205,10 +203,10 @@ def record_voice_usage(
         model: Model identifier (e.g. ``"whisper-1"``, ``"tts-1"``,
                ``"eleven_turbo_v2_5"``).  Prefix-matched against
                :data:`VOICE_PRICING`.
-        units: Quantity for the billing unit (minutes or chars — see *modality*).
+        units: Quantity for the billing unit (minutes or chars; see *modality*).
 
     Returns:
-        Estimated cost in USD.  Returns ``0.0`` on pricing miss or any error —
+        Estimated cost in USD.  Returns ``0.0`` on pricing miss or any error;
         never raises.
     """
     try:
@@ -229,7 +227,7 @@ def record_voice_usage(
             else:
                 # Fallback: open a dedicated connection (unit-test / CLI context).
                 # BB-42: this short-lived store is never shared, so it must be
-                # shut down here — otherwise its sqlite3/WAL connection leaks for
+                # shut down here. Otherwise its sqlite3/WAL connection leaks for
                 # the rest of the process lifetime. getattr-guarded so test doubles
                 # that only implement record_daily_cost still work.
                 fallback_store = SessionStore()
@@ -266,7 +264,7 @@ def record_background_usage(
     """Record a background (non-session) LLM call's spend into the durable daily
     ledger and return its estimated cost.
 
-    Background work — fact extraction, durable session titling, recall summarisation —
+    Background work (fact extraction, durable session titling, recall summarization)
     runs outside the per-session :class:`CostTracker`, so without this its spend is
     invisible to ``/spend`` and to the daily spend cap (both read this ledger). Mirrors
     :func:`record_voice_usage`: best-effort, never raises.
@@ -309,7 +307,7 @@ def record_background_usage(
             from hachi.core.session_store import SessionStore
 
             # BB-42: this short-lived store is never shared, so it must be shut
-            # down here — otherwise its sqlite3/WAL connection leaks for the
+            # down here. Otherwise its sqlite3/WAL connection leaks for the
             # rest of the process lifetime.
             fallback_store = SessionStore()
             try:
@@ -357,7 +355,7 @@ class CostSnapshot:
             "estimated_cost_usd": round(self.estimated_cost_usd, 6),
             "call_count": self.call_count,
             # Fraction of cumulative INPUT tokens served from cache (0..1). 0 here
-            # across a long session means prompt caching isn't engaging — a cost smell.
+            # across a long session means prompt caching isn't engaging, which raises cost.
             "cache_hit_rate": round(
                 self.cache_read_tokens
                 / max(
@@ -416,7 +414,7 @@ class CostTracker:
         *,
         provider_map: dict[str, str] | None = None,
     ) -> None:
-        """Initialise the tracker.
+        """Initialize the tracker.
 
         Args:
             registry: Optional :class:`~hachi.core.routing.registry.ModelRegistry`.
@@ -496,7 +494,7 @@ class CostTracker:
         # counters (input_tokens is the fresh, non-cached portion), so they are additive:
         # price fresh input at the base rate, cache reads cheaper, cache writes pricier.
         # The multipliers are per-model (Anthropic ~0.1x read / 1.25x write; OpenAI ~0.5x
-        # read) so each provider's cache economics are honoured, not assumed.
+        # read) so each provider's cache economics are honored, not assumed.
         cost = (
             usage.input_tokens * in_price
             + usage.cache_read_tokens * in_price * cache_read_mult
@@ -533,11 +531,11 @@ class CostTracker:
             facc[5] += 1
 
     def cache_metrics(self, model: str, usage: TokenUsage) -> dict[str, float | int | str]:
-        """Per-call cache/cost breakdown for observability — hit-rate, fresh-vs-cached
+        """Per-call cache/cost breakdown for observability: hit-rate, fresh-vs-cached
         cost split, and what this call would cost with no cache / a full cache.
 
         Used by the execution loop to emit a ``cache_metrics`` event after each
-        generation so cache effectiveness is visible per request, not just buried in
+        generation so cache effectiveness is visible per request instead of only in
         the aggregate spend total. Pure; resolves per-model pricing + cache multipliers.
         """
         from hachi.core.cache_observability import cache_call_metrics

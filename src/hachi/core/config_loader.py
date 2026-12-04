@@ -20,7 +20,7 @@ from hachi.core.settings import ResolvedConfig, default_config
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Known top-level keys in ResolvedConfig (read from model fields — not hard-coded)
+# Known top-level keys in ResolvedConfig (read from model fields, not hard-coded)
 # ---------------------------------------------------------------------------
 
 
@@ -46,11 +46,11 @@ def _check_file_permissions(path: Path, *, strict: bool = False) -> None:
             logging a warning.
     """
     if sys.platform == "win32":
-        return  # ACL-based; mode bits are not reliable — skip silently
+        return  # ACL-based; mode bits are not reliable, so skip silently
     try:
         mode = path.stat().st_mode
     except OSError:
-        return  # File missing or inaccessible — let the caller handle it
+        return  # File missing or inaccessible; let the caller handle it
     if mode & stat.S_IWOTH:
         msg = (
             f"SECURITY: settings file {path} is world-writable (mode {oct(mode)}). "
@@ -70,7 +70,7 @@ def _check_file_permissions(path: Path, *, strict: bool = False) -> None:
 def _warn_unknown_keys(parsed: dict[str, Any], path: Path, *, strict: bool = False) -> None:
     """Compare *parsed* TOML against known ResolvedConfig fields and warn/raise on unknowns.
 
-    Only top-level keys are checked — sub-section extra keys are silently
+    Only top-level keys are checked. Sub-section extra keys are silently
     ignored by Pydantic's ``extra="ignore"`` setting on each nested model.
 
     Args:
@@ -113,7 +113,7 @@ def _read_toml(
     Args:
         path: The TOML file to read.
         primary: When ``True``, a malformed file emits a louder, actionable
-            error message (the user's session will run on defaults — they need
+            error message (the user's session will run on defaults, so they need
             to know). Secondary/project files get the quieter path.
         strict: When ``True``, raise on malformed TOML or unknown top-level keys
             (can also be triggered by ``HACHI_CONFIG_STRICT=1``).
@@ -181,7 +181,7 @@ def _env_overrides(
     result: dict[str, Any] = {}
 
     # When the user has written an explicit provider choice to their config file,
-    # honour it — don't let env-var auto-detection override it.  Only
+    # honor it. Don't let env-var auto-detection override it.  Only
     # HACHI_MODEL is still respected as an explicit per-run override.
     if has_explicit_provider:
         explicit_model = env_get("HACHI_MODEL")
@@ -310,7 +310,7 @@ def write_global_config(config: ResolvedConfig, paths: HachiPaths | None = None)
         doc.add(tomlkit.comment("Hachi user settings"))
 
     payload = config.model_dump(mode="python", exclude_none=True)
-    # Don't write an empty providers table — it's the default and would clutter the file.
+    # Don't write an empty providers table: it's the default and would clutter the file.
     if not payload.get("providers"):
         payload.pop("providers", None)
     # Same for channels: only persist once a channel actually has configuration

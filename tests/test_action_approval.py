@@ -1,16 +1,16 @@
 """Tests for the action approval gate (core/approvals.py) and related hooks.
 
 Covers:
-  - PolicyApprover tier-gated behaviour.
-  - PermissionGate.require_action tier-gated behaviour.
+  - PolicyApprover tier-gated behavior.
+  - PermissionGate.require_action tier-gated behavior.
   - InteractivePermissionGate.require_action delegates to the TUI modal.
   - HandlerApprover maps approve → True, deny → False.
   - RegistryApprover: normal resolve path and timeout-deny path.
-  - RegistryApprover.require_async: async-safe variant (REL-001).
+  - RegistryApprover.require_async: async-safe variant.
   - PendingApprovalRegistry.wait_async: awaitable wait via anyio.
-  - Timeout auto-cleanup: timed-out entry removed from registry (REL-001).
+  - Timeout auto-cleanup: timed-out entry removed from registry.
   - GoogleService.require_approval delegates to the client approver.
-  - UC-PERM-002: UNC path rejection.
+  - UNC path rejection.
 """
 
 from __future__ import annotations
@@ -260,12 +260,14 @@ class TestRegistryApprover:
         assert "not permitted" in reason
 
     def test_timeout_returns_deny_with_timed_out_rationale(self) -> None:
-        """UC-PERM-005: timeout-driven denial must be distinct from explicit user deny."""
+        """A timeout-driven denial must be distinct from an explicit user deny."""
         registry = PendingApprovalRegistry()
         # Very short timeout so the test doesn't block long.
         approver = RegistryApprover(registry, emit=_noop_emit, timeout=0.05)
 
+        # prose: off
         ok, reason = approver.require("delete_event", "Delete meeting — nobody resolves")
+        # prose: on
         assert ok is False
         # The rationale MUST contain "timed out" to distinguish from explicit deny.
         assert "timed out" in reason
@@ -371,7 +373,7 @@ class TestGoogleServiceRequireApproval:
 
 
 # ==========================================
-# UC-PERM-002: UNC path rejection
+# UNC path rejection
 # ==========================================
 
 
@@ -407,12 +409,12 @@ class TestUNCPathRejection:
 
 
 # ==========================================
-# REL-001: async-safe approval wait
+# Async-safe approval wait
 # ==========================================
 
 
 class TestRegistryApproverAsync:
-    """REL-001: require_async / wait_async must not block the event loop."""
+    """require_async / wait_async must not block the event loop."""
 
     def test_require_async_resolve_before_timeout_returns_approve(self) -> None:
         """Decision delivered before timeout → require_async returns True promptly."""
@@ -441,12 +443,14 @@ class TestRegistryApproverAsync:
         assert "approved" in reason.lower() or "async gateway ok" in reason
 
     def test_require_async_timeout_auto_denies_and_cleans_up(self) -> None:
-        """Timeout path: require_async denies, cleans up the registry entry (REL-001)."""
+        """Timeout path: require_async denies and cleans up the registry entry."""
         registry = PendingApprovalRegistry()
         approver = RegistryApprover(registry, emit=_noop_emit, timeout=0.05)
 
         async def _run() -> tuple[bool, str]:
+            # prose: off
             return await approver.require_async("delete_event", "Delete meeting — no resolver")
+            # prose: on
 
         ok, reason = asyncio.run(_run())
         assert ok is False
@@ -484,11 +488,13 @@ class TestRegistryApproverAsync:
         assert all(ok for ok, _ in results), f"Expected both approved, got {results}"
 
     def test_sync_require_timeout_auto_cleans_up_entry(self) -> None:
-        """Sync wait timeout auto-removes the entry so it cannot leak (REL-001)."""
+        """Sync wait timeout auto-removes the entry so it cannot leak."""
         registry = PendingApprovalRegistry()
         approver = RegistryApprover(registry, emit=_noop_emit, timeout=0.05)
 
+        # prose: off
         ok, reason = approver.require("delete_contact", "Delete — no resolver")
+        # prose: on
         assert ok is False
         assert "timed out" in reason
         # After timeout, the entry must be gone.

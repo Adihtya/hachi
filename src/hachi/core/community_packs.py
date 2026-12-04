@@ -153,7 +153,7 @@ def _default_fetcher(url: str) -> bytes:
 
     Uses httpx with follow_redirects=False (SSRF safety) and a 30 s timeout.
     """
-    import httpx  # lazy — httpx is a project dependency
+    import httpx  # lazy import; httpx is a project dependency
 
     with httpx.Client(follow_redirects=False, timeout=30.0) as client:
         response = client.get(url)
@@ -165,7 +165,7 @@ def _default_fetcher(url: str) -> bytes:
 # Archive extraction helpers
 # ---------------------------------------------------------------------------
 
-# Archive resource caps (zip-bomb / tar-bomb guards) — shared intent with
+# Archive resource caps (zip-bomb / tar-bomb guards). Same intent as
 # archive_safety.safe_extract's defaults.
 _MAX_ARCHIVE_FILES = 10_000
 _MAX_ARCHIVE_TOTAL_BYTES = 500 * 1024 * 1024  # 500 MiB uncompressed
@@ -210,7 +210,7 @@ def _extract_tar(data: bytes, dest: Path) -> list[Path]:
             candidate = (dest / rel).resolve()
             try:
                 within_dest = candidate.is_relative_to(dest_resolved)
-            except AttributeError:  # pragma: no cover — only pre-3.9
+            except AttributeError:  # pragma: no cover (only pre-3.9)
                 import os as _os
 
                 within_dest = _os.path.commonpath([dest_resolved, candidate]) == str(dest_resolved)
@@ -250,9 +250,9 @@ def _extract_tar(data: bytes, dest: Path) -> list[Path]:
 def _extract_zip(data: bytes, dest: Path) -> list[Path]:
     """Extract a .zip archive into ``dest``, returning installed .og paths.
 
-    Security (SEC-001): every member is validated against path traversal
-    (absolute paths, ``..`` components, and resolved-destination escape) and
-    zip-bomb resource caps are enforced — mirroring the tar path's
+    Security: every member is validated against path traversal (absolute
+    paths, ``..`` components, and resolved-destination escape) and zip-bomb
+    resource caps are enforced, mirroring the tar path's
     :func:`~hachi.core.archive_safety.safe_extract`.
     """
     written: list[Path] = []
@@ -309,7 +309,7 @@ def _extract_zip(data: bytes, dest: Path) -> list[Path]:
             target = dest / rel
             try:
                 within_dest = target.resolve().is_relative_to(dest_resolved)
-            except AttributeError:  # pragma: no cover — only pre-3.9
+            except AttributeError:  # pragma: no cover (only pre-3.9)
                 within_dest = os.path.commonpath(
                     [str(dest_resolved), str(target.resolve())]
                 ) == str(dest_resolved)

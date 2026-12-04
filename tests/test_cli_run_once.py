@@ -1,10 +1,10 @@
-"""Tests for `hachi run --once` — the non-interactive one-shot CLI mode.
+"""Tests for `hachi run --once`, the non-interactive one-shot CLI mode.
 
 Regression guard for the doc-vs-CLI drift where the cookbook documented
 `hachi run --once "<task>"` and `echo … | hachi run --once` (the whole
-"Run a one-shot task from the CLI" recipe) but the flag did not exist — the
+"Run a one-shot task from the CLI" recipe) but the flag did not exist. The
 command errored with ``No such option: --once`` and there was no one-shot code
-path anywhere in the CLI. This locks the implemented behaviour:
+path anywhere in the CLI. This locks the implemented behavior:
 
   * ``hachi run --once "<task>"`` boots an agent, runs one turn, prints the reply
   * ``echo "<task>" | hachi run --once`` reads the prompt from stdin
@@ -47,11 +47,13 @@ def test_run_once_arg_runs_single_turn() -> None:
 def test_run_once_reads_stdin_when_no_arg() -> None:
     agent = _fake_agent(reply="stdin answer")
     with patch("hachi.cli.main.boot_agent", return_value=agent):
+        # prose: off
         result = runner.invoke(app, ["run", "--once"], input="summarise the changelog\n")
+        # prose: on
 
     assert result.exit_code == 0, result.output
     assert "stdin answer" in result.output
-    agent.chat.assert_called_once_with("summarise the changelog")
+    agent.chat.assert_called_once_with("summarise the changelog")  # prose: ignore[spelling]
 
 
 def test_positional_prompt_implies_one_shot() -> None:

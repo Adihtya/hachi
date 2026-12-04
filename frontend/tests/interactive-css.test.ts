@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 // Regression guard for BB-76: a `<button>` that never declares a base `background`
-// falls through to the User-Agent stylesheet, which paints it `ButtonFace` —
-// #F0F0F0 cold grey on Windows/Chrome. On Hachi's warm bone canvas (#FBF7EF) that
+// falls through to the User-Agent stylesheet, which paints it `ButtonFace`:
+// #F0F0F0 cold gray on Windows/Chrome. On Hachi's warm bone canvas (#FBF7EF) that
 // reads as a foreign, unthemed chip. The .tsx idiom `background: open ? tok : undefined`
-// is deliberate (it hands the rest state to CSS so the `:hover` rule still wins —
+// is deliberate (it hands the rest state to CSS so the `:hover` rule still wins;
 // an inline value would out-specify it), so the base rule MUST exist in CSS.
 //
 // .hachi-rating-btn is the correct precedent: it pairs `:hover` with a base
-// `background: var(--hachi-canvas)`. These classes did not, and rendered grey.
+// `background: var(--hachi-canvas)`. These classes did not, and rendered gray.
 //
 // Lives outside `src/` on purpose: this is a node-side test that reads a file, and
 // tsconfig scopes typechecking to `src`. Importing `node:fs` from `src` fails
@@ -23,7 +23,7 @@ const CSS = readFileSync(join(HERE, '..', 'src', 'styles', 'interactive.css'), '
 
 /** Selectors that carry a `background` declaration, split into base vs. state rules. */
 function backgroundSelectors(rawCss: string): { base: Set<string>; state: Set<string> } {
-  // Strip comments first — otherwise a comment above a rule is swallowed into the
+  // Strip comments first. Otherwise a comment above a rule is swallowed into the
   // selector capture and the rule silently stops matching.
   const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
   const base = new Set<string>()
@@ -41,7 +41,7 @@ function backgroundSelectors(rawCss: string): { base: Set<string>; state: Set<st
   return { base, state }
 }
 
-describe('interactive.css — buttons must not inherit the UA ButtonFace grey', () => {
+describe('interactive.css: buttons must not inherit the UA ButtonFace gray', () => {
   it('actually loaded the stylesheet', () => {
     // Guards the guard: if the read ever returns empty, every assertion below would
     // pass vacuously. This is exactly how the `?raw` version failed.
@@ -63,7 +63,7 @@ describe('interactive.css — buttons must not inherit the UA ButtonFace grey', 
   })
 
   // Scoped to the classes fixed for this bug. The wider audit (other classes that
-  // define :hover without a base background) is tracked separately — several of
+  // define :hover without a base background) is tracked separately. Several of
   // those set an inline background in .tsx, so they render correctly today.
   const GUARDED = [
     'hachi-session-title-btn',
@@ -77,13 +77,13 @@ describe('interactive.css — buttons must not inherit the UA ButtonFace grey', 
     expect(state.has(cls), `.${cls}:hover should still set a background`).toBe(true)
     expect(
       base.has(cls),
-      `.${cls} defines a :hover background but no base background — the rest state ` +
-        `falls through to the UA stylesheet and paints #F0F0F0 grey. Add a base rule.`
+      `.${cls} defines a :hover background but no base background. The rest state ` +
+        `falls through to the UA stylesheet and paints #F0F0F0 gray. Add a base rule.`
     ).toBe(true)
   })
 })
 
-describe('interactive.css — overflow link hover treatment (BB-86)', () => {
+describe('interactive.css: overflow link hover treatment (BB-86)', () => {
   it('.hachi-more-approvals-link has a :hover underline rule', () => {
     expect(CSS).toContain('.hachi-more-approvals-link:hover')
     expect(CSS).toContain('text-decoration: underline')

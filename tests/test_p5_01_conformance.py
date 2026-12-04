@@ -1,4 +1,4 @@
-"""P5-01 conformance suite — verifies all spec fixtures parse correctly.
+"""Conformance suite: verify that all spec fixtures parse correctly.
 
 Reads spec/conformance/conformance.json, iterates each fixture file,
 calls parse_og_file(), resolves every assertion path (dot notation +
@@ -70,19 +70,13 @@ def _check(assertion: dict, og: OGFile) -> None:
 
     if "equals" in assertion:
         expected = assertion["equals"]
-        assert value == expected, (
-            f"Path {path!r}: expected {expected!r}, got {value!r}"
-        )
+        assert value == expected, f"Path {path!r}: expected {expected!r}, got {value!r}"
     elif "contains" in assertion:
         needle = assertion["contains"]
         if isinstance(value, str):
-            assert needle in value, (
-                f"Path {path!r}: {needle!r} not found in {value!r}"
-            )
+            assert needle in value, f"Path {path!r}: {needle!r} not found in {value!r}"
         elif isinstance(value, (list, dict)):
-            assert needle in value, (
-                f"Path {path!r}: {needle!r} not found in {value!r}"
-            )
+            assert needle in value, f"Path {path!r}: {needle!r} not found in {value!r}"
         else:
             pytest.fail(f"Path {path!r}: cannot check 'contains' on {type(value).__name__}")
     else:

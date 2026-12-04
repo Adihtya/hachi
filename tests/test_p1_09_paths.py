@@ -1,10 +1,11 @@
-"""P1-09: Path unification — skill-usage DB and RoleResolver use platformdirs.
+"""Path unification: the skill-usage DB and RoleResolver use platformdirs.
 
 Invariants:
   1. Fresh env: SkillEngine._usage_path is under get_hachi_paths().state_dir.
   2. RoleResolver: _roles_dir is under get_hachi_paths().data_dir.
   3. RoleResolver legacy shim: an existing ~/.hachi/skills/roles/ dir is checked as fallback.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

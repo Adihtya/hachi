@@ -4,12 +4,12 @@ Action Approval Gate
 Tier-gated approval system for destructive actions.  Provides a stable
 Protocol/ABC for approvers and three concrete implementations:
 
-- ``PolicyApprover``   — no-human connected; allow at ``unrestricted``, deny otherwise.
-- ``HandlerApprover``  — TUI path; delegates to an in-process callable.
-- ``RegistryApprover`` — gateway/channel path; parks the request in
+- ``PolicyApprover``: no human connected; allow at ``unrestricted``, deny otherwise.
+- ``HandlerApprover``: TUI path; delegates to an in-process callable.
+- ``RegistryApprover``: gateway/channel path; parks the request in
   ``PendingApprovalRegistry`` and blocks until the gateway endpoint resolves it.
 
-Public API consumed by Agent B (gateway-auth):
+Public API consumed by the gateway's approval endpoints:
     get_approval_registry() -> PendingApprovalRegistry
     registry.list_pending() -> list[dict]
     registry.resolve(request_id: str, decision: PermissionDecision) -> bool
@@ -17,23 +17,23 @@ Public API consumed by Agent B (gateway-auth):
 Threading contract
 ------------------
 ``RegistryApprover.require()`` calls ``PendingApprovalRegistry.wait()``, which
-calls ``threading.Event.wait(timeout=...)`` — a **synchronous blocking call**.
+calls ``threading.Event.wait(timeout=...)``, a **synchronous blocking call**.
 
-* **Gateway / FastAPI path** — ``fastapi_app.py`` dispatches every agent turn via
+* **Gateway / FastAPI path**: ``fastapi_app.py`` dispatches every agent turn via
   ``anyio.to_thread.run_sync(...)``, so ``require()`` always runs inside an anyio
   worker thread.  The asyncio event loop is never blocked directly.
 
-* **Remaining risk (REL-001)** — Under many concurrent unanswered approvals, each
+* **Remaining risk**: under many concurrent unanswered approvals, each
   blocked ``require()`` call holds one worker thread for up to ``timeout`` seconds.
   The anyio default thread pool cap is 40.  Callers that can drive an async context
   should prefer :meth:`RegistryApprover.require_async` which awaits
   :meth:`PendingApprovalRegistry.wait_async` instead; ``wait_async`` uses
   ``anyio.to_thread.run_sync`` so it releases the calling coroutine (no loop
   stall) while still occupying exactly one worker thread, keeping the thread-count
-  exposure identical — but allowing the asyncio scheduler to interleave other work
+  exposure identical but allowing the asyncio scheduler to interleave other work
   freely.
 
-* **Timeout / cleanup** — :meth:`PendingApprovalRegistry.wait` (and ``wait_async``)
+* **Timeout / cleanup**: :meth:`PendingApprovalRegistry.wait` (and ``wait_async``)
   call :meth:`~PendingApprovalRegistry._cleanup` automatically on timeout so that
   a never-answered request cannot pin a thread slot indefinitely **and** cannot
   accumulate in ``_entries`` and leak memory.
@@ -110,7 +110,7 @@ class PendingApprovalRegistry:
     ------------------
     :meth:`wait` is a **synchronous blocking call** (``threading.Event.wait``).
     It is safe to call from a worker thread (e.g. inside ``anyio.to_thread.run_sync``).
-    Do **not** call it directly from an async context — use :meth:`wait_async` instead.
+    Do **not** call it directly from an async context; use :meth:`wait_async` instead.
 
     :meth:`wait_async` offloads the blocking wait to an anyio worker thread via
     ``anyio.to_thread.run_sync``, releasing the event loop while waiting.
@@ -123,7 +123,7 @@ class PendingApprovalRegistry:
         self._lock = threading.Lock()
         self._entries: dict[str, _PendingEntry] = {}
 
-    # ── Public API (stable — consumed by Agent B) ──
+    # ── Public API (stable; consumed by the gateway) ──
 
     def create(self, request: PermissionRequest) -> str:
         """Store *request* and return its ``request_id``.
@@ -174,7 +174,7 @@ class PendingApprovalRegistry:
     def wait(self, request_id: str, timeout: float) -> PermissionDecision:
         """Block until *request_id* is resolved or *timeout* seconds pass.
 
-        This is a **synchronous blocking call** — run it from a worker thread,
+        This is a **synchronous blocking call**. Run it from a worker thread,
         never directly from an async context.  Use :meth:`wait_async` instead
         when calling from a coroutine.
 
@@ -182,7 +182,7 @@ class PendingApprovalRegistry:
         decision with rationale ``"approval timed out"`` is returned, so the
         tool can distinguish a timeout from an explicit user deny.
 
-        On a successful signal the entry is **not** removed here — callers must
+        On a successful signal the entry is **not** removed here. Callers must
         call :meth:`_cleanup` after consuming the decision (``RegistryApprover``
         does this immediately after ``wait`` returns).
 
@@ -208,14 +208,14 @@ class PendingApprovalRegistry:
         return decision
 
     async def wait_async(self, request_id: str, timeout: float) -> PermissionDecision:
-        """Async variant of :meth:`wait` — safe to call from a coroutine.
+        """Async variant of :meth:`wait`, safe to call from a coroutine.
 
         Offloads the blocking ``threading.Event.wait`` to an anyio worker thread
         via ``anyio.to_thread.run_sync``, releasing the event loop while waiting.
         This prevents the approval wait from ever stalling the asyncio scheduler,
         even if many concurrent approvals are pending simultaneously.
 
-        The timeout and auto-cleanup behaviour are identical to :meth:`wait`.
+        The timeout and auto-cleanup behavior are identical to :meth:`wait`.
 
         Args:
             request_id: ID previously returned by :meth:`create`.
@@ -376,7 +376,7 @@ class RegistryApprover:
 
     Threading contract
     ------------------
-    :meth:`require` is **synchronous-blocking** — it must only be called from a
+    :meth:`require` is **synchronous-blocking**. It must only be called from a
     worker thread (never directly from the asyncio event loop).  The FastAPI gateway
     routes all agent turns through ``anyio.to_thread.run_sync``, satisfying this
     constraint today.
@@ -386,7 +386,7 @@ class RegistryApprover:
     offloads the blocking event wait to an anyio worker thread without stalling the
     event loop.  Prefer ``require_async`` in any new async call-site.
 
-    Both methods share identical timeout and cleanup behaviour: a timed-out request
+    Both methods share identical timeout and cleanup behavior: a timed-out request
     is auto-denied and removed from the registry so it cannot leak.
     """
 
@@ -459,7 +459,7 @@ class RegistryApprover:
     def require(self, action: str, summary: str, detail: str = "") -> tuple[bool, str]:
         """Park the request and **block** synchronously until resolved or timed out.
 
-        **Call only from a worker thread** — never from an async context.
+        **Call only from a worker thread**, never from an async context.
         Use :meth:`require_async` instead when awaiting from a coroutine.
 
         Args:

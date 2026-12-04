@@ -1,4 +1,4 @@
-"""Tests for config robustness: malformed config falls back, writes are atomic."""
+"""Tests for config failure handling: malformed config falls back, writes are atomic."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def test_malformed_config_falls_back_to_defaults(tmp_path: Path) -> None:
     paths.config_dir.mkdir(parents=True, exist_ok=True)
     paths.global_config_toml.write_text("totally ][ not = valid toml", encoding="utf-8")
 
-    # Must NOT raise — every command that loads config would otherwise crash.
+    # Must NOT raise: every command that loads config would otherwise crash.
     cfg = load_effective_config(paths=paths)
     assert cfg.provider.kind  # defaults are present
 

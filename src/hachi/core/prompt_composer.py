@@ -1,4 +1,4 @@
-"""PromptComposer — single location for all system-prompt assembly.
+"""PromptComposer: the one place that assembles the system prompt.
 
 All prompt ingredients flow through compose() / build_stable_base(); no other
 module should concatenate system-prompt strings directly.
@@ -10,11 +10,12 @@ import datetime
 
 
 def _build_time_header() -> str:
-    """Generate the dynamic time block (changes every turn — NOT cached)."""
+    """Generate the dynamic time block (changes every turn, so NOT cached)."""
     local_dt = datetime.datetime.now().astimezone()
     current_time = local_dt.strftime("%A, %Y-%m-%d %H:%M:%S")
     tz_offset = local_dt.strftime("%z")
     tz_fmt = f"{tz_offset[:3]}:{tz_offset[3:]}" if len(tz_offset) == 5 else tz_offset
+    # prose: off
     return (
         "--- CURRENT TIME AND DATE ---\n"
         f"The current local time is: {current_time}\n"
@@ -22,6 +23,7 @@ def _build_time_header() -> str:
         "Use this context to resolve relative times like 'today' or 'tomorrow', "
         "and ALWAYS append the timezone offset when creating ISO strings.\n"
     )
+    # prose: on
 
 
 def build_stable_base(
@@ -49,6 +51,7 @@ def build_stable_base(
     """
     parts = [brain_text]
 
+    # prose: off
     if skill_count > 0:
         parts.append(
             "\n\n--- IMPORTANT: ObjectGraph Skills Available (3-pass loading) ---\n"
@@ -91,6 +94,7 @@ def build_stable_base(
             'Call use_tools(group="<name>") to activate a group for the rest of the turn. '
             "load_skill(name=...) auto-activates that skill's own tools.\n"
         )
+    # prose: on
 
     return "".join(parts)
 
@@ -107,7 +111,7 @@ def compose(
         stable_base: The stable session prompt (from build_stable_base).
         user_profile_snapshot: Session-frozen user profile facts (goes in cacheable).
         agent_profile_snapshot: Session-frozen agent persona (goes in cacheable).
-        recalled_context: Per-query vault recall (goes in dynamic — changes every turn).
+        recalled_context: Per-query vault recall (goes in dynamic; changes every turn).
 
     Returns:
         (cacheable_system, dynamic_system) where cacheable carries the cache breakpoint
@@ -115,6 +119,7 @@ def compose(
     """
     # Cacheable prefix: stable across the session.
     cacheable_parts = [stable_base]
+    # prose: off
     if user_profile_snapshot:
         cacheable_parts.append(
             f"\n\n--- USER PROFILE (captured for this session) ---\n{user_profile_snapshot}"
@@ -123,9 +128,10 @@ def compose(
         cacheable_parts.append(
             f"\n\n--- AGENT PROFILE (captured for this session) ---\n{agent_profile_snapshot}"
         )
+    # prose: on
     cacheable = "".join(cacheable_parts)
 
-    # Dynamic tail: changes every turn — must sit AFTER the cache breakpoint.
+    # Dynamic tail: changes every turn, so it must sit AFTER the cache breakpoint.
     dynamic_parts = [_build_time_header()]
     if recalled_context:
         dynamic_parts.append(f"\n\n--- RECALLED CONTEXT ---\n{recalled_context}")

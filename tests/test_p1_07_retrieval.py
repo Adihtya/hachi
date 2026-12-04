@@ -1,4 +1,4 @@
-"""Tests for P1-07: BM25 retrieval regression suite.
+"""BM25 retrieval regression suite.
 
 Verifies that the BM25 + stopword-guarded tokenization achieves P@5 ≥ 0.8
 against the shipped default skill library, and that the tokenizer correctly
@@ -18,6 +18,7 @@ from hachi.og_engine.engine import SkillEngine, _tokenize
 # ---------------------------------------------------------------------------
 # Tokenizer unit tests
 # ---------------------------------------------------------------------------
+
 
 def test_tokenize_removes_stopwords() -> None:
     tokens = _tokenize("how do I translate text to French")
@@ -46,7 +47,7 @@ def test_tokenize_empty_string() -> None:
 
 
 def test_tokenize_all_stopwords() -> None:
-    """A query of only stopwords returns empty list — caller should handle gracefully."""
+    """A query of only stopwords returns an empty list; the caller handles that case."""
     assert _tokenize("the a an is are") == []
 
 
@@ -60,6 +61,7 @@ def test_tokenize_preserves_skill_relevant_terms() -> None:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def shipped_engine() -> SkillEngine:
@@ -77,7 +79,7 @@ def _top5_names(engine: SkillEngine, query: str) -> set[str]:
 # P@5 probe regression suite
 # ---------------------------------------------------------------------------
 
-# Each probe: (query, [expected skill names — at least one must be in top-5])
+# Each probe: (query, [expected skill names; at least one must be in top-5])
 _PROBES = [
     ("currency exchange", ["core_currency"]),
     ("weather forecast", ["core_weather"]),
@@ -116,8 +118,7 @@ def test_p_at_5_meets_threshold(shipped_engine: SkillEngine) -> None:
 
     p_at_5 = hits / len(_PROBES)
     assert p_at_5 >= _P_AT_5_THRESHOLD, (
-        f"P@5 = {p_at_5:.2f} < {_P_AT_5_THRESHOLD} threshold.\n"
-        + "\n".join(misses)
+        f"P@5 = {p_at_5:.2f} < {_P_AT_5_THRESHOLD} threshold.\n" + "\n".join(misses)
     )
 
 

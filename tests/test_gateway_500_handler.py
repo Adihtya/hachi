@@ -1,9 +1,9 @@
-"""Tests for P1-05: 500-handler hygiene.
+"""Tests for the gateway's catch-all 500 handler.
 
 The catch-all exception handler must:
 1. Return HTTP 500 with a generic message (no exception text/paths)
 2. Include a correlation_id in the response details
-3. Log the full exception server-side (not tested here — that's implementation detail)
+3. Log the full exception server-side (not tested here, because it's an implementation detail)
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ def _app_with_exploding_route() -> tuple:
 
     # Inject a route that blows up with sensitive detail
     from fastapi import APIRouter
+
     boom = APIRouter()
 
     @boom.get("/test-boom")

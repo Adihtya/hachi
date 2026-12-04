@@ -1,16 +1,16 @@
-"""LLM-callable file / attachment tools (Initiative E, Slice 2.4).
+"""LLM-callable file and attachment tools.
 
 Registers four tools:
 
-- ``attach_file``        — Ingest a local file path into the managed store.
-- ``list_attachments``   — List all stored file attachments.
-- ``read_attachment``    — Read extracted text from a stored attachment.
-- ``search_attachments`` — Semantic search over extracted attachment content.
+- ``attach_file``: ingest a local file path into the managed store.
+- ``list_attachments``: list all stored file attachments.
+- ``read_attachment``: read extracted text from a stored attachment.
+- ``search_attachments``: semantic search over extracted attachment content.
 
 All tools are permission-gated (``PermissionGate``) like ``os_tools``.  The
-``search_attachments`` tool indexes via the RRF fusion seam
-(``memory_vault.py:785``) so results merge through ``semantic_search`` without
-caller changes.
+``search_attachments`` tool indexes via the RRF fusion path in
+``MemoryVault.semantic_search`` (``core/memory_vault.py``), so results merge
+through ``semantic_search`` without caller changes.
 """
 
 from __future__ import annotations
@@ -202,7 +202,7 @@ def _attach_file(path: str, media_type: str | None = None, **_: Any) -> str:
     except ValueError as exc:
         return json.dumps({"error": str(exc)})
     except Exception as exc:
-        logger.error("attach_file: unexpected error for %r — %s", path, exc, exc_info=True)
+        logger.error("attach_file: unexpected error for %r: %s", path, exc, exc_info=True)
         return json.dumps({"error": f"Failed to attach file: {exc}"})
 
 
@@ -213,7 +213,7 @@ def _list_attachments(**_: Any) -> str:
         metas = store.list_all()
         return json.dumps([m.model_dump() for m in metas])
     except Exception as exc:
-        logger.error("list_attachments: error — %s", exc, exc_info=True)
+        logger.error("list_attachments: error: %s", exc, exc_info=True)
         return json.dumps({"error": f"Failed to list attachments: {exc}"})
 
 
@@ -249,7 +249,7 @@ def _read_attachment(file_id: str, **_: Any) -> str:
     except FileNotFoundError:
         return json.dumps({"error": f"Extracted text blob not found for {file_id!r}"})
     except Exception as exc:
-        logger.error("read_attachment: error for %r — %s", file_id, exc, exc_info=True)
+        logger.error("read_attachment: error for %r: %s", file_id, exc, exc_info=True)
         return json.dumps({"error": f"Failed to read attachment: {exc}"})
 
 
@@ -288,7 +288,7 @@ def _search_attachments(query: str, top_k: int = 5, **_: Any) -> str:
     except ImportError:
         return json.dumps({"error": "chromadb not installed; search_attachments unavailable."})
     except Exception as exc:
-        logger.error("search_attachments: error — %s", exc, exc_info=True)
+        logger.error("search_attachments: error: %s", exc, exc_info=True)
         return json.dumps({"error": f"Search failed: {exc}"})
 
 

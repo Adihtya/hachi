@@ -1,7 +1,7 @@
-"""SkillsView — Installed skills list with OG 3-pass inspector (Wave-3).
+"""SkillsView: installed skills list with OG 3-pass inspector.
 
 Left pane: selectable list with columns [use, skill, stale] + footer tab line.
-Right pane: OG inspector for the selected skill — pass1 index / pass2 dense /
+Right pane: OG inspector for the selected skill: pass1 index / pass2 dense /
             pass3 full token costs from a matching OgNode (matched by name);
             falls back to the skill's own fields if no node found.
 """
@@ -124,7 +124,7 @@ class SkillsView(CockpitView):  # type: ignore[misc]
     Layout
     ------
     Left pane (flex): selectable rows [use · skill · stale] + "tabs" footer line.
-    Right pane (340 cols): OG inspector — pass1 index / pass2 dense / pass3 full
+    Right pane (340 cols): OG inspector: pass1 index / pass2 dense / pass3 full
                            token costs; deps, source, usage.  OgNode matched by
                            ``skill.name``; falls back to skill's own fields if absent.
 
@@ -135,8 +135,8 @@ class SkillsView(CockpitView):  # type: ignore[misc]
 
     Hooks
     -----
-    move_selection(delta)   — j/k moves the skill list selection and updates inspector.
-    toggle_inspector()      — show/hide the right-side OG inspector pane.
+    move_selection(delta): j/k moves the skill list selection and updates inspector.
+    toggle_inspector(): show/hide the right-side OG inspector pane.
     """
 
     view_id: ClassVar[str] = "skills"

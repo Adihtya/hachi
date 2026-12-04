@@ -2,6 +2,7 @@
 
 Covers _heal_legacy_brand() and its integration into ensure_workspace().
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,6 +13,7 @@ from hachi.gateway.workspace import _heal_legacy_brand
 # Helper
 # ---------------------------------------------------------------------------
 
+# prose: off
 _LEGACY_CONTENT = """\
 # ============================================================
 #  TOKOBOROS — Core Agent Brain
@@ -33,6 +35,7 @@ _HACHI_CONTENT = """\
 ::dense
 You are Hachi, an elite autonomous orchestrator agent.
 """
+# prose: on
 
 
 def _write(path: Path, content: str) -> None:

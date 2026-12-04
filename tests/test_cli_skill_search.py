@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill search` CLI command — surfaces the .og Pass-1
+"""Tests for the `hachi skill search` CLI command, which surfaces the .og Pass-1
 keyword routing (engine.search) the agent uses to pick which skill to load."""
 
 import json

@@ -4,7 +4,7 @@ Thin wrapper around :class:`~hachi.core.llm.AnthropicClient` that advertises
 capabilities and models via the :class:`~hachi.core.providers.base.AIProvider`
 protocol.
 
-This is one of TWO authorised import sites for the ``anthropic`` SDK (the other
+This is one of TWO authorized import sites for the ``anthropic`` SDK (the other
 being ``core/llm.py``).  All other modules must use ``BaseLLMClient``.
 """
 
@@ -69,7 +69,7 @@ class AnthropicProvider:
     def models(self) -> list[ModelDescriptor]:
         """Return the bundled Anthropic model descriptors.
 
-        A live ``list_models()`` call is NOT made here — that's the registry
+        A live ``list_models()`` call is NOT made here; that's the registry
         build step's job via provider-advertised discovery.
         """
         return _ANTHROPIC_DEFAULTS

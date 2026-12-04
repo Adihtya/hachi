@@ -1,26 +1,24 @@
 """Shared atomic JSON write + corrupt-file quarantine helpers.
 
-Several JSON-backed state stores (``secret_store.py``'s encrypted-file/metadata
-stores, ``onboarding.py``'s ``onboarding_state.json``, the OG engine's
-``skill_usage.json``) each grew their own hand-rolled "write the file" logic
-that used a plain ``Path.write_text`` — not atomic, so a crash/kill mid-write
-(or a full disk) can leave a truncated/corrupt JSON file on disk. Combined with
-a read path that swallows any parse error and returns an empty/default value,
-this is a self-wipe hazard: corrupt read → empty in-memory state → next write
-persists the empty state, permanently destroying whatever was on disk before
-the crash.
+JSON-backed state stores (``secret_store.py``'s encrypted-file/metadata stores,
+``onboarding.py``'s ``onboarding_state.json``, the OG engine's
+``skill_usage.json``) use these helpers. A plain ``Path.write_text`` is not
+atomic, so a crash/kill mid-write (or a full disk) can leave a truncated/corrupt
+JSON file on disk. Combined with a read path that swallows any parse error and
+returns an empty/default value, this is a self-wipe hazard: corrupt read → empty
+in-memory state → next write persists the empty state, permanently destroying
+whatever was on disk before the crash.
 
-This module factors out the pattern that :class:`hachi.jobs.scheduler.ScheduleStore`
-and :class:`hachi.core.checkpoints.CheckpointManager` already implemented
-correctly — write to a sibling temp file in the *same* directory, then
-:func:`os.replace` onto the final path. ``os.replace`` is atomic on both POSIX
-and Windows (same-volume), so a crash mid-write either leaves the old file
-completely intact or the new file completely written — never a half-written
-file.
+This module uses the same pattern as :class:`hachi.jobs.scheduler.ScheduleStore`
+and :class:`hachi.core.checkpoints.CheckpointManager`: write to a sibling temp
+file in the *same* directory, then :func:`os.replace` onto the final path.
+``os.replace`` is atomic on both POSIX and Windows (same-volume), so a crash
+mid-write either leaves the old file completely intact or the new file
+completely written, never a half-written file.
 
 Use :func:`atomic_write_json` for the write side and :func:`quarantine_corrupt_file`
 on the read side, immediately when a parse error is detected and *before* any
-subsequent write can happen — this converts a silent data-loss cascade into a
+subsequent write can happen. This turns a silent data-loss cascade into a
 recoverable, inspectable ``<path>.corrupt-<timestamp>`` sibling file.
 """
 
@@ -91,7 +89,7 @@ def quarantine_corrupt_file(path: Path) -> Path | None:
         logger.warning("Failed to quarantine corrupt state file %s", path, exc_info=True)
         return None
     logger.warning(
-        "State file %s was unparseable — quarantined to %s so the next write doesn't "
+        "State file %s was unparseable; quarantined to %s so the next write doesn't "
         "silently overwrite it with empty/default state.",
         path,
         quarantine_path,

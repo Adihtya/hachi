@@ -32,7 +32,7 @@ def test_log_message_stores_model_for_assistant(store: SessionStore) -> None:
     assert len(msgs) == 2
     assert msgs[1]["role"] == "assistant"
     assert msgs[1]["model"] == "claude-sonnet-4-6"
-    # user messages have no model — None is acceptable
+    # user messages have no model, so None is acceptable
     assert msgs[0]["model"] is None
 
 

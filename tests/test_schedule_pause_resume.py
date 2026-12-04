@@ -1,12 +1,12 @@
 """Tests for `hachi schedule pause` and `hachi schedule resume`.
 
 Covers:
-  1.  pause — known ID → set_enabled(False), prints "Paused"
-  2.  pause --json — returns {paused: true, id: ...}
+  1.  pause: known ID → set_enabled(False), prints "Paused"
+  2.  pause --json: returns {paused: true, id: ...}
   3.  pause not found → exits 1
   4.  pause not found --json → {paused: false} (no exit 1 from JSON path)
-  5.  resume — known ID → set_enabled(True), prints "Resumed"
-  6.  resume --json — returns {resumed: true, id: ...}
+  5.  resume: known ID → set_enabled(True), prints "Resumed"
+  6.  resume --json: returns {resumed: true, id: ...}
   7.  resume not found → exits 1
   8.  resume not found --json → {resumed: false}
 """

@@ -1,10 +1,10 @@
 """Tests for SessionStore.delete_session.
 
 Covers:
-  1. Delete a session that exists — returns True, session + messages gone
-  2. Delete a session that doesn't exist — returns False, no error
+  1. Delete a session that exists: returns True, session + messages gone
+  2. Delete a session that doesn't exist: returns False, no error
   3. Delete removes only the targeted session, not others
-  4. Delete is idempotent — second call returns False (already gone)
+  4. Delete is idempotent: second call returns False (already gone)
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def _seed(store: SessionStore, messages: int = 2) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Delete existing session — True, rows removed
+# 1. Delete existing session: True, rows removed
 # ---------------------------------------------------------------------------
 
 
@@ -54,7 +54,7 @@ def test_delete_removes_associated_messages(store: SessionStore) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Delete non-existent session — False
+# 2. Delete non-existent session: False
 # ---------------------------------------------------------------------------
 
 
@@ -85,7 +85,7 @@ def test_delete_leaves_other_sessions_intact(store: SessionStore) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Idempotent — second delete returns False
+# 4. Idempotent: second delete returns False
 # ---------------------------------------------------------------------------
 
 

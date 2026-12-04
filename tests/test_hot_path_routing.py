@@ -1,4 +1,4 @@
-"""P1-2 — hot-path model tiering tests.
+"""Tests for hot-path model tiering.
 
 Covers:
   1. classify_turn_capability maps short/simple prompts to REASONING (default),
@@ -26,7 +26,7 @@ from hachi.core.routing.router import NoRouteError, ResolvedModel
 from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
-# Test doubles — reused across all scenarios
+# Test doubles, reused across all scenarios
 # ---------------------------------------------------------------------------
 
 
@@ -117,7 +117,7 @@ def _make_loop_with_router(
         base_system_prompt="test",
         router=router,
     )
-    # The router's selected client is whoever the router points to — callers pass in router.
+    # The router's selected client is whoever the router points to; callers pass in router.
     return loop, fallback, getattr(router, "_client", fallback)
 
 
@@ -178,7 +178,7 @@ class TestClassifyTurnCapability:
 
     def test_coding_single_keyword_not_enough(self) -> None:
         """A single coding keyword below the threshold stays at the default."""
-        # Only "implement" — one keyword, below threshold of 2
+        # Only "implement": one keyword, below threshold of 2
         result = classify_turn_capability("Please implement it")
         # Single keyword should NOT trigger CODING
         assert result != Capability.CODING
@@ -400,8 +400,8 @@ class TestNoRouteErrorFallback:
         assert direct.calls >= 1
 
     def test_no_route_error_logs_at_warning_not_debug(self, caplog: Any) -> None:
-        """S3: a router falling back to llm_client is an operationally-visible event
-        (the model actually used silently changed) — it must be logged at WARNING,
+        """A router falling back to llm_client is an operationally-visible event
+        (the model actually used silently changed), so it must be logged at WARNING,
         not DEBUG, so it isn't invisible in normal operation.
         """
         import logging
@@ -422,8 +422,8 @@ class TestNoRouteErrorFallback:
         )
 
     def test_arbitrary_router_exception_logs_at_warning_not_debug(self, caplog: Any) -> None:
-        """S3: an unexpected router exception falling back to llm_client must also
-        be WARNING, not DEBUG — same visibility requirement as NoRouteError.
+        """An unexpected router exception falling back to llm_client must also
+        be WARNING, not DEBUG (same visibility requirement as NoRouteError).
         """
         import logging
 
@@ -450,7 +450,7 @@ class TestNoRouteErrorFallback:
 
 
 # ---------------------------------------------------------------------------
-# 5. Integration: multi-turn run with router — each turn re-selects
+# 5. Integration: multi-turn run with router; each turn re-selects
 # ---------------------------------------------------------------------------
 
 

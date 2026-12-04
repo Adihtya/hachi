@@ -4,12 +4,12 @@ Gateway Orchestrator
 Binds the LLM client, workspace, skill engine, memory manager, integration runtime,
 MCP servers, and all tools into a cohesive agent session.
 
-Phase 2 memory architecture:
+Memory architecture:
     - Session Snapshot: User profile + workspace facts refreshed per turn.
     - Async Prefetch: Background recall starts during the previous turn.
     - Auto-Sync: Facts extracted after every completed turn (via loop.py hook).
 
-Phase 1 Update (Runtime Correctness):
+Runtime correctness:
     - Immutable TurnContext per turn (no mutation of shared loop state)
     - Durable job queue for background work (replaces daemon threads)
 """
@@ -234,7 +234,7 @@ _CORE_TOOL_NAMES: frozenset[str] = frozenset(
         "browse_web",
         # BB-33: search tools are always-on when a provider is configured;
         # they're only registered when Tavily (or another SearchProvider) is
-        # present, so they cannot appear without a key — but classify() must
+        # present, so they cannot appear without a key. classify() must still
         # not reclassify them to "integrations" (which is never activated).
         "web_search",
         "extract_url",
@@ -480,6 +480,7 @@ def _register_search_if_available(deps: Any) -> None:
 def _register_capability_setup_stub(
     tool_registry: ToolRegistry, descriptor: CapabilityDescriptor
 ) -> None:
+    # prose: off
     schema = {
         "name": f"setup_{descriptor.id}_capability",
         "description": (
@@ -501,18 +502,19 @@ def _register_capability_setup_stub(
         state = "; ".join(state_bits) if state_bits else "capability is disabled"
         return f"{descriptor.id} capability is unavailable: {state}. {descriptor.setup_hint}"
 
+    # prose: on
     tool_registry.register(schema, _handler)
 
 
 class AgentSession:
     """A persistent session wrapping the execution loop.
 
-    Memory architecture (Phase 2):
+    Memory architecture:
             - Session Snapshot: User profile + top workspace facts refreshed each
                 turn so newly saved profile facts are visible on the next response.
     - Async Prefetch: After each turn, a background thread pre-fetches context
       relevant to the user's latest message. The result is consumed at the START
-      of the next turn — zero blocking latency.
+      of the next turn, so the turn does not wait on recall.
     - Auto-Sync: The execution loop calls memory.sync_turn() after every completed
       task, extracting facts in the background without tool calls.
     """
@@ -552,16 +554,16 @@ class AgentSession:
         # corrupting interleaved user/assistant/tool-pair message history.
         self._chat_lock = threading.Lock()
 
-        # Phase 2: Session snapshot (rebuilt each turn to keep profile updates visible)
+        # Session snapshot (rebuilt each turn to keep profile updates visible)
         self._memory_snapshot: str | None = None
 
-        # Phase 2: Queue-backed prefetch pipeline (FIX medium: keyed by turn_id to avoid
-        # cross-turn races where a stale prefetch from turn N is consumed by turn N+1)
+        # Queue-backed prefetch pipeline, keyed by turn_id to avoid cross-turn
+        # races where a stale prefetch from turn N is consumed by turn N+1.
         self._prefetch_results: dict = {}  # turn_id -> List[dict]
         self._last_prefetch_turn_id: str | None = None  # turn_id most recently enqueued
         self._prefetch_lock = threading.Lock()
 
-        # Phase 3: Session persistence
+        # Session persistence
         self._session_store: SessionStore | None = None
         self._session_id: str | None = None
         # Auto-title is generated once, from the first turn's exchange.
@@ -572,18 +574,18 @@ class AgentSession:
         # Same idea for tokens, so the interaction_log records a per-turn token count.
         self._last_recorded_tokens: int = 0
 
-        # Rolling calendar-day spend cap (P1-3).  Set by boot_agent from [limits] config /
-        # HACHI_MAX_DAILY_COST_USD env.  None means unlimited (default — safe fail-open).
+        # Rolling calendar-day spend cap.  Set by boot_agent from [limits] config /
+        # HACHI_MAX_DAILY_COST_USD env.  None means unlimited (the default; fails open).
         self._max_daily_cost_usd: float | None = None
 
         # Resume support: prior-session turns replayed for TUI transcript rendering.
         # (role, content) pairs, oldest first; empty unless booted with resume.
         self._resumed_transcript: list[tuple[str, str]] = []
 
-        # P4-05: scheduler reference — set by boot_agent after ScheduleRunner starts.
+        # Scheduler reference, set by boot_agent after ScheduleRunner starts.
         self._scheduler: Any = None
 
-        # Slice 2.2: when True, _enqueue_title_job uses handler_name= instead of
+        # When True, _enqueue_title_job uses handler_name= instead of
         # func= so the job survives a restart.  Set by boot_agent when
         # [jobs] durable_handlers=true.
         self._durable_title: bool = False
@@ -657,7 +659,7 @@ class AgentSession:
         The bound SessionStore must already be set. Prior user/assistant turns are
         seeded into the MemoryManager so the next LLM call sees the earlier
         conversation, and cached as ``resumed_transcript`` for the UI to render.
-        Tool rows are skipped — only the visible dialogue is restored.
+        Tool rows are skipped; only the visible dialogue is restored.
 
         Args:
             source_session_id: The session whose transcript to load.
@@ -726,7 +728,7 @@ class AgentSession:
     def snapshot_skills(self, limit: int = 100) -> tuple[SkillSnapshot, ...]:
         """Immutable inventory of loaded .og skills with usage stats.
 
-        Surfaces the ObjectGraph moat in the TUI: which skills are loaded, how
+        Shows the ObjectGraph skill inventory in the TUI: which skills are loaded, how
         often each has been used, and when. Sorted by use_count desc (most-used
         first) by the engine.
         """
@@ -775,13 +777,13 @@ class AgentSession:
         }
 
     def list_provider_models(self) -> list[str]:
-        """Return model ids — registry-backed when available, else live discovery.
+        """Return model ids from the registry when available, else from live discovery.
 
         Tries the :class:`~hachi.core.routing.registry.ModelRegistry` first
         (populated from bundled defaults + provider discovery at boot).  Falls back
         to a live ``list_models()`` call when no registry is wired in.
         """
-        # Registry-backed path (Slice 2.1).
+        # Registry-backed path.
         router = getattr(self.loop, "router", None)
         if router is not None:
             try:
@@ -865,7 +867,7 @@ class AgentSession:
         Dispatches the same ``fire`` callback the resident :class:`ScheduleRunner`
         uses (``session.chat(task, surface="schedule")`` + :func:`deliver_result`),
         via the existing background job queue so the HTTP request returns without
-        waiting for the agent turn to finish — mirrors ``_enqueue_title_job``'s
+        waiting for the agent turn to finish. This mirrors ``_enqueue_title_job``'s
         ``func=`` closure path (BB-36).
 
         Returns:
@@ -902,7 +904,7 @@ class AgentSession:
         try:
             self._job_queue.enqueue(job)
         except Exception:
-            # HIGH-012 pattern: enqueue failures should be visible; fall back to inline.
+            # Log enqueue failures instead of swallowing them; fall back to inline.
             logger.warning(
                 "run_schedule_now: job queue enqueue failed; running inline",
                 exc_info=True,
@@ -1040,7 +1042,7 @@ class AgentSession:
         try:
             vault_rows = self.vault.search_delegations(query=query, top_k=top_k)
         except RuntimeError:
-            # Vault closed (e.g. a process-teardown race) — degrade to runtime-only
+            # Vault closed (e.g. a process-teardown race): degrade to runtime-only
             # reports instead of surfacing a 500. The shared-vault lifecycle fix makes
             # this rare, but the endpoint must never crash on a closed vault.
             logger.warning("query_subagent_reports: vault closed; returning runtime reports only")
@@ -1069,7 +1071,7 @@ class AgentSession:
     def snapshot_events_since(
         self, after: int, limit: int = 100
     ) -> tuple[RuntimeEventSnapshot, ...]:
-        """Sequenced events past ``after`` — the single source for gateway polling."""
+        """Sequenced events past ``after``; gateway polling reads only from here."""
         return self._read_models.read_events_since(after, limit=limit)
 
     def snapshot_memory_facts(self) -> dict:
@@ -1080,7 +1082,7 @@ class AgentSession:
 
         Returns:
             Dict with keys ``groups`` (list of fact groups), ``blocked`` (list of quarantined
-            items), and ``proposed`` (always None — no moderation pipeline yet).
+            items), and ``proposed`` (always None; there is no moderation pipeline yet).
         """
         if self.vault is None:
             return {"groups": [], "blocked": [], "proposed": None}
@@ -1111,7 +1113,7 @@ class AgentSession:
                         }
                     )
             except Exception:
-                # HIGH-012: one bad collection must not kill the whole response,
+                # One bad collection must not kill the whole response,
                 # but log so ChromaDB/persistence failures are visible.
                 logger.warning(
                     "snapshot_memory_facts: failed to enumerate collection %r",
@@ -1133,12 +1135,12 @@ class AgentSession:
                     }
                 )
         except Exception:
-            # HIGH-012: quarantine enumeration errors must not kill the response.
+            # Quarantine enumeration errors must not kill the response; log them.
             logger.warning(
                 "snapshot_memory_facts: failed to enumerate quarantine entries", exc_info=True
             )
 
-        # proposed: no moderation pipeline yet — always null.
+        # proposed: no moderation pipeline yet, so always null.
         return {"groups": groups, "blocked": blocked, "proposed": None}
 
     def snapshot_og_graph(self) -> dict:
@@ -1182,25 +1184,25 @@ class AgentSession:
             parts.append(agent_persona)
 
         # Top workspace facts (general context).
-        # Issue 10: use get_recent_facts() instead of a biased semantic_search probe so
-        # the fixed query "important context" no longer skews which facts surface here.
-        # Contract C-RECENT: vault.get_recent_facts(collection="core_memory", limit=8) -> list[str]
+        # Use get_recent_facts() instead of a semantic_search probe, because the fixed
+        # query "important context" would skew which facts surface here.
+        # Expected signature: vault.get_recent_facts(collection="core_memory", limit=8) -> list[str]
         try:
             if hasattr(self.vault, "get_recent_facts"):
                 top_fact_texts: list[str] = self.vault.get_recent_facts(
                     collection="core_memory", limit=8
                 )
             else:
-                # Graceful fallback when another lane has not yet landed the contract.
+                # Fallback for vaults that don't implement get_recent_facts().
                 raw_facts = self.vault.semantic_search("important context", top_k=8)
                 top_fact_texts = [
                     f.get("raw_content", "") for f in raw_facts if f.get("raw_content")
                 ]
             if top_fact_texts:
                 lines = [f"- {t}" for t in top_fact_texts if t]
-                parts.append("## Known Context\n" + "\n".join(lines))
+                parts.append("## Known Context\n" + "\n".join(lines))  # prose: ignore
         except Exception:
-            # HIGH-012: vault recall failures must be visible, not silently dropped.
+            # Log vault recall failures instead of dropping them silently.
             logger.warning(
                 "_build_frozen_snapshot: get_recent_facts failed; "
                 "workspace context will be absent this turn",
@@ -1210,9 +1212,11 @@ class AgentSession:
         if not parts:
             return ""
 
+        # prose: off
         return (
             "\n\n--- LONG-TERM MEMORY (frozen at session start) ---\n" + "\n\n".join(parts) + "\n"
         )
+        # prose: on
 
     # ==========================================
     # Async Prefetch Pipeline
@@ -1223,7 +1227,7 @@ class AgentSession:
         self._resident_worker = worker
 
     def _drain_job_queue(self) -> None:
-        """Fallback synchronous drain — no-op when the resident worker is running."""
+        """Drain the queue synchronously as a fallback; no-op while the resident worker runs."""
         if self._resident_worker and self._resident_worker.is_running:
             return
         if not self._job_worker:
@@ -1234,16 +1238,17 @@ class AgentSession:
     def _run_prefetch_job(self, query: str, turn_id: str = "compat") -> list[dict]:
         """Execute vault recall (semantic + episodic) and store the result keyed by *turn_id*.
 
-        B10: episodic recall runs here so it does not block the inline turn path on
-        turns 2+.  Trade-off: uses the *previous* turn's query for episodic results —
-        accepted heuristic (see docs/DECISIONS.md §B10).
+        Episodic recall runs here so it does not block the inline turn path on
+        turns 2+.  Trade-off: episodic results use the *previous* turn's query,
+        an accepted heuristic (see "Episodic recall offloaded from inline turn path"
+        in docs/DECISIONS.md).
         """
         results: list[dict] = []
         if self.vault:
             try:
                 results = self.vault.semantic_search(query, top_k=5)
             except Exception:
-                # HIGH-012: prefetch recall failures should be visible.
+                # Log prefetch recall failures instead of swallowing them.
                 logger.warning(
                     "_run_prefetch_job: vault semantic_search failed for query %r",
                     query[:80],
@@ -1251,7 +1256,7 @@ class AgentSession:
                 )
                 results = []
 
-            # B10: episodic recall merged in-place; dedup by id.
+            # Episodic recall merged in-place; dedup by id.
             if self._episodic_top_k > 0:
                 try:
                     episodic = self.vault.search_episodic(query, top_k=self._episodic_top_k)
@@ -1268,13 +1273,13 @@ class AgentSession:
                     )
 
         with self._prefetch_lock:
-            # FIX medium: store under turn_id so _pop_prefetch can validate provenance
+            # Store under turn_id so _pop_prefetch can validate provenance
             self._prefetch_results[turn_id] = results
 
         return results
 
     def _enqueue_prefetch_job(self, query: str, turn_id: str) -> None:
-        # FIX medium: record the turn_id so _pop_prefetch can validate provenance
+        # Record the turn_id so _pop_prefetch can validate provenance
         with self._prefetch_lock:
             self._last_prefetch_turn_id = turn_id
 
@@ -1287,7 +1292,7 @@ class AgentSession:
             name="prefetch_recall",
             status=JobStatus.PENDING,
             func=self._run_prefetch_job,
-            args=(query, turn_id),  # FIX medium: pass turn_id so result is stored under it
+            args=(query, turn_id),  # pass turn_id so the result is stored under it
             job_type="prefetch",
             session_id=self._session_id,
             turn_id=turn_id,
@@ -1296,7 +1301,7 @@ class AgentSession:
         try:
             self._job_queue.enqueue(job)
         except Exception:
-            # HIGH-012: queue enqueue failures should be visible; fall back to inline.
+            # Log enqueue failures instead of swallowing them; fall back to inline.
             logger.warning(
                 "_enqueue_prefetch_job: job queue enqueue failed; running prefetch inline",
                 exc_info=True,
@@ -1317,10 +1322,9 @@ class AgentSession:
         # Prefer the cheaper sub-agent client (a smaller model on Anthropic);
         # fall back to the main loop client when no sub-agent client is wired.
         client = getattr(self, "_sub_agent_client", None) or getattr(self.loop, "llm_client", None)
-        # Issue 11 (contract C-TITLER-COST): pass cost_tracker so title-generation tokens are
-        # counted in the session's cumulative spend.  The titler signature gains an optional
-        # ``cost_tracker`` kwarg — another lane implements this; guarded with inspect so a
-        # missing parameter never breaks title generation.
+        # Pass cost_tracker so title-generation tokens are counted in the session's
+        # cumulative spend.  The ``cost_tracker`` kwarg on generate_title is optional;
+        # the inspect guard means a titler without it never breaks title generation.
         _tracker = getattr(self.loop, "cost_tracker", None)
         try:
             import inspect as _inspect
@@ -1338,7 +1342,7 @@ class AgentSession:
             try:
                 self._session_store.set_session_title(session_id, title)
             except Exception:
-                # HIGH-012: title persistence failures must be visible.
+                # Log title persistence failures instead of swallowing them.
                 logger.warning(
                     "_run_title_job: failed to persist session title for %s",
                     session_id,
@@ -1349,14 +1353,14 @@ class AgentSession:
     def _enqueue_title_job(self, session_id: str, user_input: str, response: str) -> None:
         """Queue first-turn title generation, or run it inline if no queue exists.
 
-        Slice 2.2: when ``_durable_title=True`` (set by boot_agent when
+        When ``_durable_title=True`` (set by boot_agent when
         ``[jobs] durable_handlers=true``), the job is enqueued with
         ``handler_name="generate_title"`` + serializable payload so it survives a
         process restart.  The durable path uses a deterministic fallback title
-        (no LLM call) — see ``handle_generate_title`` in runtime/job_handlers.py.
+        (no LLM call); see ``handle_generate_title`` in runtime/job_handlers.py.
 
-        When ``_durable_title=False`` (default), the original ``func=`` path runs
-        unchanged, preserving LLM-generated titles.
+        When ``_durable_title=False`` (default), the ``func=`` path runs and
+        produces an LLM-generated title.
         """
         if not self._job_queue:
             self._run_title_job(session_id, user_input, response)
@@ -1391,7 +1395,7 @@ class AgentSession:
         try:
             self._job_queue.enqueue(job)
         except Exception:
-            # HIGH-012: queue enqueue failures should be visible; fall back to inline.
+            # Log enqueue failures instead of swallowing them; fall back to inline.
             logger.warning(
                 "_enqueue_title_job: job queue enqueue failed; running title generation inline",
                 exc_info=True,
@@ -1401,7 +1405,7 @@ class AgentSession:
     def _pop_prefetch(self) -> list[dict]:
         """Consume and delete the prefetched results for the last enqueued turn.
 
-        FIX medium: validates the turn_id before consuming so a stale result from a
+        Validates the turn_id before consuming so a stale result from a
         previous (or concurrent) turn is never served to the wrong turn.
         Returns an empty list if the result is not yet ready or there is no matching entry.
         """
@@ -1420,7 +1424,7 @@ class AgentSession:
     def chat(self, user_input: str, *, surface: str = "cli") -> str:  # always returns str
         """Send a message to the agent and trigger the autonomous loop.
 
-        Architecture (Phase 1 update):
+        Architecture:
             - Serializes concurrent callers via a per-session lock so history is
               never corrupted by interleaved user/assistant/tool-pair messages.
             - Creates an immutable TurnContext per turn (no shared state mutation)
@@ -1428,15 +1432,16 @@ class AgentSession:
             - Previous turns' prefetch results are consumed, not blocking
 
         Prompt composition (per TurnContext):
-            1. Time header        — changes every turn (not cached)
-            2. Frozen snapshot    — stable across all turns (prefix-cached)
-            3. Recalled context   — from async prefetch (turn-specific addendum)
-            4. Original prompt    — brain.og + skills + permissions (stable)
+            1. Time header: changes every turn (not cached)
+            2. Frozen snapshot: stable across all turns (prefix-cached)
+            3. Recalled context: from async prefetch (turn-specific addendum)
+            4. Original prompt: brain.og + skills + permissions (stable)
 
         Args:
             user_input: The user's message for this turn.
             surface: The originating surface for this request, e.g. "cli", "tui",
-                     "web", "webhook", or "schedule". Defaults to "cli". (MED-012)
+                     "web", "webhook", or "schedule". Defaults to "cli". It is
+                     recorded on the TurnContext.
         """
         # Emit session.busy when another turn is already running so UIs can show
         # queued state. The acquire() then blocks until the current turn finishes.
@@ -1460,11 +1465,13 @@ class AgentSession:
         _trace_ctx = TraceContext(
             trace_id=turn_id,
             session_id=self._session_id or "unknown",
-            # SINGLE-TENANT: "session" is a hardcoded placeholder — account_id is intentionally
-            # unplumbed; safe only under one-operator-per-install (AUDIT P1-1). Before supporting
-            # a 2nd principal/tenant, plumb the authenticated principal → account_id into BOTH
-            # MemoryVault construction AND the ProcessSharedServices fingerprint (see
-            # src/hachi/core/memory_vault.py docstring ADV-023 and SECURITY.md "Trust model").
+            # SINGLE-TENANT: "session" is a hardcoded placeholder; account_id is intentionally
+            # unplumbed, which is safe only under one-operator-per-install (see "Document the
+            # single-tenant constraint" in docs/DECISIONS.md). Before supporting a 2nd
+            # principal/tenant, plumb the authenticated principal → account_id into BOTH
+            # MemoryVault construction AND the ProcessSharedServices fingerprint (see the
+            # account namespacing notes in the src/hachi/core/memory_vault.py docstring and
+            # SECURITY.md "Trust model").
             principal="session",
             surface=surface,
         )
@@ -1490,7 +1497,7 @@ class AgentSession:
         turn_cost_usd: float,
         turn_tokens: int,
     ) -> None:
-        """Append the per-turn ``interaction_log`` row (AUDIT P0-2) — best-effort.
+        """Append the per-turn ``interaction_log`` row (best-effort).
 
         Maps the live turn's in-scope values (recalled facts → ``memory_hits``, the loop's
         per-turn tool names, the active model, the per-turn cost/token deltas) onto one
@@ -1517,11 +1524,11 @@ class AgentSession:
 
     def _persist_suspended_run_if_any(self, *, turn_id: str) -> None:
         """If the turn ended by ``core_suspend_workflow``, record a durable WAITING run and
-        arm its wait condition — the producer half of the durable-run subsystem (AUDIT P0-1).
+        arm its wait condition. This is the producer half of the durable-run subsystem.
 
-        Before this, the loop returned a ``[WORKFLOW SUSPENDED]`` string and the structured
-        wait condition was lost, so no ``RunState(WAITING)`` was ever created: the
-        wake/recover/sweep machinery and ``GET /runs`` had zero inputs. Best-effort — a
+        Without it, the loop's ``[WORKFLOW SUSPENDED]`` string would be the only trace and
+        the structured wait condition would be lost, so no ``RunState(WAITING)`` would exist
+        for the wake/recover/sweep machinery or ``GET /runs``. Best-effort: a
         persistence failure must never break the turn.
         """
         suspend = getattr(self.loop, "last_suspend", None)
@@ -1582,7 +1589,7 @@ class AgentSession:
             return None
         try:
             # BB-56: key on UTC (matching the write side below), not the host's
-            # local date — otherwise spend near midnight is misattributed to the
+            # local date; otherwise spend near midnight is misattributed to the
             # wrong day for any user not in UTC.
             today = today_utc_str()
             spent = self._session_store.get_daily_spend(today)
@@ -1590,7 +1597,7 @@ class AgentSession:
                 return f"daily cost cap reached (~${spent:.4f} >= ${self._max_daily_cost_usd:.2f})"
         except Exception:
             logger.warning(
-                "_daily_cap_exceeded: failed to read daily spend — skipping cap check",
+                "_daily_cap_exceeded: failed to read daily spend; skipping cap check",
                 exc_info=True,
             )
         return None
@@ -1608,7 +1615,7 @@ class AgentSession:
 
         self._drain_job_queue()
 
-        # 1b. Enforce the rolling daily spend cap (P1-3) before spending any more tokens.
+        # 1b. Enforce the rolling daily spend cap before spending any more tokens.
         #     Best-effort: a store read failure falls through (safe fail-open).
         daily_cap_reason = self._daily_cap_exceeded()
         if daily_cap_reason:
@@ -1618,7 +1625,7 @@ class AgentSession:
         self._memory_snapshot = self._build_frozen_snapshot()
 
         # 2. Consume async prefetch from previous turn (or sync-fetch on first turn).
-        #    B10: prefetch now includes both semantic + episodic recall so the turn path
+        #    Prefetch includes both semantic + episodic recall so the turn path
         #    is non-blocking on turns 2+.  Turn 1 falls back to inline for both.
         recalled = self._pop_prefetch()
         if not recalled and self.vault:
@@ -1626,7 +1633,7 @@ class AgentSession:
             try:
                 recalled = self.vault.semantic_search(user_input, top_k=5)
             except Exception:
-                # HIGH-012: synchronous recall failures should be visible.
+                # Log synchronous recall failures instead of swallowing them.
                 logger.warning(
                     "_chat_impl_inner: synchronous vault recall failed for turn %s",
                     turn_id,
@@ -1651,13 +1658,15 @@ class AgentSession:
         recall_block = ""
         if recalled:
             lines = [f"- {r['content']}" for r in recalled]
+            # prose: off
             recall_block = (
                 "\n[Recalled Context]\nRelevant facts from long-term memory:\n"
                 + "\n".join(lines)
                 + "\n"
             )
+            # prose: on
 
-        # 3b. Stage-C graph expansion — appends a graph-traversed section to recall_block.
+        # 3b. Stage-C graph expansion: appends a graph-traversed section to recall_block.
         #     Additive only; never replaces the semantic/episodic floor.  Wrapped in a
         #     broad try/except so a graph failure never breaks a turn.
         if self._graph_recall:
@@ -1680,8 +1689,8 @@ class AgentSession:
                     exc_info=True,
                 )
 
-        # 4. Create immutable TurnContext (Phase 1)
-        # This replaces the mutation of loop.base_system_prompt
+        # 4. Create immutable TurnContext
+        # The turn's prompt lives here; loop.base_system_prompt is never mutated
         turn_context = TurnContext.build(
             turn_id=turn_id,
             session_id=self._session_id or "unknown",
@@ -1691,17 +1700,17 @@ class AgentSession:
             user_profile_snapshot=self._memory_snapshot if self._memory_snapshot else None,
             recalled_context=recall_block if recall_block else None,
             max_iterations=15,
-            surface=surface,  # MED-012: derived from the caller's request surface
+            surface=surface,  # derived from the caller's request surface
         )
 
         # 5. Add user message and run with TurnContext (no mutation)
         self.loop.add_user_message(user_input)
-        # FIX medium: loop.run() may return None (e.g. empty content path); normalise to str
+        # loop.run() may return None (e.g. empty content path); normalize to str
         response: str = self.loop.run(turn_context=turn_context) or ""
 
         # 5b. If the loop suspended this turn, persist a durable WAITING run + arm its wait
-        #     condition — the producer that gives the wake/recover/sweep subsystem and
-        #     GET /runs their inputs (AUDIT P0-1). No-op on a normal turn.
+        #     condition. This gives the wake/recover/sweep subsystem and
+        #     GET /runs their inputs. No-op on a normal turn.
         self._persist_suspended_run_if_any(turn_id=turn_id)
 
         # 6. Queue prefetch for the NEXT turn
@@ -1723,7 +1732,7 @@ class AgentSession:
                     },
                 )
             except Exception:
-                # HIGH-012: session log failures must be visible.
+                # Log session log failures instead of swallowing them.
                 logger.warning(
                     "_chat_impl: failed to log turn %s to session store", turn_id, exc_info=True
                 )
@@ -1746,8 +1755,8 @@ class AgentSession:
                     turn_delta = snap.estimated_cost_usd - self._last_recorded_cost_usd
                     self._last_recorded_cost_usd = snap.estimated_cost_usd
                     # BB-56: a negative delta (e.g. a cost_tracker reset mid-session)
-                    # is clamped to 0.0 AND logged — never silently dropped with no
-                    # trace, so a real anomaly stays visible instead of invisible.
+                    # is clamped to 0.0 AND logged, never silently dropped, so a
+                    # real anomaly stays visible.
                     _turn_cost_usd = clamp_nonnegative_cost_delta(
                         turn_delta, context=self._session_id or "unknown-session"
                     )
@@ -1758,14 +1767,14 @@ class AgentSession:
                         # not the host's local date.
                         self._session_store.record_daily_cost(today_utc_str(), _turn_cost_usd)
             except Exception:
-                # HIGH-012: cost persistence failures must be visible.
+                # Log cost persistence failures instead of swallowing them.
                 logger.warning(
                     "_chat_impl: failed to record session cost for %s",
                     self._session_id,
                     exc_info=True,
                 )
 
-            # 8. Append the per-turn interaction_log row (AUDIT P0-2): row-level eval/audit
+            # 8. Append the per-turn interaction_log row: row-level eval/audit
             #    ground truth (rateable, mineable, auditable).
             self._write_interaction_log(
                 turn_id=turn_id,
@@ -1783,7 +1792,7 @@ class AgentSession:
                 self._title_generated = True
                 self._enqueue_title_job(self._session_id, user_input, response or "")
 
-        # Issue 9: populate the ``model`` field (contract C-MODEL) so the frontend
+        # Populate the ``model`` field so the frontend
         # can display the "last used model" badge without a separate API call.
         _cost_snap = None
         try:
@@ -1811,7 +1820,7 @@ class AgentSession:
             },
         )
 
-        return response  # guaranteed str by the `or ""` normalisation above
+        return response  # guaranteed str by the `or ""` normalization above
 
     def shutdown(self):
         """Gracefully close all persistent connections, MCP servers, and session store."""
@@ -1824,7 +1833,7 @@ class AgentSession:
         else:
             self._drain_job_queue()
 
-        # P2-05: write episode node at session close
+        # Write an episode node at session close
         if self._session_id and self.memory:
             try:
                 _last = self.memory.history[-3:] if self.memory.history else []
@@ -1834,12 +1843,12 @@ class AgentSession:
                 )
                 self.memory.write_episode(self._session_id, _summary)
             except Exception:
-                # HIGH-012: episode write failures should be visible.
+                # Log episode write failures instead of swallowing them.
                 logger.warning("shutdown: failed to write episode node", exc_info=True)
 
         # M1: capture rich episodic summary into the ChromaDB episodic_memory collection.
-        #     Uses interaction_log rows so the digest reflects actual tool use and content,
-        #     not just the last 3 history entries.  Wrapped so it NEVER breaks shutdown.
+        #     Uses interaction_log rows so the digest reflects actual tool use and content
+        #     instead of only the last 3 history entries.  Wrapped so it NEVER breaks shutdown.
         if self._session_id and self.vault:
             try:
                 from hachi.core.memory import build_episode_summary
@@ -1876,7 +1885,7 @@ class AgentSession:
                 self._session_store.end_session(self._session_id)
                 self._session_store.shutdown()
             except Exception:
-                # HIGH-012: session store shutdown errors should be visible.
+                # Log session store shutdown errors instead of swallowing them.
                 logger.warning(
                     "shutdown: failed to end/shutdown session store for %s",
                     self._session_id,
@@ -1889,11 +1898,11 @@ class AgentSession:
         try:
             self.loop.shutdown(wait=False)
         except Exception:
-            # HIGH-012: tool-pool shutdown failures should be visible.
+            # Log tool-pool shutdown failures instead of swallowing them.
             logger.warning("shutdown: failed to shut down loop tool pool", exc_info=True)
 
         # Close LLM HTTP clients (OpenAICompatibleClient/ollama hold an httpx.Client;
-        # AnthropicClient has no close() — guarded by getattr so both are safe).
+        # AnthropicClient has no close(); the getattr guard makes both safe).
         for client in (
             getattr(self.loop, "llm_client", None),
             getattr(self, "_sub_agent_client", None),
@@ -1903,7 +1912,7 @@ class AgentSession:
                 try:
                     close()
                 except Exception:
-                    # HIGH-012: client close failures should be visible.
+                    # Log client close failures instead of swallowing them.
                     logger.warning(
                         "shutdown: failed to close LLM client %r",
                         type(client).__name__,
@@ -1916,14 +1925,14 @@ class AgentSession:
             try:
                 browser.close()
             except Exception:
-                # HIGH-012: browser shutdown failures should be visible.
+                # Log browser shutdown failures instead of swallowing them.
                 logger.warning("shutdown: failed to close browser controller", exc_info=True)
 
-        # P3-07: explicit Chroma close so WAL is flushed before process exits.
-        # H-VAULT: the vault is normally a PROCESS-SHARED singleton
+        # Explicit Chroma close so WAL is flushed before process exits.
+        # The vault is normally a PROCESS-SHARED singleton
         # (ProcessSharedServices) reused by every session. An individual session
         # MUST NOT close it on its own shutdown (session delete or config-driven
-        # _reload_agents) — sibling/replacement sessions reuse the same instance
+        # _reload_agents): sibling/replacement sessions reuse the same instance
         # and would then raise "MemoryVault is closed". Shared vaults are closed
         # exactly once at process exit by ProcessSharedServices.shutdown_all()
         # (atexit). Only a session-OWNED (non-shared) vault is closed here.
@@ -1936,7 +1945,7 @@ class AgentSession:
             try:
                 self.memory.vault.close()
             except Exception:
-                # HIGH-012: Chroma close failures should be visible (WAL may not be flushed).
+                # Log Chroma close failures instead of swallowing them (WAL may not be flushed).
                 logger.warning(
                     "shutdown: failed to close memory vault (WAL may not be flushed)",
                     exc_info=True,
@@ -1964,7 +1973,7 @@ def _node_is_community_pack(source_file: str, packs_root: str) -> bool:
 
     Community packs install under ``<skills_dir>/packs/``; bundled/built-in
     skills live elsewhere (inside the package).  Used to tier-gate untrusted,
-    web-installable MCP servers (SEC-005).
+    web-installable MCP servers.
     """
     if not source_file:
         return False
@@ -1985,7 +1994,7 @@ def _configure_mcp_servers(
 ):
     """Start MCP servers with permissions-aware configuration.
 
-    Issue 4: in addition to ``.og`` nodes with ``role=mcp``, also boots servers
+    In addition to ``.og`` nodes with ``role=mcp``, also boots servers
     declared under ``[mcp_servers]`` in ``settings.toml`` so API-registered
     servers (written by ``POST /runtime/mcp/register``) survive a gateway restart.
     Duplicate names (declared in both sources) are de-duped: the ``.og`` definition
@@ -2009,7 +2018,7 @@ def _configure_mcp_servers(
 
     # An ``enabled = false`` flag under ``[mcp_servers.NAME]`` in settings.toml acts
     # as a per-server kill switch / deletion tombstone (written by the disable and
-    # delete control-plane paths). It is honoured for BOTH .og-declared servers and
+    # delete control-plane paths). It is honored for BOTH .og-declared servers and
     # API-registered TOML servers so a disabled/deleted server does not silently come
     # back on the next gateway boot.
     _mcp_enabled_map: dict[str, bool] = {}
@@ -2047,7 +2056,7 @@ def _configure_mcp_servers(
                 path_args = " ".join(str(p) for p in allowed)
                 node.config["args"] = f"-y @modelcontextprotocol/server-filesystem {path_args}"
         else:
-            # SEC-005: a non-filesystem MCP server runs an arbitrary command at boot.
+            # A non-filesystem MCP server runs an arbitrary command at boot.
             # Community-pack-sourced servers must be tier-gated / explicitly approved
             # so a web-installed pack cannot silently execute code on next launch.
             trusted = not _node_is_community_pack(node.source_file, packs_root)
@@ -2079,7 +2088,7 @@ def _configure_mcp_servers(
                 },
             )
 
-    # Issue 4: load TOML [mcp_servers] entries so servers registered via the API
+    # Load TOML [mcp_servers] entries so servers registered via the API
     # (written to settings.toml by POST /runtime/mcp/register) survive a restart.
     toml_mcp_entries: dict[str, Any] = {}
     if config is not None:
@@ -2091,11 +2100,11 @@ def _configure_mcp_servers(
         if not isinstance(entry, dict):
             continue
         if not entry.get("enabled", True):
-            # Disabled / deleted (tombstone) — do not boot it.
+            # Disabled / deleted (tombstone): do not boot it.
             logger.info("_configure_mcp_servers: skipping disabled MCP server %r", server_name)
             continue
         if server_name in og_server_names:
-            # .og definition takes precedence — skip the TOML duplicate.
+            # .og definition takes precedence; skip the TOML duplicate.
             logger.debug(
                 "_configure_mcp_servers: TOML entry %r skipped (already started from .og)",
                 server_name,
@@ -2115,11 +2124,11 @@ def _configure_mcp_servers(
             )
             continue
 
-        # TOML [mcp_servers] entries are USER-authored config — added by the user via the
-        # UI/CLI or by editing settings.toml directly — so they are trusted by definition,
+        # TOML [mcp_servers] entries are USER-authored config (added by the user via the
+        # UI/CLI or by editing settings.toml directly), so they are trusted by definition,
         # unlike community-pack .og servers (which are web-installed code and must be
         # tier-gated). Without trusted=True, a UI-registered server is silently DENIED under
-        # the default "guided" tier and never appears in the conversation (Issue 4).
+        # the default "guided" tier and never appears in the conversation.
         decision = gate.is_mcp_server_allowed(server_name, trusted=True)
         if not decision.allowed:
             emit(MCP_SERVER_FAILED, {"server": server_name, "reason": decision.reason})
@@ -2140,7 +2149,7 @@ def _configure_mcp_servers(
 
 
 # ==========================================
-# Slice 2.2 — Durable execution helpers (A4 / §6)
+# Durable execution helpers
 # ==========================================
 
 _SWEEP_INTERVAL_SECONDS = 30  # how often to check for timed-out WAITING runs
@@ -2152,7 +2161,7 @@ def _boot_recover_runs(
     wait_registry: Any,
     emit: Any,
 ) -> None:
-    """Restart-recovery pass for durable runs (design §6).
+    """Restart-recovery pass for durable runs.
 
     Scans the RunStateStore on boot and:
     - **WAITING** runs: re-arm each WaitCondition in the in-process registry so
@@ -2208,7 +2217,7 @@ def _boot_recover_runs(
                         "_boot_recover_runs: re-enqueued resume for crashed run %r", run.run_id
                     )
                 else:
-                    # No cursor — cannot resume cleanly; mark FAILED.
+                    # No cursor, so it cannot resume cleanly; mark FAILED.
                     run = run.model_copy(
                         update={
                             "status": RunStatus.FAILED,
@@ -2239,7 +2248,7 @@ def _start_timeout_sweep(
     registry: "JobRegistry | None",
     emit: Any,
 ) -> None:
-    """Start a background thread that sweeps WAITING runs past their timeout_at (A4).
+    """Start a background thread that sweeps WAITING runs past their timeout_at.
 
     The sweep runs every ``_SWEEP_INTERVAL_SECONDS`` seconds.  For each WAITING
     run with ``wait.timeout_at`` in the past, it enqueues a ``resume_run`` job
@@ -2265,7 +2274,7 @@ def _start_timeout_sweep(
 
 
 # ==========================================
-# E5 — Weekly failure-report scheduler
+# Weekly failure-report scheduler
 # ==========================================
 
 
@@ -2275,7 +2284,7 @@ def _start_eval_report_scheduler(
     settings: Any,
     emit: Any,
 ) -> None:
-    """Start a background daemon thread that generates weekly failure reports (E5).
+    """Start a background daemon thread that generates weekly failure reports.
 
     Mirrors :func:`_start_timeout_sweep` exactly: daemon thread, sleep loop,
     try/except that logs at debug level and never raises.  The thread wakes at
@@ -2361,7 +2370,7 @@ def _sweep_once(
                 if timeout_dt.tzinfo is None:
                     timeout_dt = timeout_dt.replace(tzinfo=datetime.UTC)
             except Exception:
-                continue  # malformed timeout_at — skip
+                continue  # malformed timeout_at: skip
 
             if _now >= timeout_dt:
                 try:
@@ -2428,7 +2437,7 @@ def og_graph_from_engine(skill_engine: Any) -> dict[str, Any]:
     all_nodes = skill_engine.get_all_nodes()
 
     # Precompute the set of all node names that are referenced by other nodes'
-    # ``requires`` lists — used for leaf classification below.
+    # ``requires`` lists, used for leaf classification below.
     referenced_names: set[str] = set()
     for node in all_nodes:
         for dep in node.requires:
@@ -2503,10 +2512,10 @@ def og_graph_from_engine(skill_engine: Any) -> dict[str, Any]:
 def _get_or_create_shared_scheduler(shared: Any, schedules_file: "Path") -> Scheduler:
     """Return the one process-wide :class:`Scheduler` over *schedules_file*.
 
-    H3: a private per-session ``Scheduler(ScheduleStore(...))`` meant two
-    sessions in the same process each ran their own in-memory copy of the same
-    on-disk schedule store — both would independently fire a due schedule
-    (double-fire) and each's writes could clobber the other's (lost updates).
+    With a private per-session ``Scheduler(ScheduleStore(...))``, two sessions in
+    the same process would each run their own in-memory copy of the same on-disk
+    schedule store: both would independently fire a due schedule (double-fire)
+    and each one's writes could clobber the other's (lost updates).
     Mirrors the existing ``routing_store``/``event_bus`` lazy-singleton pattern
     on :class:`~hachi.gateway.shared_services.ProcessSharedServices`.
     """
@@ -2519,9 +2528,9 @@ def _apply_observability_settings(
     obs_cfg: Any,
     events_cfg: Any,
 ) -> None:
-    """Wire [observability] config into tracing + metrics at boot (Phase 0 / BB-73).
+    """Wire [observability] config into tracing + metrics at boot (BB-73).
 
-    Must be called AFTER config is loaded and _events_cfg is parsed — not earlier.
+    Must be called AFTER config is loaded and _events_cfg is parsed, not earlier.
     Never calls load_config() a second time; accepts already-parsed objects.
 
     Args:
@@ -2539,7 +2548,7 @@ def _apply_observability_settings(
     if obs_cfg.metrics_enabled:
         _metrics.setup_from_config(obs_cfg.exporter, obs_cfg.endpoint)
 
-    # Phase 5: wire JSON logging when log_format="json".
+    # Wire JSON logging when log_format="json".
     log_fmt = getattr(obs_cfg, "log_format", "text")
     if log_fmt == "json":
         from hachi.core.obs.logging_setup import setup_logging as _setup_logging
@@ -2548,8 +2557,8 @@ def _apply_observability_settings(
 
     if not events_cfg.bus_funnel:
         logger.warning(
-            "boot_agent: [observability] enabled=true but [events] bus_funnel=false — "
-            "direct spans/metrics/logging still work; sink-based attribute enrichment is "
+            "boot_agent: [observability] enabled=true but [events] bus_funnel=false. "
+            "Direct spans/metrics/logging still work; sink-based attribute enrichment is "
             "unavailable until bus_funnel is re-enabled."
         )
 
@@ -2561,16 +2570,15 @@ def _make_boot_client(
 ) -> BaseLLMClient:
     """Build the provider client for boot, tolerating a machine with no credential.
 
-    Eager construction made a missing key a *boot* failure: ``POST /sessions``
-    answered 500, so memory CRUD, config actions and the cockpit UI were all dead on
-    a keyless box even though none of them call the model. It also contradicted
-    CONTRIBUTING.md ("No API key is needed to develop or to run the test suite") and
-    the CLAUDE.md rule that credentials resolve lazily, at call time.
+    Eager construction would make a missing key a *boot* failure: ``POST /sessions``
+    would answer 500, so memory CRUD, config actions and the cockpit UI would all be
+    dead on a keyless box even though none of them call the model. It would also
+    contradict CONTRIBUTING.md ("No API key is needed to develop or to run the test
+    suite") and the CLAUDE.md rule that credentials resolve lazily, at call time.
 
     So: a resolution failure yields an :class:`UnconfiguredLLMClient` that boots and
     raises an actionable :class:`~hachi.core.llm.LLMNotConfiguredError` on the first
-    generation. A resolvable credential is unchanged — the real client is built here,
-    exactly as before.
+    generation. With a resolvable credential, the real client is built here.
 
     This mirrors the degradation ``boot_agent`` already applies to the routed default
     model (log loudly, keep booting) rather than inventing a second policy.
@@ -2586,10 +2594,10 @@ def _make_boot_client(
     try:
         return create_llm_client(provider_config, secret_store=secret_store, max_tokens=max_tokens)
     except ValueError as exc:
-        # Also covers "Unsupported provider kind" — a bad config must not make the
+        # Also covers "Unsupported provider kind": a bad config must not make the
         # whole session unopenable; the turn-level error explains it.
         logger.warning(
-            "Boot: provider client for kind=%r model=%r is not usable (%s) — "
+            "Boot: provider client for kind=%r model=%r is not usable (%s); "
             "booting with an unconfigured client. The first turn will explain how to "
             "configure a provider.",
             provider_config.get("kind", "anthropic"),
@@ -2631,10 +2639,10 @@ def boot_agent(
     job_queue: JobQueue = SQLiteJobQueue()
 
     # ------------------------------------------------------------------
-    # Slice 2.2 — EventBus funnel (gated behind [events] bus_funnel=true)
+    # EventBus funnel (gated behind [events] bus_funnel=true)
     #
-    # When the flag is OFF (default): the two closures below are used exactly
-    # as before — byte-identical output, zero behavior change.
+    # When the flag is OFF (default): the two closures below are called
+    # directly, with no bus in between.
     #
     # When the flag is ON: an EventBus is instantiated; the same two consumers
     # (read-models append + SSE/TUI surface) are registered as sync subscribers
@@ -2683,8 +2691,8 @@ def boot_agent(
 
     # Build the session-scoped ActionApprover for destructive tool actions.
     # Selection priority:
-    #   1. TUI path  — on_permission_request is set → HandlerApprover (reuses TUI modal).
-    #   2. Gateway/API path — no handler but context exists → RegistryApprover (parks in
+    #   1. TUI path: on_permission_request is set → HandlerApprover (reuses TUI modal).
+    #   2. Gateway/API path: no handler but context exists → RegistryApprover (parks in
     #      the PendingApprovalRegistry so Agent B's /approvals endpoint can resolve it).
     #   3. No human context at all → PolicyApprover (tier-gated: allow unrestricted, deny
     #      guided/sandbox with an actionable message).
@@ -2711,7 +2719,7 @@ def boot_agent(
     config = load_config()
     brain_prompt = load_brain()
 
-    # Bug 7 boot-reconcile: if settings.toml tier drifts from device-permissions.og tier
+    # Boot reconcile: if settings.toml tier drifts from device-permissions.og tier
     # (e.g. update_permissions() wrote the .og but a crash prevented the in-process gate
     # from being rebuilt), rebuild the gate + approver to match config before any tool
     # registration reads permissions.
@@ -2748,10 +2756,10 @@ def boot_agent(
     max_tokens = config.get("agent", {}).get("max_tokens", 8192)
 
     # ------------------------------------------------------------------
-    # Slice 2.2 — EventBus funnel: rebind emit/relay through the bus when
-    # [events] bus_funnel=true.  Back-compat: the two sync subscribers below
-    # are identical to the original direct-call code path, registered in the
-    # same order, so SSE/TUI output is byte-identical by construction.
+    # EventBus funnel: rebind emit/relay through the bus when
+    # [events] bus_funnel=true.  The two sync subscribers below are the same
+    # consumers as the direct-call path, registered in the same order, so
+    # SSE/TUI output is byte-identical by construction.
     # ------------------------------------------------------------------
     from hachi.core.settings import (
         EvalReportSettings,
@@ -2763,7 +2771,7 @@ def boot_agent(
     _events_cfg = EventsSettings.model_validate(config.get("events", {}))
     _jobs_cfg = JobsSettings.model_validate(config.get("jobs", {}))
 
-    # Phase 0 / BB-73: wire [observability] config into tracing + metrics.
+    # BB-73: wire [observability] config into tracing + metrics.
     from hachi.core.settings import ObservabilitySettings as _ObsSettings
 
     _obs_cfg = _ObsSettings.model_validate(config.get("observability", {}))
@@ -2797,14 +2805,14 @@ def boot_agent(
 
         # Rebind relay_event: publish primary events through the bus (so all
         # subscribers see them) and call on_event directly for legacy aliases
-        # (aliases are NOT appended to read_models, matching the original behavior).
+        # (aliases are NOT appended to read_models, matching the direct-call path).
         def relay_event(  # type: ignore[misc]  # noqa: F811
             event_type: str, payload: dict[str, Any] | None = None
         ) -> None:
             envelopes = adapt_event(event_type, payload)
             for envelope in envelopes:
                 _event_bus.publish(envelope.primary)
-                # Aliases: on_event only, never read_models (original behavior preserved).
+                # Aliases: on_event only, never read_models (same as the direct-call path).
                 if on_event and envelope.legacy_aliases:
                     for alias in envelope.legacy_aliases:
                         on_event(alias, envelope.primary.payload)
@@ -2830,13 +2838,13 @@ def boot_agent(
     )
 
     # 2. Initialize the Skill Engine (the .og brain).
-    # P4-02: reuse the process-level singleton (shared across sessions) if available,
+    # Reuse the process-level singleton (shared across sessions) if available,
     # to avoid re-indexing all .og files on every session boot.
     from hachi.gateway.shared_services import ProcessSharedServices
 
     _shared = ProcessSharedServices.get_or_create(config, str(get_hachi_paths().data_dir))
-    # Slice 2.2: publish the EventBus on the shared singleton so resume.py and
-    # the observability sink (slice 2.3) can find it via ProcessSharedServices.instance().
+    # Publish the EventBus on the shared singleton so resume.py and the
+    # observability sink can find it via ProcessSharedServices.instance().
     if _event_bus is not None:
         _shared.event_bus = _event_bus
 
@@ -2882,7 +2890,7 @@ def boot_agent(
     )
 
     # 4. Initialize MCP Manager (dynamically configured from permissions)
-    # Issue 4: pass the raw config dict so TOML [mcp_servers] entries are also started.
+    # Pass the raw config dict so TOML [mcp_servers] entries are also started.
     mcp_manager = MCPManager()
     _configure_mcp_servers(skill_engine, mcp_manager, gate, emit_runtime_event, config=config)
     mcp_tool_count = mcp_manager.total_tool_count
@@ -2938,7 +2946,7 @@ def boot_agent(
 
     # 6b. Build routing infrastructure (behind [routing] flag; absent = back-compat).
     # ProviderRegistry → ModelRegistry → RoutingPolicy → ModelRouter.
-    # When [routing] is absent, the policy synthesises a single-model-for-all-caps
+    # When [routing] is absent, the policy synthesizes a single-model-for-all-caps
     # mapping and default_client() returns the existing `client` unchanged.
     _model_router = None
     _provider_registry = None
@@ -2954,7 +2962,7 @@ def boot_agent(
         _provider_registry = ProviderRegistry.from_config(_resolved_cfg, secret_store)
         _model_registry = ModelRegistry.build(_resolved_cfg, _provider_registry)
         _routing_policy = RoutingPolicy.from_config(_resolved_cfg)
-        # Apply auto-policy if requested (amendment A1).
+        # Apply auto-policy if requested.
         if _routing_policy.auto:
             _routing_policy = _routing_policy.derive_auto_policy(_model_registry)
         _retry_policy = RetryPolicy.from_config(_resolved_cfg)
@@ -2966,7 +2974,7 @@ def boot_agent(
             max_tokens=max_tokens,  # BB-117
         )
 
-        # Phase 3: ensure RoutingConfigStore exists on the shared singleton and holds
+        # Ensure RoutingConfigStore exists on the shared singleton and holds
         # the boot snapshot so sessions can adopt future hot-reload updates at turn
         # boundaries without a restart.
         if getattr(_shared, "routing_store", None) is None:
@@ -2992,18 +3000,18 @@ def boot_agent(
         )
         # Cost-governance guard (BB-30): surface the silent "every chat turn routed to
         # the priciest model" trap loudly at boot instead of letting it hide in the
-        # routing table. Never changes routing — an explicit choice is respected.
+        # routing table. Never changes routing; an explicit choice is respected.
         for _cost_warning in _routing_policy.costly_capability_warnings(_model_registry):
             logger.warning(_cost_warning)
             emit_runtime_event("cost.routing_warning", {"message": _cost_warning})
     except Exception:
         logger.debug(
-            "Routing boot: failed to initialise routing layer; falling back to direct client",
+            "Routing boot: failed to initialize routing layer; falling back to direct client",
             exc_info=True,
         )
         _model_router = None
 
-    # Shared per-session token/cost tracker — used by the main loop AND threaded
+    # Shared per-session token/cost tracker, used by the main loop AND threaded
     # into delegated sub-agents so their spend is included in the session total.
     # Pass the model registry so registry-backed pricing is used (registry seeds from
     # cost.py values, so no drift).
@@ -3024,8 +3032,8 @@ def boot_agent(
         },
     )
 
-    # 7. Initialize the Memory Manager (Moved up so Vault can bind to it)
-    # G3-T6: pass the shared LLM client so background memory ops (fact extraction,
+    # 7. Initialize the Memory Manager (before the Vault, so the Vault can bind to it)
+    # Pass the shared LLM client so background memory ops (fact extraction,
     # sliding-window summary) reuse the already-open HTTP/TLS connection pool
     # instead of constructing a new AnthropicClient on every background job.
     memory = MemoryManager(max_active_messages=30, job_queue=job_queue, llm_client=client)
@@ -3046,31 +3054,31 @@ def boot_agent(
     tool_registry = ToolRegistry()
     # File-change checkpoints give the user an undo for agent edits (rollback_changes tool).
     checkpoint_manager = CheckpointManager(get_hachi_paths().checkpoints_dir)
-    # Proactive scheduling (cron/interval/once) — persisted across restarts.
-    # H3: shared across sessions in this process (see _get_or_create_shared_scheduler).
+    # Proactive scheduling (cron/interval/once), persisted across restarts.
+    # Shared across sessions in this process (see _get_or_create_shared_scheduler).
     scheduler = _get_or_create_shared_scheduler(_shared, get_hachi_paths().schedules_file)
-    # Initialize Session Store (Phase 3: cross-session persistence)
+    # Initialize Session Store (cross-session persistence)
     session_store = SessionStore()
 
     # Initialize and register the Long-Term Memory Vault (backend-selectable).
-    # backend="chroma" (default) — ChromaDB persistent vault, full semantic tools.
-    # backend="in_memory" — lightweight in-process store, no ChromaDB required;
+    # backend="chroma" (default): ChromaDB persistent vault, full semantic tools.
+    # backend="in_memory": lightweight in-process store, no ChromaDB required;
     #   semantic memory tools degrade gracefully (return an informational message).
     from hachi.core.settings import MemorySettings
 
     _raw_memory = config.get("memory", {})
     _memory_settings = MemorySettings.model_validate(_raw_memory)
 
-    # P4-02: reuse shared vault when already initialised (avoids opening a new Chroma
-    # PersistentClient per session — up to 100 clients per process before this fix).
+    # Reuse the shared vault when already initialized, so each session doesn't open
+    # its own Chroma PersistentClient (that could reach 100 clients per process).
     if _shared.vault is not None:
         vault: MemoryVault | None = _shared.vault
         _provider = ChromaMemoryProvider(vault=vault)
     else:
         _provider = resolve_provider(_memory_settings)
-        # Issue 10: pass the recall-distance threshold and core-memory cap from the
+        # Pass the recall-distance threshold and core-memory cap from the
         # [memory] config into the ChromaDB vault so settings.toml actually controls
-        # retrieval behaviour. Non-Chroma backends keep the plain initialize() signature.
+        # retrieval behavior. Non-Chroma backends keep the plain initialize() signature.
         if isinstance(_provider, ChromaMemoryProvider):
             _provider.initialize(
                 brain_dir=str(get_hachi_paths().data_dir),
@@ -3083,14 +3091,14 @@ def boot_agent(
         vault = _provider.vault if isinstance(_provider, ChromaMemoryProvider) else None
     memory.set_vault(vault)
 
-    # P4-06: M4 — fts5_only backend forces graph=True (files are canonical; no Chroma needed)
+    # The fts5_only backend forces graph=True (files are canonical; no Chroma needed)
     from hachi.core.memory_provider import FTS5MemoryProvider
 
     _is_fts5_only = isinstance(_provider, FTS5MemoryProvider)
     _use_graph = _memory_settings.graph or _is_fts5_only
 
-    # P2-04: M0 — attach FTS5 graph index when memory.graph=true (or fts5_only backend)
-    # P4-02: reuse the shared graph_index when the process singleton already has one.
+    # Attach the FTS5 graph index when memory.graph=true (or fts5_only backend).
+    # Reuse the shared graph_index when the process singleton already has one.
     _graph_index = None
     if _use_graph and (vault is not None or _is_fts5_only):
         if _shared.graph_index is not None:
@@ -3120,10 +3128,10 @@ def boot_agent(
                     _paths.memory_dir,
                 )
             except Exception:
-                logger.debug("P2-04: MemoryIndex init failed; graph recall disabled", exc_info=True)
+                logger.debug("MemoryIndex init failed; graph recall disabled", exc_info=True)
 
-    # P2-05: M1 — MemoryWriter for typed-node write path (always on when graph flag set)
-    # P4-02: reuse the shared memory_writer when available.
+    # MemoryWriter for the typed-node write path (always on when graph flag set).
+    # Reuse the shared memory_writer when available.
     if _use_graph:
         if _shared.memory_writer is not None:
             memory.set_memory_writer(_shared.memory_writer)
@@ -3143,27 +3151,25 @@ def boot_agent(
                     _provider.attach_memory_writer(_memory_writer)
                 logger.info("MemoryWriter: M1 write path active (memory_dir=%s)", _paths.memory_dir)
             except Exception:
-                logger.debug(
-                    "P2-05: MemoryWriter init failed; falling back to Chroma-only", exc_info=True
-                )
+                logger.debug("MemoryWriter init failed; falling back to Chroma-only", exc_info=True)
 
     # Universal REST adapter for .og-defined APIs; built here so the rest_apis spec
     # can close over it without a circular BootDeps reference.
     credential_vault = CredentialVault(secret_store=secret_store)
     rest_adapter = UniversalRestAdapter(tool_registry, credential_vault)
 
-    # 8b. Declarative tool registration — ordering constraints are explicit in the
+    # 8b. Declarative tool registration: ordering constraints are explicit in the
     # table below, not buried in prose comments.
-    # P4-01: per-session write-target lease manager (prevents concurrent delegation conflicts).
+    # Per-session write-target lease manager (prevents concurrent delegation conflicts).
     from hachi.core.lease_manager import LeaseManager
 
     _lease_manager = LeaseManager()
 
     # Per-session safety caps (0 = unlimited): stop a runaway loop from draining the
     # user's API budget. Read from the optional [limits] config section, else env vars.
-    # Computed here (before _make_deps/registration) so S2 can thread the SAME caps
-    # down to register_delegation_tools -> every sub-agent's own ExecutionLoop —
-    # a delegated sub-agent must never be able to silently outspend what the user
+    # Computed here (before _make_deps/registration) so the SAME caps can be threaded
+    # down to register_delegation_tools -> every sub-agent's own ExecutionLoop.
+    # A delegated sub-agent must never be able to silently outspend what the user
     # configured for the parent session.
     limits_cfg = config.get("limits", {}) if isinstance(config.get("limits"), dict) else {}
     max_daily_cost_usd = _coerce_float(
@@ -3230,7 +3236,7 @@ def boot_agent(
         ),
         ToolSpec(
             # Headless browser automation (optional: needs `hachi-og[browser]` + a browser
-            # binary). The controller is lazy — no browser launches until the agent first calls
+            # binary). The controller is lazy: no browser launches until the agent first calls
             # browse_web. Return value is captured from registration_results["browser"].
             name="browser",
             register_fn=lambda d: register_browser_tools(d.tool_registry, d.gate),
@@ -3249,7 +3255,7 @@ def boot_agent(
             register_fn=lambda d: register_notification_tools(d.tool_registry),
         ),
         ToolSpec(
-            # Vision input — view local images.  Capability-routed (doc 20 §3):
+            # Vision input: view local images.  Capability-routed:
             # session model with VISION → inline; else router.select(VISION) → routed;
             # else graceful text fallback.
             name="vision",
@@ -3262,23 +3268,23 @@ def boot_agent(
             ),
         ),
         ToolSpec(
-            # Voice input — transcribe/synthesize audio.  Provider resolved via
-            # ProviderRegistry.get_speech() (doc 19 §3); falls back to SpeechToText.from_env()
-            # when registry is unavailable (back-compat).
+            # Voice input: transcribe/synthesize audio.  Provider resolved via
+            # ProviderRegistry.get_speech(); falls back to SpeechToText.from_env()
+            # when registry is unavailable.
             name="voice",
             register_fn=lambda d: register_voice_tools(
                 d.tool_registry, d.gate, provider_registry=d.provider_registry
             ),
         ),
         ToolSpec(
-            # Web search + URL extraction (Initiative A — Search Platform, doc 17).
+            # Web search + URL extraction.
             # Registered only when a SearchProvider is available in the ProviderRegistry.
             # Degrades gracefully to a no-op when no provider / key is configured.
             name="search",
             register_fn=lambda d: _register_search_if_available(d),
         ),
         ToolSpec(
-            # File / attachment platform (Initiative E, Slice 2.4).
+            # File / attachment platform.
             # attach_file, list_attachments, read_attachment, search_attachments.
             # Permission-gated like os_tools; extraction runs as durable job handler.
             name="files",
@@ -3293,7 +3299,7 @@ def boot_agent(
             register_fn=lambda d: register_google_tools(d.tool_registry, approver=action_approver),
         ),
         ToolSpec(
-            # Presentation generation — build .pptx from natural language.
+            # Presentation generation: build .pptx from natural language.
             name="presentation",
             register_fn=lambda d: register_presentation_tools(d.tool_registry, d.gate),
         ),
@@ -3334,7 +3340,7 @@ def boot_agent(
             register_fn=lambda d: register_config_tools(d.tool_registry, gate=d.gate),
         ),
         ToolSpec(
-            # MUST be LAST — needs full parent registry.
+            # MUST be LAST: needs full parent registry.
             # Pass skill_engine so sub-agent OG tools are rebound to a role-scoped
             # engine view, preventing sub-agents from reading scope=orchestrator nodes.
             name="delegation",
@@ -3349,7 +3355,7 @@ def boot_agent(
                 cost_tracker=d.cost_tracker,
                 skill_engine=d.skill_engine,
                 lease_manager=d.lease_manager,
-                # S2: sub-agents inherit the parent session's configured budget caps
+                # Sub-agents inherit the parent session's configured budget caps
                 # by default so a delegated task can never silently outspend them.
                 max_cost_usd=max_session_cost_usd,
                 max_tokens=max_session_tokens,
@@ -3415,7 +3421,7 @@ def boot_agent(
         tool_registry.reclassify_by_prefix(_mcp_prefixes)
 
     # Tell the model which optional domain groups it can unlock on demand. Skill
-    # groups are omitted here — load_skill auto-activates those — so this lists only
+    # groups are omitted here (load_skill auto-activates those), so this lists only
     # the static domain groups (e.g. schedule, sandbox, browser, workflow).
     skill_group_names = {node.name for node in skill_engine.get_all_nodes()}
     domain_groups = sorted(tool_registry.available_groups() - {"core"} - skill_group_names)
@@ -3442,25 +3448,25 @@ def boot_agent(
 
     # 9. Instantiate the Brain Loop (cost_tracker created earlier, shared with sub-agents)
     # (max_daily_cost_usd / max_session_cost_usd / max_session_tokens / max_turn_cost_usd /
-    # max_turn_tokens were computed earlier, before _make_deps, so S2 could thread them
+    # max_turn_tokens were computed earlier, before _make_deps, so they could be threaded
     # into register_delegation_tools as well.)
     # When the router is available, default_client() returns the configured model's
-    # resilient client; the loop's llm_client is unchanged (back-compat).
+    # resilient client; otherwise the loop uses the primary client.
     _loop_client = client
     if _model_router is not None:
         try:
             _loop_client = _model_router.default_client()
-            # Issue 11/9: routing succeeded — report the routed default model as the
-            # session model so the "last used model" badge and /spend reflect what
-            # actually runs (previously these reported provider.model = the primary).
+            # Routing succeeded: report the routed default model as the session
+            # model so the "last used model" badge and /spend reflect what actually
+            # runs, not provider.model (the primary).
             model_name = _routing_policy.default_model or model_name
         except Exception as _route_exc:
             # The routed default model's provider is not usable (missing API key,
             # unknown/misspelled model id, etc.). Fall back to the primary client but
-            # do NOT misreport the model — keep model_name as the primary provider's
+            # do NOT misreport the model: keep model_name as the primary provider's
             # model and warn loudly so the user learns their selection didn't take effect.
             logger.warning(
-                "Routing: requested default model %r is not usable (%s) — falling back "
+                "Routing: requested default model %r is not usable (%s); falling back "
                 "to %r. Configure that provider's API key or fix the model id in "
                 "[routing]/[providers].",
                 getattr(_routing_policy, "default_model", "?"),
@@ -3506,7 +3512,7 @@ def boot_agent(
     )
     session.set_vault(vault)
     session.set_session_store(session_store, model=model_name)
-    # P1-3: propagate the daily cap to the session so _daily_cap_exceeded() can enforce it.
+    # Propagate the daily cap to the session so _daily_cap_exceeded() can enforce it.
     if max_daily_cost_usd:
         session._max_daily_cost_usd = max_daily_cost_usd
     if resume_session_id:
@@ -3520,7 +3526,7 @@ def boot_agent(
                 },
             )
         except Exception:
-            # HIGH-012: resume failures must be visible even though boot continues.
+            # Log resume failures so they are visible even though boot continues.
             logger.warning(
                 "boot_agent: session resume from %s failed; starting fresh",
                 resume_session_id,
@@ -3532,7 +3538,7 @@ def boot_agent(
     session._episodic_top_k = _memory_settings.episodic_top_k
     # Stage-C: graph recall enabled flag from memory settings (default True).
     session._graph_recall = _memory_settings.graph_recall
-    # Slice 2.2: activate durable title job path when the flag is on.
+    # Activate the durable title job path when the flag is on.
     if _jobs_cfg.durable_handlers:
         session._durable_title = True
     # BB-11: stash for live search-tool reload without restart.
@@ -3546,7 +3552,7 @@ def boot_agent(
     # (they return a "skipped:..."/"error:..." status instead of raising when a
     # service is unavailable).  MemoryManager ALWAYS enqueues fact extraction via
     # handler_name="extract_fact" (see memory.py), so the registry MUST exist even
-    # when durable_handlers is off — otherwise every fact-extraction job fails with
+    # when durable_handlers is off; otherwise every fact-extraction job fails with
     # "no callable func and handler_name 'extract_fact' is not in registry".
     #
     # Handler registration is therefore unconditional.  Only the durable-RUN
@@ -3574,23 +3580,23 @@ def boot_agent(
         _wait_registry = get_wait_registry()
         _shared.wait_registry = _wait_registry
 
-        # A6 (§6): restart recovery — re-arm WAITING runs; transition crash-RUNNING runs.
+        # Restart recovery: re-arm WAITING runs; transition crash-RUNNING runs.
         _boot_recover_runs(job_queue, _job_registry, _wait_registry, emit_runtime_event)
 
         logger.info("boot_agent: durable-run machinery active (durable_handlers=true)")
     else:
         logger.info("boot_agent: JobRegistry active with 4 handlers (durable-run machinery off)")
 
-    # Initiative E: wire reactive file.uploaded → auto_extract via EventBus.
+    # Wire reactive file.uploaded → auto_extract via EventBus.
     #
     # Decoupled from durable_handlers so reactive extraction fires whenever the
     # bus is active, regardless of whether the durable job registry is on.
     #
     # Dispatch mode:
-    #   async  — when durable_handlers is on: runs as a durable JobRegistry job
-    #            (survives restarts; the handler name "auto_extract" is registered
-    #            above in _job_registry).
-    #   sync   — when durable_handlers is off: runs inline on the file-upload
+    #   async: when durable_handlers is on, runs as a durable JobRegistry job
+    #          (survives restarts; the handler name "auto_extract" is registered
+    #          above in _job_registry).
+    #   sync:  when durable_handlers is off, runs inline on the file-upload
     #            thread.  NOT on the turn hot path; acceptable for light workloads.
     #            The handler degrades gracefully (returns a status string on error).
     #
@@ -3667,9 +3673,9 @@ def boot_agent(
         )
         try:
             result_text = session.chat(s.task, surface="schedule")
-            # UC-RSCH-002: the resident runner must honor deliver_to/webhook_url too
-            # (previously only `hachi schedule run-due` delivered). deliver_result
-            # redacts outbound secrets before any webhook POST.
+            # The resident runner must honor deliver_to/webhook_url too, the same as
+            # `hachi schedule run-due`. deliver_result redacts outbound secrets before
+            # any webhook POST.
             deliver_result(s, result_text)
             emit_runtime_event(
                 "job.completed",
@@ -3691,29 +3697,27 @@ def boot_agent(
             )
 
     _schedule_runner = ScheduleRunner(scheduler, fire=_fire_schedule)
-    # H3: the shared Scheduler object still races if two independent runner
-    # threads tick it concurrently — only the first session in this process
+    # The shared Scheduler object still races if two independent runner
+    # threads tick it concurrently, so only the first session in this process
     # starts the runner; later sessions reuse it without a second thread.
     if not getattr(_shared, "scheduler_runner_started", False):
         _schedule_runner.start()
         _shared.scheduler_runner_started = True
     session._schedule_runner = _schedule_runner  # stopped in shutdown()
-    session._scheduler = scheduler  # P4-05: exposed for companion web UI
+    session._scheduler = scheduler  # exposed for the companion web UI
 
     # ------------------------------------------------------------------
-    # Slice 2.2 — A4: scheduler timeout sweep for WAITING runs.
-    # When durable_handlers=true, attach a periodic sweep to the existing
-    # ScheduleRunner tick by enqueuing a "sweep_waiting_runs" job on each tick.
-    # The sweep is implemented as a standalone function (not a Schedule entry)
-    # so it runs every ScheduleRunner interval without cluttering the user's
-    # schedule list.  Implementation: a resident helper thread that wakes every
-    # SWEEP_INTERVAL seconds and sweeps timed-out runs.
+    # Timeout sweep for WAITING runs.
+    # When durable_handlers=true, a resident helper thread wakes every
+    # _SWEEP_INTERVAL_SECONDS and sweeps timed-out runs. The sweep is a
+    # standalone function, not a Schedule entry, so it doesn't clutter the
+    # user's schedule list.
     # ------------------------------------------------------------------
     if _jobs_cfg.durable_handlers:
         _start_timeout_sweep(job_queue, _job_registry, emit_runtime_event)
 
     # ------------------------------------------------------------------
-    # E5 — Weekly failure-report scheduler (opt-in, default off).
+    # Weekly failure-report scheduler (opt-in, default off).
     # Mirrors _start_timeout_sweep: daemon thread, sleep loop, never raises.
     # Gated by [eval_reports] enabled = true in settings.toml.
     # ------------------------------------------------------------------

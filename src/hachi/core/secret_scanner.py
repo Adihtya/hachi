@@ -1,7 +1,7 @@
 """Outbound secret-leak guard.
 
 Detects and redacts common credential formats (API keys, tokens, private keys)
-so the agent can't accidentally exfiltrate a secret it happened to read — e.g. by
+so the agent can't accidentally exfiltrate a secret it happened to read, e.g. by
 posting a config file's contents to a Slack/Discord channel. The patterns are
 deliberately specific (provider-prefixed keys, PEM blocks) to keep false positives
 low; generic high-entropy heuristics are intentionally avoided.
@@ -13,7 +13,7 @@ the exception: it shells out to ``git`` and reads files, and lives here only
 because it shares the pattern set and the allowlist helpers.
 
 The same pattern set also backs the tracked-tree scan at the bottom of this
-module (PRODUCT-AUDIT P-30): applied to the files tracked by git, it lets the
+module: applied to the files tracked by git, it lets the
 CI security gate catch a credential *committed to the tree*, which the
 environment/config audit cannot see.
 """
@@ -102,7 +102,7 @@ def redact_secrets(text: str, placeholder: str = REDACTION_PLACEHOLDER) -> tuple
 def outbound_redaction_disabled() -> bool:
     """True if the user opted out of outbound secret redaction (power-user escape hatch).
 
-    Controlled by ``HACHI_ALLOW_OUTBOUND_SECRETS`` — the single env var honored by
+    Controlled by ``HACHI_ALLOW_OUTBOUND_SECRETS``, the single env var honored by
     every outbound surface (messaging, REST, scheduled-webhook delivery).
     """
     return os.environ.get("HACHI_ALLOW_OUTBOUND_SECRETS", "").lower() in {"1", "true", "yes"}
@@ -123,7 +123,7 @@ def redact_structure(obj: object) -> object:
     keys that are strings are also redacted (unusual but defensive).
 
     Args:
-        obj: Any Python value — typically a tool-input dict or result preview.
+        obj: Any Python value, typically a tool-input dict or result preview.
 
     Returns:
         A new object of the same type with all string leaves scrubbed.
@@ -141,17 +141,17 @@ def redact_structure(obj: object) -> object:
 
 
 # ---------------------------------------------------------------------------
-# Tracked-tree scan (PRODUCT-AUDIT P-30)
+# Tracked-tree scan
 #
 # `security-audit` inspects the process environment and the resolved config;
-# it never opens a file, so a credential committed to the tree passed the CI
-# security gate untouched. The functions below apply the same patterns to the
+# it never opens a file, so on its own a credential committed to the tree would
+# pass the CI security gate untouched. The functions below apply the same patterns to the
 # tracked files themselves. The CLI wires them in behind `--scan-tree`, with
 # `.secret-scan-allowlist` at the repo root covering the deliberate fixtures.
 #
-# The scan fails closed. Anything it could not actually check — a tracked
+# The scan fails closed. Anything it could not actually check (a tracked
 # file that is missing or unreadable, a file over the size cap, a broken git
-# enumeration inside a checkout, a malformed allowlist — is reported as an
+# enumeration inside a checkout, a malformed allowlist) is reported as an
 # error, never silently treated as a clean pass.
 # ---------------------------------------------------------------------------
 
@@ -258,7 +258,7 @@ def find_secrets(text: str) -> list[SecretHit]:
     Unlike :func:`find_secret_kinds` (kinds only, for redaction), this keeps
     positions so a tree-scan finding can point at the exact line, and the
     value fingerprint so an allowlist entry can name this exact occurrence.
-    Line-start offsets are precomputed once and bisected per match — counting
+    Line-start offsets are precomputed once and bisected per match; counting
     newlines per match would make the scan quadratic in file size. Sorted by
     (line, kind) for deterministic output.
     """
@@ -284,7 +284,7 @@ def tracked_files(root: Path) -> tuple[list[Path], str]:
     ``"walk"`` for the filesystem-walk fallback. The fallback exists only
     for trees that are not git checkouts at all (an exported source tree):
     if ``root`` *is* a checkout (a ``.git`` entry exists there) but git
-    enumeration fails or times out, :class:`TreeScanError` is raised —
+    enumeration fails or times out, :class:`TreeScanError` is raised;
     silently switching semantics would let a broken repo pass as a clean,
     differently-scoped scan.
     """
@@ -323,7 +323,7 @@ def tracked_files(root: Path) -> tuple[list[Path], str]:
 def _parse_allowlist_entry(entry: str) -> tuple[str, str, str] | None:
     """Parse one allowlist entry into ``(path, kind, fingerprint)``.
 
-    The only accepted form is ``path:kind:fingerprint`` — one exact
+    The only accepted form is ``path:kind:fingerprint``: one exact
     occurrence. Anything else (a bare path, a directory, ``path:kind``
     without a fingerprint, an unknown kind, a non-hex fingerprint) returns
     ``None``: allowlisting a whole file or kind again would let a real
@@ -347,7 +347,7 @@ def load_allowlist(path: Path) -> list[str]:
 
     Blank lines and ``#`` comments are ignored; a trailing ``#`` comment
     after an entry is stripped before parsing. A missing file yields an
-    empty allowlist — the scan then simply has no exceptions. Any entry
+    empty allowlist, and the scan then has no exceptions. Any entry
     that is not exactly ``path:kind:fingerprint`` raises
     :class:`AllowlistError`: a malformed entry must fail the scan loudly
     rather than silently suppress nothing (or, worse, everything).
@@ -379,7 +379,7 @@ def is_allowlisted(path: str, kind: str, fingerprint: str, allowlist: Collection
     """True if ``allowlist`` covers this exact occurrence.
 
     An entry suppresses a hit only when path, kind, *and* the value
-    fingerprint all match — a different credential of the same kind in the
+    fingerprint all match; a different credential of the same kind in the
     same file still trips the gate. Malformed entries (which
     :func:`load_allowlist` rejects) suppress nothing here.
     """
@@ -409,7 +409,7 @@ def scan_tree(root: Path, allowlist: Collection[str] = ()) -> TreeScanResult:
       ``errors="replace"``: ASCII credentials survive replacement decoding,
       so malformed text must not become a clean pass.
     - A tracked file that cannot be read (missing, permission error) or is
-      over :data:`MAX_SCAN_FILE_BYTES` is recorded in ``errors`` — the scan
+      over :data:`MAX_SCAN_FILE_BYTES` is recorded in ``errors``: the scan
       is incomplete, and the caller must fail on it.
     - Symlinks are never followed outside the tree: a link whose resolved
       target is outside ``root`` is not read; instead the link-target

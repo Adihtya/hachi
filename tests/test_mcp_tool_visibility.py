@@ -51,7 +51,7 @@ class TestMcpToolVisibility:
         schema_names = {s["name"] for s in schemas}
         assert "demo_list_files" not in schema_names, (
             "demo_list_files must NOT appear when active_groups=set() "
-            "(it is in 'integrations' which is never activated) — "
+            "(it is in 'integrations' which is never activated); "
             "this assertion documents the pre-fix bug"
         )
 
@@ -88,7 +88,7 @@ class TestMcpToolVisibility:
         reg.register({"name": "other_tool"}, lambda: "x")
         reg.classify(core_names=set(), group_by_name={}, default="integrations")
         reg.reclassify_by_prefix({"demo_": "mcp"})
-        # "other_tool" has no "demo_" prefix — stays "integrations"
+        # "other_tool" has no "demo_" prefix, so it stays "integrations"
         assert reg._groups["other_tool"] == "integrations"
 
     def test_reclassify_by_prefix_empty_dict_is_noop(self) -> None:

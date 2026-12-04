@@ -68,7 +68,7 @@ def _control_plane_with_models(models: dict[str, list[str]]) -> GatewayControlPl
 
 
 # ---------------------------------------------------------------------------
-# BB-58 — requested `model` must be validated, not silently echoed/ignored
+# BB-58: requested `model` must be validated, not silently echoed/ignored
 # ---------------------------------------------------------------------------
 
 
@@ -104,7 +104,7 @@ def test_openai_chat_accepts_known_model() -> None:
 
 def test_openai_chat_no_allowlist_data_does_not_reject(monkeypatch) -> None:
     """When list_all_models is not wired (no data to validate against), any
-    requested model must still be accepted — fail-open, matching every other
+    requested model must still be accepted (fail-open), matching every other
     'handler not attached' seam in this codebase.
     """
     app = create_gateway_app(_control_plane())
@@ -117,7 +117,7 @@ def test_openai_chat_no_allowlist_data_does_not_reject(monkeypatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-58 — rate limiter must be keyed per-principal, not one global bucket
+# BB-58: rate limiter must be keyed per-principal, not one global bucket
 # ---------------------------------------------------------------------------
 
 
@@ -127,8 +127,8 @@ def test_openai_chat_rate_limit_is_keyed_per_caller(monkeypatch) -> None:
     Before the fix, ``openai_limiter.allow("openai")`` used a single hardcoded
     key, so caller A exhausting the limit would also lock out caller B. We spy
     on the limiter to capture the exact key it was called with and confirm it
-    is derived from the caller's bearer token (the same ``caller_hash`` H6 uses
-    for session ownership) instead of the constant literal ``"openai"``.
+    is derived from the caller's bearer token (the same ``caller_hash`` the gateway
+    uses for session ownership) instead of the constant literal ``"openai"``.
     """
     import hashlib
 
@@ -174,7 +174,7 @@ def test_openai_models_list() -> None:
 
 
 def test_channel_inbound_routes_to_agent() -> None:
-    # H10: inbound text is now wrapped in guard_untrusted before dispatch, so the
+    # Inbound text is wrapped in guard_untrusted before dispatch, so the
     # echo reply contains the data envelope, not the raw text.
     app = create_gateway_app(_control_plane())
     with TestClient(app) as client:
@@ -228,7 +228,7 @@ def test_get_or_create_session_returns_stable_id() -> None:
 
 
 # ---------------------------------------------------------------------------
-# OpenAI streaming (P2-01d)
+# OpenAI streaming
 # ---------------------------------------------------------------------------
 
 
@@ -275,7 +275,7 @@ def test_openai_stream_returns_event_stream_content_type() -> None:
 
 
 def test_openai_stream_carries_proxy_buffering_headers() -> None:
-    """OpenAI-compat streaming response must disable proxy buffering (B1)."""
+    """OpenAI-compat streaming response must disable proxy buffering."""
     app = create_gateway_app(_streaming_control_plane())
     with TestClient(app) as client:
         with client.stream(

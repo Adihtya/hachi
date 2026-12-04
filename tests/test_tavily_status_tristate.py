@@ -1,9 +1,9 @@
-"""Tests for Tavily connector tri-state status (Bug 2).
+"""Tests for Tavily connector tri-state status.
 
 The Tavily connector must expose three distinct states:
-  - "connected"    — tavily package installed AND API key configured
-  - "disconnected" — tavily package installed but no key
-  - "unavailable"  — tavily package not installed
+  - "connected": tavily package installed AND API key configured
+  - "disconnected": tavily package installed but no key
+  - "unavailable": tavily package not installed
 
 The previous binary (connected/disconnected) forced the UI to show a
 key-entry form even when the package wasn't installed, giving users no
@@ -81,7 +81,7 @@ class TestTavilyStatusTristate:
 
             # Use a non-tavily connector that exists in the registry
             result = connector_status("tavily")
-        # The Tavily-specific check — for a hypothetical other connector it must be
+        # The Tavily-specific check: for a hypothetical other connector it must be
         # "disconnected" not "unavailable".  We test the Tavily connector itself
         # above, so here we just verify the key is present.
         assert "status" in result

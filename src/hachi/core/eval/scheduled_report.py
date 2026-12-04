@@ -8,13 +8,13 @@ single testable function.
 
 Public API
 ----------
-- :func:`render_report_markdown`         — pure EvalReport → markdown string
-- :class:`ReportArtifact`                — typed result of a report run
-- :func:`generate_failure_report_artifact` — write md + json files, return artifact
-- :func:`due_for_report`                 — pure predicate (when is next run due?)
-- :func:`read_last_report_at`            — read marker file (None if absent/corrupt)
-- :func:`write_last_report_at`           — atomic marker write (temp + os.replace)
-- :func:`maybe_generate_report`          — the full due-check + generate + emit unit
+- :func:`render_report_markdown`: pure EvalReport → markdown string
+- :class:`ReportArtifact`: typed result of a report run
+- :func:`generate_failure_report_artifact`: write md + json files, return artifact
+- :func:`due_for_report`: pure predicate (when is next run due?)
+- :func:`read_last_report_at`: read marker file (None if absent/corrupt)
+- :func:`write_last_report_at`: atomic marker write (temp + os.replace)
+- :func:`maybe_generate_report`: the full due-check + generate + emit unit
 """
 
 from __future__ import annotations
@@ -78,9 +78,7 @@ def render_report_markdown(report: EvalReport) -> str:
         lines.append("| Model | Turns | Avg cost | Rated down |")
         lines.append("| --- | --- | --- | --- |")
         for model, ms in sorted(report.per_model.items(), key=lambda kv: -kv[1].count):
-            lines.append(
-                f"| {model} | {ms.count} | ${ms.avg_cost:.4f} | {ms.down_count} |"
-            )
+            lines.append(f"| {model} | {ms.count} | ${ms.avg_cost:.4f} | {ms.down_count} |")
 
     # --- Top failing tools ---
     if report.top_failing_tools:
@@ -165,7 +163,7 @@ def generate_failure_report_artifact(
     Markdown and JSON, and writes both to *out_dir*.  The directory is created
     automatically (``parents=True``).
 
-    The JSON serialisation mirrors the ``hachi eval report --json`` output:
+    The JSON serialization mirrors the ``hachi eval report --json`` output:
     ``top_failing_tools`` tuples are coerced to lists, and nested dataclasses
     are converted via :func:`dataclasses.asdict`.
 
@@ -199,7 +197,7 @@ def generate_failure_report_artifact(
     md_content = render_report_markdown(report)
     md_path.write_text(md_content, encoding="utf-8")
 
-    # Write JSON — mirror eval report --json serialisation
+    # Write JSON, mirroring the eval report --json serialization
     d = dataclasses.asdict(report)
     d["top_failing_tools"] = [list(t) for t in report.top_failing_tools]
     json_path.write_text(json.dumps(d, indent=2, default=str), encoding="utf-8")
@@ -223,7 +221,7 @@ def read_last_report_at(state_path: Path) -> datetime | None:
     """Read the timestamp of the last completed report from the marker file.
 
     Returns ``None`` when the file is absent, empty, or contains invalid JSON /
-    an unparseable timestamp — all treated as "never run".
+    an unparseable timestamp. All of these are treated as "never run".
 
     Args:
         state_path: Path to the ``.last_report.json`` marker file.

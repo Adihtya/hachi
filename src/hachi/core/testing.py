@@ -7,7 +7,7 @@ from hachi.core.llm import Message
 
 
 class InMemoryConversationMemory:
-    """Minimal ConversationMemory for unit tests — no ChromaDB, no threads, no queues."""
+    """Minimal ConversationMemory for unit tests: no ChromaDB, no threads, no queues."""
 
     def __init__(self) -> None:
         self._history: list[Message] = []
@@ -29,7 +29,7 @@ class InMemoryConversationMemory:
         self._history.append(message)
 
     def prepare_for_turn(self) -> IterationState:
-        """No housekeeping for test backends — return a zero-state snapshot."""
+        """No housekeeping for test backends; return a zero-state snapshot."""
         return IterationState(
             compacted=False, old_skill="", tool_results_cleared=0, history_repaired=0
         )

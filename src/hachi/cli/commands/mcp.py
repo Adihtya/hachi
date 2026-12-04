@@ -41,9 +41,9 @@ def mcp_list(
     """List all configured MCP servers and the tools each one exposes.
 
     MCP servers are declared as .og nodes with role=mcp. Each entry shows the
-    server name, npx command, and how many tools it advertises. Servers must
-    be running (agent session active) to report an accurate tool count — this
-    command reads the static declarations only."""
+    server name, npx command, and how many tools it advertises. This command
+    reads the static declarations only; a server reports an accurate tool count
+    only while it runs (during an active agent session)."""
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -104,7 +104,8 @@ def mcp_add(
 
     if not name.replace("-", "").replace("_", "").isalnum():
         console.print(
-            f"[red]Invalid name:[/red] {name!r} — use letters, digits, hyphens, underscores only."
+            f"[red]Invalid name:[/red] {name!r}. "
+            "Use only letters, digits, hyphens, and underscores."
         )
         raise typer.Exit(2)
 

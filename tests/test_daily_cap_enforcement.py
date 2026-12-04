@@ -1,4 +1,4 @@
-"""Tests for daily spend cap enforcement (AUDIT P1-3).
+"""Tests for daily spend cap enforcement.
 
 Verifies that AgentSession._daily_cap_exceeded():
   1. Returns a reason string when today's recorded spend >= max_daily_cost_usd.
@@ -117,7 +117,7 @@ class TestDailyCapExceeded:
         store.shutdown()
 
     def test_uses_today_iso_date_matching_record_side(self, tmp_path: Path) -> None:
-        """get_daily_spend is called with today's ISO date — same key record_daily_cost uses."""
+        """get_daily_spend is called with today's ISO date, the same key record_daily_cost uses."""
         store = _real_store(tmp_path)
         today = today_utc_str()
         store.record_daily_cost(today, 10.0)
@@ -170,7 +170,7 @@ class TestChatImplInnerDailyCapRefusal:
         # Attach helper to the test object so assertions can read it
         sess.__dict__["_emitted"] = emitted
 
-        # Stub _drain_job_queue — not under test
+        # Stub _drain_job_queue; not under test
         sess._drain_job_queue = lambda: None  # type: ignore[method-assign]
 
         return sess
@@ -202,7 +202,7 @@ class TestChatImplInnerDailyCapRefusal:
         """When spend is below the daily cap, _daily_cap_exceeded returns None (no refusal)."""
         sess = self._make_session_for_chat_impl(tmp_path, daily_spend=1.00, cap=5.00)
 
-        # _daily_cap_exceeded must return None — we only test that helper in isolation here
+        # _daily_cap_exceeded must return None; we only test that helper in isolation here
         # rather than running the whole loop (which would need the full session graph).
         reason = sess._daily_cap_exceeded()
         assert reason is None

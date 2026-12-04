@@ -1,9 +1,9 @@
-"""G4 security-depth regression tests.
+"""Security-depth regression tests.
 
-G4-T2 (SEC-03): memory/recall responses must have secrets redacted before
+Recall redaction: memory/recall responses must have secrets redacted before
     they reach the API client.
 
-G4-T4 (CRIT-005): sandbox subprocess must run with cwd == the per-execution
+Sandbox confinement: the sandbox subprocess must run with cwd == the per-execution
     directory inside sandbox_root (working-directory confinement).
 """
 
@@ -13,8 +13,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 # ---------------------------------------------------------------------------
-# G4-T2 — recall redaction
+# Recall redaction
 # ---------------------------------------------------------------------------
+
 
 class TestMemoryRecallRedaction:
     """Secrets stored in memory must be redacted in GET /memory/recall responses."""
@@ -30,6 +31,7 @@ class TestMemoryRecallRedaction:
         runtime = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
         # Provide the lock and agents dict expected by get_memory_recall
         import threading
+
         runtime._agents_lock = threading.Lock()
 
         vault = MagicMock()
@@ -110,8 +112,9 @@ class TestMemoryRecallRedaction:
 
 
 # ---------------------------------------------------------------------------
-# G4-T4 — sandbox working-directory confinement
+# Sandbox working-directory confinement
 # ---------------------------------------------------------------------------
+
 
 class TestSandboxCwdConfinement:
     """Sandbox subprocess must always run with cwd == the execution_dir inside sandbox_root."""
@@ -142,9 +145,7 @@ class TestSandboxCwdConfinement:
         assert cwd_used.parent == tmp_path, (
             f"subprocess cwd {cwd_used} must be a direct child of sandbox_root {tmp_path}"
         )
-        assert cwd_used.name.startswith("exec_"), (
-            "execution directory name must start with 'exec_'"
-        )
+        assert cwd_used.name.startswith("exec_"), "execution directory name must start with 'exec_'"
 
     def test_execution_dir_is_inside_sandbox_root(self, tmp_path: Path) -> None:
         """SandboxResult.execution_dir must be under sandbox_root."""

@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill changelog` CLI command — surfaces a skill's
+"""Tests for the `hachi skill changelog` CLI command, which surfaces a skill's
 version + ::changelog entries (engine.get_node_changelog), the .og delta-load."""
 
 import json

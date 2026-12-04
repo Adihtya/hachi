@@ -1,9 +1,9 @@
-// Settings shell — /settings
+// Settings shell: /settings
 //
 // A sectioned settings area: a side menu (vertical rail on desktop, a horizontal
 // tab strip on mobile) switches between focused panels. Each section is a
 // self-contained component that reads/writes the store and gateway directly, so
-// every change saves on its own — there is no page-level "Save".
+// every change saves on its own. There is no page-level "Save".
 
 import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
@@ -44,7 +44,7 @@ function Settings() {
   const isMobile = useIsMobile();
   const [section, setSection] = useState<string>(initialSection);
 
-  // Load config from gateway on mount (idempotent — also runs on app boot).
+  // Load config from gateway on mount (idempotent; also runs on app boot).
   useEffect(() => {
     void loadConfig();
   }, []);

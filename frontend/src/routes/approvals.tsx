@@ -1,5 +1,5 @@
 // ============================================================
-// The leash — /approvals
+// The leash: /approvals
 // Pending approvals queue with countdown + history + operator audit log.
 // ============================================================
 
@@ -25,7 +25,7 @@ import {
 } from "../lib/data/domains/approvals";
 
 // ============================================================
-// LeashInfoBand — "What is the leash?" dismissible info band
+// LeashInfoBand: "What is the leash?" dismissible info band
 // Shown once on first visit; suppressed after dismiss via localStorage.
 // ============================================================
 function LeashInfoBand() {
@@ -37,7 +37,7 @@ function LeashInfoBand() {
     try {
       localStorage.setItem(LEASH_INFO_KEY, "1");
     } catch {
-      // Storage unavailable (e.g. private browsing quota) — still hide the band.
+      // Storage unavailable (e.g. private browsing quota): still hide the band.
     }
     setVisible(false);
   };
@@ -82,7 +82,7 @@ function LeashInfoBand() {
           What is the leash?
         </div>
         <div style={{ fontSize: 13, color: "var(--hachi-muted)", lineHeight: "20px" }}>
-          The leash is how you stay in control — before Hachi runs anything risky or
+          The leash is how you stay in control. Before Hachi runs anything risky or
           irreversible, it pauses here and asks. You decide: allow once, always allow,
           or decline. Hachi never acts without your say-so on gated actions.
         </div>
@@ -172,7 +172,7 @@ function uncheckedActionsFor(level: string): string[] {
 }
 
 // ============================================================
-// ApprovalCard — renders one pending approval with live countdown
+// ApprovalCard: renders one pending approval with live countdown
 // ============================================================
 interface ApprovalCardProps {
   approval: Approval;
@@ -191,7 +191,7 @@ function ApprovalCard({
   const rm = riskMeta(approval.risk);
   const cdPct = Math.max(0, Math.min(100, (ms / approval.totalMs) * 100));
 
-  // Aria-live announcement — fires only at 30s and 10s thresholds (never per-second).
+  // Aria-live announcement: fires only at 30s and 10s thresholds (never per-second).
   const lastAnnounced = useRef<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -463,7 +463,7 @@ function Approvals() {
             gap: 28,
           }}
         >
-          {/* What is the leash? — first-encounter info band */}
+          {/* "What is the leash?" first-encounter info band */}
           <LeashInfoBand />
 
           {/* Pending approvals */}
@@ -542,7 +542,7 @@ function Approvals() {
                   color: "var(--hachi-ink)",
                 }}
               >
-                Typical for the <strong>{safety}</strong> level — these run without asking.
+                Typical for the <strong>{safety}</strong> level. These run without asking.
               </div>
               {uncheckedActionsFor(safety).map((u, i) => (
                 <div
@@ -569,7 +569,7 @@ function Approvals() {
             </div>
           </div>
 
-          {/* Past decisions — always rendered; empty card when no history yet */}
+          {/* Past decisions: always rendered; empty card when no history yet */}
           <div>
             <h2
               style={{
@@ -602,13 +602,13 @@ function Approvals() {
                     textAlign: "center",
                   }}
                 >
-                  No decisions yet — approvals you resolve will show up here.
+                  No decisions yet. Approvals you resolve will show up here.
                 </div>
               )}
             </div>
           </div>
 
-          {/* Permission audit — operator only; always rendered when operator mode is active */}
+          {/* Permission audit: operator only; always rendered when operator mode is active */}
           {operator && (
             <div>
               <div

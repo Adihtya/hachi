@@ -1,4 +1,4 @@
-"""Tests for Slice 2.4 — Search Platform (Initiative A).
+"""Tests for the search platform.
 
 Covers:
   - search-injection gate: malicious content is guard_untrusted-wrapped before reaching the model.
@@ -152,7 +152,7 @@ class TestSearchInjectionGate:
         assert injection in result
 
     def test_guard_untrusted_always_wraps(self) -> None:
-        """guard_untrusted wraps content unconditionally — even without detected injection."""
+        """guard_untrusted wraps content unconditionally, even without detected injection."""
         benign = "The capital of France is Paris."
         wrapped, flagged = guard_untrusted(benign, source="test")
         assert _UNTRUSTED_BEGIN in wrapped
@@ -231,7 +231,7 @@ class TestSearchCacheDedup:
         registry.call("web_search", query="no cache", limit=5)
         registry.call("web_search", query="no cache", limit=5)
 
-        assert provider.search_call_count == 2, "Cache disabled — provider called each time"
+        assert provider.search_call_count == 2, "Cache disabled: provider called each time"
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +270,7 @@ class TestOutboundRateLimit:
         register_search_tools(registry, provider, cache=cache, limiter=limiter)
 
         registry.call("web_search", query="first query", limit=1)
-        # Second unique query — cache miss, hits window limit.
+        # Second unique query: cache miss, hits window limit.
         result = registry.call("web_search", query="second unique query", limit=1)
 
         assert provider.search_call_count == 1
@@ -410,7 +410,7 @@ class TestGracefulDegradation:
     def test_no_provider_registered_search_tool_absent(self) -> None:
         """When no SearchProvider is in the registry, search tools are not registered."""
         registry = _FakeToolRegistry()
-        # register_search_tools is never called — simulates the orchestrator path
+        # register_search_tools is never called; this simulates the orchestrator path
         # when provider_registry.get_search() returns None.
         assert not registry.has_tool("web_search")
         assert not registry.has_tool("extract_url")
@@ -664,7 +664,7 @@ class TestSearchProviderProtocol:
 
 
 # ---------------------------------------------------------------------------
-# BB-11 — Tavily live reload (reload_search_provider)
+# BB-11: Tavily live reload (reload_search_provider)
 # ---------------------------------------------------------------------------
 
 

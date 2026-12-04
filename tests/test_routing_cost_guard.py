@@ -1,6 +1,6 @@
 """Cost-governance guard (BB-30): warn at boot when a high-volume chat capability
 (reasoning/coding) is routed to a model much pricier than the routing default_model
-— the 'every chat turn silently on gpt-4o' trap. The guard never mutates routing;
+(the 'every chat turn silently on gpt-4o' trap). The guard never mutates routing;
 an explicit choice is respected, just surfaced loudly instead of hiding in config.
 """
 
@@ -34,7 +34,7 @@ def test_silent_when_reasoning_uses_the_default() -> None:
 
 
 def test_silent_when_override_is_only_modestly_pricier() -> None:
-    # gpt-4.1-mini ($0.40) vs default gpt-4o-mini ($0.15) is < 3x — not egregious.
+    # gpt-4.1-mini ($0.40) vs default gpt-4o-mini ($0.15) is < 3x, which is not egregious.
     policy = RoutingPolicy(
         default_model="gpt-4o-mini",
         capabilities={Capability.REASONING: ["gpt-4.1-mini"]},

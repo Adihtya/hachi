@@ -1,12 +1,12 @@
 """Hardening tests for Drive, Docs, and Sheets integration services.
 
 Covers:
-  - UC-DRIVE-001: upload size cap and symlink rejection
-  - UC-DRIVE-002: share_file approval gate and email validation
-  - UC-DRIVE-003: trash_file approval gate and consistent error strings
-  - UC-DOCS-001: append end-index correct on empty doc
-  - UC-DOCS-002/ADV-003: read_doc truncation note and untrusted-content framing
-  - UC-SHEET-001: range validation and large-read row cap
+  - Drive upload size cap and symlink rejection
+  - Drive share_file approval gate and email validation
+  - Drive trash_file approval gate and consistent error strings
+  - Docs append end-index correct on an empty doc
+  - Docs read_doc truncation note and untrusted-content framing
+  - Sheets range validation and large-read row cap
 
 All HTTP calls are replaced by a FakeGoogleClient; no real OAuth or network.
 """
@@ -34,7 +34,7 @@ class FakeGoogleClient:
     """Minimal injectable stand-in for GoogleHTTPClient.
 
     Pre-set responses via ``add_response``; inspect made calls via ``.calls``.
-    Approval behaviour is controlled by ``approval_result`` (default: approved).
+    Approval behavior is controlled by ``approval_result`` (default: approved).
     """
 
     def __init__(self, *, approved: bool = True, approval_reason: str = "auto-approved") -> None:
@@ -119,7 +119,7 @@ def _sheets(client: FakeGoogleClient | None = None) -> SheetsService:
 
 
 # ---------------------------------------------------------------------------
-# UC-DRIVE-001 — upload size cap
+# Drive: upload size cap
 # ---------------------------------------------------------------------------
 
 
@@ -198,7 +198,7 @@ def test_upload_file_symlink_escaping_rejected():
 
 
 # ---------------------------------------------------------------------------
-# UC-DRIVE-002 — share_file approval gate and email validation
+# Drive: share_file approval gate and email validation
 # ---------------------------------------------------------------------------
 
 
@@ -231,7 +231,7 @@ def test_share_file_approved_and_valid_email_calls_api():
     result = svc.share_file("file123", "Bob@Example.COM", role="reader")
     assert "⛔" not in result
     assert "shared" in result.lower()
-    # Email should be normalised to lowercase
+    # Email should be normalized to lowercase
     permission_calls = [c for c in client.calls if "permissions" in c[1]]
     assert len(permission_calls) == 1
     posted_email = permission_calls[0][2]["json_data"]["emailAddress"]
@@ -239,7 +239,7 @@ def test_share_file_approved_and_valid_email_calls_api():
 
 
 # ---------------------------------------------------------------------------
-# UC-DRIVE-003 — trash_file approval gate + consistent ⛔ strings
+# Drive: trash_file approval gate and consistent error strings
 # ---------------------------------------------------------------------------
 
 
@@ -267,7 +267,7 @@ def test_trash_file_approved_calls_api():
 
 
 def test_drive_errors_return_stop_sign_strings():
-    """Drive helper errors should return ⛔ strings, not raise exceptions."""
+    """Drive helper errors should return error strings, not raise exceptions."""
     client = FakeGoogleClient(approved=True)
 
     # Simulate an API error in move_file
@@ -282,7 +282,7 @@ def test_drive_errors_return_stop_sign_strings():
 
 
 # ---------------------------------------------------------------------------
-# UC-DOCS-001 — append end-index correct on empty doc
+# Docs: append end-index correct on an empty doc
 # ---------------------------------------------------------------------------
 
 
@@ -381,7 +381,7 @@ def test_append_doc_text_on_longer_doc():
 
 
 # ---------------------------------------------------------------------------
-# UC-DOCS-002 / ADV-003 — read_doc untrusted framing and truncation
+# Docs: read_doc untrusted framing and truncation
 # ---------------------------------------------------------------------------
 
 
@@ -458,7 +458,7 @@ def test_read_doc_truncation_note_on_large_doc():
 
 
 # ---------------------------------------------------------------------------
-# UC-SHEET-001 — range validation and large-read row cap
+# Sheets: range validation and large-read row cap
 # ---------------------------------------------------------------------------
 
 

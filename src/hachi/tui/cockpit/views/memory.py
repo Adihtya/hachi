@@ -1,4 +1,4 @@
-"""MemoryView — Memory vault browser with layer nav and recall search (Wave-3).
+"""MemoryView: memory vault browser with layer nav and recall search.
 
 Left rail: Active (ctx) · Sessions · Vault core · Vault user · Vault agent · Quarantine
 Main pane:
@@ -8,8 +8,8 @@ Main pane:
   - vault facts panel (when a vault layer is selected): shows facts with IDs
 
 Keyboard hooks (routed from CockpitScreen.on_key):
-  x  — delete the selected vault fact
-  a  — open the add-fact modal (AddFactModal)
+  x: delete the selected vault fact
+  a: open the add-fact modal (AddFactModal)
 """
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ def _quarantine_line(blocked_count: int) -> Text:
     t = Text()
     if blocked_count > 0:
         t.append("! ", style=DANGER)
-        t.append(f"quarantine: {blocked_count} writes blocked by MemoryGuard — ", style=DANGER)
+        t.append(f"quarantine: {blocked_count} writes blocked by MemoryGuard. ", style=DANGER)
         t.append("[Enter] review", style=NAVY)
     else:
         t.append("quarantine: clean", style=GREEN)
@@ -247,8 +247,8 @@ class MemoryView(CockpitView):  # type: ignore[misc]
 
     Hooks
     -----
-    move_selection(delta)  — j/k moves the selected recall row.
-    on_filter()            — invoke recall / open a query input (logs intent; stub).
+    move_selection(delta): j/k moves the selected recall row.
+    on_filter(): invoke recall / open a query input (logs intent; stub).
     """
 
     view_id: ClassVar[str] = "memory"
@@ -402,7 +402,7 @@ class MemoryView(CockpitView):  # type: ignore[misc]
         When a vault layer is active, moves the vault fact selection instead.
 
         Args:
-            delta: direction — +1 moves down, -1 moves up.
+            delta: direction: +1 moves down, -1 moves up.
         """
         if _VAULT_LAYER_MAP.get(self._layer) is not None:
             if not self._vault_facts:
@@ -417,7 +417,7 @@ class MemoryView(CockpitView):  # type: ignore[misc]
         self._render_inspect()
 
     def on_filter(self) -> None:
-        """Open the recall search input (hook — currently logs intent).
+        """Open the recall search input (hook; currently logs intent).
 
         The screen calls this when the user presses ``/`` while this view is active.
         A future iteration will mount an Input widget for the query string.
@@ -506,7 +506,7 @@ class MemoryView(CockpitView):  # type: ignore[misc]
                 elif fact_id.startswith("BLOCKED"):
                     scr.notify_toast("fact blocked by MemoryGuard", glyph="✗")
                 elif fact_id == "LIMIT_REACHED":
-                    scr.notify_toast("vault limit reached — curate first", glyph="◈")
+                    scr.notify_toast("vault limit reached; curate first", glyph="◈")
                 else:
                     scr.notify_toast("add failed (offline or vault unavailable)", glyph="✗")
 

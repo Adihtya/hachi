@@ -1,4 +1,4 @@
-"""ApprovalModal — leash dialog for pending approval requests.
+"""ApprovalModal: leash dialog for pending approval requests.
 
 Shows the approval details (agent, action, target, why, risk, policy) and
 lets the operator decide: allow once, deny, or always allow host.

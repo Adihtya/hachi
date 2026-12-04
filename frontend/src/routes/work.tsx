@@ -1,5 +1,5 @@
 ﻿// ============================================================
-// Work screen — /work
+// Work screen: /work
 // Prototype markup: Hachi Web App.dc.html lines 448–667
 // Logic:           Hachi Web App.dc.html lines 2233–2313
 // ============================================================
@@ -197,7 +197,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
   // Delete confirmation state
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // MED-013: focus trap (Tab cycling + return-focus) via shared hook.
+  // Focus trap (Tab cycling + return-focus) via shared hook.
   // Escape-to-close is wired separately so it doesn't duplicate the hook.
   const panelRef = useFocusTrap<HTMLDivElement>(true)
 
@@ -325,7 +325,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
           </div>
         )}
 
-        {/* steps — only render header+list when there are steps */}
+        {/* steps: only render header+list when there are steps */}
         {(item.steps ?? []).length > 0 && (
           <>
             <div style={{ fontSize: '12px', color: 'var(--hachi-muted)', marginBottom: '6px' }}>Steps</div>
@@ -361,7 +361,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
               <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}>
                 <Icon name="paw" size={14} />
               </span>
-              <span style={{ fontSize: '12px', color: 'var(--hachi-muted)' }}>The pack — who helped</span>
+              <span style={{ fontSize: '12px', color: 'var(--hachi-muted)' }}>The pack: who helped</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
               {packRoster.map((p, i) => {
@@ -397,7 +397,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
                         </span>
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--hachi-muted)', marginTop: '2px' }}>{p.task}</div>
-                      {p.outcome && p.outcome !== '—' && (
+                      {p.outcome && p.outcome !== '—' && ( // prose: ignore[em-dash]
                         <div style={{ fontSize: '12px', color: 'var(--hachi-success-fg)', marginTop: '3px' }}>→ {p.outcome}</div>
                       )}
                     </div>
@@ -550,7 +550,7 @@ function WorkDetail({ item, packRoster, onClose, onRetry, onCancelRun, onRunNow,
               >
                 {item.paused ? 'Resume' : 'Pause'}
               </button>
-              {/* Delete routine — two-step confirmation */}
+              {/* Delete routine: two-step confirmation */}
               {!confirmDelete ? (
                 <button
                   className="hachi-danger-outline-btn"
@@ -670,8 +670,8 @@ function SpendLens() {
             lineHeight: '22px',
           }}
         >
-          No spend yet. Run a task and Hachi will show exactly what it cost — token burn,
-          tidy-ups, and where the money went — right here.
+          No spend yet. Run a task and Hachi will show exactly what it cost here: token burn,
+          tidy-ups, and where the money went.
         </div>
       </div>
     )
@@ -693,7 +693,7 @@ function SpendLens() {
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ fontSize: '14px', color: 'var(--hachi-muted)', lineHeight: '22px', maxWidth: '680px' }}>
-        Cost is a feature here, never hidden — what Hachi spent, what it reclaimed by tidying its own memory, and where the money went.
+        Cost is a feature here, never hidden: what Hachi spent, what it reclaimed by tidying its own memory, and where the money went.
       </div>
 
       {/* stat cards */}
@@ -819,7 +819,7 @@ function SpendLens() {
         <div style={{ flex: '2 1 400px', minWidth: 0, background: 'var(--hachi-surface)', border: '0.5px solid var(--hachi-line)', borderRadius: '16px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '16px' }}>
             <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}><Icon name="refresh" size={16} /></span>
-            <span style={{ fontWeight: 500, fontSize: '14px' }}>Tidy-ups — what Hachi reclaimed</span>
+            <span style={{ fontWeight: 500, fontSize: '14px' }}>Tidy-ups: what Hachi reclaimed</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {tidiesRows.map((c, i) => (
@@ -844,7 +844,7 @@ function SpendLens() {
             <span style={{ fontSize: '13px', color: 'var(--hachi-muted)' }}>
               Tidying reclaimed{' '}
               <b style={{ color: 'var(--hachi-ink)', fontFamily: 'var(--font-mono)' }}>{reclaimedTotalK}</b>
-              {' '}tokens this session — Hachi spends, then cleans up after itself.
+              {' '}tokens this session. Hachi spends, then cleans up after itself.
             </span>
           </div>
         </div>
@@ -857,7 +857,7 @@ function SpendLens() {
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px', position: 'relative' }}>
             <svg
               role="img"
-              aria-label={`Where it went: total ${spendTotalCost} — ${modelRows.map(r => `${r.name} ${r.costStr}`).join(', ')}`}
+              aria-label={`Where it went: total ${spendTotalCost}; ${modelRows.map(r => `${r.name} ${r.costStr}`).join(', ')}`}
               viewBox="0 0 128 128"
               style={{ width: '140px', height: '140px', display: 'block' }}
             >
@@ -914,7 +914,7 @@ function ActivityLens() {
   return (
     <div style={{ maxWidth: '920px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ fontSize: '14px', color: 'var(--hachi-muted)', lineHeight: '22px', maxWidth: '680px' }}>
-        Everything Hachi did, in order — the event stream and every tool call. Shown because you're in operator view.
+        Everything Hachi did, in order: the event stream and every tool call. Shown because you're in operator view.
       </div>
 
       {/* events */}
@@ -1190,12 +1190,12 @@ function Work() {
     void (async () => {
       const woke = await wakeDurableRunLive(id)
       if (woke) {
-        showToast('Waking durable run — resuming in background', 'working')
+        showToast('Waking durable run. Resuming in background', 'working')
         closeWork()
         void loadWork()
         return
       }
-      showToast('Run is not in waiting state — cannot wake', 'blocked')
+      showToast('Run is not in a waiting state, so it cannot wake', 'blocked')
     })()
   }
 
@@ -1213,7 +1213,7 @@ function Work() {
         void loadWork()
         return
       }
-      showToast('Could not cancel run — please try again', 'blocked')
+      showToast('Could not cancel run. Please try again', 'blocked')
     })()
   }
 
@@ -1274,7 +1274,7 @@ function Work() {
         </button>
       </div>
 
-      {/* tabs — HACHI-008: overflow-x scroll so all tabs are reachable at 375px */}
+      {/* tabs: overflow-x scroll so all tabs are reachable at 375px */}
       <div
         role="tablist"
         aria-label="Work filters"

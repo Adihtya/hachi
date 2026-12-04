@@ -14,7 +14,7 @@ hard-codes ``passed=True`` or skips assertion checking would break this test.
 
 Real execution
 --------------
-The ``turn_fn`` used here is NOT a mock.  It runs a genuine ``ExecutionLoop``
+The ``turn_fn`` used here is NOT a mock.  It runs a real ``ExecutionLoop``
 (the same class exercised by ``test_e2e_loop.py``) with a ``ScriptedLLMClient``
 that returns a predetermined ``LLMResponse``.  The trajectory is therefore real:
 tool_calls, output, and cost all come from executing real loop code, not stubs.
@@ -42,8 +42,8 @@ from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
-# Scripted LLM harness (copied from test_e2e_loop.py — no shared import to
-# keep this file independently runnable)
+# Scripted LLM harness (copied from test_e2e_loop.py; there is no shared import,
+# so this file stays independently runnable)
 # ---------------------------------------------------------------------------
 
 
@@ -119,7 +119,7 @@ def _make_turn_fn(
 
 
 # ---------------------------------------------------------------------------
-# Tests — assertion helpers check() directly
+# Tests: assertion helpers check() directly
 # ---------------------------------------------------------------------------
 
 
@@ -172,14 +172,14 @@ def test_max_cost_assertion_fail() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — run_case with a real ExecutionLoop
+# Tests: run_case with a real ExecutionLoop
 # ---------------------------------------------------------------------------
 
 
 def test_satisfiable_assertion_passes_on_real_execution() -> None:
     """A satisfiable assertion passes when the scripted turn produces matching output.
 
-    This exercises a REAL ExecutionLoop — not a stub — via ScriptedLLMClient.
+    This exercises a REAL ExecutionLoop (not a stub) via ScriptedLLMClient.
     """
     responses = [LLMResponse(content="pong")]
     turn_fn = _make_turn_fn(responses)
@@ -209,8 +209,8 @@ def test_unsatisfiable_assertion_fails_with_reason() -> None:
         name="will_fail",
         user_input="say pong",
         assertions=[
-            no_error(),                         # this PASSES
-            output_contains("NEVER_IN_OUTPUT"), # this MUST FAIL
+            no_error(),  # this PASSES
+            output_contains("NEVER_IN_OUTPUT"),  # this MUST FAIL
         ],
     )
     result = run_case(case, turn_fn=turn_fn)
@@ -297,7 +297,7 @@ def test_run_case_turn_fn_exception_becomes_error_trajectory() -> None:
 
 
 def test_multiple_failures_all_reported() -> None:
-    """All failing assertions are collected, not just the first."""
+    """Every failing assertion is collected, including those after the first."""
     responses = [LLMResponse(content="something")]
     turn_fn = _make_turn_fn(responses)
 
@@ -317,7 +317,7 @@ def test_multiple_failures_all_reported() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tests — convenience constructors
+# Tests: convenience constructors
 # ---------------------------------------------------------------------------
 
 

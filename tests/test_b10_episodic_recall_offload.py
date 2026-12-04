@@ -1,4 +1,4 @@
-"""Tests for B10 — episodic recall offloaded from inline turn path.
+"""Tests for episodic recall offloaded from the inline turn path.
 
 Recall-parity contracts:
   1. _run_prefetch_job merges semantic + episodic results.
@@ -40,7 +40,7 @@ def _fact(id_: str, content: str = "") -> dict:
 
 
 # ---------------------------------------------------------------------------
-# _run_prefetch_job — semantic-only (no vault)
+# _run_prefetch_job: semantic-only (no vault)
 # ---------------------------------------------------------------------------
 
 
@@ -52,12 +52,12 @@ def test_prefetch_no_vault_returns_empty_list() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _run_prefetch_job — semantic + episodic merge
+# _run_prefetch_job: semantic + episodic merge
 # ---------------------------------------------------------------------------
 
 
 def test_prefetch_merges_semantic_and_episodic_results() -> None:
-    """Episodic results are appended to semantic results when ids differ (B10 parity)."""
+    """Episodic results are appended to semantic results when ids differ."""
     vault = MagicMock()
     vault.semantic_search.return_value = [_fact("sem-1"), _fact("sem-2")]
     vault.search_episodic.return_value = [_fact("ep-1"), _fact("ep-2")]
@@ -75,7 +75,7 @@ def test_prefetch_merges_semantic_and_episodic_results() -> None:
 
 
 def test_prefetch_deduplicates_episodic_id_overlap() -> None:
-    """Episodic item whose id matches a semantic result is dropped (dedup at B10 :1208-1211)."""
+    """Episodic item whose id matches a semantic result is dropped (dedup)."""
     vault = MagicMock()
     vault.semantic_search.return_value = [_fact("shared-id"), _fact("sem-only")]
     # episodic returns one overlap + one unique
@@ -104,7 +104,7 @@ def test_prefetch_episodic_call_respects_top_k() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _run_prefetch_job — episodic disabled
+# _run_prefetch_job: episodic disabled
 # ---------------------------------------------------------------------------
 
 
@@ -121,12 +121,12 @@ def test_prefetch_skips_episodic_when_top_k_zero() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _run_prefetch_job — episodic failure is non-fatal
+# _run_prefetch_job: episodic failure is non-fatal
 # ---------------------------------------------------------------------------
 
 
 def test_prefetch_episodic_exception_is_nonfatal() -> None:
-    """An exception from search_episodic must not propagate — semantic results survive."""
+    """An exception from search_episodic must not propagate; semantic results survive."""
     vault = MagicMock()
     vault.semantic_search.return_value = [_fact("sem-1"), _fact("sem-2")]
     vault.search_episodic.side_effect = RuntimeError("chroma down")
@@ -142,8 +142,8 @@ def test_prefetch_episodic_exception_is_nonfatal() -> None:
 def test_prefetch_semantic_exception_still_attempts_episodic() -> None:
     """When semantic_search raises, episodic is still attempted and its results returned.
 
-    The except block wraps only semantic_search — the episodic block runs regardless,
-    so episodic facts still reach the caller even on a partial vault failure (B10).
+    The except block wraps only semantic_search. The episodic block runs regardless,
+    so episodic facts still reach the caller even on a partial vault failure.
     """
     vault = MagicMock()
     vault.semantic_search.side_effect = RuntimeError("vault unavailable")
@@ -189,8 +189,8 @@ def test_prefetch_result_stored_and_popped_by_turn_id() -> None:
 
 
 def test_pop_prefetch_returns_empty_on_fresh_session() -> None:
-    """On a fresh session (no enqueued prefetch), _pop_prefetch returns [] — the
-    turn-1 condition that triggers the inline semantic + episodic fallback (B10)."""
+    """On a fresh session (no enqueued prefetch), _pop_prefetch returns []. That is
+    the turn-1 condition that triggers the inline semantic + episodic fallback."""
     sess = _make_prefetch_session()
     assert sess._pop_prefetch() == []
 

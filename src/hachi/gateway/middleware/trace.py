@@ -1,4 +1,4 @@
-"""Pure ASGI request-tracing middleware — Phase 4.
+"""Pure ASGI request-tracing middleware.
 
 Adds an ``http.request`` root span to every HTTP request and propagates
 W3C ``traceparent`` / ``tracestate`` headers both inbound (parent extraction)
@@ -10,12 +10,12 @@ Design constraints
   known to buffer ``StreamingResponse`` bodies, which would break the SSE
   stream at ``GET /sessions/{id}/stream``.  The raw ASGI approach avoids this.
 - **SSE special-case**: the ``GET /.../stream`` handshake span is opened and
-  closed at the ASGI handshake (start of the scope) — not held open for the
+  closed at the ASGI handshake (start of the scope), not held open for the
   infinite generator lifetime.
 - **No turn-scoped TraceContext here**: the middleware does not know the
   ``turn_id`` or ``session_id``; those are bound by ``orchestrator._chat_impl``.
 - **Idempotency replay**: a replayed ``POST /messages`` returns early before
-  ``send_message`` runs — the ``agent.turn`` span is absent for that request.
+  ``send_message`` runs, so the ``agent.turn`` span is absent for that request.
   The middleware still records ``http.request``; the trace model documents this.
 - **No-op when tracing is off**: if ``tracing.is_active()`` is False the
   middleware passes through transparently with zero overhead.
@@ -30,7 +30,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# W3C trace context propagator — lazy import so the module is importable even
+# W3C trace context propagator. Lazy import so the module is importable even
 # when the OTel SDK is absent.
 _PROPAGATOR_LOADED = False
 _propagator: Any = None
@@ -146,7 +146,7 @@ class TraceMiddleware:
             ):
                 if is_sse:
                     # For SSE: close the span immediately after the handshake
-                    # starts — do not hold it open for the infinite generator.
+                    # starts; do not hold it open for the infinite generator.
                     await self._app(scope, receive, _send_intercept)
                 else:
                     await self._app(scope, receive, _send_intercept)

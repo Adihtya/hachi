@@ -2,8 +2,9 @@
 """Lint all shipped .og skill files in default_skills/.
 
 Exits 0 when every file is error-free; exits 1 and prints a report on any error.
-Warnings are printed but do not affect the exit code — only errors do.
+Warnings are printed but do not affect the exit code; only errors do.
 """
+
 from __future__ import annotations
 
 import sys
@@ -47,11 +48,11 @@ def main() -> int:
             print(f"[ ok ] {rel}")
 
     print(
-        f"\n{'='*60}\n"
+        f"\n{'=' * 60}\n"
         f"Scanned {len(og_files)} file(s): "
         f"{files_with_errors} with errors, "
         f"{total_warnings} total warning(s)\n"
-        f"{'='*60}"
+        f"{'=' * 60}"
     )
 
     return 1 if total_errors else 0

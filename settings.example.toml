@@ -1,18 +1,18 @@
-# settings.example.toml — Hachi configuration reference
+# settings.example.toml: Hachi configuration reference
 #
 # Copy to ~/.config/hachi/settings.toml (Linux/macOS) or
 #   %APPDATA%\hachi\settings.toml (Windows) for global settings, OR
 #   <project>/.hachi/settings.toml for project-local overrides.
 #
-# NEVER commit the real settings.toml — it may contain API keys and is
+# Never commit the real settings.toml. It may contain API keys and is
 # listed in .gitignore. Commit this example file instead.
 #
 # Keys marked [SENSITIVE] resolve credentials; treat them like passwords.
 # Keys marked [OPTIONAL] have safe built-in defaults and can be omitted.
-# All sections are optional — absent sections use the documented defaults.
+# All sections are optional. Absent sections use the documented defaults.
 
 # ---------------------------------------------------------------------------
-# [meta] — file identity
+# [meta]: file identity
 # ---------------------------------------------------------------------------
 [meta]
 # type: int, default: 1, effect: schema version for forward-compat checks.
@@ -21,7 +21,7 @@ config_version = 1
 imported_from_legacy = false
 
 # ---------------------------------------------------------------------------
-# [provider] — primary LLM provider
+# [provider]: primary LLM provider
 # ---------------------------------------------------------------------------
 [provider]
 # type: str, default: "anthropic"
@@ -55,7 +55,7 @@ model = "claude-haiku-4-5"
 # [SENSITIVE] headers = { "X-Tenant-Id" = "acme", "Authorization" = "Bearer tok_…" }
 
 # ---------------------------------------------------------------------------
-# [providers.<name>] — named additional providers for multi-model routing
+# [providers.<name>]: named additional providers for multi-model routing
 # ---------------------------------------------------------------------------
 # Register extra providers here; reference them in [routing.capabilities].
 # [providers.openai]
@@ -69,7 +69,7 @@ model = "claude-haiku-4-5"
 # model = "llama3.1:8b"
 
 # ---------------------------------------------------------------------------
-# [agent] — agent identity and per-turn limits
+# [agent]: agent identity and per-turn limits
 # ---------------------------------------------------------------------------
 [agent]
 # type: str, default: ""
@@ -89,7 +89,7 @@ max_tokens = 8192
 temperature = 0.0
 
 # ---------------------------------------------------------------------------
-# [locale] — user timezone (BB-122)
+# [locale]: user timezone (BB-122)
 # ---------------------------------------------------------------------------
 [locale]
 # type: str | null, default: null
@@ -101,15 +101,15 @@ temperature = 0.0
 timezone = null                    # e.g. "Asia/Kolkata"
 
 # ---------------------------------------------------------------------------
-# [permissions] — access-control tier
+# [permissions]: access-control tier
 # ---------------------------------------------------------------------------
 [permissions]
 # type: str, default: "guided"
 # effect: selects the PermissionGate enforcement level.
 # choices: "sandbox" | "guided" | "unrestricted"
-# "sandbox"      — read-only; no shell or write access.
-# "guided"       — agent may write inside workspace; shell commands need approval.
-# "unrestricted" — full tool access with no confirmation prompts.
+# "sandbox":      read-only; no shell or write access.
+# "guided":       agent may write inside workspace; shell commands need approval.
+# "unrestricted": full tool access with no confirmation prompts.
 tier = "guided"
 
 [permissions.ask_before]
@@ -126,7 +126,7 @@ network_egress = true
 delete_files = true
 
 # ---------------------------------------------------------------------------
-# [limits] — cost and token safety caps (null = no cap)
+# [limits]: cost and token safety caps (null = no cap)
 # ---------------------------------------------------------------------------
 [limits]
 # type: float | null, default: null
@@ -150,7 +150,7 @@ max_session_tokens = null          # e.g. 200000
 max_turn_tokens = null             # e.g. 8192
 
 # ---------------------------------------------------------------------------
-# [memory] — session and semantic memory backends
+# [memory]: session and semantic memory backends
 # ---------------------------------------------------------------------------
 [memory]
 # type: bool, default: true
@@ -181,7 +181,7 @@ recall_distance_max = 0.85
 core_memory_max_entries = 1000
 
 # ---------------------------------------------------------------------------
-# [voice] — speech-to-text and text-to-speech
+# [voice]: speech-to-text and text-to-speech
 # ---------------------------------------------------------------------------
 [voice]
 # type: str | null, default: null (falls back to HACHI_STT_MODEL env var)
@@ -234,7 +234,7 @@ elevenlabs_voice_id = null
 elevenlabs_model = "eleven_turbo_v2_5"
 
 # ---------------------------------------------------------------------------
-# [search] — web-search connector
+# [search]: web-search connector
 # ---------------------------------------------------------------------------
 [search]
 # type: str | null, default: null
@@ -259,7 +259,7 @@ window_max_calls = 60
 window_seconds = 3600.0
 
 # ---------------------------------------------------------------------------
-# [files] — file attachment platform
+# [files]: file attachment platform
 # ---------------------------------------------------------------------------
 [files]
 # type: int, default: 52428800 (50 MB)
@@ -284,7 +284,7 @@ scan_hook = "noop"
 index_on_extract = true
 
 # ---------------------------------------------------------------------------
-# [routing] — multi-model capability routing
+# [routing]: multi-model capability routing
 # ---------------------------------------------------------------------------
 [routing]
 # type: str, default: "claude-haiku-4-5"
@@ -328,7 +328,7 @@ breaker_threshold = 5
 breaker_cooldown_s = 30.0
 
 # ---------------------------------------------------------------------------
-# [events] — event-bus funnel (experimental)
+# [events]: event-bus funnel (experimental)
 # ---------------------------------------------------------------------------
 [events]
 # type: bool, default: false
@@ -338,7 +338,7 @@ breaker_cooldown_s = 30.0
 bus_funnel = false
 
 # ---------------------------------------------------------------------------
-# [jobs] — durable background job handlers
+# [jobs]: durable background job handlers
 # ---------------------------------------------------------------------------
 [jobs]
 # type: bool, default: false
@@ -351,11 +351,11 @@ durable_handlers = false
 worker_count = 1
 
 # ---------------------------------------------------------------------------
-# [observability] — distributed tracing and metrics
+# [observability]: distributed tracing and metrics
 # ---------------------------------------------------------------------------
 [observability]
 # type: bool, default: false
-# effect: master switch — enable tracing on gateway boot.
+# effect: master switch that enables tracing on gateway boot.
 enabled = false
 
 # type: str, default: "console"
@@ -367,21 +367,21 @@ exporter = "console"
 endpoint = null
 
 # type: bool, default: false
-# effect: also initialise the Prometheus-compatible metrics facade when tracing is on.
+# effect: also initialize the Prometheus-compatible metrics facade when tracing is on.
 metrics_enabled = false
 
 # ---------------------------------------------------------------------------
-# [channels] — inbound messaging channels
+# [channels]: inbound messaging channels
 # ---------------------------------------------------------------------------
 [channels.telegram]
 # type: list[str], default: []
 # effect: Telegram chat ids allowed to reach the agent. Empty = no restriction
-# (any user who messages the bot can talk to it — only safe for private bots).
+# (any user who messages the bot can talk to it, which is only safe for private bots).
 # [SENSITIVE] allowlist = ["-1001234567890", "987654321"]
 allowlist = []
 
 # ---------------------------------------------------------------------------
-# [capabilities] — optional integration toggles
+# [capabilities]: optional integration toggles
 # ---------------------------------------------------------------------------
 # Each key maps to a CapabilityState with fields: enabled (bool), configured (bool),
 # and optionally secret_ref (str).  The built-in capabilities are listed below.
@@ -405,15 +405,15 @@ enabled = false
 configured = false
 
 # ---------------------------------------------------------------------------
-# [mcp_servers] — Model Context Protocol server registrations
+# [mcp_servers]: Model Context Protocol server registrations
 # ---------------------------------------------------------------------------
 # Each sub-table defines one MCP server. The key is a free-form server name.
-# Recognised fields (all optional unless noted):
-#   command      — shell command to launch the server (POSIX array recommended).
-#   args         — argument list passed to command.
-#   env          — extra environment variables for the server process.
-#   timeout_s    — connection timeout in seconds (default: 30).
-#   enabled      — bool; set to false to disable without deleting the entry.
+# Recognized fields (all optional unless noted):
+#   command:     shell command to launch the server (POSIX array recommended).
+#   args:        argument list passed to command.
+#   env:         extra environment variables for the server process.
+#   timeout_s:   connection timeout in seconds (default: 30).
+#   enabled:     bool; set to false to disable without deleting the entry.
 #
 # Example: local filesystem server
 # [mcp_servers.filesystem]

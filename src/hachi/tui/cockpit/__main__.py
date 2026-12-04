@@ -7,8 +7,8 @@ The cockpit is REST-only: with ``--base-url`` (or ``HACHI_GATEWAY_URL``) it talk
 to a running ``hachi gateway`` over HTTP; without one it renders representative
 placeholder data so the surface is always demonstrable.
 
-This is the self-contained entry point for Phase A. Wiring ``hachi run`` to launch
-the cockpit is a one-line follow-up in ``hachi.cli.main`` once that module settles.
+``hachi run`` launches the same cockpit through ``hachi.cli.main``; this module is
+the self-contained entry point.
 """
 
 from __future__ import annotations

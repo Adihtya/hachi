@@ -1,10 +1,10 @@
-"""memory_gardener.py — P3-02 M3: nightly dedupe/supersede/expire gardener.
+"""memory_gardener.py: nightly dedupe/supersede/expire gardener.
 
 Governance rule: appends-only. The gardener never overwrites existing node content;
 it appends ``::changelog`` entries and ``supersedes`` edges.
 
 Auto-applies only whitelisted low-risk changes (exact-name deduplication: the same
-node name appearing in more than one file — keep newest, mark older as superseded).
+node name appearing in more than one file; keep the newest, mark older ones as superseded).
 Controversial proposals (near-duplicate content, contradiction detection, expiry) are
 returned as ``pending_review`` items that the user can approve via the TUI Memory-Diff
 screen.
@@ -39,9 +39,9 @@ class ProposalKind(StrEnum):
 class GardeningProposal:
     """A single proposed memory change from the gardener."""
 
-    kind: str                      # ProposalKind value
-    name_a: str                    # primary node name
-    name_b: str = ""               # second node (for merge/supersede proposals)
+    kind: str  # ProposalKind value
+    name_a: str  # primary node name
+    name_b: str = ""  # second node (for merge/supersede proposals)
     reason: str = ""
     confidence: float = 1.0
     file_path_a: str = ""
@@ -145,6 +145,7 @@ def _parse_dir(memory_dir: Path) -> dict[str, list[_ParsedNode]]:
 # Scoring helpers
 # ---------------------------------------------------------------------------
 
+
 def _jaccard(text_a: str, text_b: str) -> float:
     """Word-level Jaccard similarity between two short texts."""
     tok_a = set(re.findall(r"\w+", text_a.lower()))
@@ -162,6 +163,7 @@ def _is_expired(valid_until: str) -> bool:
         return False
     try:
         import datetime
+
         dt = datetime.datetime.fromisoformat(valid_until.replace("Z", "+00:00"))
         return dt < datetime.datetime.now(tz=datetime.UTC)
     except ValueError:
@@ -171,6 +173,7 @@ def _is_expired(valid_until: str) -> bool:
 # ---------------------------------------------------------------------------
 # Changelog writer
 # ---------------------------------------------------------------------------
+
 
 def _append_changelog(file_path: Path, node_name: str, change: str) -> None:
     """Append a ::changelog entry to the file without overwriting any node."""
@@ -188,10 +191,10 @@ def _append_changelog(file_path: Path, node_name: str, change: str) -> None:
 
 
 class MemoryGardener:
-    """M3 nightly memory maintenance: deduplicate, supersede, and expire nodes.
+    """Run nightly memory maintenance: deduplicate, supersede, and expire nodes.
 
     This class is designed to be run as a background job (via the durable queue)
-    once per day.  It never overwrites existing node content — all mutations are
+    once per day.  It never overwrites existing node content. All mutations are
     expressed as ``::changelog`` annotations appended to the end of the affected
     file, or as ``supersedes`` edge appended to the newer node's block.
 
@@ -255,9 +258,7 @@ class MemoryGardener:
     # Detection
     # ------------------------------------------------------------------
 
-    def _find_dedup_same_name(
-        self, index: dict[str, list[_ParsedNode]]
-    ) -> list[GardeningProposal]:
+    def _find_dedup_same_name(self, index: dict[str, list[_ParsedNode]]) -> list[GardeningProposal]:
         """Find nodes whose name appears in more than one file (safe to auto-merge)."""
         proposals = []
         for name, occurrences in index.items():
@@ -282,9 +283,7 @@ class MemoryGardener:
                 )
         return proposals
 
-    def _find_similar_content(
-        self, index: dict[str, list[_ParsedNode]]
-    ) -> list[GardeningProposal]:
+    def _find_similar_content(self, index: dict[str, list[_ParsedNode]]) -> list[GardeningProposal]:
         """Propose merges for nodes with different names but similar dense text."""
         proposals = []
         names = list(index.keys())
@@ -311,9 +310,7 @@ class MemoryGardener:
                     )
         return proposals
 
-    def _find_expired(
-        self, index: dict[str, list[_ParsedNode]]
-    ) -> list[GardeningProposal]:
+    def _find_expired(self, index: dict[str, list[_ParsedNode]]) -> list[GardeningProposal]:
         """Propose deletion of nodes whose valid_until date has passed."""
         proposals = []
         for name, occurrences in index.items():

@@ -1,8 +1,8 @@
 """AgentSession.shutdown() must shut down the per-session tool thread pool.
 
 Regression coverage: ``AgentSession.shutdown()`` closes the session store,
-LLM clients, browser controller, memory vault, integrations, and MCP manager
-— but never called ``self.loop.shutdown()``, which is what actually shuts
+LLM clients, browser controller, memory vault, integrations, and MCP manager,
+but it never called ``self.loop.shutdown()``, which is what actually shuts
 down ``ExecutionLoop._tool_pool`` (a ``ThreadPoolExecutor`` with 4 worker
 threads created per session). Every session ended this way leaked its tool
 thread pool for the lifetime of the process.

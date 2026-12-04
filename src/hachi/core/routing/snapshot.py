@@ -1,9 +1,9 @@
-"""RoutingSnapshot — immutable routing config bundle for per-session pull-at-turn-boundary.
+"""RoutingSnapshot: immutable routing config bundle for per-session pull-at-turn-boundary.
 
 A snapshot bundles the three config objects the ModelRouter reads:
-  - ModelRegistry  — what models exist and their pricing/capabilities
-  - RoutingPolicy  — default_model + per-capability model lists
-  - RetryPolicy    — resilience / retry parameters
+  - ModelRegistry: what models exist and their pricing/capabilities
+  - RoutingPolicy: default_model + per-capability model lists
+  - RetryPolicy: resilience / retry parameters
 
 It does NOT include the ProviderRegistry.  Providers bake API keys at boot
 (base URL, credential); swapping those requires _reload_agents().  Only the

@@ -6,41 +6,41 @@ into structured Python objects (OGFile, OGNode) that the engine can index and th
 
 Architecture:
     OGFile (file-level container)
-    ├── meta       — File metadata (title, version, author, domain, scope)
-    ├── index      — Query routing table (the agent's navigation map)
-    ├── schema     — Domain type definitions
-    ├── changelog  — Delta loading entries for diff-aware reads
-    └── nodes[]    — List of OGNode objects (the actual content)
+    ├── meta       : File metadata (title, version, author, domain, scope)
+    ├── index      : Query routing table (the agent's navigation map)
+    ├── schema     : Domain type definitions
+    ├── changelog  : Delta loading entries for diff-aware reads
+    └── nodes[]    : List of OGNode objects (the actual content)
 
 The .og format implements the 3-Pass Reading Model:
-    Pass 1: Read ::index (~30 tokens) — Agent knows what exists
-    Pass 2: Read ::dense blocks (~10 tokens/node) — Agent gets compressed context
-    Pass 3: Read ::full blocks (complete content) — Agent gets execution details
+    Pass 1: Read ::index (~30 tokens). The agent learns what exists.
+    Pass 2: Read ::dense blocks (~10 tokens/node). The agent gets compressed context.
+    Pass 3: Read ::full blocks (complete content). The agent gets execution details.
 
 File-Level Tags (parsed from preamble, before any ::node):
-    - ::meta       — File metadata (title, version, domain, scope, checksum)
-    - ::index      — Query routing table for O(1) node lookup
-    - ::schema     — Domain type definitions (node-types, edge-types, scope-levels)
-    - ::changelog  — Structured diff entries for delta loading
+    - ::meta       : File metadata (title, version, domain, scope, checksum)
+    - ::index      : Query routing table for O(1) node lookup
+    - ::schema     : Domain type definitions (node-types, edge-types, scope-levels)
+    - ::changelog  : Structured diff entries for delta loading
 
 Node-Level Tags (parsed within each ::node block):
-    - ::dense      — Compressed keyword summary (Pass 2)
-    - ::full       — Complete human-readable prose (Pass 3)
-    - ::code[lang] — Executable code blocks with language tag
-    - ::steps      — Ordered sequential instructions
-    - ::list       — Unordered enumerable items
-    - ::table      — Structured data (never summarized)
-    - ::warning    — Critical callout (always read)
-    - ::note       — Informational aside (optional)
-    - ::example    — Concrete illustration (skippable if known)
-    - ::reference  — External link or citation
-    - ::summary    — Pre-written human summary
-    - ::assertion  — Executable validation condition
-    - ::edges      — Typed relationship declarations
-    - ::traverse   — Traversal hints (entry, depth-limit, priority)
-    - ::config     — Key-value configuration block
-    - ::tool       — Tool definition block for LLM registration
-    - ::api[name]  — API definition block for Universal REST Adapter
+    - ::dense      : Compressed keyword summary (Pass 2)
+    - ::full       : Complete human-readable prose (Pass 3)
+    - ::code[lang] : Executable code blocks with language tag
+    - ::steps      : Ordered sequential instructions
+    - ::list       : Unordered enumerable items
+    - ::table      : Structured data (never summarized)
+    - ::warning    : Critical callout (always read)
+    - ::note       : Informational aside (optional)
+    - ::example    : Concrete illustration (skippable if known)
+    - ::reference  : External link or citation
+    - ::summary    : Pre-written human summary
+    - ::assertion  : Executable validation condition
+    - ::edges      : Typed relationship declarations
+    - ::traverse   : Traversal hints (entry, depth-limit, priority)
+    - ::config     : Key-value configuration block
+    - ::tool       : Tool definition block for LLM registration
+    - ::api[name]  : API definition block for Universal REST Adapter
 """
 
 import json
@@ -48,15 +48,15 @@ import re
 
 from pydantic import BaseModel, Field
 
-# ADV-025: Maximum nesting depth allowed when parsing JSON structures inside .og files
-# (::api schema/headers blocks).  Deeply-nested payloads can exhaust the call stack via
-# recursive descent in json.loads; we pre-check before calling it.
+# Maximum nesting depth allowed when parsing JSON structures inside .og files
+# (::api schema/headers blocks). Deeply nested payloads can exhaust the call stack via
+# recursive descent in json.loads, so the parser checks depth before calling it.
 _JSON_MAX_DEPTH: int = 20
 
-# ADV-025: Maximum number of ::node blocks allowed in a single .og file when parsed
-# standalone (the engine enforces its own configurable cap in load_file; this parser-level
-# guard is a defence-in-depth fallback that prevents runaway memory even if the engine
-# cap is bypassed by a direct parse_og_file() call).
+# Maximum number of ::node blocks allowed in a single .og file when parsed
+# standalone. The engine enforces its own configurable cap in load_file; this parser-level
+# guard is a defense-in-depth fallback that bounds memory even if the engine
+# cap is bypassed by a direct parse_og_file() call.
 _PARSER_NODE_CAP: int = 10_000
 
 # ==========================================
@@ -68,7 +68,7 @@ class OGIndexEntry(BaseModel):
     """A single row in the ::index routing table.
 
     Each entry maps a node ID to its type, scope, confidence score,
-    and searchable keywords — enabling O(1) query routing without
+    and searchable keywords, enabling O(1) query routing without
     reading any node content.
     """
 
@@ -131,7 +131,7 @@ class OGNode(BaseModel):
     """Represents a single parsed node from an .og file.
 
     Each node is a self-contained unit of knowledge, behavior, or integration.
-    Nodes are the fundamental atomic unit of ObjectGraph — every piece of
+    Nodes are the fundamental atomic unit of ObjectGraph: every piece of
     content lives inside a node, and every node is independently addressable.
     """
 
@@ -185,7 +185,7 @@ class OGNode(BaseModel):
         default_factory=dict, description="External link or citation (url, title, accessed)."
     )
 
-    # Agent behaviour blocks
+    # Agent behavior blocks
     assertions: list[str] = Field(
         default_factory=list, description="Executable validation conditions the agent MUST verify."
     )
@@ -365,14 +365,14 @@ def parse_og_file(filepath: str) -> OGFile:
     og_file.og_schema = _parse_schema(preamble)
     og_file.changelog = _parse_changelog(preamble)
 
-    # ADV-025: Pre-check the node count using the split result to fail fast
+    # Pre-check the node count using the split result to fail fast
     # without allocating node objects for millions of entries.
     raw_node_count = (len(node_splits) - 1) // 2
     if raw_node_count > _PARSER_NODE_CAP:
         raise ValueError(
             f"File contains {raw_node_count} ::node blocks which exceeds the parser "
             f"hard cap of {_PARSER_NODE_CAP}. "
-            "This is likely a malformed or malicious file (ADV-025)."
+            "This is likely a malformed or malicious file."
         )
 
     # Parse all node blocks
@@ -623,7 +623,7 @@ def _parse_node_body(name: str, body: str, source_file: str) -> OGNode:
                 # Strict JSON validation for LLM Tool Generation
                 if "schema" in api_def:
                     try:
-                        # ADV-025: guard against deeply-nested JSON before parsing.
+                        # Guard against deeply nested JSON before parsing.
                         _check_json_depth(api_def["schema"])
                         json.loads(api_def["schema"])
                     except json.JSONDecodeError as e:
@@ -632,7 +632,7 @@ def _parse_node_body(name: str, body: str, source_file: str) -> OGNode:
                         ) from e
                 if "headers" in api_def:
                     try:
-                        # ADV-025: guard against deeply-nested JSON before parsing.
+                        # Guard against deeply nested JSON before parsing.
                         _check_json_depth(api_def["headers"])
                         json.loads(api_def["headers"])
                     except json.JSONDecodeError as e:
@@ -681,16 +681,16 @@ def _clean_block_content(raw: str) -> str:
 
 
 # ==========================================
-# ADV-025: JSON depth guard
+# JSON depth guard
 # ==========================================
 
 
 def _check_json_depth(text: str, max_depth: int = _JSON_MAX_DEPTH) -> None:
     """Raise ValueError if the JSON string nests deeper than ``max_depth``.
 
-    We scan the raw text character-by-character rather than doing a full parse
-    so that we can reject the input before recursion starts.  This is a
-    defence-in-depth guard against payloads crafted to exhaust the call stack
+    Scans the raw text character by character rather than doing a full parse,
+    so the input is rejected before recursion starts. This is a
+    defense-in-depth guard against payloads crafted to exhaust the call stack
     via Python's recursive-descent json parser.
 
     Args:
@@ -721,7 +721,7 @@ def _check_json_depth(text: str, max_depth: int = _JSON_MAX_DEPTH) -> None:
             if depth > max_depth:
                 raise ValueError(
                     f"JSON nesting depth exceeds limit of {max_depth}; "
-                    "file rejected to prevent stack exhaustion (ADV-025)"
+                    "file rejected to prevent stack exhaustion"
                 )
         elif ch in ("}", "]"):
             depth -= 1

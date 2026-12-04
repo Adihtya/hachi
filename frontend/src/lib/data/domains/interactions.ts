@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Interactions domain loader (eval loop)
+// Hachi Web App: Interactions domain loader (eval loop)
 // Endpoints:
 //   GET  /interactions?session_id=<optional>&limit=<int>  → InteractionListResponse
 //   PUT  /interactions/{id}/rating  body {rating, notes?}  → {ok: boolean}
@@ -114,7 +114,7 @@ async function _loadInteractionsImpl(): Promise<void> {
  * PUT /interactions/{id}/rating then re-fetches to stay authoritative.
  *
  * In live mode: always round-trips to the gateway and reflects server truth
- * by calling loadInteractions() afterward — never optimistically mutates
+ * by calling loadInteractions() afterward. It never optimistically mutates
  * local state alone.
  */
 export async function rateInteraction(
@@ -137,7 +137,7 @@ export async function rateInteraction(
       notes: notes ?? undefined,
     });
     useStore.getState().showToast("Rating saved", "success");
-    // Re-fetch to reflect authoritative server state (not just local optimism).
+    // Re-fetch to reflect authoritative server state (not only local optimism).
     await loadInteractions();
   } catch {
     useStore.getState().showToast("Failed to save rating", "info");

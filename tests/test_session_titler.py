@@ -1,10 +1,10 @@
 """Tests for session title generation (core.session_titler).
 
 Covers:
-  1. fallback_title — first non-empty line, whitespace-collapsed, length-capped
-  2. generate_title — uses the LLM client, cleans its output
-  3. generate_title — falls back deterministically when no client / on error
-  4. _clean_title — strips wrapping quotes and trailing punctuation
+  1. fallback_title: first non-empty line, whitespace-collapsed, length-capped
+  2. generate_title: uses the LLM client, cleans its output
+  3. generate_title: falls back deterministically when no client / on error
+  4. _clean_title: strips wrapping quotes and trailing punctuation
 """
 
 from __future__ import annotations

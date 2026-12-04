@@ -1,6 +1,6 @@
 """Capability vocabulary shared by the model registry and provider protocols.
 
-All capability strings are declared here — neither provider adapters nor tool code
+All capability strings are declared here; neither provider adapters nor tool code
 should hard-code vendor-specific capability strings.
 """
 

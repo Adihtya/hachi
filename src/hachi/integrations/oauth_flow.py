@@ -14,7 +14,7 @@ Flow summary
    Provider redirects the popup to ``GET /integrations/oauth/callback?code=...&state=...``.
 
 3. Callback handler:
-   - Validates ``state`` (CSRF defence) — rejects unknown / expired states.
+   - Validates ``state`` (CSRF defense) and rejects unknown / expired states.
    - Validates ``connector_id`` against the registry.
    - Exchanges ``code`` for tokens at the provider's ``token_url`` via ``httpx``.
    - Stores tokens via the existing ``SecretStore`` (keyring / encrypted-file).
@@ -25,18 +25,18 @@ Flow summary
 
 Security
 --------
-- ``state`` is generated with ``secrets.token_urlsafe(32)`` — 256 bits of entropy.
+- ``state`` is generated with ``secrets.token_urlsafe(32)`` (256 bits of entropy).
 - State is stored in a process-local dict with a 10-minute TTL.  Expired or
   unknown state → HTTP 400.  Each state is single-use (deleted on first use).
 - Connector id is validated against the registry before any processing.
 - Tokens are NEVER logged.  Only the connector id is reflected in HTML output.
-- The callback HTML only emits a fixed postMessage payload — no query param
+- The callback HTML only emits a fixed postMessage payload. No query param
   values are interpolated into the HTML to prevent XSS.
 - ``httpx`` is used for all HTTP calls (no ``requests``, no ``subprocess``).
 
 Token storage
 -------------
-Tokens are serialised to JSON and stored under the key
+Tokens are serialized to JSON and stored under the key
     ``oauth2.<connector_id>``
 using the existing ``SecretStore`` (``create_default_secret_store()``),
 which tries the OS keyring (Windows Credential Manager / macOS Keychain /
@@ -44,7 +44,7 @@ Linux Secret Service) and falls back to Fernet-encrypted file storage.
 
 Configuration
 -------------
-- ``HACHI_OAUTH_REDIRECT_BASE`` — base URL the gateway is reachable at for the
+- ``HACHI_OAUTH_REDIRECT_BASE``: base URL the gateway is reachable at for the
   OAuth redirect.  Default: ``http://localhost:8787``.  The provider's OAuth app
   must have ``<base>/integrations/oauth/callback`` registered as an allowed
   redirect URI.
@@ -178,7 +178,7 @@ def _token_key(connector_id: str) -> str:
 class OAuthTokenStore:
     """Read/write OAuth2 tokens from the app's existing SecretStore.
 
-    Tokens are stored as JSON-serialised dicts containing at minimum:
+    Tokens are stored as JSON-serialized dicts containing at minimum:
       ``access_token``, ``token_type``, ``expires_at`` (Unix timestamp),
       and optionally ``refresh_token``, ``scope``.
 
@@ -310,7 +310,7 @@ def clear_apikey_credentials(connector_id: str) -> None:
         try:
             vault.delete_token(vault_key)
         except Exception:
-            pass  # Already absent — no-op
+            pass  # Already absent: no-op
     _log.info("Cleared apikey credentials for connector=%s", connector_id)
 
 
@@ -342,7 +342,7 @@ def _oauth2_credential_source(connector: ConnectorDef) -> str | None:
 
     Returns:
         ``"env"`` when a client id is found in any env var, ``None`` otherwise.
-        (OAuth2 credentials never live in the vault — they come only from env.)
+        (OAuth2 credentials never live in the vault; they come only from env.)
     """
     if connector.client_id_env and os.environ.get(connector.client_id_env):
         return "env"
@@ -402,7 +402,7 @@ def is_apikey_connector_configured(connector_id: str) -> bool:
 
     required_keys = connector.required_credential_keys()
     if not required_keys:
-        # No required fields — consider it "configured" (e.g. legacy connectors).
+        # No required fields: consider it "configured" (e.g. legacy connectors).
         return True
 
     for field_key in required_keys:
@@ -505,7 +505,7 @@ def _exchange_code(
             detail = f"{err}: {desc}".strip(": ") if (err or desc) else resp.text[:200]
         except Exception:
             detail = resp.text[:200]
-        # Log only connector id and status — never log the response body wholesale.
+        # Log only connector id and status. Never log the response body wholesale.
         _log.error(
             "Token exchange failed for connector=%s status=%d", connector.id, resp.status_code
         )
@@ -520,7 +520,7 @@ def _exchange_code(
             f"Token endpoint for {connector.name} returned non-JSON response"
         ) from exc
 
-    # Normalise: compute expires_at from expires_in if present.
+    # Normalize: compute expires_at from expires_in if present.
     if "expires_in" in data and "expires_at" not in data:
         data["expires_at"] = time.time() + int(data["expires_in"])
 
@@ -571,7 +571,7 @@ def _refresh_token(connector: ConnectorDef, token_data: dict[str, Any]) -> dict[
 
 
 def _revoke_token(connector: ConnectorDef, token_data: dict[str, Any]) -> None:
-    """Attempt to revoke the access token at the provider.  Best-effort — errors are logged."""
+    """Attempt to revoke the access token at the provider.  Best-effort: errors are logged."""
     if not connector.revoke_url:
         return
 
@@ -597,7 +597,7 @@ def _revoke_token(connector: ConnectorDef, token_data: dict[str, Any]) -> None:
                 auth=(client_id, client_secret),
             )
     except Exception:
-        # Revocation is best-effort — log but do not propagate.
+        # Revocation is best-effort: log but do not propagate.
         _log.debug("Token revocation failed for connector=%s (best-effort)", connector.id)
 
 
@@ -698,7 +698,7 @@ def oauth_disconnect(connector_id: str) -> dict[str, Any]:
 def connector_status(connector_id: str) -> dict[str, Any]:
     """Return status fields for a single connector.
 
-    No network calls — only checks env vars and stored token/vault presence.
+    No network calls. Only checks env vars and stored token/vault presence.
 
     For ``apikey`` connectors the ``configured`` flag is ``True`` when all
     required credential fields are present (vault or env).  The ``connected``
@@ -712,9 +712,9 @@ def connector_status(connector_id: str) -> dict[str, Any]:
 
     The ``source`` field (contract C-CREDSOURCE) indicates where the satisfying
     credential was found:
-    - ``"env"``   — satisfied by an environment variable (canonical or alias).
-    - ``"vault"`` — satisfied by the credential vault (apikey connectors only).
-    - ``null``    — connector is not configured / no credential found.
+    - ``"env"``: satisfied by an environment variable (canonical or alias).
+    - ``"vault"``: satisfied by the credential vault (apikey connectors only).
+    - ``null``: connector is not configured / no credential found.
 
     Args:
         connector_id: Connector slug.
@@ -752,7 +752,7 @@ def connector_status(connector_id: str) -> dict[str, Any]:
         configured = is_apikey_connector_configured(connector_id)
         connected = configured  # apikey connectors are "connected" when all creds are present
         if package_installed is False:
-            # Package not installed — override status so UI shows install guidance,
+            # Package not installed: override status so UI shows install guidance,
             # not a dead-end key-entry form.
             status = "unavailable"
             connected = False
@@ -809,7 +809,7 @@ def all_connector_statuses() -> list[dict[str, Any]]:
 def _callback_html_ok(connector_id: str) -> str:
     """Return the success HTML page.
 
-    The connector_id is safe to embed — it is sourced from the server-side
+    The connector_id is safe to embed: it is sourced from the server-side
     state store (not the query string) and must be a known registry slug.
     """
     # Escape just in case (should only ever be an alphanumeric slug).
@@ -837,12 +837,12 @@ window.close();
 def _callback_html_error(connector_id: str, message: str) -> str:
     """Return the error HTML page.
 
-    Neither connector_id nor message is interpolated raw — both are sanitised.
+    Neither connector_id nor message is interpolated raw; both are sanitized.
     The message is displayed to the user but NOT injected into the postMessage
     payload to avoid any reflected-XSS vector.
     """
     safe_id = connector_id.replace('"', "").replace("'", "").replace("<", "").replace(">", "")
-    # Sanitise for HTML display only — escape <, >, &, "
+    # Sanitize for HTML display only: escape <, >, &, "
     safe_msg = (
         message.replace("&", "&amp;")
         .replace("<", "&lt;")
@@ -860,7 +860,7 @@ def _callback_html_error(connector_id: str, message: str) -> str:
 try {{
   window.opener && window.opener.postMessage(
     {{ type: "hachi_oauth_done", id: "{safe_id}", ok: false,
-       message: "OAuth error — see Hachi integrations settings" }},
+       message: "OAuth error. See Hachi integrations settings." }},
     "*"
   );
 }} catch(_) {{}}

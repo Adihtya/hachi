@@ -1,4 +1,4 @@
-"""Tests for the `hachi skill assert` CLI command — checks a skill's
+"""Tests for the `hachi skill assert` CLI command, which checks a skill's
 ::assertion preconditions against --param values (engine + assertion_eval)."""
 
 import json

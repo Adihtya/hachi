@@ -48,11 +48,11 @@ dependencies = [
     "uvicorn[standard]>=0.48.0",
     "anthropic>=0.105.2",
     "httpx>=0.28.0",
-    # HIGH-022: CVE-2026-45829 — pin to >=1.5.9 (latest available; no patched release yet).
-    # NOTE: 1.5.9 is the newest release on PyPI and carries FOUR unpatched advisories,
-    # not one — CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830
-    # (high), CVE-2026-45831 (high). That is why chromadb is a candidate for the
-    # optional-extra treatment rather than a further bump (see SECURITY.md).
+    # CVE-2026-45829: pin to >=1.5.9 (latest available; no patched release yet).
+    # 1.5.9 is the newest release on PyPI and carries four unpatched advisories:
+    # CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830 (high),
+    # and CVE-2026-45831 (high). That is why chromadb is a candidate for moving to
+    # an optional extra instead of a further bump (see SECURITY.md).
     #
     # aiohttp is transitive (chromadb -> kubernetes, which allows <4.0.0), so it is
     # held at >=3.14.5 by uv.lock only. Hachi never imports aiohttp; if chromadb moves
@@ -60,18 +60,18 @@ dependencies = [
     "chromadb>=1.5.9",
     "platformdirs>=4.3.0",
     "keyring>=25.5.0",
-    # P-11: the floor was 48.0.1 while the lock resolved 49.0.0 — i.e. the declared
-    # metadata admitted the exact version that carries CVE-2026-69247 (HIGH, PKCS#7
+    # The floor was 48.0.1 while the lock resolved 49.0.0, so the declared metadata
+    # admitted the exact version that carries CVE-2026-69247 (high, PKCS#7
     # EnvelopedData Bleichenbacher, fixed in 50.0.0). Pin to the fixed series so the
-    # published floor excludes it, not just our own lock file.
+    # published floor excludes it as well as our own lock file.
     "cryptography>=50.0.0",
     "tomlkit>=0.13.2",
     "typer>=0.26.4",
     "rich>=13.7.0",
     "textual>=0.75.0",
-    # P-31: the old floor admitted 12.2.0, which carries ten PYSEC advisories
+    # The old floor admitted 12.2.0, which carries ten PYSEC advisories
     # fixed in 12.3.0. Pin to the fixed series so the published metadata
-    # excludes them (same thesis as the cryptography/starlette floors above).
+    # excludes them (same reasoning as the cryptography/starlette floors above).
     "Pillow>=12.3.0",
     "tzdata>=2024.1",
 ]
@@ -82,9 +82,9 @@ dev = [
     "pytest-xdist>=3.6.1",
     "ruff>=0.15.15",
     "mypy>=1.11.0",
-    # Guardrails Phase 2 — the Rails (dev-only static analysis; never imported by the
-    # product). Wired into scripts/preflight.py and CI. import-linter enforces the
-    # architectural layering (anti-drift); deptry flags unused/missing deps; vulture
+    # Dev-only static analysis, never imported by the product. Wired into
+    # scripts/preflight.py and CI. import-linter enforces the module layering;
+    # deptry flags unused or missing deps; vulture
     # finds dead code. All run via `uv run` against an `--extra dev` env.
     "import-linter>=2.0",
     "deptry>=0.20.0",
@@ -112,7 +112,7 @@ tracing = [
     "opentelemetry-api>=1.27.0",
     "opentelemetry-sdk>=1.27.0",
 ]
-# Full observability stack — OTLP exporter + Langfuse support.
+# Full observability stack: OTLP exporter and Langfuse support.
 # Install: pip install 'hachi-og[observability]'
 observability = [
     "opentelemetry-api>=1.27.0",
@@ -126,7 +126,7 @@ presentations = [
 # Install with: pip install hachi-og[unofficial]
 # Then set HACHI_UNOFFICIAL=1 to actually enable the provider.
 unofficial = []
-# Security-scanning tools — used by CI (security job) and local audits.
+# Security-scanning tools, used by CI (security job) and local audits.
 # Install with: uv sync --extra security
 security = [
     "pip-audit>=2.7.0",
@@ -152,12 +152,12 @@ target-version = "py311"
 select = ["E", "F", "I", "W", "B", "UP"] # flake8, isort, warnings, bugbear, pyupgrade
 ignore = []
 
-# Complexity thresholds for the ADVISORY god-function check (Guardrails Phase 2).
-# These PLR rules are deliberately NOT in `select` above, so the blocking `ruff check`
+# Complexity thresholds for the advisory oversized-function check.
+# These PLR rules are deliberately not in `select` above, so the blocking `ruff check`
 # stays green. scripts/preflight.py runs them as a separate non-blocking step
-# (`ruff check --select PLR0911,PLR0912,PLR0913,PLR0915 --statistics`) to surface the
-# trend in oversized functions without gating on ~178 pre-existing violations. Thresholds
-# sit above ruff's strict defaults so only genuine outliers are counted.
+# (`ruff check --select PLR0911,PLR0912,PLR0913,PLR0915 --statistics`) to show the
+# trend in oversized functions without gating on ~178 existing violations. Thresholds
+# sit above ruff's strict defaults so only real outliers are counted.
 [tool.ruff.lint.pylint]
 max-args = 8         # default 5
 max-branches = 15    # default 12
@@ -182,8 +182,8 @@ addopts = "--dist=loadfile"
 # directory used by agent tooling and can reach ~95 MB including full copies of
 # this repository; none of it should ever ship.
 #
-# NOTE: this exclude does NOT by itself make `uv build` safe in a worktree that
-# contains such scratch — see BB-94. A tree containing `.anvaya/` still produced
+# This exclude does not by itself make `uv build` safe in a worktree that
+# contains such scratch (see BB-94). A tree containing `.anvaya/` still produced
 # a 15 KB wheel with no `src/` and no `.og` skills (build reported success).
 # Build release artifacts from a clean checkout or CI.
 exclude = [
@@ -198,9 +198,9 @@ exclude = [
 packages = ["src/hachi"]
 
 # ---------------------------------------------------------------------------
-# import-linter — the architectural rail (Guardrails Phase 2).
-# Enforces Hachi's layering so the domain can't silently grow a dependency on
-# its delivery edges (the "architectural drift" pain). Run by scripts/preflight.py
+# import-linter: the module layering check.
+# Enforces Hachi's layering so the domain can't quietly grow a dependency on
+# its delivery edges (architectural drift). Run by scripts/preflight.py
 # and CI via `uv run lint-imports`.
 #
 # Intended layers (high -> low; higher may import lower, never the reverse):
@@ -208,8 +208,8 @@ packages = ["src/hachi"]
 #   service  : gateway, client, sdk      (the REST surface + its consumers)
 #   engine   : core, og_engine, tools, jobs, integrations   (the foundation)
 #
-# Each `ignore_imports` line is a FROZEN, pre-existing inversion seam — visible
-# debt to burn down, not a license to add more. A NEW cross-layer import that is
+# Each `ignore_imports` line is a frozen, existing layering inversion: visible
+# debt to burn down, not a license to add more. A new cross-layer import that is
 # not on an allowlist fails the gate. Do not add an ignore without a comment
 # saying why the seam exists and how it should eventually be removed.
 # ---------------------------------------------------------------------------
@@ -219,7 +219,7 @@ root_package = "hachi"
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
-name = "og_engine is pure (the .og moat depends on nothing but core)"
+name = "og_engine is pure (the .og moat depends on nothing but core)"  # prose: ignore[jargon]
 type = "forbidden"
 source_modules = ["hachi.og_engine"]
 forbidden_modules = [
@@ -248,7 +248,7 @@ forbidden_modules = ["hachi.cli", "hachi.tui"]
 ignore_imports = [
     # SEAM: cold-start resume needs the CLI's Typer app to rebuild a session's
     # command context. Lazy import inside resume(); should move behind a control-plane
-    # protocol so core no longer names the CLI. Tracked as an honest seam in memory.
+    # protocol so core no longer names the CLI. Recorded as a known seam in memory.
     "hachi.core.runtime.resume -> hachi.cli.main",
 ]
 
@@ -279,7 +279,7 @@ ignore_imports = [
 ]
 
 # ---------------------------------------------------------------------------
-# deptry — the dependency rail (Guardrails Phase 2). Catches a dependency that is
+# deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that
 # ModuleNotFunds in production). Run by scripts/preflight.py and CI on `src/`.
 #
@@ -304,7 +304,7 @@ tavily-python = ["tavily"]
 opentelemetry-exporter-otlp-proto-http = ["opentelemetry"]
 
 [tool.vulture]
-# Dead-code rail (Guardrails Phase 2) — advisory in scripts/preflight.py via `uv run vulture`.
+# Dead-code check, advisory in scripts/preflight.py via `uv run vulture`.
 # min_confidence 80 reports only near-certain dead code (unused locals/imports, unreachable
 # branches) and skips vulture's noisy 60%-confidence guesses about unused methods/attributes,
 # which false-positive on framework entry points (FastAPI routes, Textual handlers, fixtures).
@@ -315,17 +315,17 @@ ignore_decorators = [
     "@app.*", "@router.*", "@*.command", "@*.callback", "@*.route",
     "@on", "@work", "@pytest.fixture", "@field_validator", "@model_validator",
 ]
-# exc_type/exc_val/exc_tb are the protocol-required params of __exit__/__aexit__ —
+# exc_type/exc_val/exc_tb are the protocol-required params of __exit__/__aexit__:
 # unused by contract, not dead code.
 ignore_names = ["visit_*", "on_*", "test_*", "exc_type", "exc_val", "exc_tb"]
 
 [tool.deptry.per_rule_ignores]
-# DEP002 (declared but not imported) — CONFIRMED false positives only:
-#   tzdata           — IANA tz database for zoneinfo on Windows; data-only, imported by nothing.
-#   tavily-python    — loaded via importlib.import_module("tavily") in core/providers/
-#                      tavily_provider.py; a dynamic import static analysis cannot see.
-#   python-multipart — provides the `multipart` module Starlette imports to parse form/file
-#                      uploads; a runtime dep of the gateway, never imported by Hachi directly.
+# DEP002 (declared but not imported), confirmed false positives only:
+#   tzdata:           IANA tz database for zoneinfo on Windows; data-only, imported by nothing.
+#   tavily-python:    loaded via importlib.import_module("tavily") in core/providers/
+#                     tavily_provider.py; a dynamic import static analysis cannot see.
+#   python-multipart: provides the `multipart` module Starlette imports to parse form/file
+#                     uploads; a runtime dep of the gateway, never imported by Hachi directly.
 DEP002 = ["tzdata", "tavily-python", "python-multipart"]
 # DEP003 (transitive): anyio is used directly but supplied transitively by
 # fastapi/anthropic; a top-level pin buys nothing.

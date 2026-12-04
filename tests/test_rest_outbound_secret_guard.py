@@ -38,7 +38,7 @@ def _register(monkeypatch, method: str = "GET"):
 
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
     monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
-    # BB-53: an empty allowlist now fails closed — this test is about outbound
+    # BB-53: an empty allowlist fails closed. This test is about outbound
     # secret redaction, not the allowlist, so allowlist the host under test explicitly.
     adapter = UniversalRestAdapter(registry, allowed_hosts=["127.0.0.1"])
     api_def = {

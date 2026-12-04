@@ -1,4 +1,4 @@
-"""P2-7: job-queue dead-letter + re-drive tests.
+"""Tests for job-queue dead-letter and re-drive.
 
 Verifies:
 1. A retry-exhausted job (handler exists, keeps raising) ends in DEAD_LETTER, not FAILED,
@@ -277,7 +277,7 @@ def test_dead_letter_persists_across_restart(tmp_path: Path) -> None:
     assert job1 is not None and job1.status == JobStatus.DEAD_LETTER
     q1.shutdown()
 
-    # Phase 2: new instance on the same DB — job must still be DEAD_LETTER.
+    # Phase 2: new instance on the same DB; job must still be DEAD_LETTER.
     q2 = SQLiteJobQueue(db_path=db)
     job2 = q2.get_job(jid)
     assert job2 is not None, "dead-letter job must persist across restart"
@@ -311,7 +311,7 @@ def test_redrive_then_persist_across_restart(tmp_path: Path) -> None:
     assert count == 1
     q1.shutdown()
 
-    # Phase 2: new instance — must see it as PENDING.
+    # Phase 2: new instance; must see it as PENDING.
     q2 = SQLiteJobQueue(db_path=db)
     job = q2.get_job(jid)
     assert job is not None and job.status == JobStatus.PENDING

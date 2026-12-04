@@ -1,4 +1,4 @@
-"""Tests for MCP retry / circuit-breaker / reconnect resilience (P1-8).
+"""Tests for MCP retry / circuit-breaker / reconnect resilience.
 
 Covers:
   1. A transient failure is retried then succeeds.
@@ -284,7 +284,7 @@ class TestReconnectOnDeadTransport:
         conn = _make_conn(fake, max_attempts=2)
 
         def failing_reconnect() -> None:
-            # Reconnect "fails" — transport stays dead.
+            # Reconnect "fails", so the transport stays dead.
             pass
 
         conn._try_reconnect = failing_reconnect  # type: ignore[method-assign]

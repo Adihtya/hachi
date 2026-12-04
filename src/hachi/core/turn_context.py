@@ -1,5 +1,5 @@
 """
-Turn Context — Immutable per-request execution state
+Turn Context: Immutable per-request execution state
 
 This module provides TurnContext, which captures all the immutable state needed
 for a single turn of agent execution. Instead of mutating shared loop state
@@ -100,9 +100,9 @@ class TurnContext:
 
         # Delegate to PromptComposer for cache-aware prompt assembly.
         # cacheable_system: stable prefix (brain/.og/perms + session-frozen profiles)
-        #   — carries the cache breakpoint, read from cache (0.1x) on every turn.
+        #   carries the cache breakpoint, read from cache (0.1x) on every turn.
         # dynamic_system: per-turn tail (time header + recalled context)
-        #   — must sit AFTER the breakpoint so it never invalidates the cache.
+        #   must sit AFTER the breakpoint so it never invalidates the cache.
         cacheable_system, dynamic_system = _compose_prompt(
             stable_base=system_prompt_base,
             user_profile_snapshot=user_profile_snapshot,
@@ -112,7 +112,7 @@ class TurnContext:
 
         # Full prompt keeps the stable content first (model reads instructions
         # before per-turn context); also the single-block fallback path then caches.
-        # Guard against a trailing \n\n when dynamic_system is empty (LOW-017).
+        # Guard against a trailing \n\n when dynamic_system is empty.
         if dynamic_system:
             composed_prompt = f"{cacheable_system}\n\n{dynamic_system}"
         else:

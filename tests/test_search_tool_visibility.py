@@ -34,7 +34,7 @@ def _make_registry_with_search_tools() -> ToolRegistry:
     # A minimal core tool so core group is non-trivial
     reg.register({"name": "use_tools"}, lambda: "ok")
     reg.register({"name": "browse_web"}, lambda: "browse")
-    # Mirrors register_search_tools() — no explicit group= arg
+    # Mirrors register_search_tools(): no explicit group= arg
     reg.register({"name": "web_search"}, lambda: "search")
     reg.register({"name": "extract_url"}, lambda: "extract")
     # Run production classify() exactly
@@ -55,7 +55,7 @@ class TestSearchToolVisibility:
         reg = _make_registry_with_search_tools()
         actual = reg._groups["web_search"]
         assert actual == "core", (
-            f"web_search is in group {actual!r} — add it to _CORE_TOOL_NAMES in orchestrator.py "
+            f"web_search is in group {actual!r}; add it to _CORE_TOOL_NAMES in orchestrator.py "
             "(BB-33: classify() reclassifies it to 'integrations' which is never activated)"
         )
 
@@ -64,7 +64,7 @@ class TestSearchToolVisibility:
         reg = _make_registry_with_search_tools()
         actual = reg._groups["extract_url"]
         assert actual == "core", (
-            f"extract_url is in group {actual!r} — add it to _CORE_TOOL_NAMES in orchestrator.py "
+            f"extract_url is in group {actual!r}; add it to _CORE_TOOL_NAMES in orchestrator.py "
             "(BB-33: classify() reclassifies it to 'integrations' which is never activated)"
         )
 
@@ -74,13 +74,13 @@ class TestSearchToolVisibility:
         schemas = reg.get_schemas(active_groups=set())
         names = {s["name"] for s in schemas}
         assert "web_search" in names, (
-            "web_search not in get_schemas(active_groups=set()) — LLM can never call it (BB-33)"
+            "web_search not in get_schemas(active_groups=set()); the LLM can't call it (BB-33)"
         )
         assert "extract_url" in names, (
-            "extract_url not in get_schemas(active_groups=set()) — LLM can never call it (BB-33)"
+            "extract_url not in get_schemas(active_groups=set()); the LLM can't call it (BB-33)"
         )
 
     def test_browse_web_stays_core_unaffected(self) -> None:
-        """browse_web must stay 'core' — confirm the fix doesn't break existing core tools."""
+        """browse_web must stay 'core'; confirm the fix doesn't break existing core tools."""
         reg = _make_registry_with_search_tools()
         assert reg._groups["browse_web"] == "core"

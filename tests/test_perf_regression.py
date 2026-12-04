@@ -1,23 +1,23 @@
-"""P2-13 — Perf/latency regression guard for memory recall and context compaction.
+"""Perf and latency regression guard for memory recall and context compaction.
 
-Design principle: ALL primary guards are structural/call-count assertions — deterministic
-and CI-safe. Wall-clock threshold checks are omitted entirely (they would be flaky on CI
-runners). An env-gated secondary wall-clock check is not included because the structural
-guards are sufficient and sufficient is better than noisy.
+Design principle: ALL primary guards are structural or call-count assertions, which are
+deterministic and CI-safe. Wall-clock threshold checks are omitted entirely (they would be
+flaky on CI runners). There is no env-gated secondary wall-clock check either, because the
+structural guards are sufficient and sufficient is better than noisy.
 
 Seams guarded
 -------------
 Compaction (src/hachi/core/memory.py):
-  - _MAX_COMPACT_PASSES = 3 (local constant inside _sliding_window_compact, line ~1013)
-    The loop ``for _pass in range(_MAX_COMPACT_PASSES):`` at line ~1029 bounds retries.
-  - add_message() → _sliding_window_compact() at lines ~659-665.
-  - estimate_token_count() at lines ~797-810 (O(N) bounded by active window).
+  - _MAX_COMPACT_PASSES = 3 (local constant inside _sliding_window_compact).
+    The loop ``for _pass in range(_MAX_COMPACT_PASSES):`` bounds retries.
+  - add_message() → _sliding_window_compact().
+  - estimate_token_count() (O(N) bounded by active window).
 
 Recall (src/hachi/core/memory_vault.py):
-  - _query_collection() calls collection.query(n_results=top_k) at line ~774.
+  - _query_collection() calls collection.query(n_results=top_k).
     ``top_k`` flows in from semantic_search(top_k=5) and search_user_profile(top_k=10).
-  - Lazy vault: _chroma_client is None at __init__ (line ~335), _collections are all
-    None (line ~339). __init__ does NOT call _get_client() or _get_collection().
+  - Lazy vault: _chroma_client is None after __init__, and _collections are all
+    None. __init__ does NOT call _get_client() or _get_collection().
 
 Tests that require ChromaDB use the same fake-collection pattern as test_memory_fixes.py
 (MemoryVault.__new__ + pre-populated _collections dict) and therefore do NOT require
@@ -47,7 +47,7 @@ def _make_mm(
     max_active_messages: int = 30,
     max_active_tokens: int = 24_000,
 ) -> MemoryManager:
-    """Bare MemoryManager — no job queue, no vault (synchronous test path)."""
+    """Bare MemoryManager with no job queue and no vault (synchronous test path)."""
     return MemoryManager(
         max_active_messages=max_active_messages,
         max_active_tokens=max_active_tokens,
@@ -176,8 +176,8 @@ def _seed_facts(vault: Any, n: int) -> None:
 class TestCompactionPassBound:
     """Structural: _sliding_window_compact loops at most _MAX_COMPACT_PASSES=3 times.
 
-    Seam: memory.py line ~1013 ``_MAX_COMPACT_PASSES = 3`` local constant,
-          line ~1029 ``for _pass in range(_MAX_COMPACT_PASSES):``.
+    Seam: memory.py ``_MAX_COMPACT_PASSES = 3`` local constant and
+          ``for _pass in range(_MAX_COMPACT_PASSES):``.
     Guard: spy on _generate_structured_summary (the call that happens once per pass
            in the no-queue synchronous path) and assert call_count <= 3.
     """
@@ -209,7 +209,7 @@ class TestCompactionPassBound:
         assert summary_call_count <= 3, (
             f"_sliding_window_compact exceeded _MAX_COMPACT_PASSES=3 passes; "
             f"got {summary_call_count} _generate_structured_summary calls. "
-            "This is a regression — the bounded-loop guard was removed or bypassed."
+            "This is a regression: the bounded-loop guard was removed or bypassed."
         )
 
     def test_compaction_exits_cleanly_at_max_passes(self) -> None:
@@ -226,10 +226,10 @@ class TestCompactionPassBound:
 
         history_len_before = len(mm._history)
 
-        # Must return — not block. The test itself times out if it loops forever.
+        # Must return, not block. The test itself times out if it loops forever.
         mm._sliding_window_compact()
 
-        # Compaction ran at least once — history must have changed.
+        # Compaction ran at least once, so history must have changed.
         assert len(mm._history) != history_len_before or any(
             isinstance(m.content, str) and "CONTEXT CHECKPOINT" in m.content for m in mm._history
         ), (
@@ -255,7 +255,7 @@ class TestCompactionPerTurnWorkBounded:
         """
         mm = _make_mm(max_active_messages=8, max_active_tokens=24_000)
 
-        # Fill to exactly the limit without triggering (messages are tiny — no token trigger).
+        # Fill to exactly the limit without triggering (messages are tiny, so no token trigger).
         for i in range(4):
             mm._history.append(Message(role="user", content=f"u{i}"))
             mm._history.append(Message(role="assistant", content=f"a{i}"))
@@ -273,10 +273,10 @@ class TestCompactionPerTurnWorkBounded:
         # Add one message that tips over the count limit (9 > 8).
         mm.add_message(Message(role="user", content="overflow message"))
 
-        # Exactly one compaction call for one overflow message — not N calls.
+        # Exactly one compaction call for one overflow message, not N calls.
         assert compact_call_count <= 1, (
             f"add_message triggered {compact_call_count} compaction calls for a single "
-            "overflow message — per-turn work is scaling with message count (regression)."
+            "overflow message; per-turn work is scaling with message count (regression)."
         )
 
     def test_add_message_after_window_settled_bounds_compaction_to_one_pass(self) -> None:
@@ -305,7 +305,7 @@ class TestCompactionPerTurnWorkBounded:
         # quadratic (compact_call_count > n_messages) would be a regression.
         assert compact_call_count <= n_messages, (
             f"Compaction was triggered {compact_call_count} times for {n_messages} "
-            "add_message calls — worse than linear scaling (O(N²) regression)."
+            "add_message calls: worse than linear scaling (O(N²) regression)."
         )
 
 
@@ -314,7 +314,7 @@ class TestHistoryBoundedAfterManyAdds:
 
     Seam: add_message() enforces _max_active_messages via _sliding_window_compact.
     Guard: after 100 adds, token estimate stays at or under the configured budget.
-    This locks in the "cliff removed" behavior from BE-4.
+    This locks in that compaction keeps the window near the budget on every add.
     """
 
     def test_token_estimate_stays_under_budget_after_many_adds(self) -> None:
@@ -330,7 +330,7 @@ class TestHistoryBoundedAfterManyAdds:
 
         # Allow a small tolerance: compaction fires after the triggering message is
         # already appended, so the window may be one message over when we measure.
-        # We allow 2× budget as a generous upper bound — the real cap is 1× + epsilon.
+        # We allow 2× budget as a generous upper bound; the real cap is 1× + epsilon.
         assert final_tokens <= token_budget * 2, (
             f"Token estimate grew unbounded: {final_tokens} tokens after 100 adds "
             f"(budget={token_budget}). "
@@ -360,9 +360,9 @@ class TestHistoryBoundedAfterManyAdds:
 
 
 class TestRecallBoundedTopK:
-    """Structural: recall passes a bounded n_results to ChromaDB — never an unbounded scan.
+    """Structural: recall passes a bounded n_results to ChromaDB, never an unbounded scan.
 
-    Seam: memory_vault.py line ~774 ``collection.query(n_results=top_k, ...)``.
+    Seam: memory_vault.py ``collection.query(n_results=top_k, ...)``.
           semantic_search(top_k=5) and search_user_profile(top_k=10) are the callers.
     Guard: spy on _FakeCollection.query and assert n_results == the expected top_k.
     """
@@ -382,7 +382,7 @@ class TestRecallBoundedTopK:
         last_call = coll.query_calls[-1]
         assert last_call["n_results"] == 5, (
             f"semantic_search(top_k=5) passed n_results={last_call['n_results']} to "
-            "collection.query — expected 5. An unbounded n_results would scan the "
+            "collection.query; expected 5. An unbounded n_results would scan the "
             "entire collection (regression)."
         )
 
@@ -405,8 +405,7 @@ class TestRecallBoundedTopK:
         assert len(coll.query_calls) >= 1, "user_collection.query was never called"
         last_call = coll.query_calls[-1]
         assert last_call["n_results"] == 10, (
-            f"search_user_profile(top_k=10) passed n_results={last_call['n_results']} — "
-            "expected 10."
+            f"search_user_profile(top_k=10) passed n_results={last_call['n_results']}; expected 10."
         )
 
     def test_custom_top_k_is_forwarded_faithfully(self) -> None:
@@ -433,7 +432,7 @@ class TestRecallBoundedTopK:
         try:
             vault.semantic_search("query", top_k=1)
         except Exception:
-            pass  # Any exception is acceptable — we just cannot have n_results=None.
+            pass  # Any exception is acceptable; we only cannot have n_results=None.
 
         coll = vault._collections["collection"]
         for call in coll.query_calls:
@@ -448,18 +447,18 @@ class TestRecallBoundedTopK:
 class TestVaultLazyInit:
     """Structural: constructing MemoryVault does NOT eagerly load ChromaDB.
 
-    Seam: memory_vault.py line ~335 ``self._chroma_client: Any = None``
-          and line ~339 ``_collections`` dict all-None.
+    Seam: memory_vault.py ``self._chroma_client: Any = None``
+          and the all-None ``_collections`` dict.
     Guard: use patch.dict to inject a mock chromadb module; assert that
            PersistentClient is not called during __init__.
 
     These mirror tests already in test_g3_vault_lazy.py but are expressed here
-    as the P2-13 perf regression guard so they explicitly appear in this file
+    as part of the perf regression guard so they explicitly appear in this file
     for CI visibility. They do NOT duplicate the round-trip tests.
     """
 
     def test_chroma_client_is_none_after_init(self, tmp_path: Any) -> None:
-        """_chroma_client must be None immediately after __init__ — no eager DB open."""
+        """_chroma_client must be None immediately after __init__ (no eager DB open)."""
         import sys
 
         mock_chroma = MagicMock()
@@ -481,7 +480,7 @@ class TestVaultLazyInit:
         vault.close()
 
     def test_all_collection_slots_none_after_init(self, tmp_path: Any) -> None:
-        """No collection should be initialised during __init__ (lazy init contract)."""
+        """No collection should be initialized during __init__ (lazy init contract)."""
         import sys
 
         mock_chroma = MagicMock()
@@ -501,7 +500,7 @@ class TestVaultLazyInit:
 
         all_none = all(v is None for v in vault._collections.values())
         assert all_none, (
-            "PERF regression: one or more ChromaDB collections were eagerly initialised "
+            "PERF regression: one or more ChromaDB collections were eagerly initialized "
             f"in __init__. Non-None slots: "
             f"{[k for k, v in vault._collections.items() if v is not None]}. "
             "Session boot is paying per-collection get_or_create_collection cost."

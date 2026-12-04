@@ -1,4 +1,4 @@
-"""hachi.sdk — stable public surface for third-party pack authors.
+"""hachi.sdk: the stable public surface for third-party pack authors.
 
 This namespace re-exports the interfaces that external code may safely import
 and depend on.  Everything else inside ``hachi`` is internal and subject
@@ -9,12 +9,12 @@ app release so pack authors can pin ``hachi-og[sdk]`` without pulling in new
 app features.
 
 Stable surface (v0):
-    * Tool authoring  — ToolRegistry, ToolSpec
-    * Provider seam   — BaseLLMClient
-    * Pack authoring  — OgPackManifest, PackScope, ScheduleBudget, parse_pack_toml,
-                        render_consent_sheet
-    * Runtime events  — all SESSION_*/TOOL_*/MEMORY_*/MCP_*/CHANNEL_* constants
-    * Introspection   — sdk_version(), is_compatible()
+    * Tool authoring:  ToolRegistry, ToolSpec
+    * Provider seam:   BaseLLMClient
+    * Pack authoring:  OgPackManifest, PackScope, ScheduleBudget, parse_pack_toml,
+                       render_consent_sheet
+    * Runtime events:  all SESSION_*/TOOL_*/MEMORY_*/MCP_*/CHANNEL_* constants
+    * Introspection:   sdk_version(), is_compatible()
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ __all__ = [
 # Tool authoring
 # ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------
-# Runtime events — expose the module as ``sdk.events`` so callers can write
+# Runtime events: expose the module as ``sdk.events`` so callers can write
 # ``from hachi.sdk import events; events.SESSION_CHAT_COMPLETED``
 # ---------------------------------------------------------------------------
 from hachi.core import runtime_events as events
@@ -106,6 +106,7 @@ def is_compatible(required_sdk_version: str) -> bool:
         from hachi.sdk import is_compatible
         assert is_compatible("0.1.0"), "This pack requires SDK ≥ 0.1.0"
     """
+
     def _parse(v: str) -> tuple[int, int, int]:
         parts = v.split(".")
         return (int(parts[0]), int(parts[1]), int(parts[2] if len(parts) > 2 else 0))

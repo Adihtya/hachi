@@ -1,8 +1,8 @@
-"""Shared logging bootstrap for CLI / gateway / TUI entry points — Phase 5.
+"""Shared logging bootstrap for CLI / gateway / TUI entry points.
 
 Adds a JSON formatter (``HachiJsonFormatter``) and a ``TraceContextFilter``
 that injects ``turn_id``, ``session_id``, and (when OTel is active)
-``otel_trace_id`` / ``otel_span_id`` into every log record — without touching
+``otel_trace_id`` / ``otel_span_id`` into every log record without touching
 any existing call sites.  All existing ``getLogger(__name__)`` calls emit
 correlated JSON when ``log_format="json"`` is set at the entry-point.
 
@@ -20,8 +20,8 @@ Usage in entry points::
     from hachi.core.obs.logging_setup import setup_logging
 
     setup_logging(__name__, log_format="json")
-    # or simply:
-    setup_logging(__name__)  # text mode, same as today
+    # or:
+    setup_logging(__name__)  # text mode (the default)
 
     # For per-logger trace correlation (incremental polish):
     logger = traced_logger(logging.getLogger(__name__))
@@ -39,7 +39,7 @@ class HachiJsonFormatter(logging.Formatter):
     """Single-line JSON log formatter with TraceContext correlation ids.
 
     Injects ``turn_id``, ``session_id``, ``otel_trace_id``, ``otel_span_id``
-    from the active context at format time — so every ``getLogger(__name__)``
+    from the active context at format time, so every ``getLogger(__name__)``
     call emits correlated JSON without any call-site changes.
     """
 
@@ -153,7 +153,7 @@ def setup_logging(
         level:      Override the log level.  When ``None``, reads
                     ``HACHI_LOG_LEVEL`` (``WARNING`` by default).
         log_format: ``"text"`` (default, existing format) or ``"json"``
-                    (``HachiJsonFormatter`` — correlated JSON on every line).
+                    (``HachiJsonFormatter``: correlated JSON on every line).
 
     Returns:
         A configured :class:`logging.Logger`.
@@ -255,6 +255,6 @@ class _TracedAdapter(logging.LoggerAdapter):  # type: ignore[type-arg]
                 extra.setdefault("trace_id", tc.trace_id)
                 kwargs = dict(kwargs)
                 kwargs["extra"] = extra
-        except Exception:  # pragma: no cover — obs not available
+        except Exception:  # pragma: no cover (obs not available)
             pass
         return msg, kwargs

@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — file attachment domain (Phase 4, Initiative E)
+// Hachi Web App: file attachment domain
 // Wires: POST /files, GET /files, GET /files/{id}, GET /files/{id}/content
 // ============================================================
 
@@ -43,7 +43,7 @@ export async function uploadFile(file: File, knownType?: string): Promise<string
 
   // authHeaders() injects the bearer token in direct mode; the Vite dev proxy
   // injects it server-side so no extra header is needed in dev.
-  // Do NOT set Content-Type — the browser sets multipart/form-data + boundary.
+  // Do NOT set Content-Type: the browser sets multipart/form-data + boundary.
   const res = await fetch(url, {
     method: "POST",
     body: form,

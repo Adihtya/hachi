@@ -1,11 +1,11 @@
-"""Durable job handlers for background work (Initiative D — JobRegistry activation).
+"""Durable job handlers for background work, registered with the JobRegistry.
 
 Handlers are registered under stable names so jobs survive process restarts.
-Each handler receives keyword arguments from the serialisable payload dict
+Each handler receives keyword arguments from the serializable payload dict
 (no live closures).
 
 JobContext is a lightweight service locator rebuilt from the payload for each
-handler invocation — avoiding closure capture of live runtime state.
+handler invocation, which avoids closure capture of live runtime state.
 """
 
 from __future__ import annotations
@@ -21,17 +21,17 @@ logger = logging.getLogger(__name__)
 class JobContext:
     """Service locator for durable job handlers.
 
-    Built from a serialisable ``{session_id, ...}`` payload so handlers can
+    Built from a serializable ``{session_id, ...}`` payload so handlers can
     reconstruct all necessary services without live closure capture.
     """
 
     session_id: str | None = None
-    # Lazily resolved services — populated by build_job_context
+    # Lazily resolved services, populated by build_job_context
     vault: Any = None
     memory_manager: Any = None
-    # P1-5: LLM client reconstructed from config for durable fact-extraction.
+    # LLM client reconstructed from config for durable fact-extraction.
     llm_client: Any = None
-    # P1-5: MemoryWriter reconstructed from paths for the M1 typed-node path.
+    # MemoryWriter reconstructed from paths for the M1 typed-node path.
     memory_writer: Any = None
 
 
@@ -42,11 +42,11 @@ def build_job_context(
     _vault_factory: Any = None,
     _memory_writer_factory: Any = None,
 ) -> JobContext:
-    """Reconstruct a JobContext from a serialisable payload dict.
+    """Reconstruct a JobContext from a serializable payload dict.
 
     Imports are deferred to avoid circular dependencies at module load time.
     Services that are unavailable (e.g., vault not configured, API key missing)
-    are left as None — handlers are expected to guard against None.
+    are left as None; handlers are expected to guard against None.
 
     The ``_llm_client_factory``, ``_vault_factory``, and ``_memory_writer_factory``
     keyword arguments are injection points for tests.  When provided they are called
@@ -54,7 +54,7 @@ def build_job_context(
     This avoids monkeypatching module globals and keeps tests hermetic.
 
     Args:
-        payload:                 Serialisable job payload dict (``session_id``, etc.).
+        payload:                 Serializable job payload dict (``session_id``, etc.).
         _llm_client_factory:     Optional 0-arg callable that returns a fake LLM client.
         _vault_factory:          Optional 0-arg callable that returns a fake vault.
         _memory_writer_factory:  Optional 0-arg callable that returns a fake MemoryWriter.
@@ -79,7 +79,7 @@ def build_job_context(
         except Exception:
             logger.debug("build_job_context: memory vault not available")
 
-    # --- LLM client (P1-5) ---
+    # --- LLM client ---
     # Reconstructed from app config so fact-extraction survives a restart.
     # Uses the same module-level shared client that MemoryVault already uses
     # (memory_vault._get_llm_client), which is stateless and safe to call from any
@@ -97,7 +97,7 @@ def build_job_context(
         except Exception:
             logger.debug("build_job_context: LLM client not available")
 
-    # --- MemoryWriter for the M1 typed path (P1-5) ---
+    # --- MemoryWriter for the M1 typed path ---
     # Only constructed when the caller signals typed=True in the payload, because
     # MemoryWriter opens .og files on disk and is non-trivial to build.
     typed = bool(payload.get("typed"))
@@ -116,7 +116,7 @@ def build_job_context(
                 ctx.memory_writer = MemoryWriter(paths.memory_dir)
             except Exception:
                 logger.debug(
-                    "build_job_context: MemoryWriter not available — falling back to flat path"
+                    "build_job_context: MemoryWriter not available; falling back to flat path"
                 )
 
     return ctx
@@ -139,30 +139,30 @@ def handle_extract_fact(
 ) -> str:
     """Durable handler for background fact extraction into the memory vault.
 
-    P1-5: This handler is now REAL — it rebuilds vault + LLM client from config via
-    ``build_job_context`` so jobs survive a process restart.  No closures or live
-    runtime state are captured in the job payload.
+    Rebuilds vault + LLM client from config via ``build_job_context`` so jobs
+    survive a process restart.  No closures or live runtime state are captured in
+    the job payload.
 
     Service resolution order (all lazy, guarded):
-      1. vault    — ``get_memory_vault()`` (ChromaDB, reconstructed from paths).
-      2. llm_client — ``memory_vault._get_llm_client()`` (AnthropicClient built from
-                      ANTHROPIC_API_KEY; the same module-level singleton used by the
-                      vault's own LLM calls).
-      3. memory_writer — ``MemoryWriter(paths.memory_dir)`` only when ``typed=True``;
-                         omitted on the flat-JSON path to avoid unnecessary I/O.
+      1. vault: ``get_memory_vault()`` (ChromaDB, reconstructed from paths).
+      2. llm_client: ``memory_vault._get_llm_client()`` (AnthropicClient built from
+                     ANTHROPIC_API_KEY; the same module-level singleton used by the
+                     vault's own LLM calls).
+      3. memory_writer: ``MemoryWriter(paths.memory_dir)`` only when ``typed=True``;
+                        omitted on the flat-JSON path to avoid unnecessary I/O.
 
     Graceful degradation: if vault OR llm_client cannot be resolved (API key absent,
     ChromaDB not installed, etc.) the handler logs a WARNING and returns a
-    ``"skipped:..."`` status — it does NOT raise.  A raise would mark the job FAILED
+    ``"skipped:..."`` status; it does NOT raise.  A raise would mark the job FAILED
     and trigger an unhelpful retry loop on every restart.
 
-    Injection points (for tests — pass as keyword args):
+    Injection points (for tests; pass as keyword args):
       _llm_client_factory:     0-arg callable returning a fake LLM client.
       _vault_factory:          0-arg callable returning a fake vault.
       _memory_writer_factory:  0-arg callable returning a fake MemoryWriter.
     """
     if not text:
-        logger.debug("handle_extract_fact: empty text — skipping")
+        logger.debug("handle_extract_fact: empty text; skipping")
         return "skipped:empty_text"
 
     payload: dict[str, Any] = {"session_id": session_id, "typed": typed}
@@ -175,7 +175,7 @@ def handle_extract_fact(
 
     if ctx.vault is None:
         logger.warning(
-            "handle_extract_fact: vault not available (ChromaDB not configured?) — skipping. "
+            "handle_extract_fact: vault not available (ChromaDB not configured?); skipping. "
             "session=%r text_len=%d",
             session_id,
             len(text),
@@ -184,7 +184,7 @@ def handle_extract_fact(
 
     if ctx.llm_client is None:
         logger.warning(
-            "handle_extract_fact: LLM client not available (ANTHROPIC_API_KEY not set?) — "
+            "handle_extract_fact: LLM client not available (ANTHROPIC_API_KEY not set?); "
             "skipping. session=%r text_len=%d",
             session_id,
             len(text),
@@ -208,7 +208,7 @@ def handle_extract_fact(
         # The exception is logged at WARNING (not ERROR) so operators see it without
         # triggering high-severity alerts for routine API hiccups.
         logger.warning(
-            "handle_extract_fact: extraction failed session=%r — %s",
+            "handle_extract_fact: extraction failed session=%r: %s",
             session_id,
             exc,
             exc_info=True,
@@ -244,7 +244,7 @@ def handle_generate_title(
         assistant_message: First assistant reply (used as context).
     """
     if not session_id or not user_message:
-        logger.debug("handle_generate_title: missing session_id or user_message — skipping")
+        logger.debug("handle_generate_title: missing session_id or user_message; skipping")
         return "skipped"
     try:
         from hachi.core.session_store import SessionStore
@@ -258,12 +258,12 @@ def handle_generate_title(
             logger.debug("handle_generate_title: set title %r for session %r", title, session_id)
         return title or "no title generated"
     except Exception as exc:
-        logger.error("handle_generate_title: failed — %s", exc)
+        logger.error("handle_generate_title: failed: %s", exc)
         raise
 
 
 # ---------------------------------------------------------------------------
-# Handler: auto_extract (reactive file pipeline seam — A8)
+# Handler: auto_extract (reactive file pipeline seam)
 # ---------------------------------------------------------------------------
 
 
@@ -274,7 +274,7 @@ def handle_auto_extract(
     event_sequence: int = 0,
     **_kwargs: Any,
 ) -> str:
-    """Reactive handler for ``file.uploaded`` events (Initiative E, Slice 2.4).
+    """Reactive handler for ``file.uploaded`` events.
 
     Runs the ContentExtractor pipeline on the uploaded file:
       1. Resolve FileMetaStore + LocalStorageProvider from paths.
@@ -296,7 +296,7 @@ def handle_auto_extract(
     name: str = payload.get("name", "")
 
     if not file_id:
-        logger.warning("handle_auto_extract: missing file_id in payload — skipping")
+        logger.warning("handle_auto_extract: missing file_id in payload; skipping")
         return "skipped: missing file_id"
 
     logger.info(
@@ -326,7 +326,7 @@ def handle_auto_extract(
         if extractor is None:
             logger.info(
                 "handle_auto_extract: no extractor for media_type=%r (file_id=%r) "
-                "— file stays at 'stored'",
+                "; file stays at 'stored'",
                 media_type,
                 file_id,
             )
@@ -367,7 +367,7 @@ def handle_auto_extract(
         return f"extracted:{file_id}"
 
     except Exception as exc:
-        logger.error("handle_auto_extract: failed for file_id=%r — %s", file_id, exc, exc_info=True)
+        logger.error("handle_auto_extract: failed for file_id=%r: %s", file_id, exc, exc_info=True)
         # Mark as failed in the meta store (best-effort).
         try:
             from hachi.core.files.store import FileMetaStore
@@ -382,8 +382,8 @@ def handle_auto_extract(
 def _try_index_attachment(file_id: str, name: str, raw_text: str, guarded_text: str) -> None:
     """Index extracted text chunks into the ``attachments`` Chroma collection.
 
-    Uses the RRF fusion seam (memory_vault.py:785) — inserted into a
-    separate ``attachments`` collection so ``semantic_search`` can merge it
+    Uses the RRF fusion seam in ``MemoryVault.semantic_search``: chunks are
+    inserted into a separate ``attachments`` collection so it can merge them
     without any caller changes.  Skipped gracefully when chromadb is
     unavailable or ``[files] index_on_extract = false``.
     """
@@ -416,7 +416,7 @@ def _try_index_attachment(file_id: str, name: str, raw_text: str, guarded_text: 
         )
         logger.debug("handle_auto_extract: indexed chunk %r into attachments collection", chunk_id)
     except ImportError:
-        logger.debug("handle_auto_extract: chromadb not available — skipping index")
+        logger.debug("handle_auto_extract: chromadb not available; skipping index")
     except Exception:
         logger.debug("handle_auto_extract: index failed (non-fatal)", exc_info=True)
 
@@ -427,7 +427,7 @@ def _emit_file_extracted(file_id: str, name: str, media_type: str, sidecar_id: s
         from hachi.core.event_bus import EventBus
         from hachi.core.runtime_events import FILE_EXTRACTED, RuntimeEvent, now_iso
 
-        # Fresh bus with no subscribers — publish propagates to any wired bus
+        # Fresh bus with no subscribers: publish propagates to any wired bus
         # only if it was injected.  We re-use the shared _shared bus when
         # available (best-effort; not required for correctness).
         bus: Any = None
@@ -481,5 +481,5 @@ def handle_resume_run(
         resume_run(run_id, result)
         return f"resumed:{run_id}"
     except Exception as exc:
-        logger.error("handle_resume_run: failed to resume %r — %s", run_id, exc)
+        logger.error("handle_resume_run: failed to resume %r: %s", run_id, exc)
         raise

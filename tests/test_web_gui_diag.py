@@ -1,10 +1,10 @@
 """Regression tests for the web-GUI diagnosis batch (BB-13 / BB-14).
 
-BB-13 — the conversation dropdown was empty on a fresh server start because
+BB-13: the conversation dropdown was empty on a fresh server start because
         ``_InProcessGatewayRuntime.recent_sessions`` returned ``[]`` whenever no
         agent had booted yet, instead of reading the persisted SessionStore.
 
-BB-14 — a Tavily API key saved through the Integrations UI lands under the
+BB-14: a Tavily API key saved through the Integrations UI lands under the
         namespaced key ``apikey.tavily.tavily_api_key`` but the search provider
         and the "Test Connection" endpoint only read the bare ``tavily_api_key``,
         so both reported the key as missing.
@@ -15,7 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# BB-13 — recent_sessions reads the store with no live agent
+# BB-13: recent_sessions reads the store with no live agent
 # ---------------------------------------------------------------------------
 
 
@@ -68,7 +68,7 @@ class TestRecentSessionsNoAgent:
 
 
 # ---------------------------------------------------------------------------
-# BB-14 — Tavily key resolution honours the namespaced credential key
+# BB-14: Tavily key resolution honors the namespaced credential key
 # ---------------------------------------------------------------------------
 
 

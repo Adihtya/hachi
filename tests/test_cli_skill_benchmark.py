@@ -1,14 +1,14 @@
 """Tests for `hachi skill benchmark` CLI command.
 
 Four cases:
-1. Happy path — runs against bundled skills, passes threshold, human output.
-2. JSON output — `--json` flag produces valid JSON with expected keys.
-3. Custom threshold — `--threshold 0.0` always passes; `--threshold 0.9999` fails (exit 1).
-4. Dir not found — `--dir /nonexistent` exits 2.
+1. Happy path: runs against bundled skills, passes threshold, human output.
+2. JSON output: `--json` flag produces valid JSON with expected keys.
+3. Custom threshold: `--threshold 0.0` always passes; `--threshold 0.9999` fails (exit 1).
+4. Dir not found: `--dir /nonexistent` exits 2.
 
 Every case pins `--dir` to the shipped corpus, because that is what these tests have
 always *meant* ("runs against bundled skills") while invoking the command without
-`--dir` defaults to `get_skills_dir()` — the mutable user workspace. That mismatch made the tests
+`--dir` defaults to `get_skills_dir()`, the mutable user workspace. That mismatch made the tests
 depend on what the machine had installed: they passed on a developer box and failed on
 a fresh runner with "found 0 nodes". Same defect as BB-99. Workspace seeding itself is
 covered by the onboarding tests (test_onboarding_quickstart, test_zero_config_onboarding).
@@ -54,7 +54,7 @@ def _skip_if_no_bundled():
 
 
 # ---------------------------------------------------------------------------
-# 1. Happy path — human-readable output, exit 0
+# 1. Happy path: human-readable output, exit 0
 # ---------------------------------------------------------------------------
 
 
@@ -69,7 +69,7 @@ def test_benchmark_human_output_exits_zero() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. JSON output — --json flag, valid payload with all expected keys
+# 2. JSON output: --json flag, valid payload with all expected keys
 # ---------------------------------------------------------------------------
 
 
@@ -106,7 +106,7 @@ def test_benchmark_json_output_has_expected_keys() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3a. Custom threshold zero — always passes
+# 3a. Custom threshold zero: always passes
 # ---------------------------------------------------------------------------
 
 
@@ -122,7 +122,7 @@ def test_benchmark_threshold_zero_always_passes() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3b. Custom threshold 0.9999 — triggers failure exit 1
+# 3b. Custom threshold 0.9999: triggers failure exit 1
 # ---------------------------------------------------------------------------
 
 
@@ -143,7 +143,7 @@ def test_benchmark_threshold_999_fails_exit_1() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Dir not found — exits 2
+# 4. Dir not found: exits 2
 # ---------------------------------------------------------------------------
 
 

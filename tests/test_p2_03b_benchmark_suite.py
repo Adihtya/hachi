@@ -65,7 +65,7 @@ def test_m1_perfect_retrieval(sample_probes):
             "weather forecast": ["core_weather"],
             "convert dollars to euros": ["core_currency"],
             "check the weather in London": ["core_weather"],
-            "supercalifragilistic nothing": [],  # negative — returns nothing
+            "supercalifragilistic nothing": [],  # negative: returns nothing
         }
     )
     m1 = compute_m1(engine, sample_probes)
@@ -228,9 +228,10 @@ def test_cli_suite_fast_json_has_both_arms(
 ):
     eng = _make_skill_engine_mock()
     mock_engine_cls.return_value = eng
-    with patch("benchmarks.og_bench.metrics.compute_m1") as mock_m1, patch(
-        "benchmarks.og_bench.metrics.load_probes"
-    ) as mock_load:
+    with (
+        patch("benchmarks.og_bench.metrics.compute_m1") as mock_m1,
+        patch("benchmarks.og_bench.metrics.load_probes") as mock_load,
+    ):
         from benchmarks.og_bench.metrics import M1Result
 
         mock_load.return_value = [
@@ -243,8 +244,13 @@ def test_cli_suite_fast_json_has_both_arms(
             {"id": "n001", "type": "N", "query": "nonsense xyz", "expected": []},
         ]
         mock_m1.return_value = M1Result(
-            p_at_1=1.0, p_at_5=1.0, r_at_5=1.0, mrr=1.0,
-            fpr_negative=0.0, n_queries=1, n_negative=1,
+            p_at_1=1.0,
+            p_at_5=1.0,
+            r_at_5=1.0,
+            mrr=1.0,
+            fpr_negative=0.0,
+            n_queries=1,
+            n_negative=1,
         )
         result = cli_runner.invoke(
             cli_app, ["skill", "benchmark", "--suite", "fast", "--json", "--threshold", "0.70"]
@@ -265,9 +271,10 @@ def test_cli_suite_fast_json_has_both_arms(
 def test_cli_m1_gate_fail_exits_1(mock_dir, mock_engine_cls, mock_tokens, cli_runner, cli_app):
     eng = _make_skill_engine_mock()
     mock_engine_cls.return_value = eng
-    with patch("benchmarks.og_bench.metrics.compute_m1") as mock_m1, patch(
-        "benchmarks.og_bench.metrics.load_probes"
-    ) as mock_load:
+    with (
+        patch("benchmarks.og_bench.metrics.compute_m1") as mock_m1,
+        patch("benchmarks.og_bench.metrics.load_probes") as mock_load,
+    ):
         from benchmarks.og_bench.metrics import M1Result
 
         mock_load.return_value = [
@@ -278,10 +285,15 @@ def test_cli_m1_gate_fail_exits_1(mock_dir, mock_engine_cls, mock_tokens, cli_ru
                 "expected": ["core_currency"],
             },
         ]
-        # P@5 below 0.80 — should fail
+        # P@5 below 0.80 should fail
         mock_m1.return_value = M1Result(
-            p_at_1=0.5, p_at_5=0.5, r_at_5=0.5, mrr=0.5,
-            fpr_negative=0.0, n_queries=1, n_negative=0,
+            p_at_1=0.5,
+            p_at_5=0.5,
+            r_at_5=0.5,
+            mrr=0.5,
+            fpr_negative=0.0,
+            n_queries=1,
+            n_negative=0,
         )
         result = cli_runner.invoke(
             cli_app, ["skill", "benchmark", "--suite", "retrieval", "--json"]

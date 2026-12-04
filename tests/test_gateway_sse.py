@@ -1,4 +1,4 @@
-"""Tests for the gateway SSE streaming endpoint (C2)."""
+"""Tests for the gateway SSE streaming endpoint."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def test_stream_unknown_session_is_rejected() -> None:
 
 
 def test_stream_response_carries_proxy_buffering_headers() -> None:
-    """StreamingResponse must disable proxy buffering and cache on the SSE route (B1)."""
+    """StreamingResponse must disable proxy buffering and cache on the SSE route."""
     client, session_id = _client_with_session()
     with client.stream(
         "GET",

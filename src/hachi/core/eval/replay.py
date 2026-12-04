@@ -3,32 +3,32 @@
 Purpose
 -------
 This module provides the scaffolding that makes ``hachi eval run`` a REAL,
-deterministic, CI-able command — without requiring a live Anthropic API key.
+deterministic, CI-able command that needs no live Anthropic API key.
 
 The core mechanism is **record/replay**: every ``ReplayCase`` bundles a
 pre-recorded sequence of ``LLMResponse`` objects (the LLM script) together
 with an ``EvalCase`` (user input + structural assertions).  At run time,
 ``make_replay_turn_fn`` builds a real ``ExecutionLoop`` whose LLM transport is
 replaced by a ``ScriptedLLMClient`` that replays the recorded responses in
-order.  Everything else — the ReAct loop, tool dispatch, memory management —
+order.  Everything else (the ReAct loop, tool dispatch, memory management)
 is real production code.
 
 Anti-fake contract
 ------------------
-1. The replay ``turn_fn`` drives the PRODUCTION ``ExecutionLoop`` class — the
+1. The replay ``turn_fn`` drives the PRODUCTION ``ExecutionLoop`` class, the
    exact same class exercised by ``test_e2e_loop.py``.  It is NOT a stub that
    returns hand-crafted trajectories.  The only thing scripted/stubbed is the
    LLM transport boundary (the non-deterministic external call).
 2. Pass/fail logic is NEVER reimplemented here.  ``run_replay_suite`` calls the
-   existing ``run_case`` from ``runner.py`` for every case — that function is the
+   existing ``run_case`` from ``runner.py`` for every case. That function is the
    audited anti-fake core (it sets ``passed = len(failures) == 0``).
 3. ``run_replay_suite`` returns real ``EvalCaseResult`` objects.  The CLI layer
    checks ``result.passed`` and calls ``raise typer.Exit(code=1)`` when any case
    fails.
 
-Honest cost limitation
------------------------
-``ScriptedLLMClient`` has no real cost meter — it is entirely offline.
+Cost limitation
+---------------
+``ScriptedLLMClient`` has no real cost meter; it is entirely offline.
 ``TurnTrajectory.cost_usd`` is therefore always ``0.0`` for replay-based runs.
 Do NOT include ``max_cost_usd`` assertions in ``DEFAULT_REPLAY_SUITE``; checking
 a real threshold against a synthetic 0.0 cost would be meaningless.  If you
@@ -48,7 +48,7 @@ from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
-# Scripted LLM client — production-grade copy of the test harness client.
+# Scripted LLM client: production copy of the test harness client.
 # DO NOT import this from tests/test_eval_runner.py; keeping both copies
 # independent ensures each file is independently runnable and readable.
 # ---------------------------------------------------------------------------
@@ -70,10 +70,10 @@ class ScriptedLLMClient:
 
     Every call to ``generate()`` returns the next response in the queue.  When
     the queue is exhausted it replays the last response indefinitely (so a
-    misconfigured script doesn't raise an index error mid-loop — it just stalls
-    as a no-op final reply, which the loop catches as a clean finish).
+    misconfigured script doesn't raise an index error mid-loop; it stalls as a
+    no-op final reply, which the loop catches as a clean finish).
 
-    This is a PRODUCTION class — it is imported by both ``corpus.py`` and any
+    This is a PRODUCTION class. It is imported by both ``corpus.py`` and any
     user-authored ``--suite`` file.  It is intentionally a mirror of the one in
     ``tests/test_eval_runner.py`` so both remain independently readable.
 
@@ -114,7 +114,7 @@ class ScriptedLLMClient:
 
 
 # ---------------------------------------------------------------------------
-# ToolSpec — describes a tool to register in the replay ToolRegistry
+# ToolSpec: describes a tool to register in the replay ToolRegistry
 # ---------------------------------------------------------------------------
 
 
@@ -141,7 +141,7 @@ class ToolSpec:
 
 
 # ---------------------------------------------------------------------------
-# ReplayCase — the unit of record/replay
+# ReplayCase: the unit of record/replay
 # ---------------------------------------------------------------------------
 
 
@@ -176,7 +176,7 @@ class ReplayCase:
 
 
 # ---------------------------------------------------------------------------
-# make_replay_turn_fn — wires a ReplayCase into a real ExecutionLoop turn_fn
+# make_replay_turn_fn: wires a ReplayCase into a real ExecutionLoop turn_fn
 # ---------------------------------------------------------------------------
 
 
@@ -186,10 +186,10 @@ def make_replay_turn_fn(rc: ReplayCase) -> Callable[[str], TurnTrajectory]:
     This is the anti-fake proof: ``ExecutionLoop`` is the production class.
     ``ScriptedLLMClient`` is deterministic but the ReAct loop, tool dispatch,
     and memory management are all real.  The returned ``TurnTrajectory`` has
-    output, tool_calls, and error populated from real execution — not fabricated.
+    output, tool_calls, and error populated from real execution, not fabricated.
 
     ``cost_usd`` is always ``0.0`` because the scripted client has no cost meter
-    (see module docstring for the honest limitation).
+    (see the cost limitation in the module docstring).
 
     Args:
         rc: The :class:`ReplayCase` to build a turn_fn for.
@@ -228,7 +228,7 @@ def make_replay_turn_fn(rc: ReplayCase) -> Callable[[str], TurnTrajectory]:
 
 
 # ---------------------------------------------------------------------------
-# run_replay_suite — run a list of ReplayCases and return EvalCaseResults
+# run_replay_suite: run a list of ReplayCases and return EvalCaseResults
 # ---------------------------------------------------------------------------
 
 

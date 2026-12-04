@@ -1,6 +1,6 @@
 """Tests for unofficial web-session LLM providers.
 
-These tests NEVER make real HTTP requests — all network calls are patched.
+These tests NEVER make real HTTP requests; all network calls are patched.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def test_resolve_raises_when_no_access_token_in_response() -> None:
 
 
 # ---------------------------------------------------------------------------
-# ChatGPTWebClient — no session token
+# ChatGPTWebClient: no session token
 # ---------------------------------------------------------------------------
 
 
@@ -101,7 +101,7 @@ def test_no_session_token_returns_helpful_message() -> None:
 
 
 # ---------------------------------------------------------------------------
-# ChatGPTWebClient — successful generation
+# ChatGPTWebClient: successful generation
 # ---------------------------------------------------------------------------
 
 
@@ -178,7 +178,7 @@ def test_list_models_returns_known_models() -> None:
 
 
 # ---------------------------------------------------------------------------
-# create_llm_client integration — gemini + chatgpt-web
+# create_llm_client integration: gemini + chatgpt-web
 # ---------------------------------------------------------------------------
 
 

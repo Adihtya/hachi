@@ -1,6 +1,6 @@
-"""Hardening tests for GmailService — UC-MAIL-001..007 and ADV-002.
+"""Hardening tests for GmailService.
 
-All tests are fully offline — no real HTTP calls, no OAuth flow.
+All tests are fully offline: no real HTTP calls, no OAuth flow.
 ``GmailService`` is constructed with a mocked ``GoogleHTTPClient`` so every
 test controls exactly what the client returns and can assert on what it was
 *not* called with (e.g. the send endpoint must not be reached when the
@@ -56,7 +56,7 @@ def _make_service(
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-001 — send gate
+# Send gate
 # ---------------------------------------------------------------------------
 
 
@@ -94,7 +94,7 @@ class TestSendGate:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-002 — recipient validation
+# Recipient validation
 # ---------------------------------------------------------------------------
 
 
@@ -132,7 +132,7 @@ class TestRecipientValidation:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-002 — reply with empty From header
+# Reply with empty From header
 # ---------------------------------------------------------------------------
 
 
@@ -182,7 +182,7 @@ class TestReplyEmptyTo:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-003 — pagination token surfaced
+# Pagination token surfaced
 # ---------------------------------------------------------------------------
 
 
@@ -253,7 +253,7 @@ class TestPagination:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-004 — attachment safety
+# Attachment safety
 # ---------------------------------------------------------------------------
 
 
@@ -317,7 +317,7 @@ class TestAttachmentSafety:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-005 — 404 detection correctness
+# 404 detection correctness
 # ---------------------------------------------------------------------------
 
 
@@ -329,7 +329,7 @@ class TestIs404Error:
         assert _is_404_error(err) is True
 
     def test_false_for_non_404_containing_404_substring(self) -> None:
-        # Thread ID starts with '404' — must NOT trigger the fallback
+        # Thread ID starts with '404'; must NOT trigger the fallback
         err = RuntimeError(
             "Google API error 500 for /gmail/v1/users/me/threads/40456789abcd: Internal error"
         )
@@ -373,7 +373,7 @@ class TestIs404Error:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-006 / ADV-002 — nested script stripping + untrusted framing
+# Nested script stripping + untrusted framing
 # ---------------------------------------------------------------------------
 
 
@@ -431,7 +431,7 @@ class TestHtmlToText:
 
 
 class TestUntrustedFraming:
-    """_render_message must apply guard_untrusted to the extracted body (ADV-002)."""
+    """_render_message must apply guard_untrusted to the extracted body."""
 
     def _build_msg(self, body_text: str) -> dict:
         """Build a minimal message dict with a plain-text body."""
@@ -464,7 +464,7 @@ class TestUntrustedFraming:
 
 
 # ---------------------------------------------------------------------------
-# UC-MAIL-007 — batch partial failure reporting
+# Batch partial failure reporting
 # ---------------------------------------------------------------------------
 
 

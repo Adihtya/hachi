@@ -1,5 +1,5 @@
 """
-Turn cost measurement harness — offline token count (default) or live API run (--live).
+Turn cost measurement harness: offline token count (default) or live API run (--live).
 
 Purpose
 -------
@@ -60,7 +60,7 @@ def _estimate_tokens(text: str) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Offline stub helpers (schema-only tool registration — no live backends)
+# Offline stub helpers (schema-only tool registration, no live backends)
 # ---------------------------------------------------------------------------
 
 
@@ -110,7 +110,7 @@ class _StubSessionStore:
 # ---------------------------------------------------------------------------
 
 
-def build_core_registry():  # noqa: ANN201 — avoids circular import in type hint
+def build_core_registry():  # noqa: ANN201 (avoids circular import in type hint)
     """Build a ToolRegistry populated with all core tool *schemas*.
 
     Uses stub backends so no ChromaDB, SkillEngine index, or API keys are needed.
@@ -125,20 +125,20 @@ def build_core_registry():  # noqa: ANN201 — avoids circular import in type hi
 
     registry = ToolRegistry()
 
-    # OS tools — no gate needed for schema extraction (unrestricted handlers).
+    # OS tools: no gate needed for schema extraction (unrestricted handlers).
     register_os_tools(registry, gate=None)
 
-    # OG / skill tools — engine only called when tools are *invoked*, not registered.
+    # OG / skill tools: the engine is only called when tools are *invoked*, not registered.
     register_og_tools(registry, _StubSkillEngine())
 
-    # use_tools meta-tool — explicit group="core" (not in _CORE_TOOL_NAMES dict).
+    # use_tools meta-tool: explicit group="core" (not in _CORE_TOOL_NAMES dict).
     registry.register(USE_TOOLS_SCHEMA, _make_use_tools(registry), group="core")
 
-    # Memory + session tools — vault=None is documented as supported for in-memory mode.
+    # Memory and session tools: vault=None is documented as supported for in-memory mode.
     register_memory_tools(registry, vault=None, job_queue=None)
     register_session_tools(registry, _StubSessionStore())
 
-    # Browser tools — browse_web is a core tool; controller is lazy (no browser launched).
+    # Browser tools: browse_web is a core tool; the controller is lazy (no browser launched).
     try:
         from hachi.tools.browser_tools import register_browser_tools
 

@@ -1,5 +1,5 @@
 """
-Hachi Cockpit — synchronous SSE stream reader.
+Hachi Cockpit synchronous SSE stream reader.
 
 Provides ``stream_events``, a generator that consumes the gateway's
 Server-Sent Events stream at ``GET /sessions/{session_id}/stream``
@@ -18,7 +18,7 @@ The generator stops cleanly when:
   - The generator is garbage-collected / ``.close()`` is called.
 
 Mirror of ``frontend/src/lib/data/sse.ts`` parsing logic:
-  - Lines starting with ``:`` are comments/keepalives — skipped.
+  - Lines starting with ``:`` are comments/keepalives and are skipped.
   - Blank lines dispatch the current accumulated frame.
   - Fields: ``id``, ``event``, ``data``, ``retry`` (others ignored).
   - Multi-line ``data:`` values are joined with ``\\n``.
@@ -42,10 +42,10 @@ class RuntimeEvent:
     """
     A parsed runtime event from the SSE stream.
 
-    ``sequence``   — monotonically increasing gateway event id.
-    ``event_type`` — domain event name, e.g. ``text.stream.delta``.
-    ``payload``    — raw event payload dict.
-    ``time``       — ISO-8601 timestamp string from the gateway envelope.
+    ``sequence``:   monotonically increasing gateway event id.
+    ``event_type``: domain event name, e.g. ``text.stream.delta``.
+    ``payload``:    raw event payload dict.
+    ``time``:       ISO-8601 timestamp string from the gateway envelope.
     """
 
     sequence: int
@@ -90,7 +90,7 @@ def _parse_sse_frames(
                 line = line[:-1]
 
             if line == "":
-                # Blank line — dispatch accumulated frame
+                # Blank line: dispatch the accumulated frame
                 if ev_data_parts or ev_name != "message" or ev_id is not None:
                     raw_data = "\n".join(ev_data_parts)
                     # Try to parse the JSON envelope from data:
@@ -128,7 +128,7 @@ def _parse_sse_frames(
                 continue
 
             if line.startswith(":"):
-                # Comment / keepalive — ignore
+                # Comment / keepalive: ignore
                 continue
 
             colon_pos = line.find(":")
@@ -189,7 +189,7 @@ def stream_events(
     ----------
     client:
         A configured ``GatewayClient``.  The underlying ``httpx.Client``
-        is used directly for streaming — no timeout is applied to the
+        is used directly for streaming. No timeout is applied to the
         stream itself (only the connection timeout from the client).
     session_id:
         The gateway session to subscribe to.
@@ -207,7 +207,7 @@ def stream_events(
     GatewayError
         On HTTP errors or transport failures.
     """
-    http_client = client._get_client()  # noqa: SLF001 — friend access pattern
+    http_client = client._get_client()  # noqa: SLF001 (friend access pattern)
     url = f"/sessions/{session_id}/stream"
     params: dict[str, str | int | float] = {
         "after": after,
@@ -221,15 +221,11 @@ def stream_events(
             url,
             params=params,
             headers={"Accept": "text/event-stream"},
-            timeout=None,  # streaming — no read timeout
+            timeout=None,  # streaming: no read timeout
         ) as response:
             if response.status_code != 200:
-                raise GatewayError(
-                    f"SSE {url} → {response.status_code}", response.status_code
-                )
-            yield from _parse_sse_frames(
-                _iter_chunks(response, stop_event), stop_event
-            )
+                raise GatewayError(f"SSE {url} → {response.status_code}", response.status_code)
+            yield from _parse_sse_frames(_iter_chunks(response, stop_event), stop_event)
     except GatewayError:
         raise
     except httpx.TransportError as exc:

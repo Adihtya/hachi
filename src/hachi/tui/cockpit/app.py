@@ -1,7 +1,7 @@
-"""CockpitApp — self-contained Textual host for the Hachi Cockpit.
+"""CockpitApp: self-contained Textual host for the Hachi Cockpit.
 
 Can be run independently (for development / testing) or imported by the main
-HachiTextualApp integration (which happens later, by a separate agent).
+HachiTextualApp.
 
 Usage::
 
@@ -32,20 +32,20 @@ from hachi.tui.theme import HACHI_THEME
 # Shared CSS for the cockpit chrome.
 # View agents can reference these class names in their own DEFAULT_CSS.
 #
-# Stable classes / IDs (do NOT rename — Wave-3 agents use these):
-#   #cockpit-trust-bar   — the TrustBar band
-#   #cockpit-switcher    — the ContentSwitcher holding all 12 view widgets
-#   #cockpit-footer      — the CockpitFooter band
-#   #view-<view_id>      — individual view widgets (e.g. #view-agents)
-#   .ct-row              — a row in CockpitTable
-#   .ct-row.selected     — selected row in CockpitTable
-#   #ct-main             — table main pane
-#   #ct-inspector        — table inspector panel
-#   #ct-inspector.visible — inspector when shown
-#   #ct-tabs             — table tabs row
-#   #ct-header           — table column header row
-#   #ct-rows             — scrollable rows container
-#   #ct-footer           — table status/countdown footer
+# Stable classes / IDs (do NOT rename; the view widgets use these):
+#   #cockpit-trust-bar: the TrustBar band
+#   #cockpit-switcher: the ContentSwitcher holding all 12 view widgets
+#   #cockpit-footer: the CockpitFooter band
+#   #view-<view_id>: individual view widgets (e.g. #view-agents)
+#   .ct-row: a row in CockpitTable
+#   .ct-row.selected: selected row in CockpitTable
+#   #ct-main: table main pane
+#   #ct-inspector: table inspector panel
+#   #ct-inspector.visible: inspector when shown
+#   #ct-tabs: table tabs row
+#   #ct-header: table column header row
+#   #ct-rows: scrollable rows container
+#   #ct-footer: table status/countdown footer
 # ---------------------------------------------------------------------------
 
 _COCKPIT_CSS = """

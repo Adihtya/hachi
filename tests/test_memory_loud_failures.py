@@ -1,4 +1,4 @@
-"""Tests for P1-03: Loud memory failures.
+"""Tests that memory failures are reported loudly.
 
 Verifies that memory write failures are never silently swallowed:
 - A broken Chroma backend causes a job failure, visible in failed_jobs()
@@ -110,7 +110,7 @@ def test_no_thread_spawned_when_no_queue(caplog) -> None:
 
 
 def test_enqueue_failure_logs_error_not_thread(caplog) -> None:
-    """If enqueueing fails, an error is logged — no silent thread fallback."""
+    """If enqueueing fails, an error is logged and there is no silent thread fallback."""
     queue = MagicMock()
     queue.enqueue.side_effect = RuntimeError("queue is full")
 
@@ -128,7 +128,6 @@ def test_enqueue_failure_logs_error_not_thread(caplog) -> None:
 
     assert after <= before, "No daemon thread must be spawned on enqueue failure"
     error_messages = [r.message for r in caplog.records if r.levelno >= logging.ERROR]
-    assert any(
-        "enqueue" in m.lower() or "fact extraction" in m.lower()
-        for m in error_messages
-    ), f"Expected an error log for enqueue failure, got: {error_messages}"
+    assert any("enqueue" in m.lower() or "fact extraction" in m.lower() for m in error_messages), (
+        f"Expected an error log for enqueue failure, got: {error_messages}"
+    )

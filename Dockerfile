@@ -3,15 +3,15 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# G-A6: Create a dedicated non-root user before installing the package.
+# Create a dedicated non-root user before installing the package.
 # UID 10001 is a conventional non-root UID that avoids conflicts with well-known
 # system UIDs (0-999 on Debian/Ubuntu) while being below the 65535 nobody range.
 #
 # Pre-create the XDG dirs Hachi uses (platformdirs → ~/.config|.local/share|.local/state
-# |.cache /hachi) owned by the non-root user. The compose recipe mounts NAMED volumes onto
-# these paths; a named volume initialises from the image directory it covers, so it inherits
-# this `hachi` ownership and the non-root user can actually write to it. (A host bind mount
-# would be created root-owned and break writes for uid 10001 — hence named volumes.)
+# |.cache /hachi) owned by the non-root user. The compose recipe mounts named volumes onto
+# these paths. A named volume initializes from the image directory it covers, so it inherits
+# this `hachi` ownership and the non-root user can write to it. (A host bind mount would be
+# created root-owned and break writes for uid 10001, which is why the recipe uses named volumes.)
 RUN useradd --create-home --uid 10001 hachi \
  && mkdir -p /home/hachi/.config/hachi \
              /home/hachi/.local/share/hachi \

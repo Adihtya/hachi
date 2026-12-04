@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — integrations + MCP inventory domain
+// Hachi Web App: integrations + MCP inventory domain
 // Wires:
 //   GET /capabilities  → Integration[] (native integrations only)
 //   GET /runtime/mcp/inventory → McpServer[] + McpTool[]
@@ -167,7 +167,7 @@ function prettyName(id: string): string {
 
 /**
  * Map capability id → short description of what it can do.
- * Falls back to a generic string for unknown ids — adapter must never throw.
+ * Falls back to a generic string for unknown ids, because the adapter must never throw.
  */
 function capabilityDescription(id: string): string {
   const descriptions: Record<string, string> = {
@@ -189,7 +189,7 @@ function capabilityDescription(id: string): string {
 
 /**
  * Heuristic: mark a capability as risky when it includes broad or destructive scopes.
- * Keeps it simple — this is a UI hint, not a security gate.
+ * Keeps it simple: this is a UI hint, not a security gate.
  */
 function isRisky(id: string): boolean {
   const riskyIds = new Set(["github", "google_drive", "google"]);
@@ -308,11 +308,11 @@ export function adaptMcpServer(raw: GatewayMcpServer): McpServerExtended {
     running: "connected",
     starting: "starting",
     loading: "loading",
-    initialising: "loading",
+    initialising: "loading", // prose: ignore[spelling] (gateway status value)
     initializing: "loading",
     // BB-16: backend statuses that mean "registered but not running this
     // session". These must NOT fall through to the "starting" default (a
-    // misleading orange "starting…" that never resolves) — they're idle, not
+    // misleading orange "starting…" that never resolves). They're idle, not
     // booting. "pending" renders as "needs restart".
     pending_restart: "pending",
     stopped: "pending",
@@ -327,8 +327,8 @@ export function adaptMcpServer(raw: GatewayMcpServer): McpServerExtended {
     name: raw.name ?? "unknown",
     status,
     tools: raw.tool_count ?? 0,
-    transport: raw.transport ?? "—",
-    uptime: raw.uptime ?? "—",
+    transport: raw.transport ?? "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    uptime: raw.uptime ?? "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
     err: raw.err,
     enabled: raw.enabled ?? true,
   };
@@ -346,7 +346,7 @@ export interface CredentialTestResult {
  * Contract (C-CREDTEST):
  *   POST /integrations/{id}/credentials/test → { ok: boolean, message: string }
  *
- * Degrades gracefully on 404 (endpoint not yet deployed) — returns null so the
+ * Degrades gracefully on 404 (endpoint not yet deployed): returns null so the
  * caller can hide/disable the test button.
  *
  * @throws ApiError on other network/server errors (caller should show the message).
@@ -398,8 +398,8 @@ let _hasEverSucceeded = false;
  * Load native integrations and MCP inventory, then hydrate the store.
  *
  * Strategy:
- *   1. Try GET /integrations (connector registry — includes credential_fields).
- *      Falls back to GET /capabilities (legacy — no credential_fields) if that
+ *   1. Try GET /integrations (connector registry, includes credential_fields).
+ *      Falls back to GET /capabilities (legacy, no credential_fields) if that
  *      endpoint is unavailable (older gateway versions).
  *   2. GET /runtime/mcp/inventory for MCP server list.
  */
@@ -446,7 +446,7 @@ export async function loadIntegrations(): Promise<void> {
 registerLoader("integrations", loadIntegrations);
 
 // ============================================================
-// 5. Mutation wrappers — OAuth connect / disconnect
+// 5. Mutation wrappers: OAuth connect / disconnect
 // ============================================================
 
 /** Status tracked per-integration to prevent double-submission. */
@@ -706,7 +706,7 @@ export async function disconnectIntegration(
 }
 
 // ============================================================
-// 6. MCP server registration — stdio + sse + http transports
+// 6. MCP server registration: stdio + sse + http transports
 // ============================================================
 
 /** Allowed launcher commands for stdio transport (mirrors Python ALLOWED_MCP_COMMANDS). */
@@ -860,7 +860,7 @@ export function extractMcpSecrets(
   const secrets: { name: string; value: string }[] = [];
   for (const [k, v] of Object.entries(pairs)) {
     if (typeof v === "string" && v.startsWith("secret:")) {
-      sanitized[k] = v; // already a reference — leave it
+      sanitized[k] = v; // already a reference, so leave it
     } else if (v && looksLikeMcpSecretKey(k)) {
       const name = sanitizeSecretName(`mcp_${serverName}_${scope}_${k}`);
       secrets.push({ name, value: v });
@@ -928,7 +928,7 @@ export async function addMcpServer(input: AddMcpServerInput): Promise<void> {
 }
 
 // ============================================================
-// 7. MCP server lifecycle controls — enable / disable / delete
+// 7. MCP server lifecycle controls: enable / disable / delete
 // ============================================================
 
 /** Shared response shape for enable / disable / delete endpoints. */

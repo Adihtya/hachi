@@ -1,4 +1,4 @@
-"""P3-02: M3 MemoryGardener — dedupe, expire, and diff-card tests.
+"""MemoryGardener tests: dedupe, expire, and diff cards.
 
 Tests:
   1. GardeningResult.save() / load() round-trip.
@@ -58,6 +58,7 @@ _NODE_SIMILAR = """\
 Migrate the billing table to the new schema, in progress.
 """
 
+# prose: off
 _NODE_EXPIRED = """\
 ::meta
   title: Expired Facts
@@ -70,6 +71,7 @@ _NODE_EXPIRED = """\
 ::dense
 Use DMS for migration. (expired — replaced by pgloader decision)
 """
+# prose: on
 
 
 def _write_file(directory: Path, name: str, content: str, mtime_offset: float = 0.0) -> Path:
@@ -79,6 +81,7 @@ def _write_file(directory: Path, name: str, content: str, mtime_offset: float = 
     if mtime_offset:
         new_mtime = p.stat().st_mtime + mtime_offset
         import os
+
         os.utime(p, (new_mtime, new_mtime))
     return p
 
@@ -233,6 +236,7 @@ def test_run_writes_pending_diffs_json(tmp_path: Path) -> None:
     diffs_path = tmp_path / "pending_diffs.json"
     assert diffs_path.exists(), "pending_diffs.json must be written by run()"
     import json
+
     data = json.loads(diffs_path.read_text(encoding="utf-8"))
     assert "pending_review" in data
     assert "auto_applied" in data

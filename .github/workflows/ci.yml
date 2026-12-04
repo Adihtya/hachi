@@ -8,61 +8,60 @@ on:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # `test` (pytest, 3-OS matrix) and `benchmark` were REMOVED from this workflow on
-  # 2026-11-23 by maintainer decision — to stop the runs, not because they failed.
-  # Both were green when removed: branch fix/ci-unbreak-gate ran 10/10 checks passed.
+  # The `test` job (pytest on 3 OSes) and the `benchmark` job were removed on
+  # 2026-11-23 by maintainer decision, to stop the runs. Both were green at the time
+  # (branch fix/ci-unbreak-gate passed 10/10 checks).
   #
-  # Neither check is gone from the repo:
-  #   * restore the jobs from git history (the removal commit is referenced in
-  #     docs/DECISIONS.md, "CI test matrix + benchmark deferred / removed");
-  #   * both still run locally — `uv run python scripts/preflight.py` (pytest and the
-  #     benchmark, full mode) and plain `uv run pytest -q`;
-  #   * `main`'s required status checks no longer list them, so no PR waits forever
-  #     on a check that will never report.
+  # Both checks still exist:
+  #   * The jobs can be restored from git history. docs/DECISIONS.md names the
+  #     removal commit under "CI test matrix + benchmark deferred / removed".
+  #   * Both run locally: `uv run python scripts/preflight.py` (pytest and the
+  #     benchmark, full mode) and `uv run pytest -q`.
+  #   * `main`'s required status checks no longer list them, so no PR waits on a
+  #     check that never reports.
   #
-  # CONSEQUENCE, stated once so nobody rediscovers it the hard way: there is now NO
-  # CI enforcement of the test suite. The keyless-boot bug (BB-96) was caught ONLY in
-  # CI, because CI has no provider key while a developer machine usually does — that
-  # class of defect can now land silently. `uv run pytest -q` is a hard prerequisite
-  # for pushing, not a suggestion.
+  # As a result, CI no longer runs the test suite. CI was the only place the
+  # keyless-boot bug (BB-96) was caught, because CI has no provider key and a
+  # developer machine usually does. That kind of bug can now land unnoticed, so run
+  # `uv run pytest -q` before every push.
   # ---------------------------------------------------------------------------
 
   security:
     runs-on: ubuntu-latest
-    # Hachi's security-audit mixes two kinds of check:
-    #   (a) SOURCE checks  — is the code/committed config sound? (embedded secrets,
-    #       unrestricted permission tier, terminal allow-all, capability secret_ref)
-    #   (b) POSTURE checks — how is *this deployment/runner* configured? (is
+    # Hachi's security-audit runs two kinds of check:
+    #   (a) Source checks: is the code and committed config sound? (embedded
+    #       secrets, unrestricted permission tier, terminal allow-all, capability
+    #       secret_ref)
+    #   (b) Posture checks: how is this deployment or runner configured? (is
     #       GOOGLE_CLIENT_ID set, is HACHI_REST_ALLOWLIST populated, is the sandbox
-    #       backend containerised)
-    # Only (a) is a function of a pull request's diff. Left unconfigured, (b) fires
-    # on every fresh runner (2 high + 1 medium, exit 2), so the PR gate was red for
-    # every contributor regardless of what they changed — which trains people to
-    # ignore the gate. We therefore pin (b) to a known-good baseline here and
-    # exclude the one posture check that cannot be satisfied on a shared runner.
+    #       backend containerized)
+    # Only (a) depends on a pull request's diff. Unconfigured, (b) fails on every
+    # fresh runner (2 high and 1 medium, exit 2), so the gate was red for every
+    # contributor whatever they changed, and people learned to ignore it. The env
+    # below pins (b) to a known-good baseline, and the job skips the one posture
+    # check a shared runner can't pass.
     #
-    # sandbox.process_backend is ignored rather than "fixed" by setting
-    # HACHI_SANDBOX_BACKEND=container because that would make the gate depend on
-    # Docker being present on the runner — swapping a permanently-red gate for an
-    # intermittently-red one. The gate must be deterministic.
+    # sandbox.process_backend is skipped instead of set with
+    # HACHI_SANDBOX_BACKEND=container, because that would make the gate depend on
+    # Docker being on the runner and turn an always-red gate into a sometimes-red
+    # one. The gate must be deterministic.
     #
-    # Everything else stays strict: a contributor who sets permissions
-    # unrestricted, enables terminal allow-all, or exports a concrete
-    # GOOGLE_CLIENT_SECRET to the runner still fails.
+    # Everything else stays strict: setting permissions to unrestricted, enabling
+    # terminal allow-all, or exporting a real GOOGLE_CLIENT_SECRET to the runner
+    # still fails.
     #
-    # !! WHAT THIS GATE DOES *NOT* DO — read before trusting it. !!
-    # `security-audit` inspects the PROCESS ENVIRONMENT and resolved config; it
-    # never opens a file. So it CANNOT catch a credential *committed to the
-    # tree* — `oauth.google_client_secret_embedded` fires on an exported env var,
-    # not on a secret in a source file. There is currently no tree secret-scan
-    # step in this workflow, so a pull request that commits an API key passes.
-    # (`docs/reference/og-security.md` used to claim otherwise; corrected.)
-    # Tracking: PRODUCT-AUDIT P-30 — wire `hachi/core/secret_scanner.py` over the
-    # tracked files, with an allowlist for the deliberate fixtures under tests/
-    # (AWS's documentation example key, the sk-ant-api03 fixture, etc.) so the
-    # scan can be a hard gate rather than another suppressed red. Fixture values
-    # are named rather than quoted here on purpose: pasting a credential-shaped
-    # literal into this comment tripped the tree scan on the workflow itself.
+    # What this gate does not do: `security-audit` reads the process environment
+    # and the resolved config, and never opens a file. It can't catch a credential
+    # committed to the tree: `oauth.google_client_secret_embedded` fires on an
+    # exported env var, not on a secret in a source file. There is currently no tree
+    # secret-scan step in this workflow, so a pull request that commits an API key
+    # passes. (`docs/reference/og-security.md` used to say otherwise; it has been
+    # corrected.)
+    # Planned fix: run `hachi/core/secret_scanner.py` over the tracked files, with
+    # an allowlist for the deliberate fixtures under tests/ (AWS's documentation
+    # example key, the sk-ant-api03 fixture, and others), so the scan can be a hard
+    # gate. This comment names the fixture values instead of quoting them, because
+    # a credential-shaped literal here once tripped the tree scan on this file.
     env:
       GOOGLE_CLIENT_ID: ci-posture-placeholder.apps.googleusercontent.com
       HACHI_REST_ALLOWLIST: api.example.com
@@ -87,23 +86,23 @@ jobs:
             --ignore-checks sandbox.process_backend
         continue-on-error: true
 
-      # Runs on push AND pull_request. Gating this to PRs only meant `main` was
-      # never checked by the strict gate — the asymmetry that let this job stay
-      # red on every PR for weeks without anyone noticing.
+      # Runs on push and pull_request. When it ran on PRs only, the strict gate
+      # never checked `main`, which let this job stay red on every PR for weeks
+      # without anyone noticing.
       - name: Strict security audit (fail on medium)
         run: |
           uv run python -m hachi.cli.main security-audit --json --fail-on-high --fail-on-medium \
             --ignore-checks sandbox.process_backend
 
       # ---------------------------------------------------------------------------
-      # Dependency CVE scan (E11/T11.4 / G-A5)
-      # Policy: on PRs this is a hard gate — no new high-severity CVEs may land.
-      # On push to main it is advisory (continue-on-error) because upstream CVEs
-      # in transitive deps can appear at any time and are outside our control; the
-      # finding is still surfaced in the job log for triage.
-      # Known CVEs that are under active remediation (bump PRs open) may be
-      # suppressed here with --ignore-vuln <ID> with a written justification
-      # comment.  Do not add ignores without a tracking issue.
+      # Dependency CVE scan
+      # On PRs this is a hard gate: no new high-severity CVEs may land.
+      # On push to main it is advisory (continue-on-error), because upstream CVEs
+      # in transitive deps can appear at any time and are outside our control. The
+      # finding still shows in the job log for triage.
+      # A known CVE that is being fixed (bump PR open) may be suppressed here with
+      # --ignore-vuln <ID> and a comment saying why. Don't add an ignore without a
+      # tracking issue.
       # Remediated 2026-11-16:
       #   aiohttp      3.13.5 -> 3.14.5  (31 advisories incl. 12 HIGH; fixed in 3.14.x)
       #   cryptography 49.0.0 -> 50.0.2  (CVE-2026-69247); floor raised >=50.0.0
@@ -111,13 +110,13 @@ jobs:
       #
       # Accepted, NOT remediable: chromadb 1.5.9 is the newest release on PyPI and
       # carries four unpatched advisories. All four are defects in chromadb's HTTP
-      # *server* API (/api/v2/...), which Hachi never runs — it only ever uses the
-      # embedded PersistentClient. Scope analysis and the guards that keep it that
-      # way are in SECURITY.md ("chromadb advisory scope") and
-      # tests/test_dependency_policy.py. Re-audit on
-      # every chromadb release and drop these ignores as soon as a fix ships.
+      # server API (/api/v2/...), which Hachi never runs. Hachi only uses the
+      # embedded PersistentClient. The scope analysis and the guards that keep it
+      # that way are in SECURITY.md ("chromadb advisory scope") and
+      # tests/test_dependency_policy.py. Re-audit on every chromadb release and drop
+      # these ignores as soon as a fix ships.
       # ---------------------------------------------------------------------------
-      - name: Dependency CVE scan — pip-audit (advisory on main)
+      - name: Dependency CVE scan, pip-audit (advisory on main)
         run: |
           uv run pip-audit --skip-editable \
             --ignore-vuln CVE-2026-45829 \
@@ -125,24 +124,24 @@ jobs:
             --ignore-vuln CVE-2026-45831 \
             --ignore-vuln CVE-2026-45833 \
             --ignore-vuln PYSEC-2026-3721
-        # PYSEC-2026-3721 is in `pip` itself — the installer present in the audit
-          # venv, not a runtime dependency of hachi-og and not shipped to users.
+        # PYSEC-2026-3721 is in `pip` itself: the installer in the audit venv,
+          # not a runtime dependency of hachi-og and not shipped to users.
           # Nothing a user installs is affected; upgrading it is a CI-image chore.
         continue-on-error: ${{ github.event_name != 'pull_request' }}
 
       # ---------------------------------------------------------------------------
-      # SAST — bandit (E11/T11.4)
-      # -ll means medium+ severity only. Low-severity findings are noisy and not
-      # actionable at this stage; revisit when the medium backlog reaches zero.
-      # Findings in src/ with existing # noqa: BXXX / # nosec suppressions are
-      # respected. Do NOT add bulk suppressions — fix or accept each individually.
+      # SAST: bandit
+      # -ll means medium severity and above. Low-severity findings are noisy and
+      # not actionable yet; revisit when the medium backlog reaches zero.
+      # Existing # noqa: BXXX and # nosec suppressions in src/ are respected.
+      # Don't add bulk suppressions; fix or accept each finding on its own.
       # ---------------------------------------------------------------------------
-      - name: SAST — bandit (medium+ severity)
+      - name: SAST, bandit (medium+ severity)
         run: uv run bandit -r src -ll --exit-zero
-        # exit-zero: bandit findings are currently medium only (0 high) and are
-        # pre-existing in src/ (owned by other agents this session). We surface the
-        # report but do not block until the owning team has triaged each finding.
-        # Change to omit --exit-zero once src/ medium findings are resolved.
+        # --exit-zero: the current bandit findings are all medium (0 high) and
+        # already existed in src/. The job shows the report but doesn't block until
+        # each finding is triaged. Drop --exit-zero once the medium findings in src/
+        # are resolved.
 
   lint:
     runs-on: ubuntu-latest
@@ -161,61 +160,53 @@ jobs:
       - name: Sync dependencies
         run: uv sync --extra dev
 
-      # T1.3: ruff is now a hard gate on every push and PR.
-      # Pre-existing ruff state (2026-06-19): 1 error in src/hachi/core/browser.py
-      # (F401 unused import) and 3 in tests/ (I001, F401 x2).  These must be fixed
-      # before this gate will pass green on main.  They are trivial auto-fixable
-      # errors; the owning team should run `uv run ruff check --fix src tests`
-      # and commit the result.
+      # ruff is a hard gate on every push and PR.
       - name: Lint (ruff)
         run: uv run ruff check src tests qa
 
-      # T1.3: mypy on the full src tree is still non-blocking on main because there
-      # are 483 pre-existing errors across 64 files (chromadb typing issues in
-      # memory_vault.py, og_engine/engine.py annotation gaps, community_packs.py).
-      # These are NOT caused by this session's changes and are outside our ownership
-      # scope (owned by source agents).  Making this blocking today would turn main
-      # red immediately for unrelated debt.
-      # Strategy: the scoped strict gate (mypy-strict-gate.ini) IS blocking on PRs
-      # and covers 48 files that are already clean.  The full-tree check here is
-      # advisory on both main and PRs — it records the error count trend over time.
-      # Full burn-down is tracked as a Phase 3 sustained effort.
-      - name: Type check — full tree (advisory)
+      # mypy on the full src tree doesn't block, because the tree has existing
+      # errors (483 across 64 files when this was set up: chromadb typing issues in
+      # memory_vault.py, missing annotations in og_engine/engine.py, and
+      # community_packs.py). Blocking on them would turn main red for unrelated debt.
+      # The scoped strict gate (mypy-strict-gate.ini) blocks on PRs and covers the
+      # files that are already clean. This full-tree check is advisory on main and
+      # on PRs, and records the error count over time.
+      - name: Type check, full tree (advisory)
         run: uv run mypy src --ignore-missing-imports
         continue-on-error: true
 
-      # T1.3: Scoped strict gate — blocks on PRs, advisory on main.
-      # Covers 48 core/og_engine/gateway files that are already type-clean.
-      # Any PR that introduces a new error in these files will fail CI.
-      - name: Type check — strict gate on clean files (blocking on PRs)
+      # Scoped strict gate: runs on PRs only, where it blocks.
+      # Covers the core/og_engine/gateway files listed in mypy-strict-gate.ini,
+      # which are already type-clean. A PR that adds an error in them fails CI.
+      - name: Type check, strict gate on clean files (blocking on PRs)
         run: uv run python -m mypy --config-file mypy-strict-gate.ini
         if: github.event_name == 'pull_request'
 
       # -----------------------------------------------------------------------
-      # Guardrails Phase 2 — the Rails. Mirrors scripts/preflight.py.
-      # import-linter is a HARD gate: the architectural layering is green, so a new
+      # Architecture and code-health checks. Mirrors scripts/preflight.py.
+      # import-linter is a hard gate: the module layering is clean, so a new
       # cross-layer import (e.g. the domain importing the gateway) fails CI here.
-      # deptry/vulture/complexity are advisory (continue-on-error) until their
-      # baselines reach zero — see pyproject [tool.importlinter]/[tool.deptry]/
-      # [tool.vulture]/[tool.ruff.lint.pylint].
+      # deptry, vulture, and the complexity check are advisory (continue-on-error)
+      # until their baselines reach zero. See [tool.importlinter], [tool.deptry],
+      # [tool.vulture], and [tool.ruff.lint.pylint] in pyproject.toml.
       # -----------------------------------------------------------------------
-      - name: Architecture — import-linter (blocking)
+      - name: Architecture, import-linter (blocking)
         run: uv run lint-imports
 
-      - name: Dependencies — deptry (advisory)
+      - name: Dependencies, deptry (advisory)
         run: uv run deptry src
         continue-on-error: true
 
-      - name: Dead code — vulture (advisory)
+      - name: Dead code, vulture (advisory)
         run: uv run vulture
         continue-on-error: true
 
-      - name: Complexity — PLR outliers (advisory)
+      - name: Complexity, PLR outliers (advisory)
         run: uv run ruff check src --select PLR0911,PLR0912,PLR0913,PLR0915 --statistics
         continue-on-error: true
 
-      # Guardrails Phase 3 — keep the ADRs well-formed and indexed. Advisory (baseline clean).
-      - name: ADR docs — adr-lint (advisory)
+      # Keeps the ADRs well-formed and indexed. Advisory; the baseline is clean.
+      - name: ADR docs, adr-lint (advisory)
         run: uv run python scripts/check_adrs.py
         continue-on-error: true
 
@@ -246,10 +237,9 @@ jobs:
         run: uv run python scripts/lint_skills.py
 
   eval:
-    # Regression gate for the agent loop (P4 Eval). Replays the curated eval
-    # corpus (DEFAULT_REPLAY_SUITE) through the REAL ExecutionLoop driven by a
-    # scripted LLM — deterministic, no API key needed — and FAILS if any case
-    # regresses. `hachi eval run` exits non-zero on any case failure, so this
+    # Regression gate for the agent loop. Replays the curated eval corpus
+    # (DEFAULT_REPLAY_SUITE) through the real ExecutionLoop driven by a scripted
+    # LLM (deterministic, no API key needed), and fails if any case regresses. `hachi eval run` exits non-zero on any case failure, so this
     # job blocks merges that break the loop's control-flow contracts.
     runs-on: ubuntu-latest
     steps:
@@ -289,7 +279,7 @@ jobs:
         with:
           # Keep in lockstep with frontend/Dockerfile's build stage (node:22-alpine).
           # CI typechecks and contract-checks the frontend, but users self-host the
-          # image built on 22 — a skew means the checks run on a major nobody ships.
+          # image built on 22. A mismatch means the checks run on a version nobody ships.
           node-version: "22"
 
       - name: Sync Python dependencies
@@ -308,10 +298,10 @@ jobs:
         run: npm run --prefix frontend typecheck
 
   docker-smoke:
-    # Real verification of the Docker self-host recipe (AUDIT P0-4): the compose file must
-    # be valid and BOTH images must build — the previous string-only test stayed green over
-    # a missing frontend/Dockerfile and unwritable /root volumes. ubuntu-latest ships Docker
-    # + compose v2.
+    # Checks the Docker self-host recipe: the compose file must be valid and both images
+    # must build. The earlier test only checked strings, and stayed green over a missing
+    # frontend/Dockerfile and unwritable /root volumes. ubuntu-latest ships Docker and
+    # compose v2.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

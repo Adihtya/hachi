@@ -3,36 +3,36 @@ Hachi Long-Term Vector Memory Vault
 
 Dual-collection architecture:
   - core_memory:   Workspace facts with configurable soft cap (default 1000 entries).
-  - user_profile:  Bounded user identity store (name, preferences, habits — max 25 entries).
+  - user_profile:  Bounded user identity store (name, preferences, habits; max 25 entries).
 
 The user_profile collection guarantees that high-value identity facts are never
 evicted by workspace noise. It is the source of truth for the frozen system prompt
-snapshot injected at boot time (Phase 2).
+snapshot injected at boot time.
 
 All writes pass through MemoryGuard to block prompt injection before storage.
 
-Account namespacing (ADV-023):
+Account namespacing:
   The vault accepts an ``account_id`` key.  When set, ChromaDB collection names are
   prefixed with ``<account_id>_`` and the on-disk chroma directory gains a sub-folder
   so that two accounts (e.g., two different Google sign-ins) never share memory.
   The default account key ``"default"`` maps to the legacy unnamespaced paths so
   existing data continues to resolve without migration.
 
-Performance & concurrency improvements (BE-4 / G3-T2 / PERF-05):
-  HIGH-021: A threading.RLock guards all collection-access paths and close().
-            _server.stop() is wrapped in try/except AttributeError.
-  MED-022:  A single shared AnthropicClient is created lazily and reused across
-            all LLM calls inside this module (factored via _get_llm_client()).
-  MED-023:  ChromaDB collection init uses a ThreadPoolExecutor so the 5 serial
-            get_or_create_collection calls run in parallel, cutting cold-start time.
-  MED-009:  semantic_search and search_user_profile redact secrets in results
-            before returning them to callers.
-  PERF-05 (G3-T2): Lazy ChromaDB import and lazy per-collection creation.
-    - ``import chromadb`` is deferred until the first collection access — importing
-      the module does NOT trigger the heavyweight ChromaDB machinery.
+Concurrency and performance:
+  - A threading.RLock guards all collection-access paths and close().
+    _server.stop() is wrapped in try/except AttributeError.
+  - A single shared AnthropicClient is created lazily and reused across
+    all LLM calls inside this module (factored via _get_llm_client()).
+  - ChromaDB collection init uses a ThreadPoolExecutor so the 5 serial
+    get_or_create_collection calls run in parallel, cutting cold-start time.
+  - semantic_search and search_user_profile redact secrets in results
+    before returning them to callers.
+  - ChromaDB is imported lazily and each collection is created lazily:
+    - ``import chromadb`` is deferred until the first collection access, so
+      importing the module does NOT trigger the heavyweight ChromaDB machinery.
     - Collections are created on first access via ``_get_collection(attr)`` rather
       than eagerly in ``__init__``.  Most sessions touch only 1-2 of the 5 collections,
-      so unused ones are never initialised.
+      so unused ones are never initialized.
     - The ChromaDB ``PersistentClient`` itself is also constructed lazily on first
       access (``_get_client()``), eliminating the blocking SQLite/hnswlib open from
       the session boot path.
@@ -53,7 +53,7 @@ from hachi.core.memory_guard import scan as guard_scan
 from hachi.core.paths import get_hachi_paths
 
 if TYPE_CHECKING:
-    import chromadb as _chromadb_types  # noqa: F401 — type-hints only, never imported at runtime
+    import chromadb as _chromadb_types  # noqa: F401 (type hints only, never imported at runtime)
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ _ACCOUNT_ENV_VAR = "HACHI_ACCOUNT"
 _DEFAULT_ACCOUNT = "default"
 
 # ---------------------------------------------------------------------------
-# FIX 1 — Similarity threshold for recall (HIGH-priority audit finding).
+# Similarity threshold for recall.
 #
 # ChromaDB's default embedding function uses cosine distance, returned as the
 # "distances" key in query results.  Cosine distance ranges [0, 2]:
@@ -72,16 +72,15 @@ _DEFAULT_ACCOUNT = "default"
 #   2.0  = opposite vectors
 #
 # A distance of 1.0 means the fact is entirely unrelated.  We default to 0.85,
-# which in practice allows broadly-related facts while filtering clearly
-# unrelated noise.  Set to None (or omit the config key) to disable filtering
-# and preserve the pre-fix behaviour.
+# which allows broadly-related facts while filtering clearly unrelated
+# noise.  Set to None (or omit the config key) to disable filtering.
 #
 # Config key: memory.recall_distance_max (float | None)
 # ---------------------------------------------------------------------------
 _DEFAULT_RECALL_DISTANCE_MAX: float = 0.85
 
 # ---------------------------------------------------------------------------
-# FIX 5 — Soft cap for core_memory growth.
+# Soft cap for core_memory growth.
 #
 # When core_memory reaches this limit, the oldest entries (by stored timestamp)
 # are pruned down to 90% of the cap.  The cap is intentionally generous so
@@ -91,7 +90,7 @@ _DEFAULT_RECALL_DISTANCE_MAX: float = 0.85
 # ---------------------------------------------------------------------------
 _DEFAULT_CORE_MEMORY_MAX_ENTRIES: int = 1000
 
-# issue10 — LRU eviction.  ``semantic_search`` stamps this metadata key on the
+# LRU eviction.  ``semantic_search`` stamps this metadata key on the
 # core_memory facts it returns; ``prune_core_memory`` evicts the least recently
 # used entries first.  Entries never recalled (including all written before this
 # key existed) have no stamp and fall back to their write ``timestamp``.
@@ -111,7 +110,7 @@ def _core_recency_key(meta: dict[str, Any] | None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# M2 — Memory decay constants
+# Memory decay constants
 #
 # Over-fetch multiplier when decay is active: fetch up to OVERFETCH times the
 # requested top_k so decay can reorder a larger candidate pool before slicing.
@@ -185,7 +184,7 @@ USER_PROFILE_CATEGORIES = frozenset(
 )
 
 # ---------------------------------------------------------------------------
-# MED-009 — secret redaction patterns
+# Secret redaction patterns
 # Compiled once at import time for efficiency.
 # ---------------------------------------------------------------------------
 
@@ -222,7 +221,7 @@ def _redact_text(text: str) -> str:
     """Apply secret redaction patterns to a text string.
 
     Runs a fixed set of conservative regex replacements designed to catch
-    the most common accidental secret formats.  Fast and deterministic —
+    the most common accidental secret formats.  Fast and deterministic:
     no LLM call, no I/O.
 
     Args:
@@ -244,9 +243,8 @@ def _guard_filter_docs(docs: list[str]) -> list[str]:
     prompt. Every *write* path already runs ``guard_scan`` (via ``_guarded_write``),
     so this is defense-in-depth for content that reached storage some other way
     (e.g. written before the guard existed, restored from a backup, or written via
-    a path that bypassed ``_guarded_write``) — it mirrors the same guard check the
-    search paths apply via ``_redact_results``, just for the snapshot/recency reads
-    that previously skipped it entirely.
+    a path that bypassed ``_guarded_write``). It mirrors the guard check the
+    search paths apply via ``_redact_results``, for the snapshot/recency reads.
 
     This is intentionally the same-strength check as the write-time guard (still a
     small regex blocklist, not a rewrite of MemoryGuard itself).
@@ -291,7 +289,7 @@ def _redact_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# MED-022 — shared LLM client factory
+# Shared LLM client factory
 # ---------------------------------------------------------------------------
 
 _llm_client_lock = threading.Lock()
@@ -302,7 +300,7 @@ def _get_llm_client() -> Any:
     """Return a module-level shared AnthropicClient, creating it on first call.
 
     Prevents the memory pipeline from instantiating AnthropicClient up to
-    4 times per turn (MED-022).  The client is stateless (thread-safe
+    4 times per turn (the shared LLM client fix).  The client is stateless (thread-safe
     read-only config), so one instance is safe to share across all
     MemoryVault callers.
 
@@ -324,7 +322,7 @@ def _get_llm_client() -> Any:
 
 
 # ---------------------------------------------------------------------------
-# BB-40 — process-durable vault accessor for job_handlers.build_job_context().
+# BB-40: process-durable vault accessor for job_handlers.build_job_context().
 #
 # handle_extract_fact (job_handlers.py) is registered in production with NO
 # _vault_factory (orchestrator.boot_agent's unconditional
@@ -335,12 +333,12 @@ def _get_llm_client() -> Any:
 # `except Exception: logger.debug(...)`, making auto-memory a permanent no-op
 # for every user.  See docs/bug-bank.md BB-40.
 #
-# NOTE — layering: this module (hachi.core.memory_vault) must NOT import
+# NOTE on layering: this module (hachi.core.memory_vault) must NOT import
 # hachi.gateway (the import-linter "engine must not import the gateway
 # service" contract forbids it and has no ignore entry for this module).
 # Preferring the process-shared vault (to avoid opening a second ChromaDB
 # PersistentClient against the same on-disk store) is therefore
-# job_handlers.py's responsibility — it already has a frozen seam to
+# job_handlers.py's responsibility; it already has a frozen seam to
 # hachi.gateway.orchestrator. get_memory_vault() here is the pure, paths-only
 # fallback constructor.
 # ---------------------------------------------------------------------------
@@ -350,13 +348,13 @@ def get_memory_vault() -> Any:
     """Return a real, usable MemoryVault constructed from standard on-disk paths.
 
     This is the paths-only fallback used by ``build_job_context()`` when no
-    process-shared vault is available (or when called from a context — like
-    this module — that must not import ``hachi.gateway`` per the engine/service
+    process-shared vault is available (or when called from a context, like
+    this module, that must not import ``hachi.gateway`` per the engine/service
     layering rule). Matches ``ChromaMemoryProvider.initialize()``'s construction
     so the same on-disk collections are opened either way.
 
     Never returns None on success; only import/construction errors propagate
-    (callers — ``build_job_context`` — already guard this call with a logged
+    (the caller, ``build_job_context``, already guards this call with a logged
     try/except).
 
     Returns:
@@ -376,17 +374,17 @@ class MemoryVault:
                        Always injected into the system prompt as a frozen snapshot.
                        Capped at USER_PROFILE_MAX_ENTRIES to force curation over dumping.
 
-    Thread safety (HIGH-021):
+    Thread safety:
         All public methods that access ChromaDB collections acquire ``_vault_lock``
         (an RLock) before operating.  ``close()`` acquires the same lock so it
         cannot race with an in-flight tool call.  RLock is used (over Lock) so
         that methods that call other methods on self do not deadlock.
 
-    Lazy initialisation (PERF-05 / G3-T2):
+    Lazy initialization:
         ``__init__`` does NOT import chromadb or open any collections.  The ChromaDB
         ``PersistentClient`` is constructed on first collection access via
         ``_get_client()``.  Individual collections are created on demand via
-        ``_get_collection(attr)`` and memoised — subsequent calls return the cached
+        ``_get_collection(attr)`` and memoized; subsequent calls return the cached
         instance without re-locking ChromaDB.  This makes session boot instantaneous
         for clients that do not touch the vault.
     """
@@ -424,7 +422,7 @@ class MemoryVault:
     ):
         """Record vault configuration but defer all ChromaDB I/O.
 
-        No ChromaDB import occurs here — the heavy ``import chromadb`` and the
+        No ChromaDB import occurs here. The heavy ``import chromadb`` and the
         blocking ``PersistentClient`` construction are both deferred until the
         first call that actually needs a collection.
 
@@ -432,7 +430,8 @@ class MemoryVault:
             brain_dir:  Physical location of the vault root.  Defaults to the
                         OS-native data directory returned by ``get_hachi_paths()``.
             account_id: Opaque key that namespaces this vault from others on the
-                        same machine (ADV-023 — cross-account contamination).
+                        same machine (account namespacing, which prevents
+                        cross-account contamination).
                         Sourced (in priority order) from:
                           1. The ``account_id`` argument.
                           2. The ``HACHI_ACCOUNT`` environment variable.
@@ -443,7 +442,7 @@ class MemoryVault:
                         returned by ``_query_collection``.  ChromaDB returns cosine
                         distance in [0, 2]; 0 = identical, 1 = orthogonal.  Defaults
                         to ``_DEFAULT_RECALL_DISTANCE_MAX`` (0.85).  Pass ``None``
-                        to disable filtering and restore the pre-fix behaviour.
+                        to disable filtering.
                         Config key: ``memory.recall_distance_max``.
             core_memory_max_entries: Soft cap for the ``core_memory`` collection.
                         When the collection exceeds this count, ``prune_core_memory``
@@ -452,8 +451,8 @@ class MemoryVault:
             decay_half_life_days: Half-life (in days) for recency weighting applied
                         to relevance-gated recall results.  A fact this many days old
                         ranks as if it were twice as cosine-distant.  ``None`` (the
-                        default) or ``<= 0`` disables decay entirely — behaviour is
-                        byte-for-byte identical to the pre-M2 code.  Only re-ranks
+                        default) or ``<= 0`` disables decay entirely, and recall
+                        ranks by distance alone.  Only re-ranks
                         already-admitted candidates; never resurrects a filtered fact.
                         Does NOT apply to ``search_user_profile`` (identity/preference
                         facts are timeless) or ``get_recent_facts`` / ``search_delegations``.
@@ -462,20 +461,21 @@ class MemoryVault:
         if not brain_dir:
             brain_dir = str(get_hachi_paths().data_dir)
 
-        # HIGH-021: RLock guards all collection-access paths and close().
+        # The RLock guards all collection-access paths and close().
         # RLock is re-entrant so callers can safely acquire it multiple times
         # on the same thread (e.g. _guarded_write → _quarantine_write chain).
         self._vault_lock: threading.RLock = threading.RLock()
 
-        # SINGLE-TENANT: account_id is intentionally unplumbed in the current release — boot_agent
+        # SINGLE-TENANT: account_id is intentionally unplumbed in the current release. boot_agent
         # constructs MemoryVault with no account_id so all sessions share the "default" collections
         # (core_memory, user_profile, agent_profile, delegation_log). This is safe only under a
-        # one-operator-per-install deployment (AUDIT P1-1). Before supporting a 2nd
+        # one-operator-per-install deployment. Before supporting a 2nd
         # principal/tenant, plumb the authenticated principal → account_id into BOTH this
         # constructor AND the ProcessSharedServices fingerprint so each account gets a separate
-        # shared-vault singleton. See SECURITY.md "Trust model" + DECISIONS.md "P1-1".
+        # shared-vault singleton. See SECURITY.md "Trust model" and the DECISIONS.md entry
+        # "Document the single-tenant constraint".
 
-        # Resolve the account key — env var is a convenience override for scripts.
+        # Resolve the account key; the env var is a convenience override for scripts.
         resolved_account = (
             account_id or os.environ.get(_ACCOUNT_ENV_VAR) or _DEFAULT_ACCOUNT
         ).strip() or _DEFAULT_ACCOUNT
@@ -499,41 +499,41 @@ class MemoryVault:
             _safe = _re.sub(r"[^a-zA-Z0-9_\-]", "_", resolved_account)[:64]
             self._coll_prefix = f"{_safe}_"
 
-        # PERF-05: ChromaDB client is None until first access — deferred via _get_client().
+        # The ChromaDB client is None until first access (deferred via _get_client()).
         self._chroma_client: Any = None
 
-        # PERF-05: Per-collection cache — populated lazily via _get_collection(attr).
+        # Per-collection cache, populated lazily via _get_collection(attr).
         # Each entry is None until the collection is first accessed.
         self._collections: dict[str, Any] = {attr: None for attr in self._COLLECTION_SPECS}
 
-        # P2-04: optional FTS5 graph index; set via attach_graph_index()
+        # Optional FTS5 graph index; set via attach_graph_index()
         self._graph_index: Any = None
 
-        # H12: closed flag — set to True by close() under _vault_lock so that
+        # Closed flag: set to True by close() under _vault_lock so that
         # subsequent collection-access calls raise RuntimeError rather than
         # crashing with AttributeError on a nulled collection ref.
         self._closed: bool = False
 
-        # FIX 1: cosine-distance threshold for recall.  None disables filtering.
+        # Cosine-distance threshold for recall.  None disables filtering.
         self._recall_distance_max: float | None = recall_distance_max
 
-        # FIX 5: soft cap for core_memory growth.
+        # Soft cap for core_memory growth.
         self._core_memory_max_entries: int = max(1, core_memory_max_entries)
 
-        # M2: optional recency weighting for recall re-ranking.
-        # None (or <= 0) disables decay — behaviour is unchanged from pre-M2.
+        # Optional recency weighting for recall re-ranking.
+        # None (or <= 0) disables decay.
         self._decay_half_life_days: float | None = decay_half_life_days
 
         # Shared-vault guard: ProcessSharedServices marks the process-singleton
         # vault with is_shared=True. An individual AgentSession must NOT close a
-        # shared vault on its own shutdown (session delete / config reload) —
+        # shared vault on its own shutdown (session delete / config reload):
         # sibling sessions reuse the same instance and would then hit
         # "MemoryVault is closed". Shared vaults are closed exactly once at
         # process exit by ProcessSharedServices.shutdown_all().
         self.is_shared: bool = False
 
     # ==========================================
-    # PERF-05: Lazy ChromaDB client + collection helpers
+    # Lazy ChromaDB client + collection helpers
     # ==========================================
 
     def _get_client(self) -> Any:
@@ -549,7 +549,7 @@ class MemoryVault:
         if self._chroma_client is not None:
             return self._chroma_client
 
-        import chromadb  # noqa: PLC0415 — intentional lazy import
+        import chromadb  # noqa: PLC0415 (intentional lazy import)
         from chromadb.config import Settings  # noqa: PLC0415
 
         self._chroma_client = chromadb.PersistentClient(
@@ -561,7 +561,7 @@ class MemoryVault:
         """Return the ChromaDB collection for ``attr``, creating it on first access.
 
         Must be called under ``_vault_lock`` and after ``_assert_open()``.
-        Collections are memoised in ``_collections`` so that only the first
+        Collections are memoized in ``_collections`` so that only the first
         caller pays the ``get_or_create_collection`` cost (disk I/O); all
         subsequent callers get the cached instance.
 
@@ -575,7 +575,7 @@ class MemoryVault:
         Raises:
             KeyError: If ``attr`` is not a known collection attribute.
         """
-        cached = self._collections[attr]  # KeyError propagates — intentional
+        cached = self._collections[attr]  # KeyError propagates on purpose
         if cached is not None:
             return cached
 
@@ -590,15 +590,14 @@ class MemoryVault:
         return coll
 
     # ------------------------------------------------------------------
-    # Backward-compatible lazy collection accessors (G3-T2).
+    # Backward-compatible lazy collection accessors.
     #
     # External callers (cli/commands/memory.py, gateway/orchestrator.py,
     # tools/memory_tools.py and their tests) reference the collections as
     # plain attributes (``vault.collection``, ``vault.user_collection`` …).
     # These properties preserve that surface while keeping lazy creation:
     # the collection is created on first access, not in ``__init__``.  They
-    # mirror the historical close() semantics — returning ``None`` once the
-    # vault is closed — so existing ``if vault.agent_profile`` guards keep
+    # return ``None`` once the vault is closed, so existing ``if vault.agent_profile`` guards keep
     # working instead of raising.
     # ------------------------------------------------------------------
     def _lazy_collection(self, attr: str) -> Any:
@@ -642,24 +641,24 @@ class MemoryVault:
         flushed and the file handle released before the process exits.  Safe to
         call multiple times (idempotent).
 
-        HIGH-021: Acquires _vault_lock before nulling collection refs so any
+        Acquires _vault_lock before nulling collection refs so any
         in-flight tool calls that already hold the lock finish cleanly before
         teardown begins.  _server.stop() is wrapped in try/except AttributeError
         so it does not raise on Chroma versions that lack the attribute.
 
-        H12: Sets ``_closed = True`` under the lock so that any subsequent
+        Sets ``_closed = True`` under the lock so that any subsequent
         collection-access call raises ``RuntimeError("MemoryVault is closed")``
         instead of crashing with ``AttributeError`` on a nulled collection ref.
 
-        PERF-05: If the ChromaDB client was never initialised (vault was closed
+        If the ChromaDB client was never initialized (vault was closed
         before any collection was touched) this is a cheap no-op.
         """
         with self._vault_lock:
             if self._closed:
-                # Already closed — idempotent, nothing to do.
+                # Already closed; idempotent, nothing to do.
                 return
             try:
-                client = self._chroma_client  # None if never initialised
+                client = self._chroma_client  # None if never initialized
                 if client is not None:
                     server = getattr(client, "_server", None)
                     # PersistentClient exposes no explicit close(); stopping the internal
@@ -676,7 +675,7 @@ class MemoryVault:
                                 logger.warning(
                                     "MemoryVault.close: _server.stop() raised AttributeError"
                                 )
-                # Release the cached collection references and the client so GC can finalise.
+                # Release the cached collection references and the client so GC can finalize.
                 _coll_cache = getattr(self, "_collections", None)
                 if isinstance(_coll_cache, dict):
                     for _attr in list(_coll_cache):
@@ -686,11 +685,11 @@ class MemoryVault:
                 pass
             finally:
                 # Set _closed last so that if an exception occurs mid-teardown we
-                # still mark the vault as closed — callers must not retry after close.
+                # still mark the vault as closed; callers must not retry after close.
                 self._closed = True
 
     # ==========================================
-    # H12: Closed-state guard
+    # Closed-state guard
     # ==========================================
 
     def _assert_open(self) -> None:
@@ -708,7 +707,7 @@ class MemoryVault:
             raise RuntimeError("MemoryVault is closed")
 
     # ==========================================
-    # P2-04: Graph index (M0)
+    # Graph index
     # ==========================================
 
     def attach_graph_index(self, index: Any) -> None:
@@ -723,7 +722,7 @@ class MemoryVault:
 
         Accesses the MemoryIndex's internal ``_db_path`` directly so we do not
         need to add a new public API to MemoryIndex (which is outside our edit scope).
-        Errors are logged at DEBUG level and never propagate — the Chroma deletion
+        Errors are logged at DEBUG level and never propagate; the Chroma deletion
         is the authoritative step.
 
         Args:
@@ -762,11 +761,10 @@ class MemoryVault:
     def _guarded_write(self, collection_attr: str, content: str, category: str) -> str:
         """Scan content through MemoryGuard, then upsert into the target collection.
 
-        HIGH-021: acquires _vault_lock around the ChromaDB write.
-        H12: raises RuntimeError if the vault has been closed.
-        PERF-05: accepts a collection attribute name (str) instead of a live
-        collection object so that lazy initialisation is deferred until the lock
-        is held.
+        Acquires _vault_lock around the ChromaDB write and raises RuntimeError
+        if the vault has been closed. Takes a collection attribute name (str)
+        instead of a live collection object so that lazy initialization is
+        deferred until the lock is held.
 
         Args:
             collection_attr: Key into ``_COLLECTION_SPECS`` / ``_collections``.
@@ -908,25 +906,25 @@ class MemoryVault:
         WARNING is logged and an empty list is returned so callers degrade
         gracefully instead of propagating a 500.
 
-        FIX 1 — Similarity threshold: when ``distance_threshold`` is provided (or
+        Similarity threshold: when ``distance_threshold`` is provided (or
         the vault-level ``_recall_distance_max`` is set), results whose cosine
         distance exceeds the threshold are dropped so unrelated facts are not
         injected.  ChromaDB returns cosine distance in [0, 2] where 0 = identical
         and 1 = orthogonal.  The ``include=["distances"]`` kwarg is passed so the
         distances are always present in the response.
 
-        M2 — Recency decay re-ranking: when ``apply_decay=True`` and
+        Recency decay re-ranking: when ``apply_decay=True`` and
         ``_decay_half_life_days`` is configured, over-fetches candidates (up to
         ``_DECAY_OVERFETCH × top_k``, capped at ``_DECAY_OVERFETCH_CAP``), lets
         the distance gate run unchanged, then re-ranks survivors by
         ``_decay_score`` and returns the best ``top_k``.  The re-rank is wrapped
         in try/except so any bug falls back to the undecayed relevance order.
 
-        HIGH-021: acquires _vault_lock around the ChromaDB query.
-        H12: raises RuntimeError if the vault has been closed — closed-vault
-             errors are re-raised so callers know the vault is gone, but all
-             other ChromaDB errors are caught and return ``[]``.
-        PERF-05: accepts collection attribute name so lazy init happens under lock.
+        Acquires _vault_lock around the ChromaDB query. Raises RuntimeError if
+        the vault has been closed: closed-vault errors are re-raised so callers
+        know the vault is gone, but all other ChromaDB errors are caught and
+        return ``[]``. Takes a collection attribute name so lazy init happens
+        under the lock.
 
         Args:
             collection_attr: Key into ``_COLLECTION_SPECS`` / ``_collections``.
@@ -939,7 +937,7 @@ class MemoryVault:
                 configured, survivors of the distance gate are re-ranked by recency
                 before the final ``top_k`` slice.  Pass ``False`` to suppress decay
                 for collections where recency reordering is inappropriate (e.g.
-                ``user_profile`` — identity/preference facts are timeless).
+                ``user_profile``, whose identity/preference facts are timeless).
 
         Returns:
             Ranked list of fact dicts, or ``[]`` on ChromaDB error.
@@ -954,13 +952,13 @@ class MemoryVault:
         else:
             effective_threshold = distance_threshold
 
-        # M2: determine whether decay re-ranking is active for this call.
+        # Determine whether decay re-ranking is active for this call.
         # Use getattr with None default so vaults constructed without this attribute
         # (e.g. via __new__ in older test code) degrade gracefully to no-decay.
         _half_life: float | None = getattr(self, "_decay_half_life_days", None)
         decay_active = apply_decay and _half_life is not None and _half_life > 0
 
-        # M2: over-fetch so decay has a larger pool to reorder.
+        # Over-fetch so decay has a larger pool to reorder.
         if decay_active:
             n_results = min(top_k * _DECAY_OVERFETCH, _DECAY_OVERFETCH_CAP)
         else:
@@ -978,7 +976,7 @@ class MemoryVault:
                     include=["documents", "metadatas", "distances"],
                 )
         except RuntimeError:
-            # Re-raise closed-vault errors — callers must not silently ignore them.
+            # Re-raise closed-vault errors; callers must not silently ignore them.
             raise
         except Exception as exc:
             logger.warning(
@@ -997,12 +995,12 @@ class MemoryVault:
             documents = results["documents"][0]
             ids = results["ids"][0]
             metadatas = results["metadatas"][0] if results.get("metadatas") else []
-            # FIX 1: read distances so we can filter below.
+            # Read distances so we can filter below.
             distances: list[float] = results["distances"][0] if results.get("distances") else []
 
             for i, doc in enumerate(documents):
-                # FIX 1: drop results that are too dissimilar to the query.
-                # This gate runs on the RAW distance and is unchanged by M2.
+                # Drop results that are too dissimilar to the query.
+                # This gate runs on the RAW distance; decay does not affect it.
                 if effective_threshold is not None and i < len(distances):
                     if distances[i] > effective_threshold:
                         logger.debug(
@@ -1028,8 +1026,8 @@ class MemoryVault:
                     }
                 )
 
-        # M2: re-rank survivors by recency-weighted score and slice to top_k.
-        # Runs AFTER the try/except block and AFTER the distance gate — never
+        # Re-rank survivors by recency-weighted score and slice to top_k.
+        # Runs AFTER the try/except block and AFTER the distance gate, never
         # inside the locked ChromaDB section, and never on pre-gate candidates.
         if decay_active and formatted:
             try:
@@ -1064,7 +1062,7 @@ class MemoryVault:
         All writes pass through MemoryGuard. Duplicate content is idempotent
         due to content-addressable IDs.
 
-        FIX 5: After writing, checks whether the collection has exceeded the soft
+        After writing, checks whether the collection has exceeded the soft
         cap (``_core_memory_max_entries``) and calls ``prune_core_memory()``
         opportunistically to evict the oldest entries.  This keeps the collection
         bounded without blocking writes.
@@ -1077,7 +1075,7 @@ class MemoryVault:
             The fact ID, or 'BLOCKED:<threat>' if rejected by the guard.
         """
         result = self._guarded_write("collection", content, category)
-        # FIX 5: opportunistic cap enforcement — only check count if write succeeded.
+        # Opportunistic cap enforcement: only check count if the write succeeded.
         if not result.startswith("BLOCKED:"):
             try:
                 with self._vault_lock:
@@ -1093,7 +1091,7 @@ class MemoryVault:
     def delete_fact(self, fact_id: str) -> bool:
         """Remove a fact from ALL backends: Chroma core_memory + FTS5 index.
 
-        Deletion is idempotent — deleting an ID that does not exist returns True
+        Deletion is idempotent: deleting an ID that does not exist returns True
         so callers can safely retry.  A partial failure (e.g. FTS5 unreachable)
         is logged but does not suppress the Chroma deletion result.
 
@@ -1128,7 +1126,7 @@ class MemoryVault:
         When a MemoryIndex is attached (``memory.graph=true``), results from the
         Chroma collection and the FTS5 index are merged via Reciprocal Rank Fusion.
 
-        MED-009: Results are passed through _redact_results() before return so
+        Results are passed through _redact_results() before return so
         secrets accidentally stored in memory are not leaked to callers.
 
         Args:
@@ -1138,7 +1136,7 @@ class MemoryVault:
         Returns:
             Ranked list of fact dicts with id, content, category, timestamp, raw_content.
 
-        issue10: each returned fact is stamped with a ``last_accessed`` time so
+        Each returned fact is stamped with a ``last_accessed`` time so
         :meth:`prune_core_memory` can evict least-recently-used entries first.  The
         stamp is best-effort and never changes the search result.
         """
@@ -1165,7 +1163,7 @@ class MemoryVault:
     def _touch_core_facts(self, results: list[dict[str, Any]]) -> None:
         """Stamp ``last_accessed`` on the core_memory facts a query just returned.
 
-        Feeds LRU eviction in :meth:`prune_core_memory` (issue10).  Reads each
+        Feeds LRU eviction in :meth:`prune_core_memory`.  Reads each
         entry's current metadata and writes it back with the new stamp, so it is
         correct whether the backend merges or replaces metadata on update.  Ids
         absent from the Chroma collection (e.g. graph-index-only hits) are skipped.
@@ -1195,8 +1193,6 @@ class MemoryVault:
     def get_recent_facts(self, collection: str = "core_memory", limit: int = 8) -> list[str]:
         """Return the most-recently-stored facts by insertion timestamp.
 
-        FIX 2 — Unbiased recent-facts accessor (contract C-RECENT).
-
         Unlike ``semantic_search``, this method does NOT embed a query and therefore
         introduces NO retrieval bias.  It is designed as a drop-in replacement for
         the session-start ``semantic_search("important context", top_k=8)`` probe
@@ -1212,7 +1208,7 @@ class MemoryVault:
 
         Args:
             collection: Collection name suffix as listed in ``_COLLECTION_SPECS``
-                        values — e.g. ``"core_memory"`` (default) or
+                        values, e.g. ``"core_memory"`` (default) or
                         ``"user_profile"``.  The method resolves the attribute name
                         by reverse-looking up ``_COLLECTION_SPECS``.
             limit: Maximum number of facts to return (default 8).
@@ -1228,7 +1224,7 @@ class MemoryVault:
                 attr = _attr
                 break
         if attr is None:
-            # Unknown collection name — fall back to core_memory
+            # Unknown collection name: fall back to core_memory
             logger.warning(
                 "get_recent_facts: unknown collection %r; falling back to core_memory",
                 collection,
@@ -1276,15 +1272,13 @@ class MemoryVault:
     def prune_core_memory(self, target_count: int | None = None) -> int:
         """Evict the least-recently-used core_memory entries to respect the soft cap.
 
-        FIX 5 — Bound core_memory growth.
-
         When the ``core_memory`` collection exceeds ``_core_memory_max_entries``,
         this method deletes the least recently used entries until the collection
         size is at or below ``target_count``.  An entry's recency is the later of
         its write ``timestamp`` and its ``last_accessed`` stamp (set whenever
         :meth:`semantic_search` returns it); see :func:`_core_recency_key`.  Entries
-        that were never recalled fall back to ``timestamp``, so this reduces to the
-        previous oldest-first behaviour for stores with no recall history.
+        that were never recalled fall back to ``timestamp``, so stores with no recall
+        history are pruned oldest first.
 
         This is a *soft* cap: writes are not blocked, but ``upsert_fact`` calls
         this method opportunistically when the collection is over the cap.
@@ -1312,7 +1306,7 @@ class MemoryVault:
                 if n_to_delete <= 0:
                     return 0
 
-                # Fetch all entries to sort by timestamp — we only need IDs + metadatas.
+                # Fetch all entries to sort by timestamp; we only need IDs + metadatas.
                 rows = coll.get(include=["metadatas"])
         except RuntimeError:
             raise
@@ -1378,7 +1372,7 @@ class MemoryVault:
         if category not in USER_PROFILE_CATEGORIES:
             category = "preference"
 
-        # Check capacity (allow upserts for existing content — they don't grow the count)
+        # Check capacity (allow upserts for existing content; they don't grow the count)
         existing_id = self._generate_id(content)
         with self._vault_lock:
             self._assert_open()
@@ -1412,7 +1406,7 @@ class MemoryVault:
     def search_user_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
         """Semantic search against the user_profile collection.
 
-        MED-009: Results are passed through _redact_results() before return.
+        Results are passed through _redact_results() before return.
 
         Args:
             query: Natural language query about user identity/preferences.
@@ -1421,7 +1415,7 @@ class MemoryVault:
         Returns:
             Ranked list of user profile fact dicts.
         """
-        # Identity/preference facts are timeless — recency must not reorder them.
+        # Identity/preference facts are timeless; recency must not reorder them.
         return _redact_results(
             self._query_collection("user_collection", query, top_k, apply_decay=False)
         )
@@ -1429,9 +1423,9 @@ class MemoryVault:
     def get_user_snapshot(self) -> str:
         """Return all user profile facts as a frozen text block.
 
-        This is the source data for the frozen system prompt snapshot (Phase 2).
+        This is the source data for the frozen system prompt snapshot.
         Returns an empty string if no user facts exist OR if ChromaDB fails during
-        lazy initialisation (so session boot is not broken by vault errors).
+        lazy initialization (so session boot is not broken by vault errors).
 
         Returns:
             Formatted user profile block, or ``""`` on error or empty collection.
@@ -1754,7 +1748,7 @@ class MemoryVault:
         }
 
     # ==========================================
-    # Episodic Memory (M1 — cross-session recall)
+    # Episodic Memory (cross-session recall)
     # ==========================================
 
     def upsert_episode(
@@ -1768,15 +1762,15 @@ class MemoryVault:
         """Store a rich session-close episode summary in the episodic_memory collection.
 
         Uses a deterministic ``session_id``-derived ID so re-capturing the same
-        session overwrites the previous entry (upsert semantics — no duplicates).
+        session overwrites the previous entry (upsert semantics, no duplicates).
 
         All writes pass through MemoryGuard (via ``_guarded_write``) so prompt-
         injection attempts in agent outputs are blocked before reaching the vector
         store.
 
-        HIGH-021: acquires ``_vault_lock`` via ``_guarded_write``.
-        H12: raises ``RuntimeError`` if the vault has been closed.
-        PERF-05: lazy collection init happens under the lock.
+        Acquires ``_vault_lock`` via ``_guarded_write``, raises ``RuntimeError``
+        if the vault has been closed, and initializes the collection lazily
+        under the lock.
 
         Args:
             session_id:  Unique identifier for the session (used as the dedup key).
@@ -1834,15 +1828,15 @@ class MemoryVault:
     def search_episodic(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
         """Semantic search across past-session episode summaries.
 
-        MED-009 / M1: Results are passed through ``_redact_results()`` before
-        return — the same invariant as ``semantic_search`` and ``search_user_profile``.
+        Results are passed through ``_redact_results()`` before
+        return, the same invariant as ``semantic_search`` and ``search_user_profile``.
 
         Returns ``[]`` when ``top_k <= 0`` or the collection is empty, so the
         orchestrator can call this unconditionally without special-casing an
         empty/new vault.
 
-        HIGH-021: acquires ``_vault_lock`` via ``_query_collection``.
-        H12: raises ``RuntimeError`` if the vault has been closed.
+        Acquires ``_vault_lock`` via ``_query_collection`` and raises
+        ``RuntimeError`` if the vault has been closed.
 
         Args:
             query:  Natural language query describing past sessions to find.
@@ -1850,7 +1844,7 @@ class MemoryVault:
 
         Returns:
             Ranked list of episode dicts with ``id``, ``content``, ``category``,
-            ``timestamp``, ``raw_content`` fields — the same shape as
+            ``timestamp``, ``raw_content`` fields: the same shape as
             ``semantic_search`` so the orchestrator can merge them uniformly.
             Returns ``[]`` on ChromaDB error or when top_k <= 0.
         """

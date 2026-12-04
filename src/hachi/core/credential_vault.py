@@ -7,7 +7,7 @@ import time
 
 from hachi.core.secret_store import SecretStore, create_default_secret_store
 
-# LOW-013: default TTL for in-memory credential cache (seconds).
+# Default TTL for in-memory credential cache (seconds).
 # Rotated credentials in the backing store become visible within this window.
 _CACHE_TTL_SECONDS: int = 300  # 5 minutes
 
@@ -20,7 +20,7 @@ class CredentialVault:
     ):
         self._store = secret_store or create_default_secret_store()
         self._cache: dict[str, str] = {}
-        # LOW-013: per-key insertion timestamps used for TTL eviction.
+        # Per-key insertion timestamps used for TTL eviction.
         self._cache_ts: dict[str, float] = {}
         self._cache_ttl: int = cache_ttl
 
@@ -44,14 +44,14 @@ class CredentialVault:
             ValueError: If the credential is missing and prompt_if_missing is False,
                 or if prompt_if_missing is True but stdin is not a TTY.
         """
-        # LOW-013: evict stale cache entries on access so rotated credentials are
+        # Evict stale cache entries on access so rotated credentials are
         # picked up from the backing store within cache_ttl seconds.
         if self._is_cache_valid(token_key):
             cached = self._cache.get(token_key)
             if cached:
                 return cached
         else:
-            # Entry is expired or absent — remove any stale entry before re-fetching.
+            # Entry is expired or absent: remove any stale entry before re-fetching.
             self._cache.pop(token_key, None)
             self._cache_ts.pop(token_key, None)
 

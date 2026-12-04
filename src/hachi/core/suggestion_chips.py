@@ -1,7 +1,7 @@
-"""Suggestion chips — post-setup first-magic prompts.
+"""Suggestion chips: prompts shown to new users right after setup.
 
 Chips guide new users toward high-value actions within 5 minutes of install.
-They are displayed after onboarding completes and prioritise workflow-creation
+They are displayed after onboarding completes and prioritize workflow-creation
 paths (Composer preview) alongside quick-win queries.
 
 The caller selects chips from ``DEFAULT_CHIPS`` using ``chips_for_context()``
@@ -40,15 +40,15 @@ class SuggestionChip:
 # ---------------------------------------------------------------------------
 
 DEFAULT_CHIPS: list[SuggestionChip] = [
-    # Workflow / Composer chips (highest value — walk user into Composer)
+    # Workflow / Composer chips (highest value: walk user into Composer)
     SuggestionChip(
-        text="Set up a morning briefing for me — weather, emails, and calendar for today",
+        text="Set up a morning briefing for me: weather, emails, and calendar for today",
         category="workflow",
         composer=True,
         description="Creates a scheduled morning briefing workflow via Composer.",
     ),
     SuggestionChip(
-        text="Create a workflow that summarises my Slack mentions every evening at 6pm",
+        text="Create a workflow that summarizes my Slack mentions every evening at 6pm",
         category="workflow",
         integration="slack",
         composer=True,
@@ -70,10 +70,10 @@ DEFAULT_CHIPS: list[SuggestionChip] = [
     ),
     # Integration quick-wins
     SuggestionChip(
-        text="What emails did I miss today? Summarise them.",
+        text="What emails did I miss today? Summarize them.",
         category="integration",
         integration="gmail",
-        description="Gmail inbox triage — reads and summarises today's emails.",
+        description="Gmail inbox triage: reads and summarizes today's emails.",
     ),
     SuggestionChip(
         text="What meetings do I have this week?",
@@ -105,14 +105,14 @@ DEFAULT_CHIPS: list[SuggestionChip] = [
         description="Currency conversion via the currency skill.",
     ),
     SuggestionChip(
-        text="Summarise the Wikipedia article on large language models",
+        text="Summarize the Wikipedia article on large language models",
         category="utility",
-        description="Wikipedia summarisation skill.",
+        description="Wikipedia summarization skill.",
     ),
     SuggestionChip(
         text="What's the latest news in AI this week?",
         category="utility",
-        description="Web search + summarisation.",
+        description="Web search + summarization.",
     ),
 ]
 
@@ -145,9 +145,7 @@ def chips_for_context(
         candidates = list(DEFAULT_CHIPS)
     else:
         candidates = [
-            c
-            for c in DEFAULT_CHIPS
-            if not c.integration or c.integration in available_integrations
+            c for c in DEFAULT_CHIPS if not c.integration or c.integration in available_integrations
         ]
 
     if prioritise_composer:

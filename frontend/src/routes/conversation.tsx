@@ -1,10 +1,10 @@
-// Conversation screen — /conversation
+// Conversation screen: /conversation
 // Faithfully ports prototype markup lines 212–336 and logic handlers.
 // Screen-local view state only in useState; all domain mutations go through useStore.
 //
 // Presentational sub-components (SessionPicker, MessageItem + its ActionCardRow/
 // RoutineCard/TtsButton/StreamingText children, the voice/attachment/starter/slash
-// rows, and ConversationComposer) live in components/conversation/ — this file
+// rows, and ConversationComposer) live in components/conversation/. This file
 // keeps only the route's own state and layout.
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
@@ -32,7 +32,7 @@ import { StarterButton } from '../components/conversation/StarterButton'
 import { ConversationComposer } from '../components/conversation/ConversationComposer'
 import { JumpToLatest } from '../components/ui/JumpToLatest'
 // ---- chat starters (prototype renderVals lines 2209–2213) -----------
-// HIGH-019: integrations required to show certain starters
+// Some starters need a connected integration before they are shown
 
 interface ChatStarter {
   label: string
@@ -42,9 +42,9 @@ interface ChatStarter {
 }
 
 const CHAT_STARTERS: ChatStarter[] = [
-  { label: 'Summarise my inbox', icon: 'mail', text: 'Summarise my inbox and flag anything urgent', requiresIntegration: 'Google' },
+  { label: 'Summarize my inbox', icon: 'mail', text: 'Summarize my inbox and flag anything urgent', requiresIntegration: 'Google' },
   { label: 'Draft a reply to Priya', icon: 'pencil', text: 'Draft a reply to Priya about the Q3 deck', requiresIntegration: 'Google' },
-  { label: 'Create a routine', icon: 'repeat', text: 'Every weekday at 8, summarise my inbox and message me the urgent ones' },
+  { label: 'Create a routine', icon: 'repeat', text: 'Every weekday at 8, summarize my inbox and message me the urgent ones' },
 ]
 
 // Hoisted so the object reference is stable across renders (no inline allocation).
@@ -80,7 +80,7 @@ function Conversation() {
   // FIX 4: last used model id (from usage SSE event via store)
   const lastUsedModel = useStore((s) => s.lastUsedModel)
 
-  // Optional `?session=<id>` search param — set by memory.tsx when navigating
+  // Optional `?session=<id>` search param, set by memory.tsx when navigating
   // to a past session so we display that session's transcript instead of the active one.
   const { session: sessionParam } = useSearch({ from: '/conversation' })
   const navigate = useNavigate()
@@ -113,16 +113,16 @@ function Conversation() {
   const [gatewayVoiceReady, setGatewayVoiceReady] = useState<boolean | null>(null)
 
   // The transcript is intentionally NOT virtualized. Messages are hard-capped at
-  // 400 (store.capMessages) — a safe DOM size — and a dynamic virtualizer's
+  // 400 (store.capMessages), a safe DOM size, and a dynamic virtualizer's
   // ResizeObserver measurement of the actively-streaming (continuously-growing)
   // message caused a main-thread freeze (RESULT_CODE_HUNG). A plain memoized
-  // list is robust: React.memo on MessageItem means only the streaming message
+  // list avoids that: React.memo on MessageItem means only the streaming message
   // re-renders during a turn; all prior messages stay stable. The streaming text
   // itself is chunked (StreamingText) so its own re-render cost is bounded.
   const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null
   const isStreamingLast = streaming && lastMsg?.role === 'hachi'
 
-  // M11: streaming chat was silent to screen readers — no aria-live region existed
+  // Streaming chat was silent to screen readers: no aria-live region existed
   // at all. Announce the reply once it finishes streaming (not on every token flush,
   // which would be both spammy and defeat the point of chunking the visible render).
   const [srAnnouncement, setSrAnnouncement] = useState('')
@@ -176,15 +176,15 @@ function Conversation() {
   useEffect(() => {
     if (!sessionParam) return
     if (sessionParam === activeSessionId) {
-      // Same as the live session — just show the normal conversation history.
+      // Same as the live session, so show the normal conversation history.
       void loadConversationHistory()
       return
     }
     // Load the selected past session's transcript.
     void loadSessionMessages(sessionParam).then((msgs) => {
       if (msgs === null) {
-        // 404 or unavailable — fall back to the active session
-        showToast('Session not found — showing current conversation', 'info')
+        // 404 or unavailable: fall back to the active session
+        showToast('Session not found. Showing the current conversation', 'info')
         void loadConversationHistory()
       } else if (msgs.length === 0) {
         useStore.getState().hydrate({ messages: [] })
@@ -248,13 +248,13 @@ function Conversation() {
   const chatEmpty = messages.length === 0
 
   // Computed state text for header (prototype logic line 2187).
-  // HACHI-002: derive `working` from `streaming` alone — the old empty-bubble
+  // Derive `working` from `streaming` alone. The old empty-bubble
   // clause ( m.text === '' ) pinned "Hachi is working" forever when a POST
   // failed and left an empty, non-streaming assistant bubble.
   const working = streaming
   const chatState = working ? 'Hachi is working' : 'Hachi is on watch'
 
-  // LOW-020: active session title — only use a session explicitly marked active.
+  // Active session title: only use a session explicitly marked active.
   // Falling back to sessions[0] would show the previous session's title on a fresh
   // conversation (newSessionLive clears all active flags but keeps the list).
   const activeSession = sessions.find((s) => s.active) ?? null
@@ -263,7 +263,7 @@ function Conversation() {
   // True when we're displaying a historical session that is not the live one.
   const isPastSession = !!(sessionParam && sessionParam !== activeSessionId)
 
-  // HIGH-019: filter chat starters to those whose integration is connected (or have no requirement)
+  // Filter chat starters to those whose integration is connected (or have no requirement)
   const connectedIntegrationNames = new Set(
     (integrations as Integration[]).filter((i) => i.status === 'connected').map((i) => i.name)
   )
@@ -281,7 +281,7 @@ function Conversation() {
       if (ok) {
         showToast('Session deleted', 'success')
       } else {
-        showToast('Could not delete session — please try again', 'blocked')
+        showToast('Could not delete session. Please try again', 'blocked')
       }
     })()
   }
@@ -298,7 +298,7 @@ function Conversation() {
     })()
   }
 
-  // MED-020 / retry fix: retry IN PLACE — reuses the failed assistant bubble and
+  // Retry in place: reuses the failed assistant bubble and
   // re-sends the last prompt without appending a duplicate "you" message. Also relies
   // on the SSE session guard (chat.ts) so a stale stream can't render a foreign reply.
   const handleRetry = useCallback(() => {
@@ -320,7 +320,7 @@ function Conversation() {
           borderBottom: '0.5px solid var(--hachi-line)',
         }}
       >
-        {/* M8 MED-020: session title — clickable to open session picker */}
+        {/* Session title: click to open the session picker */}
         <div style={{ position: 'relative' }}>
           <button
             type="button"
@@ -328,9 +328,9 @@ function Conversation() {
             aria-haspopup="menu"
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((v) => !v)}
-            // Names the action as well as the session — the bare label told users nothing
+            // Names the action as well as the session; the bare label told users nothing
             // about the picker. Keeps the full title, which the 320px maxWidth truncates.
-            title={`${sessionLabel} — switch conversation`}
+            title={`${sessionLabel}: switch conversation`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -388,7 +388,7 @@ function Conversation() {
         </span>
       </div>
 
-      {/* Announces the completed reply to screen readers — streaming updates the
+      {/* Announces the completed reply to screen readers. Streaming updates the
           visible transcript on every chunk, but this only updates once per turn. */}
       <div className="hachi-sr-only" aria-live="polite" role="status">
         {srAnnouncement}
@@ -411,7 +411,7 @@ function Conversation() {
           }}
         >
           <Icon name="lock" size={13} />
-          Viewing a past conversation — read-only
+          Viewing a past conversation (read-only)
           <button
             type="button"
             className="hachi-ghost-icon-btn-bg"
@@ -479,7 +479,7 @@ function Conversation() {
                   risky.
                 </div>
               </div>
-              {/* HIGH-019: only show starters whose integration is connected */}
+              {/* Only show starters whose integration is connected */}
               {visibleStarters.length > 0 && (
                 <div
                   style={{

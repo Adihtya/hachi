@@ -1,4 +1,4 @@
-"""Tests for RoutingPolicy — back-compat synthesis and auto-policy (Slice 2.1).
+"""Tests for RoutingPolicy: back-compat synthesis and auto-policy.
 
 GATE-COMPAT: no [routing] config → single model for every capability.
 """

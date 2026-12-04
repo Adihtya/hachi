@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""SessionStart hook — inject Hachi's regression memory + repo state into context.
+"""SessionStart hook: inject Hachi's regression memory and repo state into context.
 
-So a fresh agent never starts cold: the gate command, the current branch, and the
-top bug-bank "Avoid:" rules are loaded before planning begins. Never blocks — on any
-error it emits nothing and exits 0.
+A fresh agent gets the gate command, the current branch, and the top bug-bank
+"Avoid:" rules before planning begins. Never blocks: on any error it emits nothing
+and exits 0.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _git(root: Path, *args: str) -> str:
 
 
 def _top_avoids(root: Path, limit: int = 8) -> list[str]:
-    """Extract `BB-N — title — Avoid: …` one-liners from docs/bug-bank.md."""
+    """Extract `BB-N title → avoid rule` one-liners from docs/bug-bank.md."""
     bb = root / "docs" / "bug-bank.md"
     if not bb.exists():
         return []
@@ -43,7 +43,9 @@ def _top_avoids(root: Path, limit: int = 8) -> list[str]:
     while i < len(lines) and len(out) < limit:
         line = lines[i]
         # Headings are "### BB-N: title", or the original "### BB-N <em dash> title".
-        m = re.match(r"^###\s+(BB-\d+)(?:\s+\u2014\s+|:\s+)(.+?)\s*$", line)  # prose: ignore[em-dash]
+        # prose: off
+        m = re.match(r"^###\s+(BB-\d+)(?:\s+\u2014\s+|:\s+)(.+?)\s*$", line)
+        # prose: on
         if m:
             title = f"{m.group(1)} {m.group(2)}"
             i += 1
@@ -77,6 +79,8 @@ def main() -> int:
         dirty = [ln for ln in _git(root, "status", "--porcelain").splitlines() if ln.strip()]
         avoids = _top_avoids(root)
 
+        # This text goes into the agent's context, so it is written for a model.
+        # prose: off
         lines = [
             "Hachi guardrails — session warm-up:",
             "• Gate: run `uv run python scripts/preflight.py` and get it GREEN before proposing any push.",
@@ -87,6 +91,7 @@ def main() -> int:
         if avoids:
             lines.append("• Bug bank (docs/bug-bank.md) — do NOT re-introduce:")
             lines.extend(f"    - {a}" for a in avoids)
+        # prose: on
 
         payload = {
             "hookSpecificOutput": {

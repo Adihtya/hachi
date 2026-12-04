@@ -1,4 +1,4 @@
-"""Phase 5 — Structured logging: JSON formatter + TraceContextFilter.
+"""Structured logging: the JSON formatter and TraceContextFilter.
 
 Tests that the new formatter and filter produce correlated JSON logs without
 touching any call sites.

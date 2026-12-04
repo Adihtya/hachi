@@ -15,11 +15,11 @@ class ChannelRouter:
     """Route inbound messages to per-sender agent sessions and produce replies.
 
     Responsibilities:
-      * **Session continuity** — every distinct ``(channel, sender_id)`` maps to a
+      * **Session continuity**: every distinct ``(channel, sender_id)`` maps to a
         stable session key so a user's conversation has memory across messages.
-      * **Access control** — an optional allowlist restricts who may talk to the
+      * **Access control**: an optional allowlist restricts who may talk to the
         agent (important: a chat bot is an open door otherwise).
-      * **Isolation of failures** — an error from the agent becomes a friendly
+      * **Isolation of failures**: an error from the agent becomes a friendly
         reply rather than crashing the adapter's receive loop.
     """
 
@@ -30,13 +30,13 @@ class ChannelRouter:
         *,
         allow_all_when_no_allowlist: bool = False,
     ):
-        """Initialise the router.
+        """Initialize the router.
 
         Args:
             runner: Callable that executes one agent turn and returns the reply.
             allowlist: An explicit iterable of permitted ``sender_id`` strings.
                 When provided (even as an empty iterable) ONLY the listed senders
-                are admitted — an **empty allowlist denies everyone** (fail-closed).
+                are admitted. An **empty allowlist denies everyone** (fail-closed).
                 Pass ``None`` together with ``allow_all_when_no_allowlist=True`` to
                 run in open-access mode (useful for private/trusted deployments where
                 no allowlist is desired).  Defaults to ``None`` which, without the
@@ -76,7 +76,7 @@ class ChannelRouter:
         if self._allowlist is not None:
             # Explicit allowlist present: set membership check (empty set → deny all).
             return str(sender_id) in self._allowlist
-        # No allowlist supplied: honour the opt-in open-access flag.
+        # No allowlist supplied: honor the opt-in open-access flag.
         return self._allow_all_when_no_allowlist
 
     def dispatch(self, message: InboundMessage) -> OutboundMessage:
@@ -86,12 +86,12 @@ class ChannelRouter:
             return OutboundMessage(
                 channel=message.channel,
                 recipient_id=message.sender_id,
-                text="Sorry — you're not authorized to use this assistant.",
+                text="You're not authorized to use this assistant.",
             )
 
         session = self.session_key(message.channel, message.sender_id)
         try:
-            # HIGH-002: wrap inbound channel text in the untrusted-content data envelope
+            # Wrap inbound channel text in the untrusted-content data envelope
             # before it reaches the LLM. Channel messages are untrusted third-party input
             # and can contain prompt-injection payloads aimed at hijacking the agent.
             source = f"{message.channel}:{message.sender_id}"

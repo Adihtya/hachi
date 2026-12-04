@@ -1,5 +1,5 @@
 // ============================================================
-// Integrations screen — /integrations
+// Integrations screen: /integrations
 // Shows: connected accounts/tools w/ health/status, MCP servers,
 // tool inventory (operator-only), add-MCP affordance.
 // ============================================================
@@ -166,7 +166,7 @@ interface CredentialDialogProps {
   connectorId: string
   connectorName: string
   fields: CredentialFieldSpec[]
-  /** Where existing credentials live — "vault" | "env" | null (not configured). */
+  /** Where existing credentials live: "vault" | "env" | null (not configured). */
   connectorSource?: "vault" | "env" | null
   onClose: () => void
   onSaved: () => void
@@ -244,7 +244,7 @@ function CredentialDialog({ connectorId, connectorName, fields, connectorSource,
       await submitCredentials(connectorId, payload)
       onSaved()
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save credentials — try again.'
+      const msg = err instanceof Error ? err.message : 'Failed to save credentials. Try again.'
       setSubmitError(msg)
       setSubmitting(false)
     }
@@ -315,7 +315,7 @@ function CredentialDialog({ connectorId, connectorName, fields, connectorSource,
                 }}
               >
                 <Icon name="key" size={13} style={{ flexShrink: 0 }} />
-                Credentials already configured — enter new values to update.
+                Credentials already configured. Enter new values to update.
               </div>
             )}
             {connectorSource === 'env' && (
@@ -327,7 +327,7 @@ function CredentialDialog({ connectorId, connectorName, fields, connectorSource,
                 }}
               >
                 <Icon name="terminal" size={13} style={{ flexShrink: 0 }} />
-                Credentials loaded from environment — set here to override.
+                Credentials loaded from environment. Set them here to override.
               </div>
             )}
 
@@ -521,7 +521,7 @@ function IntCard({
   } else if (hasCredentialFields) {
     primaryLabel = connected ? 'Update credentials' : 'Configure'
   } else if (i.status === 'connected') {
-    primaryLabel = 'Re-authorise'
+    primaryLabel = 'Re-authorize'
   } else if (i.status === 'degraded') {
     primaryLabel = 'Fix access'
   } else {
@@ -755,7 +755,7 @@ interface McpServerRowProps {
 
 function McpServerRow({ server: s, isLast }: McpServerRowProps) {
   const m = getMcpMeta(s.status)
-  const toolCount = s.tools === 0 ? '—' : s.tools
+  const toolCount = s.tools === 0 ? '—' : s.tools // prose: ignore[em-dash]
   const ext = s as Partial<McpServerExtended>
   // Default enabled=true when the backend hasn't sent the field yet (older gateway).
   const enabled = ext.enabled ?? true
@@ -803,7 +803,7 @@ function McpServerRow({ server: s, isLast }: McpServerRowProps) {
     }
   }
 
-  // Cancel the armed confirm state on blur or Escape — NOT on mouseleave, which
+  // Cancel the armed confirm state on blur or Escape, not on mouseleave, which
   // let a 1px cursor jitter silently disarm the confirmation (and never worked
   // for keyboard/touch users, who have no mouseleave event at all).
   function handleDeleteBlur() {
@@ -909,7 +909,7 @@ function McpServerRow({ server: s, isLast }: McpServerRowProps) {
         {s.uptime}
       </span>
 
-      {/* enable/disable toggle — BB-17: fixed 40px column (= Switch width =
+      {/* enable/disable toggle (BB-17): fixed 40px column (= Switch width =
           the "Enabled" header width) so cells line up under their headers.
           Previously this had no width, so every cell after Uptime drifted. */}
       <span
@@ -924,7 +924,7 @@ function McpServerRow({ server: s, isLast }: McpServerRowProps) {
         />
       </span>
 
-      {/* delete button — single click shows confirm label, second click fires */}
+      {/* delete button: single click shows confirm label, second click fires */}
       <button
         type="button"
         className="hachi-mcp-delete-btn"
@@ -939,7 +939,7 @@ function McpServerRow({ server: s, isLast }: McpServerRowProps) {
           flexShrink: 0,
           // BB-17: normal state occupies the same 32px slot the header reserves
           // (the empty spacer span) so columns align; the confirm state grows to
-          // fit "Remove?" — a transient interaction, not the resting layout.
+          // fit "Remove?", a transient interaction, not the resting layout.
           width: confirmDelete ? 'auto' : 32,
           justifyContent: 'center',
           display: 'flex',
@@ -1076,7 +1076,7 @@ function NoMcpServers() {
   )
 }
 
-// ---- Add MCP dialog — extended with transport selector ------------------
+// ---- Add MCP dialog, extended with transport selector ------------------
 
 interface AddMcpDialogProps {
   onClose: () => void
@@ -1249,7 +1249,7 @@ function AddMcpDialog({ onClose }: AddMcpDialogProps) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Failed to register MCP server — check the server name and args, then try again.'
+          : 'Failed to register MCP server. Check the server name and args, then try again.'
       dispatch({ type: 'set_submit_error', value: msg })
       dispatch({ type: 'set_submitting', value: false })
     }
@@ -1413,10 +1413,10 @@ function AddMcpDialog({ onClose }: AddMcpDialogProps) {
               </div>
               <span style={{ fontSize: 11, color: 'var(--hachi-muted)' }}>
                 {isStdio
-                  ? 'stdio — launches a local process via command + args.'
+                  ? 'stdio: launches a local process via command + args.'
                   : state.transport === 'sse'
-                  ? 'SSE — connects to a server-sent events endpoint.'
-                  : 'HTTP — connects to a streamable HTTP endpoint.'}
+                  ? 'SSE: connects to a server-sent events endpoint.'
+                  : 'HTTP: connects to a streamable HTTP endpoint.'}
               </span>
             </div>
 
@@ -1488,7 +1488,7 @@ function AddMcpDialog({ onClose }: AddMcpDialogProps) {
                 <div style={fieldWrapStyle}>
                   <span style={labelStyle}>Environment variables (optional)</span>
                   <span style={{ fontSize: 11, color: 'var(--hachi-muted)', marginTop: -4 }}>
-                    Plain config only — secret/token/key/auth names are rejected. Use SecretStore for credentials.
+                    Plain config only. Secret/token/key/auth names are rejected. Use SecretStore for credentials.
                   </span>
 
                   {hasEnvPairs && (
@@ -1885,7 +1885,7 @@ function IntCardWithStatus({ integration: i }: IntCardWithStatusProps) {
   async function handleConnect() {
     const result = await connectIntegration(i.id, authType, credentialFields)
     if (result === 'needs_credentials') {
-      // Apikey connector with declared fields — open the credential dialog.
+      // Apikey connector with declared fields: open the credential dialog.
       setShowCredDialog(true)
     }
   }
@@ -1998,7 +1998,7 @@ function Integrations() {
               role="status"
             >
               <Icon name="alert" size={15} style={{ flexShrink: 0 }} />
-              Using Playwright fallback — Tavily not reachable. Configure Tavily below to restore full web search.
+              Using Playwright fallback because Tavily is not reachable. Configure Tavily below to restore full web search.
             </div>
           )}
 
@@ -2054,7 +2054,7 @@ function Integrations() {
                 color: 'var(--hachi-muted)',
               }}
             >
-              MCP servers — tools Hachi can call
+              MCP servers: tools Hachi can call
             </h2>
             <div
               style={{

@@ -39,7 +39,7 @@ def test_hachi_state_for_event_unknown_is_none() -> None:
 def test_loyal_loop_art_carries_brand_colors() -> None:
     art = ouroboros()
     styles = {str(span.style) for span in art.spans}
-    assert theme.HACHI_BODY in styles  # loop body — torii red
+    assert theme.HACHI_BODY in styles  # loop body: torii red
     assert theme.HACHI_BODY_BRIGHT in styles  # crossing-point bright red
     assert theme.HACHI_EYE_CREAM in styles  # cream glint inside each lobe
     assert theme.HACHI_TONGUE in styles  # amber rim accent

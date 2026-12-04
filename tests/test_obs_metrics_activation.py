@@ -1,8 +1,4 @@
-"""Phase 3 — metrics activation: setup_from_config, register_gauge_source, call sites.
-
-Failing-first per the regression law: setup_from_config and
-register_gauge_source do not exist on metrics.py before Phase 3.
-"""
+"""Metrics activation: setup_from_config, register_gauge_source, and call sites."""
 
 from __future__ import annotations
 

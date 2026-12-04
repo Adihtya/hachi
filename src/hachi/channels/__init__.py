@@ -1,7 +1,7 @@
 """Multi-channel chat adapters.
 
-Lets users talk to Hachi from where they already are — Telegram today, with
-Slack / Discord / WhatsApp following the same contract — instead of only the TUI
+Lets users talk to Hachi from where they already are (Telegram today, with
+Slack / Discord / WhatsApp following the same contract) instead of only the TUI
 or web app. Inbound messages are routed (with per-sender session continuity and
 an optional allowlist) into agent sessions, and replies are sent back out.
 

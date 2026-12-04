@@ -1,7 +1,7 @@
 """LLM-callable browser automation tools.
 
-Exposes a small, powerful surface — ``browse_web`` (navigate + read), ``browser_act``
-(click/fill/press/select), and ``browser_screenshot`` — backed by a persistent
+Exposes three tools, ``browse_web`` (navigate + read), ``browser_act``
+(click/fill/press/select), and ``browser_screenshot``, backed by a persistent
 :class:`~hachi.core.browser.BrowserController`. Outbound URLs are validated through
 ``net_guard`` (SSRF mitigation) and the whole capability is gated by permission tier
 (disabled in ``sandbox``). Every failure is returned as a readable message rather than
@@ -52,7 +52,7 @@ def _make_browse_web(controller: BrowserController, gate: Any | None) -> Callabl
 
         try:
             # Pass allow_private so the per-hop redirect guard in BrowserController
-            # honours the same escape hatch as the initial URL check above.
+            # honors the same escape hatch as the initial URL check above.
             nav = controller.navigate(url, allow_private=_allow_private())
             page = controller.read()
         except BrowserUnavailable as exc:
@@ -115,7 +115,9 @@ BROWSE_WEB_SCHEMA = {
     "name": "browse_web",
     "description": (
         "Open a web page in a real headless browser and return its visible text (JS-rendered, "
+        # prose: off
         "not just raw HTML). Use this for live research, reading docs, checking a site, or "
+        # prose: on
         "starting a multi-step web flow. The browser persists across calls, so after browse_web "
         "you can browser_act (click/fill) and read again. URLs must be http(s) and public."
     ),

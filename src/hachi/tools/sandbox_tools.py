@@ -3,8 +3,8 @@ Hachi Sandbox Tools
 
 Exposes the Ephemeral Python Sandbox to the LLM orchestration engine.
 
-WARNING (CRIT-005):
-    The python_sandbox tool provides process-isolation only — it does NOT enforce
+WARNING:
+    The python_sandbox tool provides process-isolation only. It does NOT enforce
     network egress restrictions, filesystem namespace isolation, or syscall filtering.
     It must NOT be exposed in production deployments unless the operator has explicitly
     opted in by setting HACHI_SANDBOX_PRODUCTION=1.
@@ -88,14 +88,14 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
     """Registers the python_sandbox tool.
 
     The tool is only registered when HACHI_SANDBOX_PRODUCTION=1 is set in the
-    environment (CRIT-005a).  When enabled, a CRITICAL warning is logged.
+    environment.  When enabled, a CRITICAL warning is logged.
 
     When the tool is invoked:
-      - Tier gating blocks sandbox/guided tiers (existing behaviour).
+      - Tier gating blocks sandbox/guided tiers.
       - An AST pre-execution scan blocks scripts that reference ~/.hachi/ or
-        gateway token environment variables (CRIT-005b).
+        gateway token environment variables.
     """
-    # CRIT-005a: explicit operator opt-in required to expose the sandbox tool.
+    # Explicit operator opt-in required to expose the sandbox tool.
     sandbox_enabled = os.environ.get("HACHI_SANDBOX_PRODUCTION", "").strip() == "1"
     if not sandbox_enabled:
         logger.debug(
@@ -108,13 +108,13 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
     _active_backend = os.environ.get("HACHI_SANDBOX_BACKEND", "process").strip().lower()
     if _active_backend == "container":
         logger.warning(
-            "HACHI_SANDBOX_PRODUCTION=1 is set — python_sandbox tool is ACTIVE "
+            "HACHI_SANDBOX_PRODUCTION=1 is set: python_sandbox tool is ACTIVE "
             "with the container (Docker) backend. "
             "Container-isolated execution is enabled; ensure Docker is available."
         )
     else:
         logger.critical(
-            "HACHI_SANDBOX_PRODUCTION=1 is set — python_sandbox tool is ACTIVE. "
+            "HACHI_SANDBOX_PRODUCTION=1 is set: python_sandbox tool is ACTIVE. "
             "This tool provides process-isolation only and grants unrestricted host "
             "filesystem and network access within the subprocess.  Do NOT use in "
             "multi-tenant or publicly reachable deployments without additional "
@@ -132,7 +132,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
         Execute Python code in an ephemeral environment.
 
         The sandbox backend is selected by HACHI_SANDBOX_BACKEND (default: process).
-        With the process backend this tool provides process-isolation only — it is
+        With the process backend this tool provides process-isolation only; it is
         NOT a hardened security sandbox.  Network egress, filesystem access outside
         the execution directory, and environment variable visibility are NOT
         restricted.  With the container backend a hardened Docker sandbox is used.
@@ -151,7 +151,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
                     " -- it grants unrestricted host access."
                 )
 
-        # CRIT-005b: AST pre-execution scan for sensitive path references.
+        # AST pre-execution scan for sensitive path references.
         block_reason = _ast_scan_for_sensitive_paths(script_content)
         if block_reason:
             return f"[python_sandbox blocked] {block_reason}"
@@ -167,8 +167,8 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
                     )
                 else:
                     logger.critical(
-                        "python_sandbox: process-isolation backend is active — "
-                        "this grants unrestricted host filesystem and network access "
+                        "python_sandbox: process-isolation backend is active. "
+                        "This grants unrestricted host filesystem and network access "
                         "within the subprocess.  Do NOT use in multi-tenant or publicly "
                         "reachable deployments without additional container/syscall isolation."
                     )
@@ -181,6 +181,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
             return f"Sandbox tool failed: {str(e)}"
 
     registry.register(
+        # prose: off
         {
             "name": "python_sandbox",
             "description": (
@@ -215,5 +216,6 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
                 "required": ["script_content"],
             },
         },
+        # prose: on
         run_python_sandbox,
     )

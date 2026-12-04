@@ -13,5 +13,5 @@ scopes = [
 fs_paths = []
 
 [schedule_budget]
-max_runs_per_day = 0   # on-demand only — no scheduled fires
+max_runs_per_day = 0   # on-demand only, no scheduled runs
 max_cost_per_run = 0.10

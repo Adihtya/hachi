@@ -1,4 +1,4 @@
-"""P5-02 tests — hachi skill new scaffold command."""
+"""Tests for the `hachi skill new` scaffold command."""
 
 from __future__ import annotations
 

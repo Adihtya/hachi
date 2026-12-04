@@ -1,4 +1,4 @@
-"""Phase 5 optimizer tests: R5 tool-output compression and R9 mid-turn budget trim."""
+"""Tests for loop optimizers: tool-output compression and the mid-turn budget trim."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from hachi.core.memory import _TOOL_RESULT_CLEAR_TOKENS
 
 
 class TestToolOutputCompression:
-    """R5 — _compress_tool_output() pure function."""
+    """Tool-output compression: the _compress_tool_output() pure function."""
 
     def test_small_result_passes_through_unchanged(self) -> None:
         text = "short result"
@@ -60,10 +60,10 @@ class TestToolOutputCompression:
 
 
 class TestPreGenTrimThreshold:
-    """R9 — pre-generation trim threshold sanity checks."""
+    """Mid-turn budget trim: pre-generation trim threshold sanity checks."""
 
     def test_threshold_is_above_tool_clear_threshold(self) -> None:
-        # R9 fires AFTER the standard clear_stale_tool_results (12 000), so the
+        # The pre-generation trim fires AFTER the standard clear_stale_tool_results (12 000), so the
         # constant must be higher to avoid redundant sweeps.
         assert _PRE_GEN_TRIM_THRESHOLD > _TOOL_RESULT_CLEAR_TOKENS
 
@@ -76,12 +76,12 @@ class TestPreGenTrimThreshold:
         from hachi.core.memory import MemoryManager
 
         mgr = MemoryManager()
-        # Should not raise with the aggressive R9 params
+        # Should not raise with the aggressive pre-generation trim params
         cleared = mgr.clear_stale_tool_results(keep_recent_messages=3, min_chars=200)
         assert cleared == 0  # empty history → nothing to clear
 
     def test_pre_gen_trim_reduces_token_count_when_history_is_large(self) -> None:
-        """Integration: large tool results in older messages are trimmed by R9 params."""
+        """Integration: large tool results in older messages are trimmed by the pre-gen params."""
         from hachi.core.llm import Message
         from hachi.core.memory import MemoryManager
 
@@ -113,7 +113,7 @@ class TestPreGenTrimThreshold:
             )
 
         before = mgr.estimate_token_count()
-        # Simulate R9: only run if over threshold (for the test, just call directly)
+        # Simulate the pre-gen trim: only run if over threshold (for the test, call directly)
         if before > _PRE_GEN_TRIM_THRESHOLD:
             cleared = mgr.clear_stale_tool_results(keep_recent_messages=3, min_chars=200)
             after = mgr.estimate_token_count()
@@ -125,7 +125,7 @@ class TestPreGenTrimThreshold:
         memory = MagicMock()
         memory.estimate_token_count.return_value = _PRE_GEN_TRIM_THRESHOLD - 1
 
-        # Simulate the R9 conditional block
+        # Simulate the pre-generation trim conditional block
         pre_gen_tokens = memory.estimate_token_count()
         if pre_gen_tokens > _PRE_GEN_TRIM_THRESHOLD:
             memory.clear_stale_tool_results(keep_recent_messages=3, min_chars=200)

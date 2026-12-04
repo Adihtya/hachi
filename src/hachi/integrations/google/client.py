@@ -131,7 +131,7 @@ class GoogleHTTPClient:
         except Exception:
             detail = response.text.strip()
 
-        # Detect "API not enabled" specifically — it has a consistent message pattern
+        # Detect "API not enabled" specifically: it has a consistent message pattern.
         from urllib.parse import urlparse as _urlparse
 
         _parsed = _urlparse(url)
@@ -141,6 +141,8 @@ class GoogleHTTPClient:
         else:  # relative URL (e.g. /drive/v3/files)
             _parts = url.lstrip("/").split("/")
             api_name = _parts[0] if _parts else url
+        # The 403 text reaches the model through the leaf tools' error results.
+        # prose: off
         if "has not been used" in detail or "disabled" in detail or "enable" in detail.lower():
             hint = (
                 f" — the {api_name} API is not enabled for your Google Cloud project. "
@@ -152,6 +154,7 @@ class GoogleHTTPClient:
                 " — check that the API is enabled at https://console.cloud.google.com/apis/library "
                 "and that your OAuth scopes are correct."
             )
+        # prose: on
 
         raise PermissionError(
             f"Google API returned 403 Forbidden for {url}"
@@ -175,7 +178,7 @@ class GoogleHTTPClient:
     ) -> dict[str, Any]:
         """Executes an authenticated POST request.
 
-        When ``idempotency_key`` is supplied — by side-effecting create/send leaf tools —
+        When ``idempotency_key`` is supplied (by side-effecting create/send leaf tools),
         a duplicate POST with the same key inside the short dedup window replays the prior
         response instead of re-sending, so an LLM retry or tool-pool re-dispatch within a
         turn cannot double-send an email or double-create an event. Read/batch POSTs omit
@@ -242,7 +245,7 @@ class GoogleHTTPClient:
             raise FileNotFoundError(f"File not found: {file_path}")
 
         token = self.oauth.get_google_credentials(self.scopes)
-        # Do not use _get_headers() — httpx sets Content-Type with the correct multipart boundary.
+        # Do not use _get_headers(): httpx sets Content-Type with the correct multipart boundary.
         headers = {"Authorization": f"Bearer {token}"}
 
         metadata_json = json.dumps(metadata).encode("utf-8")
@@ -273,7 +276,7 @@ class GoogleHTTPClient:
 
         When an :class:`~hachi.core.approvals.ActionApprover` is wired (by the
         :class:`~hachi.integrations.google.GoogleIntegrationHub`), delegates to it.
-        Without an approver the call fails safe — the action is blocked — because the
+        Without an approver the call fails safe (the action is blocked) because the
         tier policy is applied upstream when an approver exists and a bare client with
         no approver should never silently allow destructive operations.
 

@@ -15,10 +15,10 @@ export interface paths {
          * Get Integrations
          * @description List all connectors with their auth_type, configured, connected, and status fields.
          *
-         *     Issue 5: the Tavily/search connector entry also carries ``fallback_active``
-         *     (True when no web_search provider is registered, so browse_web/Playwright is the
-         *     active fallback). The frontend reads this off GET /integrations to show a
-         *     "web search unavailable — using Playwright fallback" notice. Computed here so
+         *     The Tavily/search connector entry also carries ``fallback_active`` (True when
+         *     no web_search provider is registered, so browse_web/Playwright is the active
+         *     fallback). The frontend reads it from GET /integrations to show a notice that
+         *     web search is using the Playwright fallback. It is computed here so
          *     GET /integrations and the POST /credentials response agree.
          */
         get: operations["get_integrations_integrations_get"];
@@ -132,11 +132,11 @@ export interface paths {
          * Post Credentials Test
          * @description Validate a connector's stored credentials with a bounded live probe.
          *
-         *     Issue 6b (contract C-CREDTEST). Returns ``{"ok": bool, "message": str}``.
-         *     Never echoes the secret and never raises — a failed or timed-out probe yields
-         *     ``ok: false`` with a short message. Connectors without a cheap probe report
-         *     ``ok: true`` with a "stored; live test not available" message so the UI still
-         *     confirms the credential was saved.
+         *     Returns ``{"ok": bool, "message": str}``. It never echoes the secret and
+         *     never raises: a failed or timed-out probe yields ``ok: false`` with a short
+         *     message. Connectors without a cheap probe report ``ok: true`` with a
+         *     "stored; live test not available" message, so the UI still confirms the
+         *     credential was saved.
          */
         post: operations["post_credentials_test_integrations__connector_id__credentials_test_post"];
         delete?: never;
@@ -154,7 +154,7 @@ export interface paths {
         };
         /**
          * Get Oauth Callback
-         * @description OAuth2 callback — provider redirects the user's browser popup here.
+         * @description OAuth2 callback: the provider redirects the user's browser popup here.
          *
          *     Validates the CSRF state, exchanges the code for tokens, stores them,
          *     then returns a small HTML page that:
@@ -186,9 +186,8 @@ export interface paths {
          * Get Status
          * @description Stable home for the service descriptor.
          *
-         *     Added because "/" now belongs to the SPA whenever a frontend is mounted —
-         *     the URL `hachi serve` prints is the web UI, and users pointing a browser
-         *     at it must not get raw JSON.
+         *     "/" belongs to the web UI whenever a frontend is mounted, because the URL
+         *     `hachi serve` prints is the web UI, and a browser there must not get raw JSON.
          */
         get: operations["get_status_status_get"];
         put?: never;
@@ -397,8 +396,8 @@ export interface paths {
          *     at the top of the following iteration, preserving message-history integrity.
          *
          *     Returns ``{"interrupted": true}`` when the signal was delivered to a live
-         *     session, ``{"interrupted": false}`` when the session is not live or no
-         *     in-process runtime is attached (safe — never raises a 5xx).
+         *     session, and ``{"interrupted": false}`` when the session is not live or no
+         *     in-process runtime is attached. It never returns a 5xx.
          */
         post: operations["interrupt_session_sessions__session_id__interrupt_post"];
         delete?: never;
@@ -420,11 +419,11 @@ export interface paths {
          * Cleanup Empty Sessions
          * @description Delete all empty sessions (no messages) from the SQLite store.
          *
-         *     Safe to call at any time.  Sessions that are currently booting (in-memory
-         *     but with no messages yet) are not affected — they have no DB row yet.
+         *     Safe to call at any time. Sessions that are still booting (in memory with
+         *     no messages yet) are not affected, because they have no database row yet.
          *
          *     Returns:
-         *         ``{"removed": <count>}`` — the number of rows deleted.
+         *         ``{"removed": <count>}``, the number of rows deleted.
          */
         post: operations["cleanup_empty_sessions_sessions_cleanup_empty_post"];
         delete?: never;
@@ -484,10 +483,10 @@ export interface paths {
         };
         /**
          * Stream Session Events
-         * @description Server-Sent Events stream of runtime events — replaces client polling.
+         * @description Server-Sent Events stream of runtime events, used instead of client polling.
          *
          *     Pushes events as they arrive, then closes after ``max_idle_cycles`` idle
-         *     polls (an EventSource auto-reconnects, so this stays cheap and robust).
+         *     polls. An EventSource reconnects on its own, so closing idle streams is cheap.
          *     Clients resume with the last ``id`` they saw via the ``after`` query param.
          */
         get: operations["stream_session_events_sessions__session_id__stream_get"];
@@ -1073,7 +1072,7 @@ export interface paths {
         get: operations["get_routing_config_routing_get"];
         /**
          * Put Routing
-         * @description Persist the capability routing matrix (hot-reload — no restart).
+         * @description Persist the capability routing matrix (hot reload, no restart).
          */
         put: operations["put_routing_config_routing_put"];
         post?: never;
@@ -1098,7 +1097,7 @@ export interface paths {
          *
          *     Returns ``{"ok": true, "issues": [], "warnings": []}`` on success or
          *     ``{"ok": false, "issues": [...], "warnings": [...]}`` on failure.
-         *     Always returns HTTP 200 — the ``ok`` field signals validity.
+         *     Always returns HTTP 200; the ``ok`` field signals validity.
          */
         post: operations["post_routing_validate_config_routing_validate_post"];
         delete?: never;
@@ -1265,9 +1264,8 @@ export interface paths {
          *
          *     Returns:
          *         A JSON object ``{"pending": [...]}`` with every unresolved request
-         *         from the approval registry.  Each entry includes ``expiresAt``
-         *         (MED-021) — an ISO-8601 timestamp so that the frontend countdown
-         *         timer can render.
+         *         from the approval registry. Each entry includes ``expiresAt``, an
+         *         ISO-8601 timestamp the frontend uses for its countdown timer.
          */
         get: operations["get_approvals_approvals_get"];
         put?: never;
@@ -1338,7 +1336,7 @@ export interface paths {
         };
         /**
          * Get Kennel
-         * @description Return the available skills catalogue (kennel) for browsing and installation.
+         * @description Return the available skills catalog (kennel) for browsing and installation.
          */
         get: operations["get_kennel_skills_kennel_get"];
         put?: never;
@@ -1527,7 +1525,7 @@ export interface paths {
         put?: never;
         /**
          * Post Authoring Generate
-         * @description Generate a proposed patch for the named target via the LLM (G1-T2 / CRIT-002).
+         * @description Generate a proposed patch for the named target via the LLM.
          *
          *     Runs the blocking LLM call off the event loop via anyio.to_thread.run_sync.
          *     Returns a real unified diff (old vs proposed) and the proposed content.
@@ -1962,7 +1960,7 @@ export interface components {
         };
         /**
          * AuthoringGenerateRequest
-         * @description Body for POST /authoring/targets/{name}/generate (G1-T2 / CRIT-002).
+         * @description Body for POST /authoring/targets/{name}/generate.
          */
         AuthoringGenerateRequest: {
             /** Prompt */
@@ -2045,7 +2043,7 @@ export interface components {
         };
         /**
          * InteractionRecord
-         * @description One row from ``interaction_log`` — the per-turn eval ground truth.
+         * @description One row from ``interaction_log``: the per-turn ground truth for evals.
          *
          *     ``tool_calls`` and ``memory_hits`` are decoded JSON arrays (lists of strings).
          *     Numeric fields are optional because they may be NULL for older rows.
@@ -2319,7 +2317,7 @@ export interface components {
         };
         /**
          * SessionInterruptResponse
-         * @description Response for POST /sessions/{session_id}/interrupt (P1-4).
+         * @description Response for POST /sessions/{session_id}/interrupt.
          */
         SessionInterruptResponse: {
             /** Interrupted */

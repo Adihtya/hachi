@@ -1,4 +1,4 @@
-"""GovernanceView — Permissions / governance editor (Wave-3 implementation).
+"""GovernanceView: permissions / governance editor.
 
 Left rail: Permissions · Budgets · Approval Rules · Safety · Integrations
 Content pane: selected section rendered as bordered static text.
@@ -112,7 +112,7 @@ def _budgets_text() -> Text:
 def _approval_rules_text() -> Text:
     t = Text()
     t.append("approval rules\n\n", style=f"bold {FOREGROUND}")
-    t.append("  tier: guided  — asks before each tool call\n\n", style=MUTED)
+    t.append("  tier: guided  (asks before each tool call)\n\n", style=MUTED)
     t.append("  auto-allow  ", style=GREEN)
     t.append("read_file  list_dir  search_web\n", style=MUTED)
     t.append("  auto-deny   ", style=DANGER)
@@ -150,7 +150,7 @@ def _integrations_text(capabilities: list) -> Text:  # type: ignore[type-arg]
         elif cap.status == "degraded":
             status_col, status_glyph = AMBER, "~"
         else:
-            status_col, status_glyph = MUTED, "—"
+            status_col, status_glyph = MUTED, "—"  # prose: ignore[em-dash]
         t.append(f"  {status_glyph} ", style=status_col)
         t.append(f"{cap.name:<20}", style=FOREGROUND if cap.configured else MUTED)
         t.append(f"  {cap.can[:34]}", style=MUTED)
@@ -175,7 +175,7 @@ class GovernanceView(CockpitView):  # type: ignore[misc]
 
     Hooks
     -----
-    move_selection(delta)  — j/k moves the rail selection and re-renders the pane.
+    move_selection(delta): j/k moves the rail selection and re-renders the pane.
     """
 
     view_id: ClassVar[str] = "governance"
@@ -265,7 +265,7 @@ class GovernanceView(CockpitView):  # type: ignore[misc]
         """Move the rail selection by *delta* (+1 = down, -1 = up) and refresh.
 
         Args:
-            delta: direction — +1 moves down, -1 moves up.
+            delta: direction: +1 moves down, -1 moves up.
         """
         self._selected = (self._selected + delta) % len(_RAIL_ITEMS)
         self._render_rail()

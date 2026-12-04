@@ -72,9 +72,9 @@ class OpenAICompatProvider:
 
         The bundled descriptors declare ``provider="openai"``; we rewrite the provider to
         this instance's registry name (e.g. ``"openai-compatible"``) so the router resolves
-        them to THIS provider — which carries the configured ``base_url`` and API key —
+        them to THIS provider (which carries the configured ``base_url`` and API key)
         instead of falling back to a keyless generic ``"openai"`` client. Without this,
-        routing to gpt-4o-mini built an unauthenticated client and silently ran on the
+        routing to gpt-4o-mini builds an unauthenticated client and silently runs on the
         primary model instead (Issue 11).
         """
         if self._kind in ("openai", "openai-compatible"):

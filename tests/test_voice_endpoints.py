@@ -320,7 +320,7 @@ def test_build_tts_provider_openai_returns_openai_compat() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Gateway route — streaming headers (B1)
+# Gateway route: streaming headers
 # ---------------------------------------------------------------------------
 
 

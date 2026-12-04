@@ -1,7 +1,7 @@
 """
 Workspace Manager
 
-Manages the ~/.hachi/ directory structure — the local home of every Hachi installation.
+Manages the ~/.hachi/ directory structure, the local home of every Hachi installation.
 Handles first-run setup, configuration loading, brain loading, and the device permissions wizard.
 """
 
@@ -93,7 +93,7 @@ def _heal_legacy_brand(brain_file: Path, bundled_default: Path) -> bool:
 def ensure_workspace():
     """
     Creates the default workspace structure if it doesn't exist.
-    Does NOT trigger the permissions wizard — that is handled separately
+    Does NOT trigger the permissions wizard; that is handled separately
     by ensure_device_permissions() during the boot sequence.
     """
     paths = get_hachi_paths()
@@ -165,9 +165,9 @@ def load_brain() -> str:
     identity, rules, and decision framework.
 
     Rendering order (optimized for LLM attention):
-        1. Identity (::dense + ::full from persona nodes) — WHO you are
-        2. Warnings (::warning from all nodes) — hard constraints, highest priority
-        3. Rules (::full from rule nodes) — execution principles
+        1. Identity (::dense + ::full from persona nodes): who the agent is
+        2. Warnings (::warning from all nodes): hard constraints, highest priority
+        3. Rules (::full from rule nodes): execution principles
         4. Everything else (steps, examples, etc.)
 
     Returns:
@@ -203,7 +203,7 @@ def _render_brain_prompt(og_file) -> str:
     """
     sections = []
 
-    # Layer 1 — Identity (persona nodes: dense + full)
+    # Layer 1: Identity (persona nodes: dense + full)
     for node in og_file.nodes:
         if node.role in ("persona", "identity", "core_agent"):
             if node.dense:
@@ -211,17 +211,17 @@ def _render_brain_prompt(og_file) -> str:
             if node.full:
                 sections.append(node.full)
 
-    # Layer 2 — Hard Constraints (warnings from ALL nodes)
+    # Layer 2: Hard Constraints (warnings from ALL nodes)
     warnings = [node.warning for node in og_file.nodes if node.warning]
     if warnings:
         sections.append("--- HARD CONSTRAINTS ---\n" + "\n".join(warnings))
 
-    # Layer 3 — Rules (rule nodes: full content)
+    # Layer 3: Rules (rule nodes: full content)
     for node in og_file.nodes:
         if node.role == "rule" and node.full:
             sections.append(node.full)
 
-    # Layer 4 — Steps from any node (ordered instructions)
+    # Layer 4: Steps from any node (ordered instructions)
     for node in og_file.nodes:
         if node.steps and node.role == "rule":
             step_text = "\n".join(f"{i}. {s}" for i, s in enumerate(node.steps, 1))

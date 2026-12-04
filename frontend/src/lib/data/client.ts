@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — HTTP client (foundation)
+// Hachi web app: HTTP client (foundation)
 // Single entry point for all gateway calls. Shaped to the gateway
 // OpenAPI (openapi/hachi-openapi.json).
 //
@@ -18,7 +18,7 @@
 // VITE_HACHI_USE_MOCKS=true forces every wired domain to keep its seeded
 // fixtures instead of hitting the network (offline UI work). Gap domains
 // (Memory, OG, Authoring, Spend, .og skill list) have no endpoint yet and
-// always behave as mock regardless of this flag — see DATA_GAPS below.
+// always behave as mock regardless of this flag; see DATA_GAPS below.
 // ============================================================
 
 const env = import.meta.env as Record<string, string | undefined>;
@@ -35,7 +35,7 @@ const DIRECT_TOKEN: string | undefined = env.VITE_HACHI_TOKEN || undefined;
 /**
  * Domains the UI renders but the gateway does not yet expose. These screens
  * stay on mock data behind a visible flag. Keep this list in sync with the
- * "preview" badges in the routes so the gap is honest, not hidden.
+ * "preview" badges in the routes so the gap is visible, not hidden.
  */
 // All formerly-listed gaps are now wired to real gateway endpoints
 // (see docs/web/backend-api-gaps.md §1–6). Kept as an (empty) export so
@@ -57,14 +57,14 @@ export class ApiError extends Error {
 }
 
 /**
- * Returns true when the error is a genuine network failure or a gateway-down
+ * Returns true when the error is a real network failure or a gateway-down
  * proxy error.
  *
  * Two cases:
- *  1. fetch() itself rejected (status 0, code "network_error") — connection
+ *  1. fetch() itself rejected (status 0, code "network_error"): connection
  *     refused, DNS failure, offline, or CORS preflight rejection.
  *  2. In dev the Vite proxy sits between the browser and the gateway. When
- *     the gateway process is DOWN the proxy returns 502/503/504 — the server
+ *     the gateway process is DOWN the proxy returns 502/503/504. The server
  *     was technically reachable (the proxy) but the real backend is absent.
  *     We treat these proxy error codes as connectivity loss so the reconnecting
  *     indicator fires correctly. A 500 from a live gateway with a JSON error
@@ -94,7 +94,7 @@ function buildUrl(path: string, params?: Record<string, unknown>): string {
 export function authHeaders(extra?: HeadersInit): HeadersInit {
   const headers: Record<string, string> = {};
   if (extra) Object.assign(headers, extra as Record<string, string>);
-  // Direct mode only — the dev proxy injects auth server-side.
+  // Direct mode only: the dev proxy injects auth server-side.
   if (DIRECT_TOKEN && !("Authorization" in headers)) {
     headers.Authorization = `Bearer ${DIRECT_TOKEN}`;
   }
@@ -115,7 +115,7 @@ async function parseError(res: Response, method: string, path: string): Promise<
       details = (body as Record<string, unknown>).details;
     }
   } catch {
-    /* non-JSON error body — keep the generic message */
+    /* non-JSON error body: keep the generic message */
   }
   return new ApiError(message, res.status, code, details);
 }
@@ -129,7 +129,7 @@ let _setReconnecting: ReconnectCallback | null = null;
 /**
  * Register the store's setReconnecting action so the HTTP client can flip the
  * reconnecting flag centrally. Called once at app startup (from bootstrap or
- * __root.tsx). If never called, the flag is simply not updated from here.
+ * __root.tsx). If never called, the flag is not updated from here.
  */
 export function registerReconnectCallback(cb: ReconnectCallback): void {
   _setReconnecting = cb;
@@ -153,14 +153,14 @@ async function request<T>(
       signal: opts?.signal,
     });
   } catch (fetchErr) {
-    // fetch() rejected — server is genuinely unreachable (connection refused,
+    // fetch() rejected: the server is unreachable (connection refused,
     // DNS failure, offline, CORS preflight rejection). Signal reconnecting.
     _setReconnecting?.(true);
     const msg = fetchErr instanceof Error ? fetchErr.message : "Network error";
     throw new ApiError(msg, 0, "network_error");
   }
 
-  // We reached the server (any HTTP response, including 5xx) — clear reconnecting.
+  // We reached the server (any HTTP response, including 5xx): clear reconnecting.
   _setReconnecting?.(false);
 
   if (!res.ok) throw await parseError(res, method, path);

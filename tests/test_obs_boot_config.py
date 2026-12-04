@@ -1,13 +1,12 @@
-"""Phase 0 — BB-73: verify that [observability] config actually drives boot.
+"""BB-73: verify that [observability] config actually drives boot.
 
-These tests are written FIRST (regression law) against the helper
-``gateway.orchestrator._apply_observability_settings`` that Phase 0 introduces.
-Before the fix, the helper does not exist and boot_agent never calls
-setup_from_config / setup_metrics regardless of config.
+These tests exercise the helper
+``gateway.orchestrator._apply_observability_settings``. Without it, boot_agent
+never called setup_from_config / setup_metrics, whatever the config said.
 
-Flakiness discipline: boot-path tests assert only activation/config
-(is_active(), exporter kind) — NEVER span contents (those use in-memory
-SimpleSpanProcessor paths in other test files).
+To avoid flakiness, boot-path tests assert only activation and config
+(is_active(), exporter kind), never span contents. Span contents are tested
+through in-memory SimpleSpanProcessor paths in other test files.
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ def _apply(obs_cfg: ObservabilitySettings, bus_funnel: bool = True) -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-73 — dead wiring
+# BB-73: dead wiring
 # ---------------------------------------------------------------------------
 
 
@@ -70,7 +69,7 @@ def test_obs_metrics_not_started_when_flag_off():
 
 
 def test_obs_sdk_absent_returns_gracefully(monkeypatch):
-    """When OTel SDK is unavailable, setup_from_config returns False — boot continues."""
+    """When OTel SDK is unavailable, setup_from_config returns False and boot continues."""
     monkeypatch.setattr(_tracing, "_OTEL_AVAILABLE", False)
     # Must not raise.
     _apply(ObservabilitySettings(enabled=True, exporter="console"))
@@ -78,7 +77,7 @@ def test_obs_sdk_absent_returns_gracefully(monkeypatch):
 
 
 def test_obs_unknown_exporter_warns_and_continues(caplog):
-    """An unknown exporter kind logs a warning and leaves tracing off — boot never crashes."""
+    """An unknown exporter kind logs a warning and leaves tracing off; boot never crashes."""
     with caplog.at_level(logging.WARNING, logger="hachi.core.tracing"):
         _apply(ObservabilitySettings(enabled=True, exporter="prometheus"))
     assert not _tracing.is_active()
@@ -86,7 +85,7 @@ def test_obs_unknown_exporter_warns_and_continues(caplog):
 
 
 # ---------------------------------------------------------------------------
-# BB-73 — degraded mode (bus_funnel=false)
+# BB-73: degraded mode (bus_funnel=false)
 # ---------------------------------------------------------------------------
 
 

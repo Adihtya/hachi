@@ -57,7 +57,7 @@ class OGEdge(BaseModel):
 
 
 class OGAssertion(BaseModel):
-    """Parsed ::assertion block — validation logic embedded in the file."""
+    """Parsed ::assertion block: validation logic embedded in the file."""
 
     trigger: str = ""
     checks: list[str] = Field(default_factory=list)

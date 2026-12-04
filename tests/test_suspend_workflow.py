@@ -144,7 +144,7 @@ class TestRegisterWorkflowTools:
 
 
 # ---------------------------------------------------------------------------
-# Producer: AgentSession persists a durable WAITING run + arms the registry (P0-1)
+# Producer: AgentSession persists a durable WAITING run + arms the registry
 # ---------------------------------------------------------------------------
 
 

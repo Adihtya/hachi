@@ -1,4 +1,4 @@
-// StreamingCursor / StreamingText — the actively-streaming assistant text
+// StreamingCursor / StreamingText: the actively-streaming assistant text
 // rendering path, split out and memoized so a growing response doesn't
 // force the whole message list to re-render on every flush.
 
@@ -28,7 +28,7 @@ export const StreamingCursor = memo(function StreamingCursor() {
 // Renders the actively-streaming assistant text as append-only, memoized
 // chunks. CRITICAL for performance: rendering `<span>{fullText}</span>` and
 // growing `fullText` every flush forces the browser to re-lay-out the ENTIRE
-// message on each update — O(size) per flush, O(size²) over the response, which
+// message on each update: O(size) per flush, O(size²) over the response, which
 // hangs the main thread (RESULT_CODE_HUNG) on long replies. By splitting into
 // fixed-size chunks, every chunk except the last is a stable string: memo()
 // skips re-rendering them, so React touches no DOM and the browser re-flows only

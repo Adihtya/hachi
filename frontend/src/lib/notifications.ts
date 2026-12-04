@@ -1,6 +1,6 @@
 // ============================================================
-// Hachi — browser Notification helpers (M10 MED-024)
-// In-page Notification API only — no service worker / web-push.
+// Hachi: browser Notification helpers
+// In-page Notification API only, with no service worker or web-push.
 // All exports gracefully no-op when Notification is unavailable
 // (SSR, old browsers, or when permission is denied).
 // ============================================================
@@ -29,7 +29,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
  * Fire a browser notification that Hachi is blocked on an approval,
  * but ONLY when:
  *   1. `Notification.permission` is already "granted" (no re-prompt here), AND
- *   2. `document.hidden` is true — i.e. the user has switched away from the tab.
+ *   2. `document.hidden` is true, i.e. the user has switched away from the tab.
  *
  * Tag "hachi-approval" collapses repeated notifications into one.
  */
@@ -43,6 +43,6 @@ export function notifyApprovalPending(request: string): void {
       tag: "hachi-approval",
     });
   } catch {
-    // Notification constructor can throw in some sandboxed environments — ignore.
+    // Notification constructor can throw in some sandboxed environments; ignore it.
   }
 }

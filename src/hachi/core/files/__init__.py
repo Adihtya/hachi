@@ -1,4 +1,4 @@
-"""File / Attachment Platform (Initiative E, Slice 2.4).
+"""File and attachment platform.
 
 Public API::
 

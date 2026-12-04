@@ -1,10 +1,10 @@
 // ============================================================
-// KennelConsent — skill-add permission overlay
+// KennelConsent: skill-add permission overlay
 // Prototype markup: Hachi Web App.dc.html lines 1428–1451
 // Logic: lines 2014–2020 (cancelKennel/confirmKennel), 2323–2325 (kennelConsent renderVals)
 // Shows exactly what the skill will be allowed to do.
 //
-// CRIT-003: also handles kennelBrowseOpen=true to show the full kennel list
+// Also handles kennelBrowseOpen=true to show the full kennel list
 // in a browse/list mode (no specific item pre-selected).
 // ============================================================
 
@@ -202,7 +202,7 @@ export function KennelConsent() {
 
   // Close on Escape. Hooks must run unconditionally on every render of this
   // component instance, so this is declared before the kennelBrowseOpen /
-  // !kc early returns below (rules-of-hooks) — the isOpen guard inside makes
+  // !kc early returns below (rules-of-hooks). The isOpen guard inside makes
   // it a no-op while the browse panel (which has its own Escape handler) is showing.
   useEffect(() => {
     if (!isOpen) return;
@@ -213,7 +213,7 @@ export function KennelConsent() {
     return () => window.removeEventListener('keydown', handler);
   }, [isOpen, cancelKennel]);
 
-  // CRIT-003: handle kennelBrowseOpen — show browse panel first, then
+  // Handle kennelBrowseOpen: show the browse panel first, then
   // ask for consent when user picks an item.
   if (kennelBrowseOpen) {
     return (

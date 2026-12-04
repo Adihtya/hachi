@@ -18,7 +18,7 @@ from hachi.channels.telegram_commands import (
 )
 
 # ---------------------------------------------------------------------------
-# parse_telegram_command — pure function, no I/O
+# parse_telegram_command: pure function, no I/O
 # ---------------------------------------------------------------------------
 
 
@@ -167,7 +167,7 @@ def test_registry_does_not_call_set_my_commands_for_existing(tmp_path):
     reg.ensure_command("check_mail")
     called_with.clear()  # reset after first creation
 
-    reg.ensure_command("check_mail")  # second call — no-op
+    reg.ensure_command("check_mail")  # second call is a no-op
     assert "setMyCommands" not in called_with
 
 
@@ -275,7 +275,7 @@ def test_adapter_uses_registry_on_poll(tmp_path):
     assert len(messages) == 2
     # First message (/plan_day) should have annotation
     assert "System:" in messages[0].text
-    # Second message is plain text — unchanged
+    # Second message is plain text, so it is unchanged
     assert messages[1].text == "just a message"
 
 
@@ -287,5 +287,5 @@ def test_adapter_without_registry_passes_through(tmp_path):
         messages = adapter.poll_once()
 
     assert len(messages) == 1
-    # No annotation — no registry configured
+    # No annotation: no registry configured
     assert messages[0].text == "/check_mail"

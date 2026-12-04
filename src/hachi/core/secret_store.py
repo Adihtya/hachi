@@ -94,7 +94,7 @@ _CHUNK_SENTINEL_PREFIX: str = "__hachi_chunked_v1__"
 
 # Infix appended to the secret name to derive each chunk's keyring username.
 # MUST be NUL-free (see above). Real secret names here are connector ids / env-var names
-# (e.g. "oauth2:google", "ANTHROPIC_API_KEY") — none contain this infix, so a chunk key
+# (e.g. "oauth2:google", "ANTHROPIC_API_KEY"). None contain this infix, so a chunk key
 # cannot collide with a real secret name.
 _CHUNK_KEY_INFIX: str = "__hachi_chunk_v1__"
 
@@ -224,7 +224,7 @@ class KeyringSecretStore:
 
         value_bytes = len(value.encode("utf-16-le"))
         if value_bytes <= _MAX_KEYRING_BLOB_BYTES:
-            # Fits in one entry — store directly.
+            # Fits in one entry: store directly.
             self._kset(name, value)
             # Clean up any stale chunks from a previous larger value.
             if current_chunk_count is not None:
@@ -335,7 +335,7 @@ class EncryptedFileSecretStore:
         if not self._passphrase:
             raise RuntimeError("Encrypted fallback requires HACHI_SECRET_PASSPHRASE")
 
-        # MED-006: generate a fresh random salt on every write so that two
+        # Generate a fresh random salt on every write so that two
         # ciphertexts of the same plaintext are never identical and the old
         # ciphertext is no longer useful once a new one has been written.
         salt = os.urandom(16)
@@ -429,7 +429,7 @@ class CompositeSecretStore:
         chunking layer were ever bypassed) and falls back gracefully instead of 500ing.
 
         If the fallback also fails (e.g. ``HACHI_SECRET_PASSPHRASE`` is unset) its
-        ``RuntimeError`` propagates — the message is actionable and must not be swallowed.
+        ``RuntimeError`` propagates: the message is actionable and must not be swallowed.
         """
         primary_status = self._primary.healthcheck().get("status")
         if primary_status == "ok":

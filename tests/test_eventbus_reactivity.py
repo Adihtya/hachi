@@ -35,7 +35,7 @@ def _event(name: str, payload: dict[str, Any] | None = None) -> RuntimeEvent:
 
 
 # ---------------------------------------------------------------------------
-# Part 1 — Default bus_funnel regression guard
+# Part 1: Default bus_funnel regression guard
 # ---------------------------------------------------------------------------
 
 
@@ -43,7 +43,7 @@ class TestBusFunnelDefault:
     """EventsSettings.bus_funnel must default to True."""
 
     def test_bus_funnel_defaults_true(self) -> None:
-        """bus_funnel is True by default — regression guard for Part 4."""
+        """bus_funnel is True by default (regression guard for Part 4)."""
         cfg = EventsSettings()
         assert cfg.bus_funnel is True
 
@@ -59,7 +59,7 @@ class TestBusFunnelDefault:
 
 
 # ---------------------------------------------------------------------------
-# Part 2 — Promoted literal constants
+# Part 2: Promoted literal constants
 # ---------------------------------------------------------------------------
 
 
@@ -163,7 +163,7 @@ class TestPromotedConstants:
             call_count=1,
         )
 
-        # Dummy LLM — should never be called because the budget check fires first.
+        # Dummy LLM; it should never be called because the budget check fires first.
         dummy_llm = MagicMock()
 
         loop = ExecutionLoop(
@@ -186,7 +186,7 @@ class TestPromotedConstants:
 
 
 # ---------------------------------------------------------------------------
-# Part 3 — ObservabilitySink subscription
+# Part 3: ObservabilitySink subscription
 # ---------------------------------------------------------------------------
 
 
@@ -253,7 +253,7 @@ class TestObservabilitySinkSubscribed:
 
 
 # ---------------------------------------------------------------------------
-# Part 4 — Reactive auto_extract (sync inline when durable_handlers is off)
+# Part 4: Reactive auto_extract (sync inline when durable_handlers is off)
 # ---------------------------------------------------------------------------
 
 

@@ -83,7 +83,7 @@ class RecentFailure:
     ts: str
     user_input: str
     agent_output_head: str  # first 200 chars
-    tool_calls: list[str]   # tool names (or raw strings) called in this turn
+    tool_calls: list[str]  # tool names (or raw strings) called in this turn
     notes: str | None
 
 
@@ -94,7 +94,7 @@ class EvalReport:
     Fields
     ------
     total_turns : int
-        Total number of rows analysed (after optional ``since`` filter).
+        Total number of rows analyzed (after optional ``since`` filter).
     rated_up : int
         Turns explicitly rated "up" (thumbs-up).
     rated_down : int
@@ -102,7 +102,7 @@ class EvalReport:
     unrated : int
         Turns with no explicit rating (neither "up" nor "down").
     failure_rate : float
-        ``rated_down / (rated_up + rated_down)`` — the fraction of rated turns that
+        ``rated_down / (rated_up + rated_down)``, the fraction of rated turns that
         were rated down.  ``0.0`` when no turns have been rated.
     avg_cost_per_turn : float
         Mean ``token_cost`` across all turns in the window (turns with None cost
@@ -110,7 +110,7 @@ class EvalReport:
     total_cost : float
         Sum of ``token_cost`` across all turns (None treated as 0).
     errored_turns : int
-        Turns matching the "errored" definition — see module docstring.
+        Turns matching the "errored" definition (see module docstring).
     top_failing_tools : list[tuple[str, int]]
         Tool name → count across down-rated turns, sorted descending by count.
         Only tools from *down-rated* turns are included.
@@ -148,7 +148,7 @@ def build_failure_report(
 ) -> EvalReport:
     """Aggregate ``interaction_log`` rows into an :class:`EvalReport`.
 
-    This is a **pure function** — it performs no I/O, no database access, and
+    This is a **pure function**: it performs no I/O, no database access, and
     has no side effects.  Its correctness is entirely determined by the input
     rows, making it trivially testable.
 

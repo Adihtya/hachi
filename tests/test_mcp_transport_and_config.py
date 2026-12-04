@@ -1,10 +1,10 @@
 """Tests for MCP transport abstraction, config schema, and register validation.
 
 Covers:
-  CONTRACT-MCP Step 1 — transport interface (StdioTransport, SseTransport, HttpTransport)
-  CONTRACT-MCP Step 2 — MCPServerConfig parsing/serialisation
-  CONTRACT-MCP Step 3 — register endpoint payload validation
-  CONTRACT-MCP Step 4 — hot-reload path (add_mcp_server_live)
+  1. The transport interface (StdioTransport, SseTransport, HttpTransport).
+  2. MCPServerConfig parsing and serialization.
+  3. Payload validation in the register endpoint.
+  4. The hot-reload path (add_mcp_server_live).
 """
 
 from __future__ import annotations
@@ -300,9 +300,7 @@ class TestMCPServerConfig:
         """A list args value in TOML must be accepted directly."""
         from hachi.core.mcp_client import MCPServerConfig
 
-        cfg = MCPServerConfig.from_toml_entry(
-            "s", {"command": "npx", "args": ["-y", "@scope/pkg"]}
-        )
+        cfg = MCPServerConfig.from_toml_entry("s", {"command": "npx", "args": ["-y", "@scope/pkg"]})
         assert cfg.args == ["-y", "@scope/pkg"]
 
 
@@ -344,7 +342,7 @@ class TestMcpRegisterRequestValidation:
             "/runtime/mcp/register",
             json={"name": "gmail", "command": "npx", "args": "-y @scope/mcp"},
         )
-        # 200 or 503 (no active agent — fine for validation test)
+        # 200 or 503 (no active agent, which is fine for a validation test)
         assert resp.status_code not in (422,)
 
     def test_stdio_missing_args_rejected(self, client) -> None:
@@ -673,9 +671,7 @@ class TestMCPManagerInventory:
         cfg = MCPServerConfig(name="s", transport="stdio", command="python")
 
         # Patch start so we don't actually spawn a process
-        with patch(
-            "hachi.core.mcp_client.MCPServerConnection.start", return_value=False
-        ):
+        with patch("hachi.core.mcp_client.MCPServerConnection.start", return_value=False):
             result = manager.setup_from_config(cfg)
 
         assert result is False  # start returned False
@@ -686,9 +682,7 @@ class TestMCPManagerInventory:
         manager = MCPManager()
         cfg = MCPServerConfig(name="s", transport="http", url="http://localhost:8000")
 
-        with patch(
-            "hachi.core.mcp_client.MCPServerConnection.start", return_value=True
-        ):
+        with patch("hachi.core.mcp_client.MCPServerConnection.start", return_value=True):
             result = manager.setup_from_config(cfg)
 
         assert result is True

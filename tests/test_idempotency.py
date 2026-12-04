@@ -1,7 +1,7 @@
-"""Tests for the IdempotencyGuard dedup primitive (AUDIT Theme A — P0-3).
+"""Tests for the IdempotencyGuard dedup primitive.
 
 Covers the three-call begin/finish/abort protocol, concurrent-duplicate suppression,
-TTL expiry (via an injected fake clock — no real sleeping), thread-safety under a burst
+TTL expiry (via an injected fake clock, with no real sleeping), thread-safety under a burst
 of concurrent begins, and the key composer.
 """
 
@@ -58,7 +58,7 @@ def test_abort_releases_pending_so_a_retry_can_proceed() -> None:
     guard.begin("k")
     guard.abort("k")
     assert len(guard) == 0
-    # A genuine retry after a failure must be allowed through.
+    # A real retry after a failure must be allowed through.
     is_dup, prior = guard.begin("k")
     assert is_dup is False and prior is None
 
@@ -122,7 +122,7 @@ def test_make_key_is_stable_and_discriminating() -> None:
 
 def test_make_key_hashes_long_payload_to_bounded_length() -> None:
     key = make_idempotency_key("scope", "target", "x" * 100_000)
-    # scope + target + 16-hex digest + two separators — far shorter than the payload.
+    # scope + target + 16-hex digest + two separators, far shorter than the payload.
     assert len(key) < 100
 
 

@@ -26,7 +26,7 @@ def test_dispatch_returns_reply_and_targets_sender() -> None:
     out = router.dispatch(InboundMessage(channel="telegram", sender_id="42", text="hi"))
     assert out.channel == "telegram"
     assert out.recipient_id == "42"
-    # The router wraps inbound text in the untrusted-content envelope (HIGH-002) before
+    # The router wraps inbound text in the untrusted-content envelope before
     # passing to the runner, so the echo reply contains the wrapped form.
     assert "[telegram:42]" in out.text
     assert "hi" in out.text
@@ -97,17 +97,17 @@ def test_end_to_end_parse_then_dispatch() -> None:
         }
     ]
     replies = [router.dispatch(m) for m in parse_updates(updates)]
-    # The router wraps inbound text in the untrusted envelope (HIGH-002); check key parts.
+    # The router wraps inbound text in the untrusted envelope; check key parts.
     assert "[telegram:1]" in replies[0].text
     assert "ping" in replies[0].text
 
 
-# ---- HIGH-002: inbound message injection guard ----
+# ---- Inbound message injection guard ----
 
 
 def test_dispatch_wraps_inbound_text_in_untrusted_envelope() -> None:
     """ChannelRouter must wrap inbound message text with guard_untrusted before
-    passing it to the runner (HIGH-002 — prompt-injection via channel messages)."""
+    passing it to the runner, to block prompt injection via channel messages."""
     received: list[str] = []
 
     def capturing_runner(session_key: str, text: str) -> str:
@@ -138,10 +138,10 @@ def test_dispatch_escalates_injection_payload() -> None:
 
     guarded = received[0]
     assert _UNTRUSTED_BEGIN in guarded
-    assert injection in guarded  # content preserved — not dropped
+    assert injection in guarded  # content preserved, not dropped
 
 
-# ---- MED-005: Telegram token not exposed in log URL ----
+# ---- Telegram token not exposed in log URL ----
 
 
 def test_telegram_log_url_does_not_contain_token() -> None:

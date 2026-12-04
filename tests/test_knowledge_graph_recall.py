@@ -3,7 +3,7 @@ Tests for the knowledge-graph recall pipeline (Stage-C graph expansion).
 
 Covers:
   1. retrieve_and_compose: graph expansion reaches a node reachable ONLY via an edge
-     from a seed (proves real traversal, not just seed echo).
+     from a seed (proves real traversal rather than a seed echo).
   2. supersedes suppression: a superseded node is filtered out.
   3. build_graph_recall_section: graph section is appended to recall_block and does
      NOT duplicate a fact already in the semantic block.
@@ -179,7 +179,7 @@ class TestSupersedesSupression:
 
 
 # ---------------------------------------------------------------------------
-# Test 3: build_graph_recall_section — augments recall_block, no duplication
+# Test 3: build_graph_recall_section augments recall_block, no duplication
 # ---------------------------------------------------------------------------
 
 
@@ -279,7 +279,7 @@ class TestGracefulDegradation:
         # The orchestrator wraps the call in try/except, but also test the helper itself
         # doesn't propagate (it short-circuits before calling expand_graph on error).
         # Here we verify the outer orchestrator guard via the public helper.
-        # Since get_node_index raises, the helper propagates — the ORCHESTRATOR catches it.
+        # Since get_node_index raises, the helper propagates; the ORCHESTRATOR catches it.
         # Test that the orchestrator-level guard works: simulate the guard inline.
         result = ""
         try:
@@ -302,7 +302,7 @@ class TestGracefulDegradation:
 
 
 # ---------------------------------------------------------------------------
-# Test 5: Perf cache — second call does not re-parse
+# Test 5: Perf cache, second call does not re-parse
 # ---------------------------------------------------------------------------
 
 
@@ -337,11 +337,11 @@ class TestPerfCache:
         # Clear the LRU cache so the first call definitely parses
         gr_module._cached_load.cache_clear()
 
-        # First call — must parse
+        # First call: must parse
         idx1 = gr_module.get_node_index(tmp_path)
         assert parse_call_count == 1, "first call must parse"
 
-        # Second call with no file changes — mtime_sig is the same → cache hit
+        # Second call with no file changes: mtime_sig is the same → cache hit
         idx2 = gr_module.get_node_index(tmp_path)
         assert parse_call_count == 1, "second call with unchanged files must NOT re-parse"
 
@@ -380,7 +380,7 @@ class TestPerfCache:
         gr_module.get_node_index(tmp_path)
         assert parse_call_count == 1
 
-        # Write a new file — bump mtime (ensure mtime changes; sleep if needed)
+        # Write a new file to bump mtime (ensure mtime changes; sleep if needed)
         new_file = tmp_path / "new_fact.og"
         # Force a different mtime by advancing file timestamp
         node_b = _node_block(
@@ -393,13 +393,13 @@ class TestPerfCache:
         time.sleep(0.02)
         _write_og(new_file, [node_b])
 
-        # Second call — mtime_sig changed → must re-parse
+        # Second call: mtime_sig changed → must re-parse
         gr_module.get_node_index(tmp_path)
         assert parse_call_count == 2, "changed mtime must trigger re-parse"
 
 
 # ---------------------------------------------------------------------------
-# Test 6: graph_recall setting — default True, False disables section
+# Test 6: graph_recall setting: default True, False disables section
 # ---------------------------------------------------------------------------
 
 
@@ -431,7 +431,7 @@ class TestGraphRecallSetting:
         # Simulate the orchestrator guard: _graph_recall=False → skip the call.
         # We verify by calling build_graph_recall_section only when the flag is True.
         # The flag=False path is an orchestrator-level skip (no call to helper).
-        # Verify the settings model serialises correctly.
+        # Verify the settings model serializes correctly.
         data = settings.model_dump()
         assert data["graph_recall"] is False
 

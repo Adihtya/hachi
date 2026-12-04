@@ -1,11 +1,11 @@
-// ProviderSettings — the "AI & models" settings panel.
+// ProviderSettings: the "AI & models" settings panel.
 //
 // Providers are shown as a card gallery with at-a-glance status; adding one
 // opens a guided dialog (AddProviderDialog). Routing is presented task-first:
 // a single default model, then plain-language per-capability overrides.
 //
 // Data: GET/POST/PUT/DELETE /config/providers, GET/PUT /config/routing,
-// GET /config/models/all. UI-only redesign — the gateway contract is unchanged.
+// GET /config/models/all. UI-only redesign; the gateway contract is unchanged.
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -29,7 +29,7 @@ import { AddProviderDialog, providerVisual, type ProviderFormInitial } from './A
 const NO_KEY_KINDS = new Set(['ollama']);
 
 /**
- * Capability slots that have no router implementation yet (FIX 5 — Issue 11).
+ * Capability slots that have no router implementation yet.
  * These are rendered as disabled rows with a "not configurable yet" hint
  * rather than as functional model selects.
  */
@@ -42,7 +42,7 @@ const STUB_CAPABILITIES = new Set([
 ]);
 
 // Best-effort icon + hint for a routing capability, matched on its name. Falls
-// back to a neutral chip icon for capabilities we don't recognise.
+// back to a neutral chip icon for capabilities we don't recognize.
 function capMeta(name: string): { icon: string; desc?: string } {
   const n = name.toLowerCase();
   if (/(reason|think|deep|plan|complex)/.test(n)) return { icon: 'brain', desc: 'hard, multi-step problems' };
@@ -134,7 +134,7 @@ function ProviderCard({
     setTesting(false);
   }
 
-  // Removing a provider is destructive with no undo — arm on first click,
+  // Removing a provider is destructive with no undo: arm on first click,
   // require a second click (or Escape/blur, or a 4s timeout) to confirm.
   function handleRemoveClick() {
     if (!confirmRemove) {
@@ -404,7 +404,7 @@ function RoutingPanel({
           value={defaultModel}
           onChange={setDefaultModel}
           allModels={allModels}
-          placeholder="— keep current —"
+          placeholder="Keep current"
           style={{ height: 40 }}
         />
         <div style={{ fontSize: 11, color: 'var(--hachi-muted)', marginTop: 7 }}>
@@ -439,7 +439,7 @@ function RoutingPanel({
                     borderBottom: isLast ? undefined : '0.5px solid var(--hachi-line)',
                     opacity: isStub ? 0.5 : 1,
                   }}
-                  title={isStub ? 'Not configurable yet — routing for this capability is not implemented.' : undefined}
+                  title={isStub ? 'Not configurable yet. Routing for this capability is not implemented.' : undefined}
                 >
                   <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex', flexShrink: 0 }}>
                     <Icon name={meta.icon} size={17} />
@@ -473,14 +473,14 @@ function RoutingPanel({
                         }}
                         aria-disabled="true"
                       >
-                        — not available —
+                        Not available
                       </div>
                     ) : (
                       <ModelSelect
                         value={caps[row.name]?.[0] ?? ''}
                         onChange={(m) => setCapModel(row.name, m)}
                         allModels={allModels}
-                        placeholder="— use default —"
+                        placeholder="Use default"
                       />
                     )}
                   </div>

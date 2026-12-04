@@ -1,12 +1,12 @@
-"""Tests for P1-4 — POST /sessions/{id}/interrupt server-side turn cancellation.
+"""Tests for POST /sessions/{id}/interrupt server-side turn cancellation.
 
 Covers:
 1. interrupt() on a live session with on_interrupt wired calls the handler and returns
    {"interrupted": true}.
 2. interrupt() on an unknown session returns {"interrupted": false} (safe, no 5xx).
-3. POST /sessions/{id}/interrupt route — live session with on_interrupt attached.
-4. POST /sessions/{id}/interrupt route — unknown session returns 200 {"interrupted": false}.
-5. Ownership enforcement — 403 when a different bearer token hits the route.
+3. POST /sessions/{id}/interrupt route: live session with on_interrupt attached.
+4. POST /sessions/{id}/interrupt route: unknown session returns 200 {"interrupted": false}.
+5. Ownership enforcement: 403 when a different bearer token hits the route.
 6. GatewayControlPlane.interrupt() swallows handler exceptions and returns
    {"interrupted": false} (never leaks a 5xx).
 7. on_interrupt=None (runtime not attached) returns {"interrupted": false}.
@@ -44,7 +44,7 @@ def _make_session(client: Any, **extra: Any) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Unit tests — GatewayControlPlane.interrupt()
+# Unit tests: GatewayControlPlane.interrupt()
 # ---------------------------------------------------------------------------
 
 
@@ -66,7 +66,7 @@ def test_interrupt_live_session_calls_handler_and_returns_true() -> None:
 
 
 def test_interrupt_unknown_session_returns_false() -> None:
-    """interrupt() on an unknown session_id is safe — returns {"interrupted": False}."""
+    """interrupt() on an unknown session_id is safe and returns {"interrupted": False}."""
     cp = GatewayControlPlane()
 
     result = cp.interrupt("non-existent-session-id")
@@ -85,7 +85,7 @@ def test_interrupt_no_runtime_attached_returns_false() -> None:
 
 
 def test_interrupt_handler_exception_returns_false_not_500() -> None:
-    """A buggy on_interrupt handler must not propagate — returns {"interrupted": false}."""
+    """A buggy on_interrupt handler must not propagate; returns {"interrupted": false}."""
 
     def _bad_handler(_session_id: str) -> dict[str, Any]:
         raise RuntimeError("boom")
@@ -99,7 +99,7 @@ def test_interrupt_handler_exception_returns_false_not_500() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Integration tests — POST /sessions/{id}/interrupt via HTTP
+# Integration tests: POST /sessions/{id}/interrupt via HTTP
 # ---------------------------------------------------------------------------
 
 
@@ -124,7 +124,7 @@ def test_interrupt_route_live_session_returns_interrupted_true() -> None:
 
 
 def test_interrupt_route_unknown_session_returns_interrupted_false() -> None:
-    """POST /sessions/{unknown}/interrupt returns 200 {"interrupted": false} — safe."""
+    """POST /sessions/{unknown}/interrupt safely returns 200 {"interrupted": false}."""
     cp = GatewayControlPlane()
     app = create_gateway_app(cp)
 
@@ -175,7 +175,7 @@ def test_interrupt_route_ownership_enforced() -> None:
             headers={"Authorization": f"Bearer {_TOKEN_A}"},
         ).json()["session_id"]
 
-        # Overwrite owner to HASH_B — TOKEN_A callers now get 403
+        # Overwrite owner to HASH_B, so TOKEN_A callers now get 403
         cp.set_session_owner(sid, _HASH_B)
 
         denied = client.post(
@@ -215,7 +215,7 @@ def test_interrupt_route_requires_auth_when_token_configured() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Wiring smoke test — on_interrupt receives the right session_id
+# Wiring smoke test: on_interrupt receives the right session_id
 # ---------------------------------------------------------------------------
 
 
@@ -238,7 +238,7 @@ def test_interrupt_delivers_correct_session_id() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Thread-safety smoke test — cancel is set on the real threading.Event
+# Thread-safety smoke test: cancel is set on the real threading.Event
 # ---------------------------------------------------------------------------
 
 

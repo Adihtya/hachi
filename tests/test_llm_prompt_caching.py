@@ -1,9 +1,9 @@
-"""PERF-001: the message history must carry prompt-cache breakpoints.
+"""The message history must carry prompt-cache breakpoints.
 
 Without a ``cache_control`` breakpoint on the ``messages`` array, the whole
 conversation prefix (loaded .og skills + prior tool results) is re-billed at
-full input price every turn — inflating spend and defeating the .og
-token-efficiency moat. Anthropic allows at most 4 breakpoints, so we use
+full input price every turn, which inflates spend and cancels the token
+savings of .og skills. Anthropic allows at most 4 breakpoints, so we use
 system (1) + last tool (1) + the last up-to-two messages (<=2).
 """
 
@@ -38,9 +38,7 @@ def _count_breakpoints(kwargs: dict[str, Any]) -> int:
     for msg in kwargs["messages"]:
         content = msg["content"]
         if isinstance(content, list):
-            count += sum(
-                1 for blk in content if isinstance(blk, dict) and "cache_control" in blk
-            )
+            count += sum(1 for blk in content if isinstance(blk, dict) and "cache_control" in blk)
     return count
 
 
@@ -63,9 +61,7 @@ def test_total_breakpoints_within_anthropic_limit() -> None:
     client = _client()
     messages = [Message(role="user", content=f"m{i}") for i in range(6)]
     tools = [{"name": "t1", "input_schema": {}}, {"name": "t2", "input_schema": {}}]
-    kwargs = client._build_kwargs(
-        messages, system_prompt="sys", tools=tools, dynamic_system="dyn"
-    )
+    kwargs = client._build_kwargs(messages, system_prompt="sys", tools=tools, dynamic_system="dyn")
     count = _count_breakpoints(kwargs)
     assert count <= 4, f"Anthropic allows at most 4 cache breakpoints, got {count}"
     assert count == 4  # system(1) + last tool(1) + last two messages(2)

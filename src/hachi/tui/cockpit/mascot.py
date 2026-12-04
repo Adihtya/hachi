@@ -1,14 +1,14 @@
-"""Mascot — compact terminal-friendly state indicator for the TrustBar.
+"""Mascot: compact terminal-friendly state indicator for the TrustBar.
 
 Renders a tiny 2-row half-block "face" that changes color by state.
 Kept to <=4 columns so it fits within the TrustBar band.
 
 States
 ------
-``watch``   NAVY — calm, on watch
-``work``    AMBER — active, processing
-``done``    GREEN — task completed
-``blocked`` DANGER — approval required
+``watch``   NAVY: calm, on watch
+``work``    AMBER: active, processing
+``done``    GREEN: task completed
+``blocked`` DANGER: approval required
 
 Usage::
 

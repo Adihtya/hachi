@@ -1,8 +1,9 @@
-"""Phase 2 — real trace waterfall: agent.turn ⊃ {tool.call, llm.generate}.
+"""Real trace waterfall: agent.turn ⊃ {tool.call, llm.generate}.
 
 Verifies:
 - Correct parent/child nesting via OTel context propagation.
-- No stray marker spans from the demoted sink (CX2).
+- No stray marker spans from the demoted sink (see "Observability sink demoted from
+  span-emitter to attribute-stamper" in docs/DECISIONS.md).
 - Sink stamps attributes onto the existing span, not a new one.
 - Tool raises → span records the exception; turn is still valid.
 - SDK absent → no spans, turn runs identically.
@@ -53,7 +54,7 @@ def _event(name: str, payload: dict | None = None) -> RuntimeEvent:
 
 
 def test_waterfall_agent_turn_contains_tool_and_llm():
-    """agent.turn ⊃ tool.call ⊃ llm.generate — correct parent links."""
+    """agent.turn ⊃ tool.call ⊃ llm.generate, with correct parent links."""
     exp = _configure()
     ctx = TraceContext(trace_id="wf-001", session_id="s1", principal="p", surface="web")
 
@@ -81,7 +82,7 @@ def test_waterfall_agent_turn_contains_tool_and_llm():
 
 
 def test_no_stray_marker_spans_from_sink():
-    """After Phase 2, the sink must NOT create stray agent.turn.start/end marker spans."""
+    """The sink must NOT create stray agent.turn.start/end marker spans."""
     exp = _configure()
     sink = ObservabilitySink()
 
@@ -93,7 +94,7 @@ def test_no_stray_marker_spans_from_sink():
     spans = exp.get_finished_spans()
     names = [s.name for s in spans]
 
-    # Only agent.turn — no agent.turn.start / agent.turn.end marker spans.
+    # Only agent.turn: no agent.turn.start / agent.turn.end marker spans.
     assert names == ["agent.turn"], f"stray spans: {names}"
 
 

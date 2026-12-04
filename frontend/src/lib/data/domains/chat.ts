@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — chat / sessions / streaming domain
+// Hachi web app: chat / sessions / streaming domain
 // Wires: POST /sessions (lazy, once), POST /sessions/{id}/messages,
 //        GET /sessions/{id}/stream (SSE), GET /sessions?limit=10
 //
@@ -20,7 +20,7 @@ import { ensureNotificationPermission, notifyApprovalPending } from "../../notif
 import type { Session, ActionCard } from "../types";
 
 // ============================================================
-// 1. Module-level session id — persisted to sessionStorage (FIX 2)
+// 1. Module-level session id, persisted to sessionStorage
 //    Reusing across same-tab refreshes reconnects to the same session.
 // ============================================================
 
@@ -34,7 +34,7 @@ function persistSessionId(id: string | null): void {
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
     }
   } catch {
-    // private browsing / storage disabled — ignore
+    // private browsing / storage disabled: ignore
   }
 }
 
@@ -57,7 +57,7 @@ let _sseAbort: AbortController | null = null;
 let _streamSessionId: string | null = null;
 // Highest event sequence consumed so far. Persists ACROSS turns: the session is
 // reused, and the gateway stream replays every event after this cursor, so each
-// new turn must resume from the last consumed sequence — otherwise turn 2 would
+// new turn must resume from the last consumed sequence. Otherwise turn 2 would
 // replay turn 1's text deltas into the fresh (empty) message.
 let _cursor = 0;
 
@@ -66,7 +66,7 @@ let _cursor = 0;
 // UUID is preserved across refreshes (sessionStorage), so `turn-102` from a
 // prior load would match the idempotency cache and replay the old response
 // instantly. A nonce generated at module-load time breaks that collision while
-// preserving retry behaviour (retryLastMessage reuses the same hachiMsgId and
+// preserving retry behavior (retryLastMessage reuses the same hachiMsgId and
 // therefore the same nonce+id pair → same key → cache hit, as intended).
 const _PAGE_NONCE: string =
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -88,7 +88,7 @@ let _textLineActive = false;
 // ── Run-lines flush batching ──────────────────────────────────────────────────
 // During conversation streaming (_deltaTargetId is set), text.stream.delta
 // events ALSO drive driveRunSlice which calls store.hydrate({ runLines })
-// synchronously on every token — bypassing the 48ms flush throttle and causing
+// synchronously on every token, bypassing the 48ms flush throttle and causing
 // redundant re-renders in any subscriber to runLines.  We buffer the pending
 // runLines text delta here and flush it on the same cadence as flushDeltaBuffer.
 // Non-text run events (tool.call.*, thinking.step, etc.) still write synchronously
@@ -152,7 +152,7 @@ function resetRunLineBuffer(): void {
 }
 
 // ── Run-buffer hard cap ───────────────────────────────────────────────────────
-// Defence-in-depth: pathological runs can't grow runLines without bound.
+// Defense in depth: pathological runs can't grow runLines without bound.
 const RUN_LINES_MAX = 400;
 
 // ── Text-delta flush batching ─────────────────────────────────────────────────
@@ -166,7 +166,7 @@ const RUN_LINES_MAX = 400;
 // (RESULT_CODE_HUNG). We therefore throttle flushes to FLUSH_MIN_INTERVAL_MS
 // (~20/s), which cuts the re-layout count ~3× and guarantees the thread yields
 // between flushes. (The conversation view further caps cost by rendering the
-// in-progress message outside the virtualizer — see conversation.tsx.)
+// in-progress message outside the virtualizer; see conversation.tsx.)
 const FLUSH_MIN_INTERVAL_MS = 48;
 let _deltaBuffer = "";
 let _deltaTargetId: number | null = null; // hachiMsgId the buffered text belongs to
@@ -246,17 +246,17 @@ function resetDeltaBuffer(): void {
 
 // ── Cost baseline tracking ────────────────────────────────────────────────────
 // The gateway's `usage.updated` payload carries a CUMULATIVE `estimated_cost_usd`
-// (running total since session boot — confirmed in orchestrator.py:720-756 and
-// CostTracker.snapshot() in core/cost.py which accumulates via +=).
+// (running total since session boot, from the gateway orchestrator's cost
+// snapshot and CostTracker.snapshot() in core/cost.py, which accumulates via +=).
 //
 // To derive the cost delta for *this turn* we snapshot two baselines at stream
 // start:
-//   _costCumAtTurnStart  — the last cumulative value seen before this turn's
-//                          first `usage.updated` event. Starts at 0 for the
-//                          first turn; carries forward across turns.
-//   _spentAtTurnStart    — the `spent` field in the store at the moment we
-//                          open the SSE stream, so we can reconstruct the
-//                          absolute `spent` as turns accumulate.
+//   _costCumAtTurnStart:  the last cumulative value seen before this turn's
+//                         first `usage.updated` event. Starts at 0 for the
+//                         first turn; carries forward across turns.
+//   _spentAtTurnStart:    the `spent` field in the store at the moment we
+//                         open the SSE stream, so we can reconstruct the
+//                         absolute `spent` as turns accumulate.
 //
 // On each `usage.updated` tick:
 //   turnDelta = cumulative - _costCumAtTurnStart
@@ -300,7 +300,7 @@ interface GatewaySession {
   total_cost_usd?: number | null;
 }
 
-// SSE event envelope — what the gateway puts in the "data:" field of each frame.
+// SSE event envelope: what the gateway puts in the "data:" field of each frame.
 // Shape: { sequence, event_type, payload, time }
 interface GatewayEventEnvelope {
   sequence?: number;
@@ -330,7 +330,7 @@ function adaptSession(raw: GatewaySession, idx: number): Session {
     }
   }
   return {
-    // Use the string id directly — Session.id is typed as string
+    // Use the string id directly; Session.id is typed as string
     id: raw.id ?? String(idx),
     title: raw.title ?? "Unnamed session",
     turns: raw.total_turns ?? 0,
@@ -369,7 +369,7 @@ function abortSse(): void {
 
 // ============================================================
 // 5. Internal store mutation helpers
-//    (used by the live functions below — avoids reaching into
+//    (used by the live functions below; avoids reaching into
 //    private store internals by calling public actions or
 //    hydrate-compatible patches)
 // ============================================================
@@ -415,7 +415,7 @@ function upsertCard(card: ActionCard): void {
 }
 
 // ============================================================
-// 6. SSE event handler — run-slice driver
+// 6. SSE event handler: run-slice driver
 // ============================================================
 
 /**
@@ -434,7 +434,7 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
       // Coalesce the runLines text update onto the same ~48ms cadence so we
       // don't call store.hydrate({ runLines }) synchronously on every token
       // (which would bypass the flush throttle and re-render all runLines
-      // subscribers at full token rate — ~20-50/s).
+      // subscribers at full token rate, ~20-50/s).
       if (_deltaTargetId != null) {
         _pendingRunLineText += text;
         scheduleRunLineFlush();
@@ -553,7 +553,7 @@ function driveRunSlice(eventType: string, payload: Record<string, unknown>): voi
 }
 
 // ============================================================
-// 7. SSE event handler — conversation + run slice
+// 7. SSE event handler: conversation + run slice
 // ============================================================
 
 function handleSseMessage(eventType: string, payload: Record<string, unknown>): void {
@@ -562,7 +562,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
   // opened for; _liveSessionId is the currently active gateway UUID.  If they
   // diverge the old stream's events must not pollute the new session's view.
   //
-  // NOTE: do NOT filter on payload.session_id — the backend stamps events with the
+  // NOTE: do NOT filter on payload.session_id. The backend stamps events with the
   // *SQLite* session ID (AgentSession._session_id from store.start_session()), which
   // is a different ID from the gateway UUID stored in _liveSessionId.  Comparing
   // them would always mismatch and silently drop every streaming event.
@@ -626,7 +626,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       notifyApprovalPending(request);
       // Also refresh the formal approvals list from the authoritative registry
       // (GET /approvals) so the Leash screen shows this request in real time with
-      // its REAL request_id — making it approvable there, not just inline. The
+      // its REAL request_id, so it is approvable there as well as inline. The
       // backend registers the pending request as it blocks on the approval
       // handler, so by the time this SSE event reaches the browser the registry
       // entry exists.
@@ -668,7 +668,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
         });
       }
       // FIX 4: also consume model from usage.updated as a fallback
-      // (contract C-MODEL — backend may send it here instead of chat.completed)
+      // (contract C-MODEL: backend may send it here instead of chat.completed)
       const usageModel =
         typeof payload.model === "string" && payload.model ? payload.model : null;
       if (usageModel) {
@@ -692,7 +692,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       if (completedModel) {
         store.hydrate({ lastUsedModel: completedModel });
       }
-      // Turn is done — end streaming state
+      // Turn is done: end streaming state
       store.hydrate({ streaming: false });
       // Reconcile today's spend with the durable backend ledger (GET /spend/daily)
       // so the live SSE-accumulated value can never drift from backend truth.
@@ -711,7 +711,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       void clearedHachiMsgId; // suppress unused-var lint
       const sentinelTurnId = _lastKnownCumCost; // use cost as a stable sentinel
       setTimeout(() => {
-        // If the cost baseline hasn't changed, no new turn started — safe to clear.
+        // If the cost baseline hasn't changed, no new turn started, so it is safe to clear.
         if (_lastKnownCumCost === sentinelTurnId) {
           useStore.getState().hydrate({ runLines: [], runPack: [] });
         }
@@ -799,7 +799,7 @@ export async function startTaskLive(
 
   // FIX 2: bind this SSE stream to its session so handleSseMessage can drop events
   // that arrive after the user switched sessions (this is what actually prevents the
-  // cross-session/cross-section leak — the guard at the top of handleSseMessage reads it).
+  // cross-session/cross-section leak; the guard at the top of handleSseMessage reads it).
   _streamSessionId = sessionId;
 
   // Resume from the module-level cursor so a reused session only streams the
@@ -816,13 +816,13 @@ export async function startTaskLive(
   _sseAbort = new AbortController();
   const signal = _sseAbort.signal;
 
-  // Fire the POST in the background — we don't await the full response
+  // Fire the POST in the background. We don't await the full response
   // because the turn streams via SSE. The POST response is the blocking
   // fallback; we rely on SSE events for incremental updates.
   const postPromise = apiSend<{ session_id: string; response: string }>(
     "POST",
     `/sessions/${sessionId}/messages`,
-    // Ingress idempotency (AUDIT P0-3): key the turn on the (stable) assistant-bubble id.
+    // Ingress idempotency: key the turn on the (stable) assistant-bubble id.
     // retryLastMessage reuses the same hachiMsgId, so a retry or double-submit replays the
     // prior turn server-side instead of double-spending; distinct turns get distinct keys.
     { prompt: text, attachment_ids: attachmentIds, idempotency_key: buildTurnKey(_PAGE_NONCE, hachiMsgId) },
@@ -832,7 +832,7 @@ export async function startTaskLive(
     // use the blocking response as the final text.
     const store = useStore.getState();
     if (store.streaming && _hachiMsgId === hachiMsgId) {
-      // SSE stream is still open but we already have the full reply —
+      // SSE stream is still open but we already have the full reply:
       // fill it in and end streaming.
       const msgs = store.messages;
       const msg = msgs.find((m) => m.id === hachiMsgId);
@@ -847,9 +847,9 @@ export async function startTaskLive(
       }
     }
   }).catch(async (err: unknown) => {
-    // POST failed — surface the error to the user and clean up.
+    // POST failed: surface the error to the user and clean up.
 
-    // FIX 2: Handle session expiry / unknown session robustly.
+    // Handle session expiry and unknown sessions.
     // "session_expired" → create a new session and show a friendly notice.
     // Any "Unknown session" / corrupted-id case → silently reset and create new.
     const isSessionExpired =
@@ -873,12 +873,12 @@ export async function startTaskLive(
       });
 
       if (isSessionExpired) {
-        // Bug 5: auto-retry — create a fresh session and resend the prompt so
+        // Auto-retry: create a fresh session and resend the prompt so
         // the user doesn't have to re-type their message after a gateway restart.
         // A new idempotency key is used (the old key was scoped to the dead session).
         // The daily cost cap still applies server-side (reads from the durable ledger,
         // not the per-session tracker), so budget-stopped users cannot bypass it.
-        store.showToast("Session refreshed — resending your message…", "info");
+        store.showToast("Session refreshed. Resending your message…", "info");
         try {
           const newSessionId = await ensureSession();
           const retryKey = buildTurnKey(_PAGE_NONCE + "-r", hachiMsgId);
@@ -889,11 +889,11 @@ export async function startTaskLive(
           );
         } catch {
           store.hydrate({ streaming: false });
-          store.showToast("Session expired — please send your message again.", "blocked");
+          store.showToast("Session expired. Please send your message again.", "blocked");
         }
       } else {
-        // Gateway restarted and lost the in-memory session — user must resend.
-        store.showToast("Connection reset — please send your message again.", "info");
+        // Gateway restarted and lost the in-memory session, so the user must resend.
+        store.showToast("Connection reset. Please send your message again.", "info");
       }
       return;
     }
@@ -911,13 +911,13 @@ export async function startTaskLive(
         streaming: false,
         messages: msgs.map((m) =>
           m.id === hachiMsgId && m.text === ""
-            ? { ...m, text: "Something went wrong — please try again." }
+            ? { ...m, text: "Something went wrong. Please try again." }
             : m
         ),
       });
       _hachiMsgId = null;
 
-      // HACHI-003: only flag reconnecting for genuine connectivity loss
+      // Only flag reconnecting for real connectivity loss
       // (fetch rejected / proxy-down 502-504), not ordinary gateway 5xx.
       if (isNetworkError(err)) {
         store.setReconnecting(true);
@@ -927,7 +927,7 @@ export async function startTaskLive(
         const msg =
           err instanceof ApiError && err.message
             ? err.message
-            : "Send failed — please try again";
+            : "Send failed. Please try again";
         store.showToast(msg, "blocked");
       }
     }
@@ -955,7 +955,7 @@ export async function startTaskLive(
           handleSseMessage(eventType, payload);
         },
         onError: (err) => {
-          // Only treat genuine network failures as "reconnecting".
+          // Only treat real network failures as "reconnecting".
           // HTTP-level errors (already decoded as ApiError with status>0) are
           // surfaced as an error state, not a reconnect spinner.
           if (isNetworkError(err)) {
@@ -967,7 +967,7 @@ export async function startTaskLive(
         onClose: () => {
           // Flush remaining buffered text before marking streaming done.
           flushDeltaBufferSync();
-          // Stream closed — if still "streaming", end it
+          // Stream closed: if still "streaming", end it
           const store = useStore.getState();
           if (store.streaming && _hachiMsgId === hachiMsgId) {
             store.hydrate({ streaming: false });
@@ -994,13 +994,13 @@ export async function startTaskLive(
 export function stopStreamingLive(): void {
   // Flush any pending delta before aborting so the partial text is preserved
   flushDeltaBufferSync();
-  // P1-4: fire-and-forget interrupt so the server-side worker thread also stops,
-  // not just the SSE coroutine. abortSse() closes the stream first so the server
+  // Fire-and-forget interrupt so the server-side worker thread stops as well as
+  // the SSE coroutine. abortSse() closes the stream first so the server
   // can see is_disconnected(); the explicit interrupt guarantees the worker stops
   // even on HTTP/1.1 where disconnect detection may lag.
   if (_liveSessionId) {
     apiSend<{ interrupted: boolean }>("POST", `/sessions/${_liveSessionId}/interrupt`).catch(
-      () => void 0 // fire-and-forget — never block the UI
+      () => void 0 // fire-and-forget: never block the UI
     );
   }
   abortSse();
@@ -1021,7 +1021,7 @@ export function abortSseLive(): void {
 
 // ============================================================
 // 9. Live action: icAllow / icDeny
-//    For live mode, these simply clear the in-context leash
+//    For live mode, these clear the in-context leash
 //    and signal the gateway (fire-and-forget approval).
 // ============================================================
 
@@ -1033,11 +1033,11 @@ export async function allowLeashLive(): Promise<void> {
   store.hydrate({ inContext: null });
   // Best-effort: POST the decision to the gateway so the backend unblocks.
   // We match by request text since InContextLeash carries no request_id.
-  // Errors are soft — the SSE stream continues regardless.
+  // Errors are soft: the SSE stream continues regardless.
   try {
     await approveFirstMatching(ic.request);
   } catch {
-    // Gateway POST failed — SSE stream continues, decision is best-effort
+    // Gateway POST failed. SSE stream continues; decision is best-effort
   }
 }
 
@@ -1049,15 +1049,15 @@ export async function denyLeashLive(): Promise<void> {
   try {
     await denyFirstMatching(ic?.request);
   } catch {
-    // Gateway POST failed — proceed with local stream abort
+    // Gateway POST failed: proceed with local stream abort
   }
-  // Stop streaming — the user declined the permission.
+  // Stop streaming: the user declined the permission.
   stopStreamingLive();
   store.hydrate({ streaming: false });
 }
 
 // ============================================================
-// 10. Live action: switch to an existing session (M8 MED-020)
+// 10. Live action: switch to an existing session
 //     + history replay on page refresh (Step 5)
 // ============================================================
 
@@ -1174,7 +1174,7 @@ async function loadSessionEventsWindow(
  * Pattern (multiline, global):
  *   \n?[Attached image|file: <name>]\n(Use the <tool> tool with path: <path>)
  *
- * Applied only to `role === 'you'` history messages — never to the live send path.
+ * Applied only to `role === 'you'` history messages, never to the live send path.
  */
 export function extractInjectedAttachments(text: string): {
   text: string;
@@ -1310,12 +1310,12 @@ export async function loadConversationHistory(): Promise<void> {
   const store = useStore.getState();
   if (store.streaming) return;
 
-  // No sessions in the store — nothing to display. Reset to a clean slate.
+  // No sessions in the store, so nothing to display. Reset to a clean slate.
   // This fires after all sessions are deleted: the activeSessionId effect changes
   // from a SQLite ID to null, re-running this function, and without this guard the
   // _liveSessionId fallback (a gateway UUID, a different ID namespace) would fetch
   // a now-deleted session, get a 4xx, and the catch clause would leave stale
-  // messages on screen ("history unavailable — leave messages intact").
+  // messages on screen ("history unavailable: leave messages intact").
   if (store.sessions.length === 0) {
     abortSse();
     resetDeltaBuffer();
@@ -1331,7 +1331,7 @@ export async function loadConversationHistory(): Promise<void> {
     return;
   }
 
-  // Find the active session id — prefer the flagged active session, then _liveSessionId.
+  // Find the active session id: prefer the flagged active session, then _liveSessionId.
   const activeSess = store.sessions.find((s) => s.active);
   const sessionId = activeSess?.id ?? _liveSessionId;
   if (!sessionId) return;
@@ -1340,7 +1340,7 @@ export async function loadConversationHistory(): Promise<void> {
   try {
     history = await loadSessionEventsWindow(sessionId);
   } catch {
-    // History unavailable — leave existing messages intact (don't blank the screen)
+    // History unavailable: leave existing messages intact (don't blank the screen)
     return;
   }
 
@@ -1360,7 +1360,7 @@ export async function loadConversationHistory(): Promise<void> {
   }
 
   if (reconstructed.length === 0) {
-    // Nothing to restore — leave the store as-is (welcome screen is correct)
+    // Nothing to restore: leave the store as-is (welcome screen is correct)
     return;
   }
 
@@ -1405,11 +1405,11 @@ export async function switchSessionLive(sessionId: string): Promise<void> {
   try {
     history = await loadSessionEventsWindow(sessionId);
   } catch {
-    // History unavailable — show an honest "resumed" placeholder
+    // History unavailable: show a "resumed" placeholder that says so
     const resumed: import("../types").ChatMessage = {
       id: Date.now(),
       role: "hachi" as const,
-      text: "(session resumed — history unavailable)",
+      text: "(session resumed, history unavailable)",
       cards: [],
       routine: null,
     };
@@ -1499,7 +1499,7 @@ export async function cleanupEmptySessionsLive(): Promise<void> {
   try {
     await apiSend<unknown>("POST", "/sessions/cleanup-empty");
   } catch {
-    // Best-effort — even if the route doesn't exist yet, refresh the list.
+    // Best-effort: even if the route doesn't exist yet, refresh the list.
   }
   await loadSessions();
 }
@@ -1518,14 +1518,14 @@ export async function loadSessions(): Promise<void> {
     const adapted = list
       .map(adaptSession)
       .map((s) => (s.id === _liveSessionId ? { ...s, active: true } : s));
-    // NOTE: today's spend (`spent`) is the SINGLE source of truth from the
-    // durable backend ledger, hydrated via loadDailySpend() (GET /spend/daily).
-    // We deliberately do NOT also sum session costs here — that produced a
+    // NOTE: today's spend (`spent`) comes ONLY from the durable backend
+    // ledger, hydrated via loadDailySpend() (GET /spend/daily).
+    // We deliberately do NOT also sum session costs here; that produced a
     // second, diverging value for the same number (the inconsistency users saw).
     useStore.getState().hydrate({ sessions: adapted });
     useStore.getState().setReconnecting(false);
   } catch {
-    // FIX 4: do NOT wipe the list on a transient error — a stale list beats an empty
+    // Do NOT wipe the list on a transient error: a stale list beats an empty
     // one. Wiping to [] on any blip is what made the previous-sessions list flicker
     // between visible and empty. Just flag reconnecting and keep what we have.
     useStore.getState().setReconnecting(true);

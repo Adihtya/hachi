@@ -1,10 +1,10 @@
-"""CockpitFooter — bottom key-hints band for the Hachi Cockpit.
+"""CockpitFooter: bottom key-hints band for the Hachi Cockpit.
 
 Left side: hint string  ``<view>  ·  :cmd  ?help  ·  ⌃O altitude``
 Right side: per-view key hints from nav.footer_keys(view_id) as
             ``key  label`` pairs (key in BRAND, label in dim).
 
-Re-renders via ``set_view(view_id)`` — called by the screen on every view switch.
+Re-renders via ``set_view(view_id)``, which the screen calls on every view switch.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class CockpitFooter(Static):
         t.append(f"{view_id}", style=_DIM)
         t.append("  ·  :cmd  ?help  ·  ⌃O altitude", style=_DIM)
 
-        # Spacer (terminal — use spaces)
+        # Spacer (terminal: use spaces)
         t.append("  " * 6)
 
         # Per-view key hints

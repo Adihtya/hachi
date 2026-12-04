@@ -61,7 +61,7 @@ def test_three_pass_beats_dump_baseline(capsys: pytest.CaptureFixture[str]) -> N
     resolved = engine.resolve_node(candidates[0])  # load exactly one skill
     assert not resolved.startswith("Error:"), (
         f"representative query {query!r} resolved to a failed skill load: {resolved!r} "
-        "— the headline savings number must measure a real skill load, not a failed lookup"
+        "(the headline savings number must measure a real skill load, not a failed lookup)"
     )
     pass3 = estimate_tokens(resolved)
     three_pass = pass1 + pass2 + pass3
@@ -87,7 +87,7 @@ def test_retrieval_quality_gate_on_shipped_corpus() -> None:
 
     Regression for C4: the CI benchmark job resolves skills via
     ``get_skills_dir()``, which bootstraps from this exact bundled directory
-    on a fresh checkout — a stale, previously-installed local skills cache is
+    on a fresh checkout. A stale, previously-installed local skills cache is
     not representative and must never be the only thing exercised.
     """
     from benchmarks.og_bench.metrics import compute_m1, load_probes

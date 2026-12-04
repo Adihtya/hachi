@@ -13,13 +13,13 @@ import {
   saveAuthoringSource,
 } from '../lib/data/domains/authoring'
 
-// ---- syntax-highlight tokeniser (ported from prototype _ogTokens) ----
+// ---- syntax-highlight tokenizer (ported from prototype _ogTokens) ----
 interface TokenPart {
   text: string
   color: string
 }
 
-function tokenise(line: string): TokenPart[] {
+function tokenise(line: string): TokenPart[] { // prose: ignore[spelling]
   const parts: TokenPart[] = []
   const re =
     /("[^"]*"|@\w+|\b(?:node|pass|tools|budget|strategy|cite|required|max_subagents)\b)/g
@@ -45,7 +45,7 @@ function tokenise(line: string): TokenPart[] {
   return parts
 }
 
-// ---- diff-line row colours ----
+// ---- diff-line row colors ----
 function diffRowStyle(type: '' | 'add' | 'del', isDiff: boolean) {
   if (isDiff && type === 'add') {
     return {
@@ -70,7 +70,7 @@ const AUTH_KIND_ICON: Record<AuthTarget['kind'], string> = {
   skill: 'file-code',
 }
 
-const AUTHORING_WHY = 'Pass 1 reads only the index (~30 tokens) to route to the right node. Pass 2 reads dense summaries. Pass 3 reads full content only when truly needed — most queries never reach it.'
+const AUTHORING_WHY = 'Pass 1 reads only the index (~30 tokens) to route to the right node. Pass 2 reads dense summaries. Pass 3 reads full content only when needed. Most queries never reach it.'
 
 // ---- Authoring screen ----
 function Authoring() {
@@ -102,7 +102,7 @@ function Authoring() {
   }, [])
 
   // When the selected target changes, fetch its source.
-  // HACHI-019: guard — only fetch when authSel is in the live targets set.
+  // Guard: only fetch when authSel is in the live targets set.
   // Surface any fetch error inline instead of silently swallowing it.
   useEffect(() => {
     if (!authSel) return
@@ -118,7 +118,7 @@ function Authoring() {
     })
   }, [authSel, authTargets])
 
-  // LOCAL: prompt input (LOW-002) and generated diff state (CRIT-002)
+  // LOCAL: prompt input and generated diff state
   const [prompt, setPrompt] = useState('')
   const [generatedDiff, setGeneratedDiff] = useState<DiffLine[] | null>(null)
   const [generateError, setGenerateError] = useState<string | null>(null)
@@ -127,7 +127,7 @@ function Authoring() {
   // HACHI-019: inline source-fetch error (surfaces 400 / not-found errors instead of swallowing them)
   const [sourceFetchError, setSourceFetchError] = useState<string | null>(null)
 
-  // Reset prompt and stale patch when the selected target changes (LOW-002).
+  // Reset prompt and stale patch when the selected target changes.
   // Clearing generatedDiff prevents a prior target's diff from appearing under
   // the new target's name and being accidentally applied.
   useEffect(() => {
@@ -139,7 +139,7 @@ function Authoring() {
 
 
 
-  // Handle Generate button click (CRIT-002)
+  // Handle Generate button click
   async function handleGenerate() {
     if (!authSel || !prompt.trim() || isGenerating) return
     setIsGenerating(true)
@@ -155,19 +155,19 @@ function Authoring() {
   }
 
   // Compute visible diff lines:
-  // If a generated diff exists, show it; otherwise fall back to authSource (LOW-003 / CRIT-002)
+  // If a generated diff exists, show it; otherwise fall back to authSource
   const activeDiff: DiffLine[] = generatedDiff !== null ? generatedDiff : authSource
   const isDiff = authMode === 'diff'
   const visibleLines: DiffLine[] = activeDiff.filter(
     (l) => !(authMode === 'source' && l[0] === 'del')
   )
 
-  // Derive diff summary counts from the active diff (LOW-003)
+  // Derive diff summary counts from the active diff
   const addCount = activeDiff.filter((l) => l[0] === 'add').length
   const delCount = activeDiff.filter((l) => l[0] === 'del').length
   const hasDiff = addCount > 0 || delCount > 0
 
-  // Edit mode state (Step 3 — CONTRACT-AUTHORING-SAVE)
+  // Edit mode state (manual edit, saved to the gateway)
   const [editMode, setEditMode] = useState(false)
   const [editContent, setEditContent] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -234,7 +234,7 @@ function Authoring() {
           Authoring
         </h1>
         <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-          edit Hachi's own brain — review every change first
+          edit Hachi's own brain, and review every change first
         </span>
       </div>
 
@@ -248,7 +248,7 @@ function Authoring() {
           {/* E6-T1: .og explainer panel */}
           <OgExplainer
             headline=""
-            body={<>Skills use the <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>.og</strong>{' '}format — a 3-pass graph that cuts token usage by up to 70 % vs. loading entire files.</>}
+            body={<>Skills use the <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>.og</strong>{' '}format: a 3-pass graph that cuts token usage by up to 70 % vs. loading entire files.</>}
             whyTooltip={AUTHORING_WHY}
           />
 
@@ -263,10 +263,10 @@ function Authoring() {
             }}
           >
             Generate a patch, review the diff, then apply or reject. Nothing is written
-            silently — you hold the leash here too.
+            silently. You hold the leash here too.
           </div>
 
-          {/* LOW-009: empty / loading state when no targets */}
+          {/* Empty / loading state when no targets */}
           {authTargets.length === 0 ? (
             <div
               style={{
@@ -432,7 +432,7 @@ function Authoring() {
                     >
                       <button
                         onClick={() => setAuthMode('diff')}
-                        title="Show unified diff — added lines (+) and removed lines (−) against the current saved state"
+                        title="Show unified diff: added lines (+) and removed lines (−) against the current saved state"
                         style={{
                           height: 28,
                           padding: '0 13px',
@@ -449,7 +449,7 @@ function Authoring() {
                       </button>
                       <button
                         onClick={() => setAuthMode('source')}
-                        title="Show the resulting file after the patch is applied — deleted lines are hidden"
+                        title="Show the resulting file after the patch is applied. Deleted lines are hidden"
                         style={{
                           height: 28,
                           padding: '0 13px',
@@ -513,7 +513,7 @@ function Authoring() {
                         className="hachi-ghost-icon-btn-bg"
                         onClick={enterEditMode}
                         disabled={!authSel}
-                        title="Switch to manual edit mode — type directly and save to the gateway"
+                        title="Switch to manual edit mode: type directly and save to the gateway"
                         style={{
                           height: 28,
                           padding: '0 12px',
@@ -606,7 +606,7 @@ function Authoring() {
                           : isDiff && type === 'del'
                           ? '−'
                           : String(i + 1)
-                        const parts = tokenise(lineText)
+                        const parts = tokenise(lineText) // prose: ignore[spelling]
 
                         return (
                           <div
@@ -643,7 +643,7 @@ function Authoring() {
                                 background: barColor,
                               }}
                             />
-                            {/* Code tokens — overflow-hidden, no wrap */}
+                            {/* Code tokens: overflow-hidden, no wrap */}
                             <span
                               style={{
                                 flex: 1,
@@ -808,7 +808,7 @@ function Authoring() {
                     </div>
                   )}
 
-                  {/* Patch summary row — only shown when a diff exists (LOW-003) */}
+                  {/* Patch summary row: only shown when a diff exists */}
                   {(hasDiff || authApplied) && (
                     <div
                       style={{
@@ -849,7 +849,7 @@ function Authoring() {
                         </span>
                       )}
 
-                      {/* Derived diff summary (LOW-003) */}
+                      {/* Derived diff summary */}
                       <span
                         style={{
                           fontFamily: 'var(--font-mono)',

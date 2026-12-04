@@ -17,7 +17,7 @@ from hachi.core.memory_provider import (
 from hachi.core.settings import MemorySettings
 
 # ---------------------------------------------------------------------------
-# InMemoryProvider — upsert / search / delete / shutdown
+# InMemoryProvider: upsert / search / delete / shutdown
 # ---------------------------------------------------------------------------
 
 

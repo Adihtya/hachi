@@ -1,6 +1,6 @@
-"""Thin metrics facade — counters and histograms for Hachi's key signals.
+"""Thin metrics facade: counters and histograms for Hachi's key signals.
 
-Phase 3: fully activated.  ``setup_from_config(kind, endpoint)`` mirrors
+``setup_from_config(kind, endpoint)`` mirrors
 the tracing API; call sites in ``loop.py`` / ``cost.py`` / ``boot_agent``
 record real data.  All calls are no-ops when OTel metrics is not configured
 so there is zero overhead in the default deployment.
@@ -57,7 +57,7 @@ def setup_metrics(exporter: Any = None) -> bool:
 
     Args:
         exporter: An OTel ``MetricExporter`` or ``None`` (instruments created
-                  but not exported — useful for testing the call path without
+                  but not exported; useful for testing the call path without
                   a live backend).
 
     Returns:
@@ -134,7 +134,7 @@ def setup_metrics(exporter: Any = None) -> bool:
             description="Total cache calls (hits + misses).",
         )
         return True
-    except Exception:  # pragma: no cover — SDK not installed
+    except Exception:  # pragma: no cover (SDK not installed)
         return False
 
 
@@ -178,7 +178,7 @@ def setup_from_config(exporter_kind: str | None, endpoint: str | None = None) ->
             return False
 
     logger.warning(
-        "Unknown [observability] metrics exporter %r — expected 'console' or 'otlp'. "
+        "Unknown [observability] metrics exporter %r; expected 'console' or 'otlp'. "
         "Metrics not configured.",
         exporter_kind,
     )

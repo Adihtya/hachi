@@ -1,4 +1,5 @@
 """Tests for P5-05: hachi memoir CLI command."""
+
 from __future__ import annotations
 
 import json
@@ -9,7 +10,7 @@ from typer.testing import CliRunner
 
 def test_memoir_imports_without_error() -> None:
     """The memoir command is importable from the CLI module."""
-    from hachi.cli.main import memoir  # noqa: F401 — import is the test
+    from hachi.cli.main import memoir  # noqa: F401 (the import is the test)
 
     assert callable(memoir)
 
@@ -20,7 +21,7 @@ def test_memoir_empty_memory_dir(tmp_path: Path, monkeypatch) -> None:
     from hachi.cli.main import app
     from hachi.core.paths import HachiPaths
 
-    # memory_dir intentionally NOT created — simulates missing dir
+    # memory_dir intentionally NOT created, to simulate a missing dir
     fake_paths = HachiPaths(
         config_dir=tmp_path / "config",
         data_dir=tmp_path / "data",

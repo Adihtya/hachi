@@ -1,10 +1,10 @@
-// useFocusTrap — confines keyboard focus inside a container while active.
+// useFocusTrap: confines keyboard focus inside a container while active.
 //
 // Usage:
 //   const trapRef = useFocusTrap(isOpen);
 //   <div ref={trapRef} role="dialog" aria-modal="true">…</div>
 //
-// Behaviour:
+// Behavior:
 //   • Focuses the first focusable child when `active` becomes true.
 //   • Tab / Shift-Tab cycles within the container (wraps at edges).
 //   • On deactivation / unmount, restores focus to the element that was

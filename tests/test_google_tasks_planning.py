@@ -61,7 +61,7 @@ class FakeGoogleClient:
         self._record("DELETE", endpoint, params=params)
 
     def require_approval(self, action: str, summary: str, detail: str = "") -> tuple[bool, str]:
-        """Always approve in unit tests — approval gating is tested in hardening suite."""
+        """Always approve in unit tests; the hardening suite tests approval gating."""
         return (True, "auto-approved in test")
 
 
@@ -74,7 +74,7 @@ def _planning(client: FakeGoogleClient | None = None) -> PlanningService:
 
 
 # ---------------------------------------------------------------------------
-# TasksService — list_task_lists
+# TasksService: list_task_lists
 # ---------------------------------------------------------------------------
 
 
@@ -97,7 +97,7 @@ def test_list_task_lists_returns_titles() -> None:
 
 
 # ---------------------------------------------------------------------------
-# TasksService — list_tasks
+# TasksService: list_tasks
 # ---------------------------------------------------------------------------
 
 
@@ -147,7 +147,7 @@ def test_list_tasks_shows_due_date() -> None:
 
 
 # ---------------------------------------------------------------------------
-# TasksService — create_task
+# TasksService: create_task
 # ---------------------------------------------------------------------------
 
 
@@ -171,7 +171,7 @@ def test_create_task_appends_T_to_bare_date() -> None:
 
 
 # ---------------------------------------------------------------------------
-# TasksService — complete / delete / update
+# TasksService: complete / delete / update
 # ---------------------------------------------------------------------------
 
 
@@ -207,7 +207,7 @@ def test_update_task_patches_title() -> None:
 
 
 # ---------------------------------------------------------------------------
-# TasksService — tool registration
+# TasksService: tool registration
 # ---------------------------------------------------------------------------
 
 
@@ -225,7 +225,7 @@ def test_tasks_registers_expected_tools() -> None:
 
 
 # ---------------------------------------------------------------------------
-# CalendarService — new tools (imported here to keep tests alongside Tasks)
+# CalendarService: new tools (imported here to keep tests alongside Tasks)
 # ---------------------------------------------------------------------------
 
 
@@ -291,7 +291,7 @@ def test_calendar_registers_new_tools() -> None:
 
 
 # ---------------------------------------------------------------------------
-# PlanningService — plan_my_day
+# PlanningService: plan_my_day
 # ---------------------------------------------------------------------------
 
 
@@ -386,7 +386,7 @@ def test_planning_registers_plan_my_day_tool() -> None:
 
 
 # ---------------------------------------------------------------------------
-# GoogleIntegrationHub — all services present
+# GoogleIntegrationHub: all services present
 # ---------------------------------------------------------------------------
 
 

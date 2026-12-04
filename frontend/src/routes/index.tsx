@@ -1,5 +1,5 @@
 ﻿// ============================================================
-// Route: / — Home ("Today")
+// Route: / (Home, "Today")
 // Prototype markup: Hachi Web App.dc.html lines 87–211
 // Logic: lines 2189–2201 (renderVals home section)
 // ============================================================
@@ -200,7 +200,7 @@ function Home() {
   // first-run: no sessions yet
   const isFirstRun = sessions.length === 0;
 
-  // connected integration ids for filtering starters (LOW-005)
+  // connected integration ids for filtering starters
   const connectedIntegrationIds = new Set<string>(
     integrations
       .filter((i: Integration) => i.status === 'connected' || i.status === 'degraded')
@@ -221,14 +221,14 @@ function Home() {
   const hasDoing = runs.length > 0;
   const noDoing = !hasDoing;
 
-  // home starters — requiredIntegration: null means always show
+  // home starters; requiredIntegration: null means always show
   const allStarters = [
     {
-      label: 'Summarise my inbox',
+      label: 'Summarize my inbox',
       icon: 'mail',
       requiredIntegration: 'i1', // Google (Gmail)
       go: () => {
-        startTask('Summarise my inbox and flag anything urgent');
+        startTask('Summarize my inbox and flag anything urgent');
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         navigate({ to: '/conversation' as any });
       },
@@ -238,7 +238,7 @@ function Home() {
       icon: 'calendar',
       requiredIntegration: 'i1', // Google (Calendar)
       go: () => {
-        startTask('Every weekday at 8, summarise my inbox and message me the urgent ones');
+        startTask('Every weekday at 8, summarize my inbox and message me the urgent ones');
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         navigate({ to: '/conversation' as any });
       },
@@ -248,14 +248,14 @@ function Home() {
       icon: 'git-branch',
       requiredIntegration: null, // no specific integration required
       go: () => {
-        startTask("Summarise this week's pull requests");
+        startTask("Summarize this week's pull requests");
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         navigate({ to: '/conversation' as any });
       },
     },
   ];
 
-  // LOW-005: only show starters whose integration is connected (or has no requirement)
+  // Only show starters whose integration is connected (or has no requirement)
   const starters = allStarters.filter(
     (s) => s.requiredIntegration === null || connectedIntegrationIds.has(s.requiredIntegration)
   );
@@ -539,7 +539,7 @@ function Home() {
               </div>
             )}
 
-            {/* HIGH-019: first-run guidance panel */}
+            {/* First-run guidance panel */}
             {noDoing && isFirstRun && (
               <FirstRunPanel onSetup={openSetup} onStart={() => {
                 startTask('Give me a quick tour of what you can do');
@@ -751,7 +751,7 @@ function FinishedRow({ item: f }: FinishedRowProps) {
   );
 }
 
-// ---- FirstRunPanel — shown when sessions.length === 0 (HIGH-019) ----
+// ---- FirstRunPanel: shown when sessions.length === 0 ----
 
 interface FirstRunPanelProps {
   onStart: () => void;
@@ -783,7 +783,7 @@ function FirstRunPanel({ onStart, onSetup }: FirstRunPanelProps) {
             marginBottom: '8px',
           }}
         >
-          Welcome — Hachi is ready
+          Welcome. Hachi is ready
         </div>
         <div style={{ fontSize: '14px', color: 'var(--hachi-muted)', maxWidth: '380px' }}>
           Give Hachi a task and watch it work. Connect integrations to unlock more capabilities.

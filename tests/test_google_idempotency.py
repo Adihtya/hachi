@@ -1,4 +1,4 @@
-"""In-turn idempotency for Google write tools (AUDIT Theme A — connector hardening).
+"""In-turn idempotency for Google write tools.
 
 The opt-in guard lives in ``GoogleHTTPClient.post``: a duplicate POST carrying the same
 ``idempotency_key`` replays the prior response instead of re-sending, so an LLM retry or
@@ -58,7 +58,7 @@ def test_failed_keyed_post_stays_retryable(monkeypatch) -> None:
     with pytest.raises(RuntimeError):
         c.post("/send", idempotency_key="k")
     with pytest.raises(RuntimeError):
-        c.post("/send", idempotency_key="k")  # not suppressed — a real retry re-attempts
+        c.post("/send", idempotency_key="k")  # not suppressed: a real retry re-attempts
     assert len(sends) == 2
 
 

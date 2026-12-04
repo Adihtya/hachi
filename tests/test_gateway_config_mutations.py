@@ -117,7 +117,7 @@ def test_update_provider_persists_raw_api_key_securely(monkeypatch) -> None:
     # Raw key persisted to the secret store + process env under the env-var NAME.
     assert store.saved["ANTHROPIC_API_KEY"] == "sk-ant-secret-1234567890"
     assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-secret-1234567890"
-    # Config records only the NAME — the raw secret never lands in the config.
+    # Config records only the NAME; the raw secret never lands in the config.
     assert result["provider"]["api_key_ref"] == "ANTHROPIC_API_KEY"
     assert result["provider"]["api_key_env"] == "ANTHROPIC_API_KEY"
 
@@ -338,7 +338,7 @@ def test_update_permissions_rejects_unknown_ask_before_key(monkeypatch) -> None:
     monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
     monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
 
-    with pytest.raises(GatewayProtocolError, match="not a recognised rule"):
+    with pytest.raises(GatewayProtocolError, match="not a recognized rule"):
         runtime.update_permissions({"permissions": {"ask_before": {"format_disk": True}}})
 
 

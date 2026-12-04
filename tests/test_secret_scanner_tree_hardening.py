@@ -14,8 +14,8 @@ These tests lock the fail-closed semantics a hard review demanded of it:
   silently falling back to a filesystem walk with different semantics;
 - symlinks are never followed outside the tree root.
 
-Secrets are assembled by concatenation — the same convention as
-test_secret_scanner.py — so this file does not itself trip the scan.
+Secrets are assembled by concatenation (the same convention as
+test_secret_scanner.py), so this file does not itself trip the scan.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def test_same_kind_second_occurrence_still_flagged(tmp_path: Path) -> None:
     entry = f"fixtures.py:aws_access_key:{secret_fingerprint(_AWS)}"
     result = scan_tree(tmp_path, [entry])
     # Only the fingerprint-matched occurrence is suppressed; the second AWS
-    # key in the same file — same kind, different value — is a finding.
+    # key in the same file (same kind, different value) is a finding.
     assert [(f.kind, f.line, f.fingerprint) for f in result.findings] == [
         ("aws_access_key", 2, secret_fingerprint(_AWS_2))
     ]
@@ -160,7 +160,7 @@ def test_broken_git_enumeration_raises_instead_of_walking(
     _git(tmp_path, "add", "leaked.py")
     # Corrupt the index: `git ls-files` now exits non-zero. The scan must
     # fail loudly rather than fall back to a walk (which would report the
-    # secret under different semantics — or, worse, miss tracked state).
+    # secret under different semantics, or miss tracked state).
     (tmp_path / ".git" / "index").write_bytes(b"garbage")
     with pytest.raises(TreeScanError):
         tracked_files(tmp_path)
@@ -191,7 +191,7 @@ def test_find_secrets_line_number_deep_in_file() -> None:
 
 
 # ---------------------------------------------------------------------------
-# B10: symlink policy — never read content outside the tree root
+# Symlink policy: never read content outside the tree root
 # ---------------------------------------------------------------------------
 
 

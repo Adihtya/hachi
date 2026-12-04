@@ -1,8 +1,8 @@
-"""GATE-TRACE — proves tool.call spans nest UNDER agent.turn (parent/child).
+"""Prove that tool.call spans nest UNDER agent.turn (parent/child).
 
-This is the headline gap fixed in Slice 2.3: the OTel context is captured on the
-turn thread before submitting tasks to the ThreadPoolExecutor so tool.call spans
-produced inside the pool carry the agent.turn span as their parent.
+The OTel context is captured on the turn thread before tasks go to the
+ThreadPoolExecutor, so tool.call spans produced inside the pool carry the
+agent.turn span as their parent.
 
 Uses the OTel in-memory exporter and hachi.core.tracing._reset_for_tests().
 """
@@ -98,7 +98,7 @@ def test_gate_trace_tool_call_nests_under_agent_turn():
     tool_span = next(s for s in finished if s.name == "tool.call")
 
     # THE CRITICAL ASSERTION: tool.call's parent == agent.turn
-    assert tool_span.parent is not None, "tool.call has no parent — context propagation failed"
+    assert tool_span.parent is not None, "tool.call has no parent; context propagation failed"
     assert tool_span.parent.span_id == turn_span.context.span_id, (
         f"tool.call parent span_id {tool_span.parent.span_id!r} != "
         f"agent.turn span_id {turn_span.context.span_id!r}"
@@ -159,7 +159,7 @@ def test_span_attributes_on_llm_generate():
 
 
 def test_spans_are_noop_when_tracing_not_configured():
-    """span() is a complete no-op when tracing is off — no import errors, no overhead."""
+    """span() is a complete no-op when tracing is off: no import errors, no overhead."""
     assert not _tracing.is_active()
     # Must not raise.
     with _tracing.span("agent.turn"):

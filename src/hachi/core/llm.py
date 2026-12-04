@@ -3,7 +3,7 @@ LLM Provider Abstraction Layer
 
 This module provides a unified interface for interacting with various Large Language Models (LLMs).
 By strictly programming to the `BaseLLMClient` interface, the Hachi agent remains entirely
-model-agnostic, allowing seamless swapping between Anthropic, OpenAI, or local execution
+model-agnostic, allowing swapping between Anthropic, OpenAI, or local execution
 (e.g., Ollama) without modifying the core agent loop.
 """
 
@@ -30,7 +30,7 @@ def _synthesize_tool_call_id() -> str:
 
     BB-54: some OpenAI-compatible providers omit the ``id`` field on a
     tool-call delta (or reuse a constant placeholder). Pairing tool calls by
-    id downstream (``ExecutionLoop``) would then collide — the second call's
+    id downstream (``ExecutionLoop``) would then collide: the second call's
     future/result silently overwrites the first's. A random uuid4-based id
     guarantees uniqueness within a response.
     """
@@ -96,7 +96,7 @@ class ToolCall(BaseModel):
             "Set when the provider's tool-call argument JSON was malformed or "
             "truncated (e.g. a max_tokens cutoff mid-tool-call). When set, "
             "``input`` is NOT a trustworthy reconstruction of the model's intent "
-            "(BB-54) — callers (``ToolRegistry.execute``) must fail this specific "
+            "(BB-54); callers (``ToolRegistry.execute``) must fail this specific "
             "call loudly instead of running the tool with empty/partial args."
         ),
     )
@@ -161,7 +161,7 @@ class BaseLLMClient(abc.ABC):
             tools: Optional JSON Schema definitions of available tools.
             dynamic_system: Optional per-turn system content (time, recalled
                 context) kept AFTER the cache breakpoint so it never invalidates
-                the cached prefix. Providers without caching simply append it.
+                the cached prefix. Providers without caching append it.
 
         Returns:
             An LLMResponse containing the text output and any requested tool calls.
@@ -179,7 +179,7 @@ class BaseLLMClient(abc.ABC):
 
         Providers that support native streaming (Anthropic, OpenAI-compat) override
         this method to yield tokens as they arrive. The default fallback calls
-        ``generate()`` and yields the complete content as a single chunk — so all
+        ``generate()`` and yields the complete content as a single chunk, so all
         callers work correctly without requiring streaming support from every client.
 
         Usage (drive manually to capture the return value)::
@@ -209,7 +209,7 @@ class BaseLLMClient(abc.ABC):
     def list_models(self) -> list[str]:
         """Return the model ids the provider currently exposes.
 
-        Best-effort and network-bound: implementations must NEVER raise — they
+        Best-effort and network-bound: implementations must NEVER raise. They
         return ``[]`` when discovery is unavailable (offline, no endpoint, auth
         error) so callers can fall back to a curated/configured list.
         """
@@ -242,17 +242,15 @@ class UnconfiguredLLMClient(BaseLLMClient):
 
     Why this exists
     ---------------
-    ``boot_agent`` used to construct the provider client eagerly, so on a machine
-    with no key the *first* thing that failed was session creation: `POST /sessions`
-    answered 500 and every endpoint needing a live session (memory CRUD, config
-    actions, the whole cockpit UI) was unusable — even though none of them call the
-    model. That also broke the promise in CONTRIBUTING.md that no API key is needed
-    to run the suite.
+    If ``boot_agent`` constructed the provider client eagerly, a machine with no
+    key would fail at session creation: `POST /sessions` would answer 500 and every
+    endpoint needing a live session (memory CRUD, config actions, the whole cockpit
+    UI) would be unusable, even though none of them call the model. It would also
+    break the promise in CONTRIBUTING.md that no API key is needed to run the suite.
 
     Boot therefore installs this stand-in and the failure moves to the first turn,
-    where it can be explained. The message is deliberately actionable: the old
-    ``ValueError("ANTHROPIC_API_KEY must be provided ...")`` told a new user the
-    variable name but not what to do with it.
+    where it can be explained. The message tells a new user what to do, not only
+    which variable is missing.
 
     Attributes:
         reason: The underlying resolution error, kept for logs/diagnostics.
@@ -339,8 +337,7 @@ class AnthropicClient(BaseLLMClient):
 
         We cache the last up-to-two messages so the growing conversation prefix
         (loaded .og skills + prior tool results) is a cache hit on subsequent
-        turns rather than being re-billed at full input price every turn
-        (PERF-001).
+        turns rather than being re-billed at full input price every turn.
         """
         if count <= 0:
             return []
@@ -373,10 +370,10 @@ class AnthropicClient(BaseLLMClient):
         anthropic_messages = [
             {"role": m.role, "content": m.content} for m in messages if m.role != "system"
         ]
-        # PERF-001: cache the conversation prefix too. Without a breakpoint on
+        # Cache the conversation prefix too. Without a breakpoint on
         # the messages, the whole history (loaded .og skills + prior tool
-        # results) is re-billed at full input price every turn — inflating spend
-        # and defeating the .og token-efficiency moat. Anthropic allows up to 4
+        # results) is re-billed at full input price every turn, inflating spend
+        # and losing the token savings .og skills provide. Anthropic allows up to 4
         # cache breakpoints; we use system (1) + tools (1) + the last <=2 messages.
         for _idx in self._cache_message_indices(len(anthropic_messages)):
             _msg = dict(anthropic_messages[_idx])
@@ -406,7 +403,7 @@ class AnthropicClient(BaseLLMClient):
 
     @staticmethod
     def _parse_message(msg: Any) -> LLMResponse:
-        """Parse an Anthropic Message object into a standardised LLMResponse."""
+        """Parse an Anthropic Message object into a standardized LLMResponse."""
         text_content = ""
         tool_calls: list[ToolCall] = []
         for block in msg.content:
@@ -433,7 +430,7 @@ class AnthropicClient(BaseLLMClient):
             cache_creation_tokens=getattr(raw_usage, "cache_creation_input_tokens", 0) or 0,
         )
         raw_stop_reason = getattr(msg, "stop_reason", None)
-        # Guard against non-string values (e.g. an unconfigured test double) —
+        # Guard against non-string values (e.g. an unconfigured test double);
         # a real Anthropic SDK Message always reports stop_reason as str|None.
         stop_reason = raw_stop_reason if isinstance(raw_stop_reason, str) else None
         return LLMResponse(
@@ -504,8 +501,8 @@ class OpenAICompatibleClient(BaseLLMClient):
         # Request usage metadata in streamed responses (OpenAI stream_options.include_usage).
         # Default True: every major hosted provider (OpenAI, Groq, Together, DeepSeek,
         # OpenRouter, Gemini-compat, recent Ollama/vLLM) supports it and without it the
-        # final usage chunk is omitted — making token/cost accounting silently zero and
-        # leaving the daily spend cap (P1-3) inert for all OpenAI-compat streaming turns.
+        # final usage chunk is omitted, making token/cost accounting silently zero and
+        # leaving the daily spend cap inert for all OpenAI-compat streaming turns.
         # Set stream_usage=False in the provider config ONLY for strict local servers that
         # return HTTP 400 on unknown request fields; that keeps chat working at the cost of
         # losing usage metrics for that provider.
@@ -517,7 +514,7 @@ class OpenAICompatibleClient(BaseLLMClient):
         self._http.close()
 
     def __del__(self) -> None:
-        """Safety-net finalizer — close the HTTP client if not already closed."""
+        """Safety-net finalizer: close the HTTP client if not already closed."""
         try:
             self._http.close()
         except Exception:
@@ -585,7 +582,7 @@ class OpenAICompatibleClient(BaseLLMClient):
                 if other_text:
                     adapted.append({"role": "user", "content": " ".join(other_text)})
             else:
-                # Unexpected role — best-effort pass-through
+                # Unexpected role: best-effort pass-through
                 adapted.append(
                     {
                         "role": msg.role,
@@ -634,8 +631,8 @@ class OpenAICompatibleClient(BaseLLMClient):
         # Volatile per-turn context (time header, recall) goes LAST, as its own
         # message, so it never mutates the stable system+tools prefix that OpenAI
         # auto-caches across turns (prompt caching is a prefix match). Appending it
-        # to the system message — as we used to — changed the prefix every turn and
-        # defeated OpenAI's automatic caching entirely (BB-29).
+        # to the system message would change the prefix every turn and defeat
+        # OpenAI's automatic caching entirely (BB-29).
         if dynamic_system:
             payload_messages.append({"role": "system", "content": dynamic_system})
 
@@ -655,7 +652,7 @@ class OpenAICompatibleClient(BaseLLMClient):
         """Parse OpenAI-format tool_calls into ``ToolCall`` objects.
 
         BB-54: malformed/truncated argument JSON (e.g. a max_tokens cutoff
-        mid-tool-call) must NOT silently become ``input={}`` — that lets the
+        mid-tool-call) must NOT silently become ``input={}``, which would let the
         caller execute the tool with the wrong (empty) arguments as if the
         call had succeeded. Instead we log the failure and set
         ``ToolCall.parse_error`` so ``ToolRegistry.execute`` fails that
@@ -814,7 +811,7 @@ class OpenAICompatibleClient(BaseLLMClient):
 
         # Reconstruct full tool calls. BB-54: truncated/malformed argument JSON
         # (e.g. a max_tokens cutoff mid-tool-call) must NOT silently become
-        # input={} — log it and mark parse_error so the call fails loudly
+        # input={}. Log it and mark parse_error so the call fails loudly
         # instead of executing with the wrong (empty) arguments. An
         # empty/missing streamed id is replaced with a synthesized unique one
         # so parallel tool calls can never collide when paired up by id.
@@ -840,17 +837,17 @@ class OpenAICompatibleClient(BaseLLMClient):
                 ToolCall(id=call_id, name=acc["name"], input=args, parse_error=parse_error)
             )
 
-        # S1: a real generation happened (text and/or tool calls were produced) but the
+        # A real generation happened (text and/or tool calls were produced) but the
         # provider never sent a usage chunk, so final_usage is still the zero default.
         # Returning a hard 0 here silently under-counts real spend against any
         # configured cost/token cap (BUDGET_EXCEEDED would never fire for these calls).
         # We keep the zero-usage return value (callers already treat it as "unknown",
-        # and a fabricated estimate could be worse than an honest zero) but make the
+        # and a fabricated estimate could be worse than a reported zero) but make the
         # gap visible via a WARNING so operators can see spend is being under-tracked.
         if final_usage == TokenUsage() and (text_parts or tool_calls):
             logger.warning(
-                "generate_stream: no usage data received from provider (stream_usage=%s) "
-                "— cost/token tracking will under-count this call.",
+                "generate_stream: no usage data received from provider (stream_usage=%s); "
+                "cost/token tracking will under-count this call.",
                 self._stream_usage,
             )
 
@@ -920,7 +917,7 @@ _OPENAI_COMPAT_PRESETS: dict[str, str] = {
     "groq": "https://api.groq.com/openai/v1",
     "together": "https://api.together.xyz/v1",
     "deepseek": "https://api.deepseek.com/v1",
-    # Google Gemini — official OpenAI-compatible endpoint (free tier available).
+    # Google Gemini: official OpenAI-compatible endpoint (free tier available).
     # Get a free key at https://aistudio.google.com/  (set GEMINI_API_KEY).
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
 }
@@ -964,7 +961,7 @@ def create_llm_client(
         )
 
     if kind == "gemini":
-        # Google Gemini — official OpenAI-compatible endpoint (free tier).
+        # Google Gemini: official OpenAI-compatible endpoint (free tier).
         # Falls back to GEMINI_API_KEY then GOOGLE_AI_API_KEY env vars.
         if not api_key:
             api_key = _resolve_api_key("GEMINI_API_KEY") or _resolve_api_key("GOOGLE_AI_API_KEY")
@@ -981,7 +978,7 @@ def create_llm_client(
         )
 
     if kind == "chatgpt-web":
-        # Unofficial ChatGPT web-session provider — opt-in only.
+        # Unofficial ChatGPT web-session provider (opt-in only).
         # Requires HACHI_UNOFFICIAL=1 (see `pip install hachi-og[unofficial]`).
         if os.environ.get("HACHI_UNOFFICIAL") not in ("1", "true", "yes"):
             raise ValueError(

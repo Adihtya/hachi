@@ -1,4 +1,4 @@
-// SettingsNav — the section switcher for the Settings area.
+// SettingsNav: the section switcher for the Settings area.
 // Renders as a vertical rail on desktop and a horizontal, scrollable tab strip
 // on mobile. Mirrors the app sidebar's NavItem idiom (icon + label, brand-tint
 // active state).

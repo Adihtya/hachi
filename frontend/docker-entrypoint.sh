@@ -1,6 +1,6 @@
 #!/bin/sh
 # Frontend container entrypoint. Reads the gateway bearer token from the mounted secret
-# file into an env var, then hands off to the stock nginx entrypoint — which runs
+# file into an env var, then hands off to the stock nginx entrypoint, which runs
 # envsubst over /etc/nginx/templates/*.template (injecting GATEWAY_TARGET / GATEWAY_TOKEN)
 # and starts nginx. The browser never sees the token; nginx adds it to proxied requests.
 set -e

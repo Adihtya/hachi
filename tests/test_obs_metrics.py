@@ -1,4 +1,4 @@
-"""Tests for core/obs/metrics.py — thin metrics facade."""
+"""Tests for core/obs/metrics.py, the thin metrics facade."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ otel = pytest.importorskip("opentelemetry")
 
 
 def test_setup_metrics_returns_true():
-    ok = _metrics.setup_metrics()  # no exporter — instruments exist but not flushed
+    ok = _metrics.setup_metrics()  # no exporter: instruments exist but not flushed
     assert ok is True
 
 

@@ -51,7 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-/** Inner sidebar contents — shared between desktop fixed sidebar and mobile drawer. */
+/** Inner sidebar contents, shared between desktop fixed sidebar and mobile drawer. */
 function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
   const location = useLocation()
 
@@ -139,7 +139,7 @@ function SidebarContents({ onNavClick }: { onNavClick?: () => void }) {
         )}
       </button>
 
-      {/* Nav list — flexes and scrolls when taller than the sidebar, so the
+      {/* Nav list: flexes and scrolls when taller than the sidebar, so the
           operator toggle and budget widget below it are never clipped. */}
       <div
         className="hachi-scroll"
@@ -255,7 +255,7 @@ export function Sidebar() {
   if (isMobile) {
     return (
       <>
-        {/* Top bar — always visible on mobile */}
+        {/* Top bar: always visible on mobile */}
         <div className="hachi-topbar" role="banner">
           <button
             type="button"
@@ -270,7 +270,7 @@ export function Sidebar() {
           <span className="hachi-topbar-title">hachi</span>
         </div>
 
-        {/* Backdrop — always mounted; opacity driven by data-open so transition fires */}
+        {/* Backdrop: always mounted; opacity driven by data-open so transition fires */}
         <div
           className="hachi-drawer-backdrop"
           data-open={drawerOpen ? 'true' : 'false'}
@@ -278,7 +278,7 @@ export function Sidebar() {
           onClick={() => setDrawerOpen(false)}
         />
 
-        {/* Drawer — always mounted; transform driven by data-open so slide transition fires.
+        {/* Drawer: always mounted; transform driven by data-open so slide transition fires.
             visibility: hidden when closed keeps it out of the tab order. */}
         <aside
           id="hachi-drawer"
@@ -300,7 +300,7 @@ export function Sidebar() {
     )
   }
 
-  // Desktop: original fixed sidebar — unchanged
+  // Desktop: original fixed sidebar, unchanged
   return (
     <aside
       style={{

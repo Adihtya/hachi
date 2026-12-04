@@ -1,4 +1,4 @@
-"""Unit tests for H10 — channel webhook inbound wraps text with guard_untrusted.
+"""Unit tests: channel webhook inbound wraps text with guard_untrusted.
 
 The webhook route /channels/{channel}/inbound must apply the untrusted-content
 data envelope before dispatching text to the agent, matching the treatment of
@@ -33,7 +33,7 @@ def _app_with_spy() -> tuple[TestClient, list[str]]:
 
 
 # ---------------------------------------------------------------------------
-# H10.1 — normal inbound text is wrapped in the untrusted envelope
+# Normal inbound text is wrapped in the untrusted envelope
 # ---------------------------------------------------------------------------
 
 
@@ -53,7 +53,7 @@ def test_webhook_inbound_wraps_text_in_untrusted_envelope() -> None:
 
 
 # ---------------------------------------------------------------------------
-# H10.2 — injection payload is wrapped (not passed raw to the agent)
+# Injection payload is wrapped (not passed raw to the agent)
 # ---------------------------------------------------------------------------
 
 
@@ -68,14 +68,14 @@ def test_webhook_inbound_wraps_injection_payload() -> None:
     assert resp.status_code == 200
     assert len(received) == 1
     guarded = received[0]
-    # The raw injection text must not be the entire payload — it must be wrapped.
-    assert guarded != injection, "injection text was forwarded raw — guard_untrusted not applied"
+    # The raw injection text must not be the entire payload: it must be wrapped.
+    assert guarded != injection, "injection text was forwarded raw; guard_untrusted not applied"
     assert _BEGIN in guarded
     assert injection in guarded  # content is preserved but framed
 
 
 # ---------------------------------------------------------------------------
-# H10.3 — source label includes channel and sender for auditability
+# Source label includes channel and sender for auditability
 # ---------------------------------------------------------------------------
 
 
@@ -93,7 +93,7 @@ def test_webhook_inbound_source_label_in_envelope() -> None:
 
 
 # ---------------------------------------------------------------------------
-# H10.4 — empty text is rejected before guard_untrusted is called
+# Empty text is rejected before guard_untrusted is called
 # ---------------------------------------------------------------------------
 
 

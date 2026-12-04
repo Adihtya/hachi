@@ -1,7 +1,7 @@
 // ============================================================
-// ToastHost — renders the global transient toast stack (max 3).
+// ToastHost: renders the global transient toast stack (max 3).
 // The wrapper div is ALWAYS mounted with role="status" aria-live="polite"
-// so the live region is in the DOM BEFORE content changes — many screen
+// so the live region is in the DOM BEFORE content changes. Many screen
 // readers won't announce a region that appears with text already inside it.
 // Auto-dismiss runs here (not in the store) so it can pause while hovered.
 // Prototype markup: Hachi Web App.dc.html lines 1461–1466

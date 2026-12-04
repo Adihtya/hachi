@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Skills domain loader
+// Hachi Web App: Skills domain loader
 // Endpoints:
 //   GET  /skills          → GatewaySkill[]  → Skill[]
 //   GET  /skills/kennel   → GatewayKennelItem[] → KennelItem[]
@@ -109,7 +109,7 @@ export async function loadSkills(): Promise<void> {
       useStore.getState().hydrate({ skills: [] });
     }
     // Reconnecting flag is now managed centrally by client.ts via the
-    // registered callback — no per-domain setReconnecting calls needed here.
+    // registered callback, so no per-domain setReconnecting calls needed here.
   }
 }
 
@@ -131,7 +131,7 @@ function adaptKennelItem(raw: GatewayKennelItem): KennelItem {
 let _kennelEverSucceeded = false;
 
 /**
- * Load the kennel catalogue from GET /skills/kennel and hydrate the store.
+ * Load the kennel catalog from GET /skills/kennel and hydrate the store.
  * In mock mode keeps seeded fixtures. In live mode, clears fixtures on first
  * failure so fabricated kennel items are never presented as real.
  */
@@ -176,11 +176,11 @@ export async function addSkillLive(kennelId: string): Promise<void> {
     await apiSend<unknown>("POST", "/skills/add", { kennel_id: kennelId });
     // Refresh installed skills + kennel from gateway
     await Promise.all([loadSkills(), loadKennel()]);
-    showToast(`Added ${label} — it's ready to use`, "success");
+    showToast(`Added ${label}. It's ready to use`, "success");
     // Close consent overlay
     useStore.getState().hydrate({ kennelConsent: null, kennelBrowseOpen: false });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : `Failed to install ${label} — please try again`;
+    const msg = err instanceof Error ? err.message : `Failed to install ${label}. Try again.`;
     showToast(msg, "blocked");
   }
 }

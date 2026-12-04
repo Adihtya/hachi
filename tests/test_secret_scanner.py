@@ -77,4 +77,4 @@ def test_clean_text_is_untouched() -> None:
 def test_private_key_block_redacted_as_unit() -> None:
     redacted, count = redact_secrets(_PRIVATE_KEY)
     assert count == 1
-    assert "MIIabc123" not in redacted  # body gone, not just the header
+    assert "MIIabc123" not in redacted  # the body is gone too, beyond the header

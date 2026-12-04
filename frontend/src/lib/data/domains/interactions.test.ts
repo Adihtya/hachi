@@ -1,9 +1,9 @@
 // Tests for the interactions domain adapter + rateInteraction mutation.
-// Pure unit tests — no DOM / React rendering needed.
+// Pure unit tests, with no DOM or React rendering.
 
 import { describe, it, expect } from 'vitest'
 
-// ---- adapter logic (mirrored from interactions.ts — not exported) ----
+// ---- adapter logic (mirrored from interactions.ts, where it is not exported) ----
 // We replicate the pure logic here to guard against regressions without
 // importing the module (which would pull in store / client dependencies).
 
@@ -87,7 +87,7 @@ function adapt(raw: GatewayInteractionRecord): AgentInteraction {
 
 // ---- tests ----
 
-describe('interactions adapter — gateway → UI mapping', () => {
+describe('interactions adapter: gateway → UI mapping', () => {
   const baseRaw: GatewayInteractionRecord = {
     id: 'ix-001',
     session_id: 'sess-abc',
@@ -185,7 +185,7 @@ describe('interactions adapter — gateway → UI mapping', () => {
   })
 })
 
-describe('adaptRating — rating mapping', () => {
+describe('adaptRating: rating mapping', () => {
   it('"up" → "up"', () => {
     expect(adaptRating('up')).toBe('up')
   })
@@ -203,7 +203,7 @@ describe('adaptRating — rating mapping', () => {
   })
 })
 
-describe('humanizeTs — timestamp humanization', () => {
+describe('humanizeTs: timestamp humanization', () => {
   it('< 1 min → "just now"', () => {
     const ts = new Date(Date.now() - 30_000).toISOString()
     expect(humanizeTs(ts)).toBe('just now')
@@ -227,7 +227,7 @@ describe('humanizeTs — timestamp humanization', () => {
 
 describe('rateInteraction contract (mock mode logic)', () => {
   // We test the mutation shape (what body should be sent to the gateway).
-  // The actual HTTP call is not made here — tested at integration level.
+  // The actual HTTP call is not made here; it is tested at integration level.
 
   it('rating body has correct shape for "up"', () => {
     const body = { rating: 'up' as const, notes: 'Excellent' }

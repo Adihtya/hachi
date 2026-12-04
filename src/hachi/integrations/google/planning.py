@@ -30,6 +30,8 @@ def _classify_google_error(exc: BaseException) -> str:
         e.g. "insufficient Calendar scope" or "API not enabled in Google Cloud".
     """
     msg = str(exc).lower()
+    # The reason strings below land in the plan text returned to the model.
+    # prose: off
     # 401 / 403 usually surface via httpx.HTTPStatusError or the client wrapper
     if "401" in msg or "unauthorized" in msg or "unauthenticated" in msg:
         return "authentication error — re-run `hachi setup` to refresh OAuth token"
@@ -41,6 +43,7 @@ def _classify_google_error(exc: BaseException) -> str:
         return "quota exceeded — try again later"
     if "network" in msg or "connection" in msg or "timeout" in msg:
         return f"network error — {exc}"
+    # prose: on
     # Fallback: include the raw error so the user can diagnose
     return str(exc) or "unknown error"
 
@@ -49,7 +52,7 @@ class PlanningService(GoogleService):
     """Synthesis service: fuses calendar, mail, and tasks into a daily plan."""
 
     # PlanningService calls the same Google APIs as Calendar, Gmail, and Tasks
-    # but does not add any *new* scopes — the shared client already holds them.
+    # but does not add any *new* scopes: the shared client already holds them.
     @property
     def required_scopes(self) -> list[str]:
         return []
@@ -120,7 +123,7 @@ class PlanningService(GoogleService):
                 sender = headers.get("From", "")
                 # Extract just the display name or email.
                 sender = sender.split("<")[0].strip().strip('"') or sender
-                lines.append(f"  · **{subject}** — from {sender}")
+                lines.append(f"  · **{subject}** — from {sender}")  # prose: ignore
             except Exception:
                 lines.append(f"  · (message {msg_id})")
         total = response.get("resultSizeEstimate", len(messages))
@@ -177,12 +180,12 @@ class PlanningService(GoogleService):
 
         try:
             _d = datetime.date.fromisoformat(date_iso)
-            # %-d (Linux) / %#d (Windows) strip leading zero — use a portable alternative.
+            # %-d (Linux) / %#d (Windows) strip the leading zero, but neither is portable.
             display_date = _d.strftime("%A, %B ") + str(_d.day) + _d.strftime(" %Y")
         except (ValueError, AttributeError):
             display_date = date_iso
 
-        sections: list[str] = [f"# Daily Plan — {display_date}\n"]
+        sections: list[str] = [f"# Daily Plan — {display_date}\n"]  # prose: ignore
 
         # --- Calendar ---
         sections.append("## 📅 Calendar")

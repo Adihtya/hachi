@@ -1,4 +1,4 @@
-"""Focused SSRF security tests for E9/T9.1 (http_request) and E9/T9.2 (browse_web).
+"""Focused SSRF security tests for http_request and browse_web.
 
 Covers:
   (a) http_request / UniversalRestAdapter blocks private/loopback/metadata IPs
@@ -22,7 +22,7 @@ from hachi.core.net_guard import ValidationResult, validate_outbound_url
 from hachi.tools.browser_tools import _make_browse_web
 
 # ---------------------------------------------------------------------------
-# (a) net_guard coverage — metadata and private IPs
+# (a) net_guard coverage: metadata and private IPs
 # ---------------------------------------------------------------------------
 
 
@@ -73,7 +73,7 @@ class TestRestAdapterSsrfDelegation:
 
     BB-53: an unset ``HACHI_REST_ALLOWLIST`` must fail CLOSED (deny all hosts),
     not fail open. These tests exercise net_guard's own IP/scheme checks, so
-    they pass an explicit allowlist covering the host under test — this is the
+    they pass an explicit allowlist covering the host under test. This is the
     secure equivalent of "no allowlist configured" for a test that wants to
     reach net_guard rather than being short-circuited by the allowlist gate.
     """
@@ -233,14 +233,14 @@ class TestBrowserPerHopSsrfGuard:
 
     def test_localhost_redirect_is_aborted(self) -> None:
         handler = self._make_handler(allow_private=False)
-        # localhost resolves to loopback — net_guard must block it
+        # localhost resolves to loopback, so net_guard must block it
         route, request = self._fake_route("http://localhost/admin")
         handler(route, request)
         route.abort.assert_called_once_with("blockedbyclient")
 
 
 # ---------------------------------------------------------------------------
-# (b) browse_web integration — redirect to private host is blocked
+# (b) browse_web integration: redirect to private host is blocked
 # ---------------------------------------------------------------------------
 
 
@@ -275,7 +275,7 @@ def _gate(tier: str):
 
 def test_browse_web_surfaces_aborted_private_redirect(monkeypatch) -> None:
     """When a navigation is aborted because a redirect hop lands on a private host,
-    browse_web must surface the failure — never return private content."""
+    browse_web must surface the failure and never return private content."""
     # redirect target = cloud metadata endpoint
     ctrl = FakeControllerWithRedirectSimulation(redirect_target="http://169.254.169.254/meta")
     browse = _make_browse_web(ctrl, _gate("guided"))
@@ -298,9 +298,9 @@ def test_browse_web_private_redirect_allow_private_succeeds(monkeypatch) -> None
     ctrl = FakeControllerWithRedirectSimulation(redirect_target="http://10.0.0.5/internal")
     browse = _make_browse_web(ctrl, _gate("guided"))
 
-    # The initial URL must also pass net_guard — use a private address so both
+    # The initial URL must also pass net_guard. Use a private address so both
     # the initial check and the redirect simulation use allow_private=True.
     out = browse("http://10.0.0.5/page")
 
-    # Should NOT be blocked — allow_private lets it through.
+    # Should NOT be blocked: allow_private lets it through.
     assert "Blocked URL" not in out

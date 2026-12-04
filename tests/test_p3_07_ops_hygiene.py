@@ -1,4 +1,4 @@
-"""P3-07: Ops hygiene — log rotation, thread join on shutdown, Chroma close.
+"""Ops hygiene tests: log rotation, thread join on shutdown, Chroma close.
 
 Tests:
   1. setup_rotating_log() attaches a RotatingFileHandler and creates the file.
@@ -27,8 +27,7 @@ def test_setup_rotating_log_creates_handler(tmp_path: Path) -> None:
     try:
         setup_rotating_log(log_path, max_bytes=1024, backup_count=2)
         file_handlers = [
-            h for h in root.handlers
-            if isinstance(h, logging.handlers.RotatingFileHandler)
+            h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)
         ]
         assert file_handlers, "RotatingFileHandler not attached to root logger"
         assert any(Path(h.baseFilename) == log_path for h in file_handlers)
@@ -48,9 +47,10 @@ def test_setup_rotating_log_idempotent(tmp_path: Path) -> None:
     before = len(root.handlers)
     try:
         setup_rotating_log(log_path, max_bytes=1024)
-        setup_rotating_log(log_path, max_bytes=1024)  # second call — no duplicate
+        setup_rotating_log(log_path, max_bytes=1024)  # second call: no duplicate
         file_handlers = [
-            h for h in root.handlers[before:]
+            h
+            for h in root.handlers[before:]
             if isinstance(h, logging.handlers.RotatingFileHandler)
             and Path(h.baseFilename) == log_path
         ]
@@ -78,7 +78,7 @@ def test_schedule_runner_stop_joins_thread() -> None:
     runner.stop(timeout=3.0)
     # After stop() the thread must be dead (not merely signalled).
     assert not runner._thread.is_alive(), (
-        "ScheduleRunner thread still alive after stop() — join() not called"
+        "ScheduleRunner thread still alive after stop(); join() not called"
     )
 
 
@@ -100,11 +100,11 @@ def test_memory_vault_close_idempotent() -> None:
     vault.agent_profile = MagicMock()
     vault.delegation_collection = MagicMock()
     vault.quarantine_collection = MagicMock()
-    # HIGH-021: close() acquires the re-entrant vault lock before nulling refs.
+    # close() acquires the re-entrant vault lock before nulling refs.
     import threading
 
     vault._vault_lock = threading.RLock()
-    # HIGH-021/H12: close() guards re-entry with a _closed flag (set in __init__).
+    # close() guards re-entry with a _closed flag (set in __init__).
     vault._closed = False
 
     # Should not raise.
@@ -129,4 +129,4 @@ def test_windows_task_xml_has_restart_on_failure(tmp_path: Path) -> None:
     assert "hachi" in xml.lower()
 
 
-import logging.handlers  # noqa: E402 — needed for isinstance checks above
+import logging.handlers  # noqa: E402 (needed for isinstance checks above)

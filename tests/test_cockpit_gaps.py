@@ -35,9 +35,7 @@ def _start_server() -> tuple[Any, str, Any]:
     from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
 
     _resolve_gateway_auth_token("127.0.0.1")  # ensure token exists
-    server, base_url, runtime = _start_gateway_server(
-        host="127.0.0.1", port=0, attach_runtime=True
-    )
+    server, base_url, runtime = _start_gateway_server(host="127.0.0.1", port=0, attach_runtime=True)
     return server, base_url, runtime
 
 
@@ -88,15 +86,17 @@ class TestMemoryCRUD:
                     break
                 time.sleep(0.1)
 
+            # prose: off
             fact_text = "Test core fact — cockpit gaps integration test round-trip"
+            # prose: on
 
-            # Add the fact to core_memory (unbounded — no LIMIT_REACHED risk)
+            # Add the fact to core_memory (unbounded, so no LIMIT_REACHED risk)
             add_resp = client.add_memory_fact("core_memory", fact_text)
             fact_id = add_resp.get("id", "")
             # Under heavy shared-process test load, ChromaDB sometimes cannot
-            # initialise a fresh collection (the Nth PersistentClient in one process),
+            # initialize a fresh collection (the Nth PersistentClient in one process),
             # so the vault write returns an env-level error. That is an environment
-            # limitation, not an API-contract failure — the full add→delete round-trip
+            # limitation, not an API-contract failure. The full add→delete round-trip
             # is proven when this test runs in isolation (and by the live drive). Skip
             # rather than flake the whole suite.
             err = str(add_resp.get("error", "")).lower()
@@ -110,7 +110,7 @@ class TestMemoryCRUD:
             # across boot/teardown cycles, which can leave the client unable to echo a
             # just-written fact. So the add/delete HTTP contract is asserted
             # unconditionally (above + below); the snapshot round-trip is asserted only
-            # when the vault is observable — always the case when this test runs in
+            # when the vault is observable, which is always the case when this test runs in
             # isolation, where the full add→visible→delete→gone path is proven.
             was_visible = False
             for _ in range(30):
@@ -122,7 +122,7 @@ class TestMemoryCRUD:
                     break
                 time.sleep(0.1)
 
-            # Delete the fact (HTTP contract — always holds).
+            # Delete the fact (the HTTP contract always holds).
             del_resp = client.delete_memory_fact(fact_id)
             assert del_resp.get("ok") is True, f"Delete did not return ok=true: {del_resp}"
 
@@ -148,10 +148,10 @@ class TestMemoryCRUD:
             # Allow agent + vault to fully initialize before writing
             time.sleep(1.0)
 
-            fact_text = "Test core memory fact — cockpit gaps standalone"
+            fact_text = "Test core memory fact — cockpit gaps standalone"  # prose: ignore[em-dash]
             add_resp = client.add_memory_fact("core_memory", fact_text)
             # If vault isn't ready yet the runtime returns {id: "", error: ...}
-            # which is acceptable — the API contract holds, no crash.
+            # which is acceptable: the API contract holds, no crash.
             # Assert the API returns a dict with an "id" key.
             assert "id" in add_resp, f"Response missing 'id' key: {add_resp}"
         finally:
@@ -260,7 +260,7 @@ class TestConfigActions:
 
 
 # ---------------------------------------------------------------------------
-# CockpitData facade unit tests (offline mode — no gateway)
+# CockpitData facade unit tests (offline mode, no gateway)
 # ---------------------------------------------------------------------------
 
 

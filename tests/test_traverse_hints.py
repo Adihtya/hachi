@@ -1,13 +1,13 @@
 """Tests for ::traverse hint integration.
 
 Covers:
-1. search() priority ordering — high > normal > low nodes rank first
+1. search() priority ordering: high > normal > low nodes rank first
 2. peek() includes traverse dict in results
 3. get_traverse_hints() returns correct data for nodes with ::traverse block
 4. get_traverse_hints() returns empty traverse dict for nodes without ::traverse
 5. get_traverse_hints() returns None for unknown node
-6. skill traverse CLI — JSON output with correct keys
-7. skill traverse CLI — no hints message for node without ::traverse
+6. skill traverse CLI: JSON output with correct keys
+7. skill traverse CLI: no hints message for node without ::traverse
 """
 
 from __future__ import annotations
@@ -221,7 +221,7 @@ def test_get_traverse_hints_returns_none_for_unknown(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 6. skill traverse CLI — JSON output
+# 6. skill traverse CLI: JSON output
 # ---------------------------------------------------------------------------
 
 
@@ -253,7 +253,7 @@ def test_skill_traverse_cli_json(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 7. skill traverse CLI — no hints message
+# 7. skill traverse CLI: no hints message
 # ---------------------------------------------------------------------------
 
 

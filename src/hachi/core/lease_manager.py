@@ -1,14 +1,14 @@
-"""lease_manager.py — P4-01 multi-agent v2: write-target leases.
+"""Write-target leases for multi-agent delegation.
 
 A tiny in-process lease table that prevents two concurrent delegations from
 writing to the same file-path prefix or integration scope simultaneously.
 Read access is never blocked.
 
-Design (from 07-future-and-growth.md §2 point 3):
+Design:
   - keyed by declared write-targets (path prefixes, integration scopes)
   - a delegation that claims 'gmail.send' or '~/work/billing/**' blocks
     a second claimant until release or expiry
-  - per-session serialisation (R1) makes this sound
+  - per-session serialization of chat turns makes this sound
 
 Usage::
 
@@ -66,9 +66,9 @@ class LeaseManager:
 
     Each live ``AgentSession`` shares a single ``LeaseManager`` (created in
     ``boot_agent`` and passed down to the delegation tool factory).  The
-    serialised chat lock (P1-01) ensures that at most one delegation is
+    serialized per-session chat lock ensures that at most one delegation is
     *starting* at any moment; the lease table prevents overlaps when parallel
-    delegations are submitted in the same tool batch (P4-03).
+    delegations are submitted in the same tool batch.
 
     Targets are matched by **prefix**:  a lease on ``"projects/billing"``
     blocks any target that starts with ``"projects/billing"``.
@@ -113,7 +113,7 @@ class LeaseManager:
                 if conflict is not None:
                     return False, f"target '{target}' held by '{conflict.role}'"
 
-            # No conflicts — stamp all targets
+            # No conflicts: stamp all targets
             entry = _LeaseEntry(role=role, targets=list(targets), ttl_seconds=ttl_seconds)
             for target in targets:
                 self._leases[target] = entry

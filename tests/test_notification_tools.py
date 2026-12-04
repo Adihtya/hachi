@@ -71,7 +71,7 @@ class RecordingSender:
 
 
 # ---------------------------------------------------------------------------
-# DesktopNotifier — macOS
+# DesktopNotifier: macOS
 # ---------------------------------------------------------------------------
 
 
@@ -108,7 +108,7 @@ def test_desktop_macos_encodes_newline_and_unicode():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
     with mock.patch("hachi.core.notifier._platform", return_value="macos"):
-        n.send("Tîtlé 🚀", "line1\nline2 — cost $5 $(whoami)")
+        n.send("Tîtlé 🚀", "line1\nline2 — cost $5 $(whoami)")  # prose: ignore[em-dash]
     script = runner.commands[0][-1]
     # Newline encoded as the AppleScript \n escape (two chars: backslash + n).
     assert "line1\\nline2" in script
@@ -123,7 +123,7 @@ def test_desktop_macos_encodes_newline_and_unicode():
 
 
 # ---------------------------------------------------------------------------
-# DesktopNotifier — Linux
+# DesktopNotifier: Linux
 # ---------------------------------------------------------------------------
 
 
@@ -151,7 +151,7 @@ def test_desktop_linux_invalid_urgency_defaults_to_normal():
 
 
 # ---------------------------------------------------------------------------
-# DesktopNotifier — Windows
+# DesktopNotifier: Windows
 # ---------------------------------------------------------------------------
 
 
@@ -181,7 +181,7 @@ def test_desktop_windows_no_powershell_injection():
     toast VERBATIM and must never be interpolated into the executed ``-Command``
     script (where PowerShell would evaluate it).
 
-    Offline structural guard — runs on every platform. The end-to-end proof on a
+    This offline structural guard runs on every platform. The end-to-end proof on a
     real interpreter is ``test_desktop_windows_injection_live`` below.
     """
     runner = RecordingRunner()
@@ -194,7 +194,7 @@ def test_desktop_windows_no_powershell_injection():
     cmd, kwargs = runner.calls[0]
     script = cmd[-1]
 
-    # 1) The untrusted text must NOT appear in the executed script at all — if it
+    # 1) The untrusted text must NOT appear in the executed script at all. If it
     #    did, PowerShell would parse $(...)/$env:/backtick inside it.
     for needle in ("$(2+2)", "$(Get-Date", "$env:PATH", evil_body, evil_title):
         assert needle not in script, f"untrusted text leaked into script: {needle!r}"
@@ -214,7 +214,7 @@ def test_desktop_windows_no_powershell_injection():
 @pytest.mark.skipif(sys.platform != "win32", reason="exercises real powershell.exe")
 def test_desktop_windows_injection_live():
     """End-to-end proof on real PowerShell: a malicious value placed in the body
-    env var is read back via ``$env:`` VERBATIM — no ``$(...)`` evaluation, no
+    env var is read back via ``$env:`` VERBATIM, with no ``$(...)`` evaluation, no
     ``$env:`` expansion, backtick preserved. This exercises the exact env-read
     mechanism the production ``_WINDOWS_NOTIFY_SCRIPT`` uses to populate the toast.
     """
@@ -245,7 +245,7 @@ def test_desktop_windows_injection_live():
 
 
 # ---------------------------------------------------------------------------
-# DesktopNotifier — graceful degradation
+# DesktopNotifier: graceful degradation
 # ---------------------------------------------------------------------------
 
 

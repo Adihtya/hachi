@@ -1,9 +1,9 @@
-"""Speech provider contract and OpenAI-compatible adapter (Initiative F).
+"""Speech provider contract and OpenAI-compatible adapter.
 
-Design doc 19 §2-3.  ``SpeechProvider`` is the protocol for speech-to-text and
+``SpeechProvider`` is the protocol for speech-to-text and
 text-to-speech providers.  ``OpenAICompatibleSpeechProvider`` **wraps** the
 existing :class:`~hachi.core.voice.SpeechToText` /
-:class:`~hachi.core.voice.TextToSpeech` implementations — no rewrite — so
+:class:`~hachi.core.voice.TextToSpeech` implementations without rewriting them, so
 Deepgram, Groq, and any other OpenAI-compatible Whisper/TTS endpoint continues
 to work via env config.
 
@@ -39,7 +39,7 @@ class OpenAICompatibleSpeechProvider:
 
     This is the *only* class that may import from :mod:`hachi.core.voice` for
     the purpose of speech provider registration.  Keyless playback
-    (:class:`~hachi.core.voice.AudioPlayer`) is not part of this adapter — it
+    (:class:`~hachi.core.voice.AudioPlayer`) is not part of this adapter; it
     stays directly in the tool layer.
 
     Args:
@@ -155,7 +155,7 @@ class OpenAICompatibleSpeechProvider:
         # and passes it as ``response_format`` in the OpenAI API payload.
         # Using ``suffix=f".{fmt}"`` here therefore propagates the requested format
         # all the way to the provider so the returned bytes ARE encoded in the
-        # requested format — no media_type mismatch occurs.
+        # requested format, and no media_type mismatch occurs.
         def _call() -> bytes:
             with tempfile.NamedTemporaryFile(suffix=f".{fmt}", delete=False) as tmp:
                 tmp_path = Path(tmp.name)
@@ -290,10 +290,10 @@ class OpenAICompatibleSpeechProvider:
 # ---------------------------------------------------------------------------
 
 _ELEVENLABS_API_BASE = "https://api.elevenlabs.io/v1"
-_ELEVENLABS_DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"  # "Rachel" — always present
+_ELEVENLABS_DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"  # "Rachel", always present
 _ELEVENLABS_DEFAULT_MODEL = "eleven_turbo_v2_5"
 
-# Shared httpx client for ElevenLabs — lazily created, reuses TCP/TLS connections.
+# Shared httpx client for ElevenLabs: lazily created, reuses TCP/TLS connections.
 # Never opened at import time; no eager sockets.
 _el_shared_client: Any = None
 
@@ -350,7 +350,7 @@ class ElevenLabsSpeechProvider:
         return set()
 
     def transcribe(self, audio: bytes, **opts: Any) -> str:
-        """Not implemented — ElevenLabs is TTS-only.
+        """Not implemented: ElevenLabs is TTS-only.
 
         Raises:
             NotImplementedError: Always.
@@ -364,9 +364,9 @@ class ElevenLabsSpeechProvider:
             text: The text to convert to speech.
             voice: ElevenLabs voice ID override.  Falls back to the configured
                 ``voice_id``.
-            fmt: Output format — one of ``"mp3"`` (default), ``"pcm"``  or
+            fmt: Output format, one of ``"mp3"`` (default), ``"pcm"``  or
                 ``"ulaw"``.  ElevenLabs uses ``mp3_44100_128`` internally; we
-                normalise the common aliases here.
+                normalize the common aliases here.
 
         Returns:
             Raw audio bytes in the requested format.
@@ -376,7 +376,7 @@ class ElevenLabsSpeechProvider:
         """
         if not self._api_key:
             raise RuntimeError(
-                "ElevenLabs TTS is not configured — set elevenlabs_api_key_env "
+                "ElevenLabs TTS is not configured. Set elevenlabs_api_key_env "
                 "in [voice] or HACHI_TTS_API_KEY in the environment"
             )
 
@@ -462,8 +462,11 @@ class ElevenLabsSpeechProvider:
                 try:
                     cfg = voice_cfg.model_dump()
                 except AttributeError:
-                    for attr in ("elevenlabs_api_key_env", "elevenlabs_voice_id",
-                                 "elevenlabs_model"):
+                    for attr in (
+                        "elevenlabs_api_key_env",
+                        "elevenlabs_voice_id",
+                        "elevenlabs_model",
+                    ):
                         val = getattr(voice_cfg, attr, None)
                         if val is not None:
                             cfg[attr] = val

@@ -1,9 +1,9 @@
-"""CockpitData — the data facade for all 12 cockpit views.
+"""CockpitData: the data facade for all 12 cockpit views.
 
 Constructed with an optional GatewayClient (None ⇒ pure-offline mode).
 Every method wraps the client call in try/except GatewayError and falls
 back to the matching placeholder_*() from hachi.client.gaps.
-Methods NEVER raise to the caller — they always return real or placeholder data.
+Methods NEVER raise to the caller; they always return real or placeholder data.
 """
 
 from __future__ import annotations
@@ -75,10 +75,10 @@ class CockpitData:
 
     Usage::
 
-        # Online mode — wraps gateway, falls back on error
+        # Online mode: wraps gateway, falls back on error
         data = CockpitData(client)
 
-        # Offline / test mode — pure placeholder data
+        # Offline / test mode: pure placeholder data
         data = CockpitData(None)
 
     All methods are synchronous and safe to call on the Textual main thread for
@@ -157,7 +157,7 @@ class CockpitData:
                 return self._client.get_authoring_target(name)  # type: ignore[no-any-return]
             except Exception as exc:
                 log.debug("authoring_source(%r) fallback: %s", name, exc)
-        return ("# offline — no source available\n", [])
+        return ("# offline: no source available\n", [])
 
     # ------------------------------------------------------------------
     # Spend / Resources
@@ -499,7 +499,7 @@ class CockpitData:
         return {}
 
     # ------------------------------------------------------------------
-    # Chat session (live) — used by ChatView's streaming worker
+    # Chat session (live), used by ChatView's streaming worker
     # ------------------------------------------------------------------
 
     def start_session(self) -> str | None:

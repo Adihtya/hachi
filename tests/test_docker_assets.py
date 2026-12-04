@@ -1,6 +1,6 @@
 """Structural guards for the Docker self-host recipe (no daemon needed).
 
-These assert the SPECIFIC things AUDIT P0-4 found broken — a missing frontend Dockerfile,
+These assert the specific things that once broke the recipe: a missing frontend Dockerfile,
 backend volumes mounted to ``/root`` that the non-root user cannot write, and the nginx
 layer that must proxy ``/api`` → the gateway with the bearer token. They run everywhere,
 fast, with no daemon. A live image build + ``docker compose up`` is verified by the
@@ -36,13 +36,13 @@ def test_compose_exposes_gateway_port() -> None:
     assert "8787" in compose
 
 
-# --- P0-4: the bugs that made `docker compose up` fail -----------------------
+# --- The bugs that made `docker compose up` fail ------------------------------
 
 
 def test_backend_volumes_target_non_root_home_not_root() -> None:
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     # The container runs as non-root `hachi` (uid 10001); volumes must target its home
-    # (platformdirs paths), not /root — which it cannot write. This was the P0-4 bug.
+    # (platformdirs paths), not /root, which it cannot write.
     assert "/home/hachi/.config/hachi" in compose
     assert "/home/hachi/.local/share/hachi" in compose
     assert "/home/hachi/.local/state/hachi" in compose
@@ -96,7 +96,7 @@ def test_frontend_dockerignore_excludes_node_modules() -> None:
     assert "node_modules" in ign
 
 
-# --- P-23: Node version skew between CI and the shipped frontend image -------
+# --- Node version skew between CI and the shipped frontend image -------------
 
 
 def _ci_node_major() -> int:
@@ -114,7 +114,7 @@ def _frontend_image_node_major() -> int:
 
 
 def test_ci_node_major_matches_frontend_image_and_engines() -> None:
-    # P-23: CI pinned Node 20 while this image built on 22, so the frontend was
+    # CI once pinned Node 20 while this image built on 22, so the frontend was
     # typechecked and contract-checked on a major no self-hoster ever runs, and a
     # break in the shipped path stayed invisible until the docker-smoke build.
     # All three pins must move together; engines makes a local drift warn at install.

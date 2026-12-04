@@ -1,4 +1,4 @@
-"""Tests for core.memory_importer — parsers, auto-detect, and ingestion.
+"""Tests for core.memory_importer: parsers, auto-detect, and ingestion.
 
 All tests are offline: no ChromaDB, no SQLite, no network.
 MemoryVault and SessionStore are replaced with lightweight fakes.
@@ -166,7 +166,7 @@ def test_chatgpt_rejects_non_list() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Gemini parser — conversations format
+# 2. Gemini parser: conversations format
 # ---------------------------------------------------------------------------
 
 

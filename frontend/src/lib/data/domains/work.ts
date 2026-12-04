@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — Work domain loader
+// Hachi Web App: Work domain loader
 // Wires jobs + schedules to the real gateway.
 //
 // Endpoints:
@@ -172,7 +172,7 @@ function humanizeSchedule(raw: GatewaySchedule): string {
 }
 
 function humanizeNextRun(nextRun: string | null | undefined): string {
-  if (!nextRun) return "—";
+  if (!nextRun) return "—"; // prose: ignore[em-dash] (placeholder glyph for a missing value)
   try {
     const d = new Date(nextRun);
     const now = Date.now();
@@ -353,7 +353,7 @@ export async function loadWork(): Promise<void> {
       useStore.getState().hydrate({ runs: [], failed: [], routines: [], finished: [] });
     }
     // Reconnecting flag is now managed centrally by client.ts via the
-    // registered callback — no per-domain setReconnecting calls needed here.
+    // registered callback, so no per-domain setReconnecting calls needed here.
   } finally {
     useStore.getState().setLoaded("work");
   }
@@ -373,7 +373,7 @@ export async function pauseRoutineLive(numericId: number): Promise<void> {
   if (USE_MOCKS) return;
 
   const scheduleId = _scheduleIdMap.get(numericId);
-  if (!scheduleId) return; // fixture or unknown id — store update was enough
+  if (!scheduleId) return; // fixture or unknown id: store update was enough
 
   // Read the NEW paused state from store after the optimistic toggle
   const routine = useStore.getState().routines.find((r) => r.id === numericId);
@@ -409,7 +409,7 @@ export async function deleteRoutineLive(numericId: number): Promise<void> {
     routines: previousRoutines.filter((r) => r.id !== numericId),
   });
 
-  if (!scheduleId) return; // fixture — optimistic removal was enough
+  if (!scheduleId) return; // fixture: optimistic removal was enough
 
   try {
     await apiSend<unknown>("DELETE", `/schedules/${scheduleId}`);
@@ -488,10 +488,10 @@ export async function cancelDurableRunLive(numericId: number): Promise<boolean> 
  * first, exactly like pauseRoutineLive/deleteRoutineLive. When the numeric id
  * doesn't map to a real gateway schedule (mock fixture, or live mode before
  * loadWork() ever populated the map), the optimistic action alone is the
- * whole behaviour — same fallback shape as pauseRoutineLive.
+ * whole behavior, the same fallback shape as pauseRoutineLive.
  *
  * Returns true when the gateway confirmed dispatch (`{ok: true}`), false
- * otherwise (fixture id, gateway unavailable, or the gateway rejected it —
+ * otherwise (fixture id, gateway unavailable, or the gateway rejected it,
  * e.g. no active session). Callers use the return value to show a live vs.
  * generic toast.
  */
@@ -500,7 +500,7 @@ export async function runRoutineNowLive(numericId: number): Promise<boolean> {
   if (USE_MOCKS) return false;
 
   const scheduleId = _scheduleIdMap.get(numericId);
-  if (!scheduleId) return false; // fixture or unknown id — optimistic update was enough
+  if (!scheduleId) return false; // fixture or unknown id: optimistic update was enough
 
   try {
     const result = await apiSend<{ ok: boolean; schedule_id?: string }>(

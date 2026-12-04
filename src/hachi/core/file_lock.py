@@ -1,15 +1,15 @@
 """Cross-platform advisory file lock for safe concurrent file access.
 
 Provides a single context manager :func:`file_lock` that serializes access to a
-shared file across **multiple processes** (not just threads).
+shared file across **multiple processes**, as well as threads.
 
 Platform strategy
 -----------------
-- **Windows** — ``msvcrt.locking`` on a companion ``.lock`` file adjacent to the
+- **Windows**: ``msvcrt.locking`` on a companion ``.lock`` file adjacent to the
   target.  ``msvcrt.locking`` is a mandatory (byte-range) lock;  it blocks any
   other process that tries to lock the same byte range simultaneously.
-- **POSIX** — ``fcntl.flock(LOCK_EX)`` on the same companion file.  ``flock`` is
-  advisory but universally honoured across CPython processes.
+- **POSIX**: ``fcntl.flock(LOCK_EX)`` on the same companion file.  ``flock`` is
+  advisory but honored by every CPython process.
 
 The lock file is created automatically and is never deleted (deletion under a lock
 is a TOCTOU race on Windows); its presence on disk is harmless.
@@ -22,10 +22,10 @@ Usage::
 
 The returned context manager is **not** reentrant on Windows (``msvcrt.locking``
 does not support nested locks from the *same* process on the same byte range) and
-is **reentrant** on POSIX (``flock`` is per file-descriptor, so a second
-``flock(LOCK_EX)`` from the same process on a *different* fd deadlocks — but this
+is not reentrant on POSIX either (``flock`` is per file-descriptor, so a second
+``flock(LOCK_EX)`` from the same process on a *different* fd deadlocks, and this
 module always opens a fresh fd per ``__enter__``, so nested calls deadlock).
-In practice callers should not nest :func:`file_lock` on the same path.
+Callers should not nest :func:`file_lock` on the same path.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ if sys.platform == "win32":
                   ``<path>.lock`` file is created/used as the lock target.
 
         Yields:
-            None — the block runs while the lock is held.
+            None. The block runs while the lock is held.
         """
         lock_file = _lock_path(path)
         lock_file.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +86,7 @@ else:
                   ``<path>.lock`` file is created/used as the lock target.
 
         Yields:
-            None — the block runs while the lock is held.
+            None. The block runs while the lock is held.
         """
         lock_file = _lock_path(path)
         lock_file.parent.mkdir(parents=True, exist_ok=True)

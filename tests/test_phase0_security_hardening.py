@@ -93,7 +93,7 @@ def test_run_terminal_command_cat_reads_file(tmp_path: Path) -> None:
 
 def test_run_terminal_command_which_finds_python(tmp_path: Path) -> None:
     result = _raw_run_terminal_command("which python", cwd=str(tmp_path))
-    # Either found (exit 0) or not found (exit 1) — just must not crash.
+    # Either found (exit 0) or not found (exit 1); it must not crash.
     assert "Exit Code:" in result
 
 
@@ -172,8 +172,8 @@ def test_rest_adapter_blocks_private_hosts() -> None:
 
 
 def test_rest_adapter_requires_allowlist_for_secret_interpolation() -> None:
-    # BB-53: an unset/empty allowlist now fails CLOSED for every host, not just
-    # for secret-interpolating calls — so this scenario (no allowlist configured,
+    # BB-53: an unset/empty allowlist fails CLOSED for every host, including
+    # secret-interpolating calls. This scenario (no allowlist configured,
     # secret interpolation attempted) is blocked by the broader allowlist gate.
     registry = ToolRegistry()
     adapter = UniversalRestAdapter(
@@ -206,8 +206,8 @@ def test_rest_allowlist_wildcard_matches_subdomains_only() -> None:
 def test_rest_adapter_blocks_dns_resolution_failures(monkeypatch) -> None:
     registry = ToolRegistry()
     adapter = UniversalRestAdapter(registry, allowed_hosts=["api.example.com"])
-    # DNS resolution is performed by net_guard (the single SSRF source of truth),
-    # which rest_adapter delegates to — patch getaddrinfo where it actually runs.
+    # DNS resolution is performed by net_guard (the one place SSRF checks live),
+    # which rest_adapter delegates to. Patch getaddrinfo where it actually runs.
     monkeypatch.setattr(
         "hachi.core.net_guard.socket.getaddrinfo",
         lambda *_a, **_k: (_ for _ in ()).throw(OSError("dns failure")),
@@ -275,8 +275,8 @@ def test_rest_adapter_allows_private_egress_when_explicitly_enabled(monkeypatch)
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
     monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
 
-    # BB-53: an empty allowlist now fails closed regardless of HACHI_REST_ALLOW_PRIVATE
-    # (allow-private only affects net_guard's IP check, not the allowlist gate) — this
+    # BB-53: an empty allowlist fails closed regardless of HACHI_REST_ALLOW_PRIVATE
+    # (allow-private only affects net_guard's IP check, not the allowlist gate). This
     # test is specifically about the private-egress opt-in, so give it an explicit
     # allowlist entry for the host under test.
     registry = ToolRegistry()
@@ -294,5 +294,5 @@ def test_rest_adapter_allows_private_egress_when_explicitly_enabled(monkeypatch)
     )
 
     result = registry._tools["private_allowed"]()
-    # SEC-002: the response is framed as untrusted data; assert the payload survives.
+    # The response is framed as untrusted data; assert the payload survives.
     assert '"ok"' in result and "true" in result

@@ -1,12 +1,12 @@
-"""Slice 2.2 wiring gate tests.
+"""Wiring gate tests for the event funnel, durable jobs, and the run sweeper.
 
 Three integration gates:
-  1. FUNNEL-IDENTICAL  — EventBus funnel produces byte-identical on_event call sequence
-                         (names + payloads + legacy aliases + order) vs the old direct-call path.
-  2. GATE-DURABLE      — A durable handler_name= job survives a SQLiteJobQueue restart;
-                         the new queue instance picks it up and executes it.
-  3. A4-SWEEP          — A WAITING run with timeout_at in the past is swept by _sweep_once()
-                         and a resume_run job is enqueued, without relying on wall-clock sleep.
+  1. The EventBus funnel produces a byte-identical on_event call sequence
+     (names + payloads + legacy aliases + order) to the direct-call path.
+  2. A durable handler_name= job survives a SQLiteJobQueue restart;
+     the new queue instance picks it up and executes it.
+  3. A WAITING run with timeout_at in the past is swept by _sweep_once()
+     and a resume_run job is enqueued, without relying on wall-clock sleep.
 """
 
 from __future__ import annotations
@@ -221,7 +221,7 @@ class TestGateDurable:
         assert loaded.status == JobStatus.COMPLETED
 
     def test_func_only_job_discarded_on_restart(self, tmp_path: Path) -> None:
-        """func= only jobs do not survive a restart — the callable is in-memory only.
+        """func= only jobs do not survive a restart; the callable is in-memory only.
 
         On graceful ``shutdown()`` an instance drops its own un-drained func rows,
         and any that leak are swept by ``_recover_running`` once stale. Either way
@@ -234,7 +234,7 @@ class TestGateDurable:
         job = Job(
             job_id="",
             name="func_job",
-            func=lambda: None,  # live callable — not serializable
+            func=lambda: None,  # live callable, not serializable
             status=JobStatus.PENDING,
         )
         q1.enqueue(job)
@@ -250,7 +250,7 @@ class TestGateDurable:
 # Gate 3: A4-SWEEP
 #
 # _sweep_once() detects a WAITING run with timeout_at in the past and enqueues
-# a resume_run job.  Deterministic — no wall-clock sleep.
+# a resume_run job.  Deterministic: no wall-clock sleep.
 # ---------------------------------------------------------------------------
 
 
@@ -396,7 +396,7 @@ class TestHandlerCorrections:
         assert stored == [("s1", expected)]
 
     def test_extract_fact_is_real_and_degrades_gracefully(self) -> None:
-        # P1-5 made handle_extract_fact a real durable handler; with no vault/LLM
+        # handle_extract_fact is a real durable handler; with no vault/LLM
         # resolvable in the test env it must degrade gracefully (status string,
         # never crash, never the old "seam:" placeholder).
         from hachi.core.runtime.job_handlers import handle_extract_fact
@@ -404,7 +404,7 @@ class TestHandlerCorrections:
         result = handle_extract_fact(session_id="s2", text="The user prefers dark mode")
         assert isinstance(result, str)
         assert not result.startswith("seam:")
-        # Degrades to a skipped/error status — vault or LLM client unavailable in CI.
+        # Degrades to a skipped/error status: vault or LLM client unavailable in CI.
         assert result.startswith(("skipped:", "error:"))
 
     def test_extract_fact_skips_empty_text(self) -> None:

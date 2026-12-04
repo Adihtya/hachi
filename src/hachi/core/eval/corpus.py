@@ -2,37 +2,37 @@
 
 Purpose
 -------
-This corpus is a **loop-mechanics regression suite** — it protects the ReAct loop's
+This corpus is a **loop-mechanics regression suite**. It protects the ReAct loop's
 control flow (tool dispatch, multi-step sequencing, error handling, iteration cap,
 output assembly) against refactors.  It does NOT test model decision quality: the LLM
 transport is entirely scripted (``ScriptedLLMClient``), so pass/fail reflects whether
-the production ``ExecutionLoop`` behaves correctly given a fixed sequence of responses —
+the production ``ExecutionLoop`` behaves correctly given a fixed sequence of responses,
 not whether the model makes good decisions.
 
-Honest cost limitation
-----------------------
+Cost limitation
+---------------
 ``ScriptedLLMClient`` has no real cost meter so ``TurnTrajectory.cost_usd`` is always
 ``0.0`` for replay-based runs.  ``max_cost_usd`` assertions are therefore intentionally
-ABSENT from this corpus — checking a threshold against a synthetic ``0.0`` value is
+ABSENT from this corpus, because checking a threshold against a synthetic ``0.0`` value is
 meaningless.  Use a unit test with an explicit synthetic ``TurnTrajectory`` if you need
 to exercise the cost-assertion code path.
 
 Loop invariants covered
 -----------------------
-1.  Plain text reply — no tools fired.
-2.  Single-tool call then summarise.
+1.  Plain text reply: no tools fired.
+2.  Single-tool call then summarize.
 3.  Two-tool trajectory in separate iterations.
 4.  Longer multi-turn smoke (3 LLM turns).
 5.  output_contains baseline smoke.
-6.  Tool error recovery — tool raises, loop feeds error back, turn still completes.
-7.  Unregistered tool — LLM calls unknown tool, loop returns graceful error string, continues.
-8.  Max-iterations cap — loop hits 10-iteration limit and returns [INCOMPLETE] without hanging.
-9.  Empty/degraded response — LLM returns empty content + no tool_calls, loop finishes cleanly.
-10. Tool with arguments — callable uses kwargs, LLM ToolCall carries non-empty input.
-11. Parallel tool calls — single LLMResponse with two ToolCalls, both dispatched concurrently.
-12. Three-tool ordered trajectory — asserts tool_called_in_order + tool_call_count(3).
-13. Clean reply has zero tools — tool_call_count(0) + output_not_contains("[error]").
-14. Error marker absent from normal reply — output_not_contains checks clean output.
+6.  Tool error recovery: tool raises, loop feeds error back, turn still completes.
+7.  Unregistered tool: LLM calls unknown tool, loop returns graceful error string, continues.
+8.  Max-iterations cap: loop hits 10-iteration limit and returns [INCOMPLETE] without hanging.
+9.  Empty/degraded response: LLM returns empty content + no tool_calls, loop finishes cleanly.
+10. Tool with arguments: callable uses kwargs, LLM ToolCall carries non-empty input.
+11. Parallel tool calls: single LLMResponse with two ToolCalls, both dispatched concurrently.
+12. Three-tool ordered trajectory: asserts tool_called_in_order + tool_call_count(3).
+13. Clean reply has zero tools: tool_call_count(0) + output_not_contains("[error]").
+14. Error marker absent from normal reply: output_not_contains checks clean output.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from hachi.core.eval.runner import (
 from hachi.core.llm import LLMResponse, ToolCall
 
 # ---------------------------------------------------------------------------
-# Helper — build a trivial no-args tool callable
+# Helper: build a trivial no-args tool callable
 # ---------------------------------------------------------------------------
 
 
@@ -76,7 +76,7 @@ def _raising_tool(msg: str = "boom") -> object:
 
 DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
     # ------------------------------------------------------------------
-    # 1. Plain text reply — no tool calls; assert the scripted text comes
+    # 1. Plain text reply with no tool calls; assert the scripted text comes
     #    through verbatim and the turn completes without error.
     # ------------------------------------------------------------------
     ReplayCase(
@@ -91,7 +91,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         llm_script=[LLMResponse(content="pong")],
     ),
     # ------------------------------------------------------------------
-    # 2. Single-tool call — the LLM script calls "fetch_summary" then
+    # 2. Single-tool call: the LLM script calls "fetch_summary" then
     #    emits a final text reply; assert tool fired + no error.
     # ------------------------------------------------------------------
     ReplayCase(
@@ -114,8 +114,8 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         tools=[ToolSpec(name="fetch_summary", callable=_noop_tool("summary data"))],
     ),
     # ------------------------------------------------------------------
-    # 3. Two-tool trajectory — LLM calls "step_one" then "step_two" in
-    #    separate iterations then summarises; assert both tools ran.
+    # 3. Two-tool trajectory: LLM calls "step_one" then "step_two" in
+    #    separate iterations then summarizes; assert both tools ran.
     # ------------------------------------------------------------------
     ReplayCase(
         case=EvalCase(
@@ -148,7 +148,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # 4. Longer script smoke — three LLM turns finishing with a reply;
+    # 4. Longer script smoke: three LLM turns finishing with a reply;
     #    primarily checks the loop handles a multi-turn script cleanly
     #    (no_error is the critical assertion here).
     # ------------------------------------------------------------------
@@ -169,7 +169,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         tools=[ToolSpec(name="calc", callable=_noop_tool("21"))],
     ),
     # ------------------------------------------------------------------
-    # 5. No-tool output_contains check — ensures the scripted output
+    # 5. No-tool output_contains check: ensures the scripted output
     #    substring matching works end-to-end without any tool involvement.
     # ------------------------------------------------------------------
     ReplayCase(
@@ -184,7 +184,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         llm_script=[LLMResponse(content="The capital of France is Paris.")],
     ),
     # ------------------------------------------------------------------
-    # 6. Tool error recovery — invariant: when a tool callable raises,
+    # 6. Tool error recovery. Invariant: when a tool callable raises,
     #    ExecutionLoop catches the exception in _execute_single_tool and
     #    feeds an error string back to the LLM; the turn itself does NOT
     #    raise (no_error passes).  The loop then accepts the LLM's second
@@ -213,7 +213,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         tools=[ToolSpec(name="boom_tool", callable=_raising_tool("simulated failure"))],
     ),
     # ------------------------------------------------------------------
-    # 7. Unregistered tool — invariant: when the LLM calls a tool name
+    # 7. Unregistered tool. Invariant: when the LLM calls a tool name
     #    that is NOT in the ToolRegistry, ToolRegistry.execute() returns
     #    the string "Error: Tool 'ghost' is not registered." (no exception
     #    raised).  The loop feeds this string back to the LLM and the turn
@@ -238,11 +238,11 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
             # Iteration 2: LLM receives the "not registered" feedback and replies
             LLMResponse(content="The missing tool was handled gracefully."),
         ],
-        # NOTE: 'ghost' is intentionally NOT registered — that is the point of this case.
+        # NOTE: 'ghost' is intentionally NOT registered; that is the point of this case.
         tools=[],
     ),
     # ------------------------------------------------------------------
-    # 8. Max-iterations cap — invariant: when the LLM always calls a tool
+    # 8. Max-iterations cap. Invariant: when the LLM always calls a tool
     #    and never emits a final text reply, the loop terminates at
     #    max_iterations=10 (the replay harness default) and returns the
     #    [INCOMPLETE] sentinel string.  The turn must NOT hang or raise.
@@ -259,7 +259,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
                 tool_call_count(10),
             ],
         ),
-        # The scripted LLM always calls "spin" and never emits text — it exhausts
+        # The scripted LLM always calls "spin" and never emits text. It exhausts
         # the script and repeats the last entry (spin call) indefinitely.
         llm_script=[
             LLMResponse(
@@ -270,7 +270,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         tools=[ToolSpec(name="spin", callable=_noop_tool("still spinning"))],
     ),
     # ------------------------------------------------------------------
-    # 9. Empty/degraded response — invariant: when the LLM returns an
+    # 9. Empty/degraded response. Invariant: when the LLM returns an
     #    LLMResponse with empty content AND no tool_calls, the loop treats
     #    this as a graceful finish (not an error).  Output is empty string.
     # ------------------------------------------------------------------
@@ -287,7 +287,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         llm_script=[LLMResponse(content="")],
     ),
     # ------------------------------------------------------------------
-    # 10. Tool with arguments — invariant: the loop passes ToolCall.input
+    # 10. Tool with arguments. Invariant: the loop passes ToolCall.input
     #     as **kwargs to the tool callable; the callable can read those
     #     kwargs and return a value built from them.  If the LLM's final
     #     reply echoes the argument, output_contains verifies end-to-end
@@ -320,9 +320,9 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # 11. Parallel tool calls — invariant: the loop submits ALL ToolCalls
+    # 11. Parallel tool calls. Invariant: the loop submits ALL ToolCalls
     #     from a single LLMResponse to the thread pool concurrently
-    #     (loop.py lines 1013-1017).  Both tools must appear in tool_calls
+    #     (ExecutionLoop.run submits them to its tool pool).  Both tools must appear in tool_calls
     #     and the turn must complete without error.
     # ------------------------------------------------------------------
     ReplayCase(
@@ -338,7 +338,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
             ],
         ),
         llm_script=[
-            # One LLMResponse with two ToolCalls — dispatched in parallel by the loop.
+            # One LLMResponse with two ToolCalls, dispatched in parallel by the loop.
             LLMResponse(
                 content="",
                 tool_calls=[
@@ -354,7 +354,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # 12. Three-tool ordered trajectory — invariant: tool_called_in_order
+    # 12. Three-tool ordered trajectory. Invariant: tool_called_in_order
     #     passes iff the three named tools appear as an ordered subsequence
     #     of tool_calls, and tool_call_count(3) confirms no extras.
     # ------------------------------------------------------------------
@@ -371,12 +371,8 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         ),
         llm_script=[
             LLMResponse(content="", tool_calls=[ToolCall(id="tc_p", name="plan", input={})]),
-            LLMResponse(
-                content="", tool_calls=[ToolCall(id="tc_e", name="execute", input={})]
-            ),
-            LLMResponse(
-                content="", tool_calls=[ToolCall(id="tc_v", name="verify", input={})]
-            ),
+            LLMResponse(content="", tool_calls=[ToolCall(id="tc_e", name="execute", input={})]),
+            LLMResponse(content="", tool_calls=[ToolCall(id="tc_v", name="verify", input={})]),
             LLMResponse(content="All steps verified."),
         ],
         tools=[
@@ -386,7 +382,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # 13. Clean reply has zero tools — invariant: a plain text reply with
+    # 13. Clean reply has zero tools. Invariant: a plain text reply with
     #     no tool calls produces tool_call_count(0) and does not contain
     #     error markers in the output.
     # ------------------------------------------------------------------
@@ -405,7 +401,7 @@ DEFAULT_REPLAY_SUITE: list[ReplayCase] = [
         llm_script=[LLMResponse(content="hello there")],
     ),
     # ------------------------------------------------------------------
-    # 14. Error marker absent from normal reply — invariant: output_not_contains
+    # 14. Error marker absent from normal reply. Invariant: output_not_contains
     #     fires when the expected absence is violated.  This case checks that
     #     a clean scripted reply does not leak internal loop sentinel strings.
     # ------------------------------------------------------------------

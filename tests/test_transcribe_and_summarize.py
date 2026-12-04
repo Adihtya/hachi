@@ -1,6 +1,6 @@
 """Offline tests for transcribe_and_summarize tool and summarize_transcript helper.
 
-No network, no API key, no audio player needed — STT is faked via an injectable
+No network, no API key, no audio player needed: STT is faked via an injectable
 transcriber exactly like the existing voice-tools tests.
 """
 
@@ -38,7 +38,7 @@ class _Gate:
 
 def _wav(tmp_path: Path, name: str = "meeting.wav") -> Path:
     p = tmp_path / name
-    p.write_bytes(b"RIFF....WAVEfmt ")  # bytes irrelevant — STT is faked
+    p.write_bytes(b"RIFF....WAVEfmt ")  # bytes irrelevant: STT is faked
     return p
 
 
@@ -59,7 +59,7 @@ _SAMPLE_TRANSCRIPT = (
 
 
 # ---------------------------------------------------------------------------
-# summarize_transcript — pure unit tests (no I/O)
+# summarize_transcript: pure unit tests (no I/O)
 # ---------------------------------------------------------------------------
 
 
@@ -121,7 +121,7 @@ def test_summarize_selects_content_rich_sentences() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _make_transcribe_and_summarize — tool factory
+# _make_transcribe_and_summarize: tool factory
 # ---------------------------------------------------------------------------
 
 
@@ -193,7 +193,7 @@ def test_tool_transcription_error_returns_friendly_message(tmp_path: Path) -> No
 
 
 # ---------------------------------------------------------------------------
-# register_voice_tools — registration check
+# register_voice_tools: registration check
 # ---------------------------------------------------------------------------
 
 

@@ -1,9 +1,9 @@
 """
 Session Memory Manager
 
-This module handles intelligent conversation history management for Hachi.
-It solves the critical problem of context window bloat during multi-task sessions
-by implementing automatic compaction, skill-switch detection, and a sliding window.
+This module manages conversation history for Hachi.
+It keeps the context window from bloating during multi-task sessions through
+automatic compaction, skill-switch detection, and a sliding window.
 
 Architecture:
     - TaskLedger: A lightweight running log of completed tasks (never flushed).
@@ -11,21 +11,20 @@ Architecture:
     - Skill-Switch Compaction: When the agent switches from one .og skill to another,
       all messages from the previous skill execution are compressed into a single summary.
     - Auto-Sync: After every completed turn, sync_turn() enqueues a background job
-      to extract permanent facts — routing user identity to user_profile and workspace
+      to extract permanent facts, routing user identity to user_profile and workspace
       facts to core_memory. The user never needs to say "remember this."
-    - Phase 1: Uses durable job queue instead of fire-and-forget daemon threads.
+    - Background work uses the durable job queue, not fire-and-forget daemon threads.
     - Persistence Interface: Designed so storage backends (SQLite, JSON, etc.)
       can be plugged in later without changing the public API.
 
-Performance improvements (BE-4):
-    HIGH-015: _sliding_window_compact() no longer makes a SYNCHRONOUS LLM call inside
-              prepare_for_turn().  The structured summary is now generated in a
-              background job via the durable queue; prepare_for_turn() inserts a
-              lightweight placeholder checkpoint immediately and enqueues the LLM
-              summarisation job to run asynchronously.
-    MED-022:  _run_fact_extraction() and _flush_facts_to_vault() reuse the shared
-              AnthropicClient from memory_vault._get_llm_client() instead of
-              constructing a new instance on every call.
+Performance:
+    - _sliding_window_compact() makes no SYNCHRONOUS LLM call inside
+      prepare_for_turn(). prepare_for_turn() inserts a lightweight placeholder
+      checkpoint immediately and enqueues a background job on the durable queue
+      that generates the structured summary.
+    - _run_fact_extraction() and _flush_facts_to_vault() reuse the shared
+      AnthropicClient from memory_vault._get_llm_client() instead of
+      constructing a new instance on every call (the shared LLM client fix).
 """
 
 from __future__ import annotations
@@ -44,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# M1 — Episode summary builder (pure, deterministic, no LLM)
+# M1: episode summary builder (pure, deterministic, no LLM)
 # ---------------------------------------------------------------------------
 
 
@@ -52,7 +51,7 @@ def build_episode_summary(interactions: list[dict[str, Any]], *, max_chars: int 
     """Build a rich, deterministic episode summary from interaction_log rows.
 
     Produces a plain-text digest suitable for storage in the ``episodic_memory``
-    ChromaDB collection.  NO LLM call is made — the output is deterministic and
+    ChromaDB collection.  NO LLM call is made: the output is deterministic and
     zero-cost so it can always run at session close.
 
     The summary format is:
@@ -62,11 +61,11 @@ def build_episode_summary(interactions: list[dict[str, Any]], *, max_chars: int 
           Tools: <comma-joined tool names, if any>
 
     Args:
-        interactions: Rows from ``SessionStore.get_interactions()`` — each row is
+        interactions: Rows from ``SessionStore.get_interactions()``. Each row is
                       a dict with at least ``user_input``, ``agent_output``, and
                       ``tool_calls`` (list[str]) keys.  Must be ordered
                       oldest-first (caller reverses the newest-first DB order
-                      before passing here, or passes a raw slice — we treat the
+                      before passing here, or passes a raw slice; we treat the
                       list order as the turn order).
         max_chars:    Hard length cap; the summary is truncated with an ellipsis
                       note if it exceeds this limit.
@@ -102,7 +101,7 @@ def build_episode_summary(interactions: list[dict[str, Any]], *, max_chars: int 
 
 
 # ---------------------------------------------------------------------------
-# FIX 4 — Write-quality gate helpers for auto-sync fact extraction.
+# Write-quality gate helpers for auto-sync fact extraction.
 #
 # Trivial acknowledgements and extremely short strings carry no persistent
 # value and should not be written to the vault.  The filter is intentionally
@@ -146,7 +145,7 @@ def _is_substantive_fact(fact: str) -> bool:
     - Shorter than ``_MIN_FACT_LENGTH`` characters (after stripping whitespace).
     - A single-/two-word acknowledgement in ``_TRIVIAL_FACT_PATTERNS``.
 
-    This guard is intentionally conservative — it only rejects *obviously*
+    This guard is intentionally conservative. It only rejects clearly
     trivial content.  The existing 30-char combined-exchange gate in
     ``sync_turn`` already filters most short turns before LLM extraction runs.
 
@@ -192,7 +191,7 @@ def extract_facts(
     This is the shared extraction core called by both:
       - ``MemoryManager._run_fact_extraction`` / ``_run_typed_extraction`` (in-process,
         legacy synchronous path when no job queue is configured)
-      - ``handle_extract_fact`` in ``job_handlers.py`` (durable path — reconstructs
+      - ``handle_extract_fact`` in ``job_handlers.py`` (durable path; reconstructs
         services from config so the job survives a process restart)
 
     When ``memory_writer`` is provided, uses the M1 schema-constrained tool-call path
@@ -220,7 +219,7 @@ def extract_facts(
     from hachi.core.llm import Message as _LLMMessage
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        logger.debug("extract_facts: ANTHROPIC_API_KEY not set — skipping")
+        logger.debug("extract_facts: ANTHROPIC_API_KEY not set; skipping")
         return "skipped:no_api_key"
 
     if not text or len(text.strip()) < 10:
@@ -232,6 +231,7 @@ def extract_facts(
         # ---- M1 typed path (mirrors _run_typed_extraction) ----
         from hachi.core.memory_writer import MemoryNode, _slugify
 
+        # prose: off
         _EXTRACT_TOOL: dict[str, Any] = {
             "name": "extract_memory_nodes",
             "description": (
@@ -317,6 +317,7 @@ def extract_facts(
             ),
             tools=[_EXTRACT_TOOL],
         )
+        # prose: on
         _record_extraction_spend(llm_client, response)
 
         raw_nodes: list[dict[str, Any]] = []
@@ -367,6 +368,7 @@ def extract_facts(
 
     else:
         # ---- Flat JSON bucket path (mirrors _run_fact_extraction) ----
+        # prose: off
         prompt = (
             "Extract ONLY permanent facts from this exchange into three buckets.\n\n"
             "user_facts: Things about the USER's identity — name, role, timezone, "
@@ -389,6 +391,7 @@ def extract_facts(
             messages=[_LLMMessage(role="user", content=prompt)],
             system_prompt="You are a fact extraction engine. Output pure JSON only.",
         )
+        # prose: on
         _record_extraction_spend(llm_client, response)
 
         text_out = response.content.strip()
@@ -431,19 +434,21 @@ def extract_facts(
 
 # Estimated-token threshold above which prepare_for_turn() losslessly clears large,
 # re-fetchable tool outputs from older turns. Set high so ordinary short conversations
-# are never touched — only genuinely large contexts. Exposed at module level so tests
+# are never touched, only large contexts. Exposed at module level so tests
 # can monkeypatch it.
 _TOOL_RESULT_CLEAR_TOKENS = 12000
 
 # Placeholder swapped in for large, re-fetchable tool outputs in older turns. The
 # wording tells the model the output is recoverable by re-running the tool.
+# prose: off
 _CLEARED_TOOL_RESULT = (
     "[tool result cleared to reclaim context — re-run the tool if you need this output again]"
 )
+# prose: on
 
 # Default token budget for the active conversation history.  Compaction fires when
 # estimated token count exceeds this value *even if* the message count is still under
-# _max_active_messages — preventing the "few huge messages blow the context window"
+# _max_active_messages. This prevents the "few huge messages blow the context window"
 # cliff.
 #
 # Rationale for 24 000:
@@ -513,7 +518,7 @@ class MemoryManager:
             job_queue: Optional durable JobQueue for background work.
                        sync_turn() requires a job queue; without one, memory extraction
                        is disabled and a WARNING is logged.
-            llm_client: Optional shared LLM client (G3-T6 / MED-022).  When provided,
+            llm_client: Optional shared LLM client.  When provided,
                         background memory ops (fact extraction, structured summary) reuse
                         this client's already-open HTTP/TLS connection instead of
                         constructing a new AnthropicClient.  The client is used as-is
@@ -531,7 +536,7 @@ class MemoryManager:
         self._active_skill: str | None = None
         self._skill_start_index: int = 0  # Index in _history where current skill began
         self._max_active_messages = max_active_messages
-        # P2-1: Token-based compaction budget.  Resolution order:
+        # Token-based compaction budget.  Resolution order:
         #   1. Explicit constructor arg (highest priority)
         #   2. HACHI_MAX_ACTIVE_TOKENS env var
         #   3. Module-level _MAX_ACTIVE_TOKENS constant
@@ -545,7 +550,7 @@ class MemoryManager:
         self.job_queue = job_queue
         self.strict_errors: bool = True
         self._memory_writer: Any = None  # MemoryWriter; set by orchestrator for M1 write path
-        # G3-T6: Optional shared LLM client.  When set, _resolve_llm_client() returns it
+        # Optional shared LLM client.  When set, _resolve_llm_client() returns it
         # instead of constructing a new instance via memory_vault._get_llm_client().
         self._llm_client: Any | None = llm_client
         # Guard against double-enqueuing a sliding-window compaction job.
@@ -558,7 +563,7 @@ class MemoryManager:
         # Concurrency: _history is mutated on the main turn thread (inside
         # _sliding_window_compact / add_message / etc.) and read-modified by the
         # background summary job (_run_and_clear_summary_job).  A plain Lock is
-        # sufficient — no caller holds it while calling back into MemoryManager, so
+        # sufficient: no caller holds it while calling back into MemoryManager, so
         # there is no re-entrancy and therefore no deadlock risk.  Critical sections
         # are intentionally tiny (single list assignment or a short sentinel scan).
         self._history_lock: threading.Lock = threading.Lock()
@@ -568,7 +573,7 @@ class MemoryManager:
         self.vault = vault
 
     def set_memory_writer(self, writer: Any) -> None:
-        """Bind a MemoryWriter for the M1 typed-node write path (P2-05)."""
+        """Bind a MemoryWriter for the M1 typed-node write path."""
         self._memory_writer = writer
 
     # ==========================================
@@ -581,8 +586,8 @@ class MemoryManager:
         Routes user identity facts (name, preference, habit, etc.) to the bounded
         user_profile collection, and workspace facts to core_memory.
 
-        Phase 1: If job_queue is available, enqueues a job instead of spawning threads.
-        Fallback: Uses daemon thread if no queue (backward compatibility).
+        Enqueues a durable job when job_queue is available. Without a queue, memory
+        sync is disabled and a WARNING is logged; no thread is spawned.
 
         Args:
             user_content: The user's message text for this turn.
@@ -598,11 +603,11 @@ class MemoryManager:
 
         if self.job_queue:
             # Route through the durable queue so failures are visible in jobs/failed
-            # and surfaced as TUI badge warnings — never silently swallowed.
+            # and surfaced as TUI badge warnings, never silently swallowed.
             #
-            # P1-5: Use the durable handler_name="extract_fact" path so the job
+            # Use the durable handler_name="extract_fact" path so the job
             # survives a process restart.  Payload contains only JSON-serializable
-            # primitives (str / bool) — no live closures, no vault/client references.
+            # primitives (str / bool): no live closures, no vault/client references.
             # The handler rebuilds services from config via build_job_context.
             from hachi.jobs.queue import Job, JobStatus
 
@@ -623,12 +628,12 @@ class MemoryManager:
                 job_id = self.job_queue.enqueue(job)
                 logger.debug("Enqueued durable fact extraction job %s", job_id)
             except Exception as e:
-                # Enqueue failure is itself a visible error — do NOT fall back to a
+                # Enqueue failure is itself a visible error. Do NOT fall back to a
                 # thread that would swallow subsequent errors silently.
                 logger.error("Failed to enqueue fact extraction job: %s", e)
         else:
             # No job queue configured: memory sync is disabled.
-            # This is a configuration gap — log at WARNING so operators notice.
+            # This is a configuration gap; log at WARNING so operators notice.
             logger.warning(
                 "Memory sync skipped: no job queue configured. "
                 "Without a job queue, background fact extraction is disabled and "
@@ -639,13 +644,13 @@ class MemoryManager:
     def _run_fact_extraction(self, combined: str) -> None:
         """LLM-powered fact extraction from a user/assistant exchange.
 
-        Legacy/synchronous path — called directly (without a job queue) when the
-        no-queue fallback branch runs.  The durable path (job queue present) now uses
+        Legacy synchronous path, called directly (without a job queue) when the
+        no-queue fallback branch runs.  The durable path (job queue present) uses
         ``handle_extract_fact`` in ``job_handlers.py``, which calls the shared
         ``extract_facts()`` module-level function.
 
         Delegates to ``extract_facts()`` so extraction logic lives in exactly one place.
-        MED-022 / G3-T6: Reuses the shared LLM client via _resolve_llm_client().
+        Reuses the shared LLM client via _resolve_llm_client().
         """
         client = self._resolve_llm_client()
         if client is None:
@@ -663,8 +668,8 @@ class MemoryManager:
     def _run_typed_extraction(self, combined: str, session_id: str = "") -> None:
         """M1 write-side: schema-constrained tool-call extraction → typed OG nodes.
 
-        Legacy/synchronous path — called directly when no job queue is configured
-        AND a memory_writer is attached.  The durable path (job queue present) now uses
+        Legacy synchronous path, called directly when no job queue is configured
+        AND a memory_writer is attached.  The durable path (job queue present) uses
         ``handle_extract_fact`` in ``job_handlers.py``, which calls the shared
         ``extract_facts()`` module-level function.
 
@@ -688,7 +693,7 @@ class MemoryManager:
     def write_episode(
         self, session_id: str, summary: str, keywords: list[str] | None = None
     ) -> None:
-        """Write a session-close episode node to journal/<session_id>.og (P2-05)."""
+        """Write a session-close episode node to journal/<session_id>.og."""
         if self._memory_writer:
             self._memory_writer.write_episode(session_id, summary, keywords or [])
 
@@ -738,21 +743,21 @@ class MemoryManager:
         with self._history_lock:
             self._history.append(message)
 
-        # P2-1: Token-budget trigger (defense-in-depth before message-count trigger).
+        # Token-budget trigger (defense in depth before the message-count trigger).
         # Runs estimate_token_count() only after every message to keep the common path
-        # cheap — the estimator is O(N) but N is bounded by _max_active_messages.
+        # cheap: the estimator is O(N) but N is bounded by _max_active_messages.
         if self.estimate_token_count() > self._max_active_tokens:
             self._sliding_window_compact()
             return
 
-        # Message-count trigger — kept as secondary defense-in-depth.
+        # Message-count trigger, kept as secondary defense in depth.
         if len(self._history) > self._max_active_messages:
             self._sliding_window_compact()
 
     def signal_skill_switch(self, new_skill_name: str):
         """
         Called when the agent loads a new .og skill via the load_skill tool.
-        Does NOT compact immediately — instead sets a pending flag.
+        Does NOT compact immediately; it sets a pending flag instead.
         Compaction is deferred to apply_pending_compaction() which runs
         between turns, ensuring tool_use/tool_result pairs stay intact.
 
@@ -780,12 +785,12 @@ class MemoryManager:
         old_skill = getattr(self, "_pending_old_skill", None)
 
         # BB-44: the boundary lookup, the old-messages read, and the final
-        # reassignment must form ONE atomic critical section — otherwise a
+        # reassignment must form ONE atomic critical section. Otherwise a
         # concurrent _sliding_window_compact() (which holds the same lock for
         # its own read-modify-write) can interleave and silently drop a
         # tool_use/tool_result pair.
         with self._history_lock:
-            # Find where the old skill's messages end — everything before the
+            # Find where the old skill's messages end: everything before the
             # most recent user message is considered "old context"
             compact_boundary = self._find_safe_compact_boundary()
             if compact_boundary <= 0:
@@ -839,7 +844,7 @@ class MemoryManager:
             msg = self._history[i]
             if msg.role == "user":
                 if isinstance(msg.content, str):
-                    # This is a real user message — compact everything before it
+                    # This is a real user message; compact everything before it
                     return i
                 # If it's a list (tool_results), keep going back
         return 0
@@ -905,15 +910,15 @@ class MemoryManager:
         """Losslessly reclaim context by shrinking large, re-fetchable tool outputs.
 
         Unlike the LLM-summary compaction, this drops NO messages and rewrites NO
-        structure — it only replaces the *content* of oversized ``tool_result``
+        structure. It only replaces the *content* of oversized ``tool_result``
         blocks in older messages with a short placeholder. Every ``tool_use`` keeps
         its paired ``tool_result`` (so the Anthropic API never 400s), and the model
-        can simply re-run a tool if it needs the output again. It costs no tokens
+        can re-run a tool if it needs the output again. It costs no tokens
         (no LLM call), so it runs as the cheap first line of defense before the lossy
         summary compaction.
 
         Args:
-            keep_recent_messages: Never touch the most recent N messages — recent
+            keep_recent_messages: Never touch the most recent N messages; recent
                 tool output is the most likely to still be needed.
             min_chars: Only clear tool_result contents larger than this (small
                 results aren't worth the churn and re-fetch hint).
@@ -934,7 +939,7 @@ class MemoryManager:
                     continue
                 content = block.get("content")
                 if content == _CLEARED_TOOL_RESULT:
-                    continue  # already cleared — idempotent
+                    continue  # already cleared (idempotent)
                 size = len(content) if isinstance(content, str) else len(str(content))
                 if size > min_chars:
                     block["content"] = _CLEARED_TOOL_RESULT
@@ -979,7 +984,7 @@ class MemoryManager:
             compacted = True
             old_skill = getattr(self, "_pending_old_skill", "unknown") or "unknown"
 
-        # P2-1: Token-budget trigger at turn-start.  Catches histories loaded via
+        # Token-budget trigger at turn start.  Catches histories loaded via
         # seed_history() or direct _history manipulation that bypassed add_message().
         # Also fires if the token budget was lowered between turns.
         if self.estimate_token_count() > self._max_active_tokens:
@@ -1061,7 +1066,7 @@ class MemoryManager:
         """Replay prior-session messages into active history (resume support).
 
         Unlike :meth:`add_message`, this appends in bulk without firing the
-        per-message sliding window — callers are expected to pass an already
+        per-message sliding window. Callers are expected to pass an already
         bounded slice. The most recent user message (if any) is captured as the
         last query so context headers stay accurate.
 
@@ -1088,7 +1093,7 @@ class MemoryManager:
         where the cut point is adjusted backward via _find_safe_sliding_boundary so
         that no tool_use/tool_result pair is ever split across the boundary.
 
-        P2-1 — post-compaction token check:
+        Post-compaction token check:
           After the main compaction, if the retained window is STILL over the token
           budget (e.g. the recent slice itself contains very large messages), the
           method compacts again with a smaller keep_count, halving it each pass.  The
@@ -1096,11 +1101,12 @@ class MemoryManager:
           forever; after the last pass it logs a warning and returns even if still
           over budget (the caller will retry on the next turn).
 
-        The dropped middle segment is processed via the job queue (preferred) or a
-        daemon thread fallback:
-          1. Fact extraction → flush permanent facts to the vault (existing behavior)
+        With a job queue, the dropped middle segment is processed in background jobs:
+          1. Fact extraction → flush permanent facts to the vault
           2. Structured summary → replace the dropped messages with an LLM-generated
              checkpoint containing Active Task, Completed Actions, Key Decisions, etc.
+        Without a job queue, fact flushing is skipped and the summary is generated
+        synchronously.
         """
         _MAX_COMPACT_PASSES = 3  # Bound the post-compaction tightening loop.
 
@@ -1109,7 +1115,7 @@ class MemoryManager:
         if not over_count and not over_tokens:
             return
 
-        # P2-1: When token-triggered but count is fine, use a tighter keep_count so
+        # When token-triggered but count is fine, use a tighter keep_count so
         # we drop enough to actually get under budget.  When count-triggered, use the
         # standard formula.  The keep_count is halved on each re-pass below.
         if over_tokens and not over_count:
@@ -1130,7 +1136,7 @@ class MemoryManager:
             # Ensure anchor does not overlap safe_cut
             safe_cut = max(safe_cut, 2)
 
-            # Nothing to drop — clamping consumed the entire candidate window.
+            # Nothing to drop: clamping consumed the entire candidate window.
             # Inserting a checkpoint here would be a no-op at best and could break
             # tool_use/tool_result pairs whose tool_use sits in anchor[1].
             if safe_cut >= len(self._history):
@@ -1182,17 +1188,17 @@ class MemoryManager:
                     except Exception as enqueue_err:
                         logger.error("Failed to enqueue flush_facts job: %s", enqueue_err)
 
-                # HIGH-015: Enqueue the structured summary LLM call as a background job
+                # Enqueue the structured summary LLM call as a background job
                 # instead of blocking prepare_for_turn().  A lightweight placeholder
                 # checkpoint is inserted immediately so the history stays valid and the
                 # loop continues.  The background job will update the checkpoint text
-                # only when callers explicitly request it via get_pending_summaries(); in
-                # practice the placeholder is sufficient for continuity because the
+                # only when callers explicitly request it via get_pending_summaries();
+                # the placeholder is usually enough for continuity because the
                 # model has seen the full history and carries it in its own context.
                 #
                 # Double-enqueue guard: skip if a compaction job is already in flight.
                 # The context window may grow by up to one additional window-size while
-                # the job is pending — acceptable; we never re-enqueue until the job
+                # the job is pending. That is acceptable; we never re-enqueue until the job
                 # clears _compaction_in_flight.
                 if not self._compaction_in_flight:
                     self._compaction_in_flight = True
@@ -1229,21 +1235,23 @@ class MemoryManager:
                     )
                 summary = self._generate_structured_summary(dropped_messages)
 
+            # prose: off
             checkpoint = Message(
                 role="user",
                 content=(
                     f"[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]\n{summary}"
                 ),
             )
+            # prose: on
 
             with self._history_lock:
                 self._history = anchor + [checkpoint] + recent
             self._skill_start_index = min(self._skill_start_index, len(self._history))
 
-            # P2-1: Post-compaction token check.  If the retained window is still over
+            # Post-compaction token check.  If the retained window is still over
             # budget, halve keep_count and try again (bounded by _MAX_COMPACT_PASSES).
             if self.estimate_token_count() <= self._max_active_tokens:
-                break  # Under budget — done.
+                break  # Under budget; done.
 
             if _pass < _MAX_COMPACT_PASSES - 1:
                 keep_count = max(4, keep_count // 2)
@@ -1272,17 +1280,13 @@ class MemoryManager:
         all tool_use blocks in the retained window [cut:] have a matching tool_result
         also in [cut:].
 
-        PERF-12: The prior implementation was O(N²·B) — it called ``_is_safe(cut)``
-        in a backward walk and each ``_is_safe`` call scanned the retained slice twice
-        (once for ``seen_tool_use_ids``, once for orphan detection), giving O(N) per
-        step and O(N²) total.
-
-        New algorithm — O(N·B) single forward pass:
+        The algorithm is a single O(N·B) forward pass, so it avoids rescanning the
+        retained slice at every step of the backward walk:
           1. Scan the *entire* history once to build a lookup of every
              ``tool_use_id → message index`` and ``tool_result tool_use_id → message
              index`` pair.
           2. For each tool_result at message index ``r``, find the index ``u`` of its
-             paired tool_use.  The minimum safe cut is ``min(u, r) + 1`` — any cut
+             paired tool_use.  The minimum safe cut is ``min(u, r) + 1``; any cut
              *before* ``u`` would orphan the result.
           3. Walk backward from ``candidate_cut`` to ``0`` and stop at the first index
              that satisfies all pair constraints.  This walk is at most O(N) because
@@ -1335,11 +1339,11 @@ class MemoryManager:
             """O(P) where P = number of tool_result blocks (not O(N))."""
             for uid, r_idx in tool_result_pairs:
                 if r_idx < cut:
-                    # This result is not in the retained slice — not relevant.
+                    # This result is not in the retained slice, so it is not relevant.
                     continue
                 u_idx = tool_use_index.get(uid)
                 if u_idx is None:
-                    # Paired tool_use not found in history at all — treat as safe
+                    # Paired tool_use not found in history at all; treat as safe
                     # (can't do better, and the API would have rejected it already).
                     continue
                 if u_idx < cut:
@@ -1355,7 +1359,7 @@ class MemoryManager:
     def _resolve_llm_client(self) -> Any:
         """Return the LLM client to use for background memory operations.
 
-        G3-T6 / MED-022: Prefer the injected shared client (set at construction time
+        Prefer the injected shared client (set at construction time
         by the orchestrator) so all memory ops reuse the same connection pool as the
         main execution loop.  Falls back to the module-level singleton from
         memory_vault._get_llm_client() when no client was injected (e.g. in tests or
@@ -1413,14 +1417,16 @@ class MemoryManager:
         Scans ``_history`` under ``_history_lock`` for the single placeholder
         checkpoint identified by ``_COMPACTION_PLACEHOLDER_SENTINEL``.  When found,
         replaces its ``.content`` in place with the real structured checkpoint text
-        (same ``[CONTEXT CHECKPOINT — REFERENCE ONLY...]`` framing).  If the
+        (same ``[CONTEXT CHECKPOINT ...]`` framing as the placeholder).  If the
         placeholder is absent (history was re-compacted since the job was enqueued),
         logs at DEBUG and returns without side-effects.
 
         Args:
             summary: The real structured summary string from ``_generate_structured_summary``.
         """
+        # prose: off
         new_content = f"[CONTEXT CHECKPOINT — REFERENCE ONLY, DO NOT RESPOND TO THIS]\n{summary}"
+        # prose: on
         with self._history_lock:
             for msg in self._history:
                 if (
@@ -1430,7 +1436,7 @@ class MemoryManager:
                     msg.content = new_content
                     logger.debug("Compaction summary applied back to live history checkpoint.")
                     return
-        # Placeholder absent — a subsequent compaction replaced the history list.
+        # Placeholder absent: a subsequent compaction replaced the history list.
         # This is normal under high-throughput: skip gracefully.
         logger.debug(
             "Compaction summary job completed but placeholder checkpoint was no longer "
@@ -1441,7 +1447,7 @@ class MemoryManager:
         """Extract permanent facts from dropped messages and save to vault.
 
         Runs as a background job via the durable queue. Exceptions propagate to
-        the JobWorker so failures are routed to jobs/failed — never swallowed.
+        the JobWorker so failures are routed to jobs/failed, never swallowed.
         """
         user_texts = [
             m.content for m in messages if m.role == "user" and isinstance(m.content, str)
@@ -1458,6 +1464,7 @@ class MemoryManager:
         client = self._resolve_llm_client()
         if client is None:
             return
+        # prose: off
         prompt = (
             "Extract any permanent, atomic facts from this conversation snippet into a "
             "JSON list. "
@@ -1473,6 +1480,7 @@ class MemoryManager:
             messages=[LLMMessage(role="user", content=f"{prompt}\n\nSnippet:\n{snippet}")],
             system_prompt="You are an elite data extraction agent. Output pure JSON only.",
         )
+        # prose: on
 
         text = response.content.strip()
         if text.startswith("```json"):
@@ -1528,6 +1536,7 @@ class MemoryManager:
         # Cap total transcript to avoid burning tokens
         transcript = transcript[:8000]
 
+        # prose: off
         template = (
             "Summarize this dropped conversation segment into a structured checkpoint.\n"
             "Output ONLY these sections (skip any that have no content):\n\n"
@@ -1555,6 +1564,7 @@ class MemoryManager:
                     "Do NOT add commentary. Be concise — each section max 3 lines."
                 ),
             )
+            # prose: on
             return response.content.strip()
         except Exception:
             logger.warning("Structured summary generation failed, using fallback")

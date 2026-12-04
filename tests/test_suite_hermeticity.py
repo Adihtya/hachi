@@ -1,7 +1,7 @@
 """Guard for test-suite hermeticity: `pytest` must not touch real user state.
 
 Running the suite used to create and mutate the developer's real Hachi config dir
-(``~/Library/Application Support/hachi`` on macOS, ``~/.config/hachi`` on Linux) —
+(``~/Library/Application Support/hachi`` on macOS, ``~/.config/hachi`` on Linux):
 ``settings.toml``, ``sessions.db`` and ``device-permissions.og`` all had their
 mtimes bumped by a plain ``uv run pytest``. That silently overwrites the config of
 a Hachi someone has actually installed and set up, which is especially nasty

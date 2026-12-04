@@ -73,7 +73,7 @@ def _snapshot(
 
 
 # ---------------------------------------------------------------------------
-# RoutingSnapshot — immutability + construction
+# RoutingSnapshot: immutability + construction
 # ---------------------------------------------------------------------------
 
 
@@ -148,7 +148,7 @@ class TestModelRouterApplySnapshot:
 
 
 # ---------------------------------------------------------------------------
-# RoutingConfigStore — apply / rollback / version
+# RoutingConfigStore: apply / rollback / version
 # ---------------------------------------------------------------------------
 
 
@@ -294,7 +294,7 @@ class TestExecutionLoopSnapshotAdoption:
     def _make_loop(self, routing_store: RoutingConfigStore | None = None) -> Any:
         from hachi.core.loop import ExecutionLoop, ToolRegistry
 
-        # Use plain MagicMock (no spec) — these tests exercise routing_store wiring
+        # Use plain MagicMock (no spec): these tests exercise routing_store wiring
         # only; they never run a full loop turn so the memory interface is irrelevant.
         loop = ExecutionLoop(
             llm_client=MagicMock(),
@@ -362,7 +362,7 @@ class TestExecutionLoopSnapshotAdoption:
 
 
 # ---------------------------------------------------------------------------
-# Per-session model — concurrent safety proof
+# Per-session model: concurrency safety
 # ---------------------------------------------------------------------------
 
 
@@ -372,7 +372,7 @@ class TestPerSessionConcurrencySafety:
     Each session has its OWN router with its own _sticky/_recorders.
     A swap in one session's router must not affect another's.
     Concurrent new_turn()/select() calls within a session are safe because
-    all are on the same session thread (serialised by _chat_lock upstream).
+    all are on the same session thread (serialized by _chat_lock upstream).
     """
 
     def test_two_sessions_have_independent_sticky_caches(self) -> None:

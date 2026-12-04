@@ -1,4 +1,4 @@
-"""ModelRegistry — the source of truth for what models exist and what they can do.
+"""ModelRegistry: the authoritative record of what models exist and what they can do.
 
 Seeding precedence (low → high):
     JSON bundled + user override  ←  provider discovery  ←  config overrides
@@ -37,7 +37,7 @@ class ModelRegistry:
     # ------------------------------------------------------------------
 
     def register(self, descriptor: ModelDescriptor) -> None:
-        """Add or replace a descriptor (last write wins — config overrides bundled).
+        """Add or replace a descriptor (last write wins: config overrides bundled).
 
         Args:
             descriptor: The :class:`ModelDescriptor` to register.
@@ -73,7 +73,7 @@ class ModelRegistry:
         """Look up pricing for *model_id* using longest-prefix match.
 
         Returns ``None`` when no registered descriptor has a matching prefix and
-        no exact match is found — the caller decides whether to fall back.
+        no exact match is found; the caller decides whether to fall back.
         """
         model_lower = (model_id or "").lower()
 

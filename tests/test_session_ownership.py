@@ -1,4 +1,4 @@
-"""Integration tests for C1 — session ownership enforcement.
+"""Integration tests for session ownership enforcement.
 
 Verifies that:
 - Sessions created with token A are inaccessible to token B (403).
@@ -45,7 +45,7 @@ def _auth(token: str) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# C1-unit — control-plane ownership methods work correctly
+# Unit: control-plane ownership methods work correctly
 # ---------------------------------------------------------------------------
 
 
@@ -69,12 +69,12 @@ class TestControlPlaneOwnership:
 
 
 # ---------------------------------------------------------------------------
-# C1-http — HTTP 403 when session is owned by a different hash
+# HTTP: 403 when session is owned by a different hash
 # ---------------------------------------------------------------------------
 #
 # Strategy: create the gateway with TOKEN_A, create a session (which gets
 # owner=HASH_A stamped), then immediately overwrite the owner with HASH_B.
-# Now TOKEN_A's hash no longer matches, so its requests get 403 — this
+# Now TOKEN_A's hash no longer matches, so its requests get 403. This
 # exercises the same code path as a real cross-caller scenario.
 
 
@@ -130,7 +130,7 @@ class TestCrossCallerDenied:
 
 
 # ---------------------------------------------------------------------------
-# C1-http — owner can access their own session
+# HTTP: owner can access their own session
 # ---------------------------------------------------------------------------
 
 
@@ -173,7 +173,7 @@ class TestOwnerAllowed:
 
 
 # ---------------------------------------------------------------------------
-# C1-http — GET /sessions scoped to caller
+# HTTP: GET /sessions scoped to caller
 # ---------------------------------------------------------------------------
 
 
@@ -219,7 +219,7 @@ class TestListSessionsScoped:
 
 
 # ---------------------------------------------------------------------------
-# C1-http — single-token deployment: same token = same hash = no breakage
+# HTTP: single-token deployment: same token = same hash = no breakage
 # ---------------------------------------------------------------------------
 
 
@@ -235,18 +235,14 @@ class TestSingleTokenDeployment:
         resp = client.post("/sessions", json=_CONNECT, headers=_auth(_TOKEN))
         sid = resp.json()["session_id"]
 
-        r1 = client.post(
-            f"/sessions/{sid}/messages", json={"prompt": "a"}, headers=_auth(_TOKEN)
-        )
-        r2 = client.post(
-            f"/sessions/{sid}/messages", json={"prompt": "b"}, headers=_auth(_TOKEN)
-        )
+        r1 = client.post(f"/sessions/{sid}/messages", json={"prompt": "a"}, headers=_auth(_TOKEN))
+        r2 = client.post(f"/sessions/{sid}/messages", json={"prompt": "b"}, headers=_auth(_TOKEN))
         assert r1.status_code == 200
         assert r2.status_code == 200
 
 
 # ---------------------------------------------------------------------------
-# C1-http — no-auth mode: all sessions accessible (backward compat)
+# HTTP: no-auth mode: all sessions accessible (backward compat)
 # ---------------------------------------------------------------------------
 
 

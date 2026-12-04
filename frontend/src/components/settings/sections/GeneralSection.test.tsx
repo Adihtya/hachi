@@ -32,7 +32,7 @@ afterEach(() => {
   useStore.setState({ setup: { open: false, step: 0, key: '', safety: 'standard', routine: true, google: false, channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false } })
 })
 
-describe('GeneralSection tier radiogroup — WAI-ARIA commit on activation (T14)', () => {
+describe('GeneralSection tier radiogroup: WAI-ARIA commit on activation', () => {
   async function setup() {
     useStore.setState({ setup: { open: false, step: 0, key: '', safety: 'standard', routine: true, google: false, channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false } })
     const { default: GeneralSection } = await import('./GeneralSection')

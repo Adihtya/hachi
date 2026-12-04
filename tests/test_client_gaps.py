@@ -1,5 +1,5 @@
 """
-Unit tests for ``hachi.client.gaps`` — placeholder data getters.
+Unit tests for ``hachi.client.gaps``: placeholder data getters.
 
 Ensures every getter returns well-formed model instances matching the
 expected types.  No network calls.
@@ -70,7 +70,7 @@ def test_data_gaps_is_frozenset() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Type checks — every getter must return the right type(s)
+# Type checks: every getter must return the right type(s)
 # ---------------------------------------------------------------------------
 
 

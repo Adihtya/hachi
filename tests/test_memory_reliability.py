@@ -2,10 +2,10 @@
 Test suite for memory reliability/privacy fixes.
 
 Covers:
-  MR-7  / UC-MEM-001 / UC-MEM-006 — silent write loss
-  UC-MEM-004 — incomplete delete (forgotten facts resurface)
-  ADV-023    — cross-account memory contamination
-  UC-MEM-005 — no false at-rest-encryption claims (static check)
+  - Silent write loss.
+  - Incomplete delete (forgotten facts resurface).
+  - Cross-account memory contamination.
+  - No false at-rest-encryption claims (static check).
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def _register(vault, job_queue=None) -> tuple[dict, ToolRegistry]:
 
 
 # ===========================================================================
-# MR-7 / UC-MEM-001 / UC-MEM-006 — Loud failure on write
+# Loud failure on write
 # ===========================================================================
 
 
@@ -95,7 +95,7 @@ class TestSaveMemoryLoudFailure:
     write cannot be durably persisted."""
 
     def test_no_queue_returns_failure_string(self) -> None:
-        """Without any queue, save_memory must report failure — not 'queued'."""
+        """Without any queue, save_memory must report failure, not 'queued'."""
         tools, _ = _register(_FakeVault(), job_queue=None)
         result: str = tools["core_save_memory"](facts=[{"content": "test fact"}])
 
@@ -110,7 +110,7 @@ class TestSaveMemoryLoudFailure:
         )
 
     def test_exploding_queue_returns_failure_string(self) -> None:
-        """If enqueue raises, save_memory must report failure — not 'queued'."""
+        """If enqueue raises, save_memory must report failure, not 'queued'."""
         tools, _ = _register(_FakeVault(), job_queue=_ExplodingQueue())
         result: str = tools["core_save_memory"](facts=[{"content": "test fact"}])
 
@@ -163,7 +163,7 @@ class TestSaveMemoryLoudFailure:
 
 
 # ===========================================================================
-# UC-MEM-004 — Delete spans all backends
+# Delete spans all backends
 # ===========================================================================
 
 
@@ -239,14 +239,14 @@ class TestDeleteSpansAllBackends:
             vault = MemoryVault(brain_dir=str(tmp_path))
             vault._graph_index = graph_index
         except ImportError:
-            pytest.skip("chromadb not installed — skipping MemoryVault integration test")
+            pytest.skip("chromadb not installed, skipping MemoryVault integration test")
 
         # Prime the Chroma collection with the fact.
         vault.upsert_fact(content, category="architecture")
 
         # Now delete.
         ok = vault.delete_fact(fid)
-        assert ok, "delete_fact returned False — Chroma deletion failed"
+        assert ok, "delete_fact returned False, so Chroma deletion failed"
 
         # Verify FTS5 tables are cleaned up.
         conn2 = sqlite3.connect(str(db_path))
@@ -269,7 +269,7 @@ class TestDeleteSpansAllBackends:
             pytest.skip("chromadb not installed")
 
         ok = vault.delete_fact("nonexistent-sha256-id")
-        # Chroma silently ignores missing IDs — True is acceptable.
+        # Chroma silently ignores missing IDs, so True is acceptable.
         assert isinstance(ok, bool)
 
     def test_tool_delete_confirms_removal(self) -> None:
@@ -293,7 +293,7 @@ class TestDeleteSpansAllBackends:
 
 
 # ===========================================================================
-# ADV-023 — Cross-account isolation
+# Cross-account isolation
 # ===========================================================================
 
 
@@ -394,7 +394,7 @@ class TestAccountIsolation:
 
 
 # ===========================================================================
-# UC-MEM-005 — No false at-rest-encryption claims
+# No false at-rest-encryption claims
 # ===========================================================================
 
 

@@ -1,12 +1,10 @@
-"""idempotency.py — short-TTL dedup guard for side-effecting operations.
+"""idempotency.py: short-TTL dedup guard for side-effecting operations.
 
-Theme A of the architecture audit (the "idempotency deficit"): Hachi acts on the
-user's behalf, but nothing stops a side effect from happening *twice*. An LLM retry,
-the 4-worker tool pool re-dispatching, a client reconnect, or a turn resume can all
-re-run the same outbound send — producing a duplicate Slack/Discord/WhatsApp/Telegram
-message or a duplicate recurring schedule. For an assistant whose entire promise is
-*acting safely on your behalf*, duplicate side effects are the single most corrosive
-trust failure.
+Hachi acts on the user's behalf, and without a guard a side effect can happen
+*twice*. An LLM retry, the 4-worker tool pool re-dispatching, a client reconnect, or
+a turn resume can all re-run the same outbound send, producing a duplicate
+Slack/Discord/WhatsApp/Telegram message or a duplicate recurring schedule. Duplicate
+side effects break the user's trust that Hachi acts safely for them.
 
 ``IdempotencyGuard`` is a tiny in-process, thread-safe, TTL-bounded table that records
 the **successful** result of an operation keyed by its identity, and replays that result
@@ -16,20 +14,20 @@ It mirrors the house style of :class:`hachi.core.lease_manager.LeaseManager` (a
 result-caching semantics instead of mutual-exclusion semantics.
 
 Scope (deliberate, smallest-correct-first):
-  - **In-process** only. This covers the dominant automatic retry paths — LLM retry,
-    tool-pool re-dispatch, reconnect — which all happen within the same gateway process,
+  - **In-process** only. This covers the main automatic retry paths (LLM retry,
+    tool-pool re-dispatch, reconnect), which all happen within the same gateway process,
     seconds apart. Cross-process / post-restart dedup of *outbound* effects is out of
     scope here (the short window makes it moot); chat *ingress* idempotency, which must
     survive restarts, is handled durably at the gateway/``SessionStore`` layer instead.
   - **Successful effects only.** A failed attempt releases its reservation
-    (:meth:`abort`) so a genuine retry is still allowed to go through.
+    (:meth:`abort`) so a real retry is still allowed to go through.
   - **Single-operator trust model.** One process serves one principal, so the key need
     not include an account id today. When multi-tenancy lands, fold ``account_id`` into
-    the key (see AUDIT P1-1).
+    the key (see "Document the single-tenant constraint" in docs/DECISIONS.md).
 
 Scope of one guard instance: construct **one per session** (e.g. per
 ``register_messaging_tools`` call) and share it across that session's side-effecting
-tools. That covers every in-session retry path while never suppressing a genuinely
+tools. That covers every in-session retry path while never suppressing a
 distinct send from a *different* concurrent session.
 
 Usage::
@@ -42,9 +40,9 @@ Usage::
     try:
         result = do_the_side_effect()
     except Exception:
-        guard.abort(key)        # failed — let a retry try again
+        guard.abort(key)        # failed: let a retry try again
         raise
-    guard.finish(key, result)   # success — replay this for any duplicate in the window
+    guard.finish(key, result)   # success: replay this for any duplicate in the window
     return result
 """
 
@@ -80,7 +78,7 @@ class IdempotencyGuard:
     """Thread-safe, TTL-bounded dedup table that replays prior successful results.
 
     Each gateway process shares one guard per side-effect domain (see
-    :func:`default_outbound_guard`). The contract is a three-call protocol —
+    :func:`default_outbound_guard`). The contract is a three-call protocol:
     :meth:`begin` to reserve, then exactly one of :meth:`finish` (success) or
     :meth:`abort` (failure). ``begin`` is atomic, so two threads racing on the same key
     cannot both reserve it.
@@ -106,11 +104,11 @@ class IdempotencyGuard:
 
         Returns ``(is_duplicate, prior_result)``:
 
-        - ``(False, None)`` — first time inside the window. The key is now **reserved**;
+        - ``(False, None)``: first time inside the window. The key is now **reserved**;
           the caller MUST follow with exactly one :meth:`finish` or :meth:`abort`.
-        - ``(True, "<result>")`` — a prior call already completed successfully; replay
+        - ``(True, "<result>")``: a prior call already completed successfully; replay
           ``<result>`` and do **not** perform the side effect.
-        - ``(True, None)`` — a concurrent call holds the reservation but hasn't finished;
+        - ``(True, None)``: a concurrent call holds the reservation but hasn't finished;
           suppress this duplicate (there is no result to replay yet).
         """
         now = self._clock()
@@ -131,7 +129,7 @@ class IdempotencyGuard:
     def abort(self, key: str) -> None:
         """Release a reservation made by :meth:`begin` because the side effect failed.
 
-        Only clears a still-pending reservation — a key that already :meth:`finish`-ed
+        Only clears a still-pending reservation. A key that already :meth:`finish`-ed
         (e.g. a late failure after a successful send) is left intact so its result keeps
         replaying. Safe to call on an unknown key.
         """
@@ -141,7 +139,7 @@ class IdempotencyGuard:
                 del self._entries[key]
 
     def __len__(self) -> int:
-        """Number of live (non-expired) tracked keys — for tests/diagnostics."""
+        """Number of live (non-expired) tracked keys, for tests and diagnostics."""
         now = self._clock()
         with self._lock:
             self._expire_stale(now)

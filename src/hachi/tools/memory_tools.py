@@ -8,9 +8,9 @@ Provides the LLM-facing tool bindings for all memory subsystems:
 
 The save_memory tool performs intelligent consolidation via the durable job queue:
 it finds conflicting facts, atomizes compound statements, and deletes superseded
-entries — all without blocking the main agent loop.
+entries, all without blocking the main agent loop.
 
-MR-7 / UC-MEM-001 / UC-MEM-006 — loud failure contract:
+Loud failure contract:
     ``core_save_memory`` MUST NOT claim success unless the write was durably
     enqueued.  If the job queue is absent or the enqueue call raises, the tool
     returns a clear FAILURE string so the agent cannot falsely claim it remembered.
@@ -66,7 +66,7 @@ def register_memory_tools(
         Returns:
             The job ID string on success, or ``None`` if the queue is absent
             or the enqueue call raised.  Callers MUST treat ``None`` as a
-            durable failure — no silent thread fallback is permitted.
+            durable failure; no silent thread fallback is permitted.
         """
         if not job_queue:
             return None
@@ -86,7 +86,7 @@ def register_memory_tools(
             return job_id
         except Exception as exc:
             logger.error(
-                "core_save_memory: failed to enqueue job %r — write NOT persisted: %s",
+                "core_save_memory: failed to enqueue job %r; write NOT persisted: %s",
                 name,
                 exc,
             )
@@ -148,15 +148,15 @@ def register_memory_tools(
                     for s_content in data.get("save_contents", [content]):
                         vault.upsert_fact(s_content, category)
                 except Exception:
-                    # FIX 3: Do NOT fall back to a bare upsert_fact here.
-                    # The bare fallback bypassed _smart_upsert consolidation/dedup
+                    # Do NOT fall back to a bare upsert_fact here.
+                    # A bare fallback would bypass _smart_upsert consolidation/dedup
                     # on any exception (e.g. LLM error, JSON parse failure) and
-                    # silently wrote the raw compound fact — creating near-duplicate
-                    # entries that _smart_upsert was designed to prevent.
+                    # silently write the raw compound fact, creating near-duplicate
+                    # entries that _smart_upsert is designed to prevent.
                     # Log at WARNING so operators can diagnose consolidation failures,
                     # but skip the write so we never create a known near-duplicate.
                     logger.warning(
-                        "_smart_upsert: consolidation failed for fact %.80r — "
+                        "_smart_upsert: consolidation failed for fact %.80r; "
                         "skipping write to avoid near-duplicate. "
                         "Retry core_save_memory to persist this fact.",
                         content,
@@ -165,7 +165,7 @@ def register_memory_tools(
 
         job_id = _enqueue_memory_job("memory_smart_upsert", _smart_upsert, (facts,))
         if job_id is None:
-            # Queue absent or enqueue failed — do NOT fall back to a daemon thread
+            # Queue absent or enqueue failed: do NOT fall back to a daemon thread
             # that would silently lose the write.  Report failure loudly so the
             # agent cannot falsely claim it remembered.
             if not job_queue:
@@ -206,9 +206,9 @@ def register_memory_tools(
         Removes the fact from:
           - Chroma core_memory collection (primary semantic store)
           - FTS5 graph index (if attached) so forgotten facts cannot resurface
-            via keyword search (UC-MEM-004)
+            via keyword search
 
-        The operation is idempotent — deleting an absent ID returns a success
+        The operation is idempotent: deleting an absent ID returns a success
         confirmation rather than an error, so callers may safely retry.
         """
         if not vault:
@@ -426,7 +426,7 @@ def register_memory_tools(
                 "Save a user identity or preference fact into the PERMANENT user profile. "
                 "Use this for things that define WHO the user is: their name, role, timezone, "
                 "communication style, coding preferences, or personal relationships. "
-                "This store is bounded (max 25 entries) — be precise and atomic. "
+                "This store is bounded (max 25 entries) — be precise and atomic. "  # prose: ignore
                 "For workspace/project facts, use core_save_memory instead."
             ),
             "input_schema": {
@@ -526,7 +526,7 @@ def register_memory_tools(
     )
 
     # ==========================================
-    # Structured User Profile (P1-7)
+    # Structured User Profile
     # ==========================================
 
     # Lazily resolve or construct the UserProfileStore so callers that don't
@@ -541,9 +541,9 @@ def register_memory_tools(
             logger.warning("register_memory_tools: could not build UserProfileStore: %s", _ps_err)
 
     def save_user_profile_structured(category: str, value: str) -> str:
-        """Save a structured user profile fact under one of the four P1-7 categories.
+        """Save a structured user profile fact under one of the four profile categories.
 
-        Writes through to ``UserProfileStore.set``, which stamps the P1-7 category
+        Writes through to ``UserProfileStore.set``, which stamps the profile category
         in metadata and enforces the vault's 25-entry cap and MemoryGuard scanning.
 
         Args:
@@ -588,6 +588,7 @@ def register_memory_tools(
         {
             "name": "core_save_user_profile_structured",
             "description": (
+                # prose: off
                 "Save a structured user profile fact under one of the four P1-7 categories: "
                 "identity (name, role, location), preferences (tools, style, dark mode), "
                 "routines (recurring habits, schedule patterns), or "
@@ -595,6 +596,7 @@ def register_memory_tools(
                 "Use this instead of core_save_user_profile when you want the fact "
                 "categorised for structured retrieval. "
                 "The profile is bounded (max 25 entries total) — be precise and atomic."
+                # prose: on
             ),
             "input_schema": {
                 "type": "object",

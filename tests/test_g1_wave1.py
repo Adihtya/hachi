@@ -1,13 +1,13 @@
-"""Tests for Epic G1 Wave 1 gateway backend surface.
+"""Tests for a set of gateway backend endpoints.
 
 Covers:
-- G1-T3: PUT /config/limits, POST /config/permissions/folders, POST /config/permissions/commands
-- T2b: DELETE /config/permissions/folders, DELETE /config/permissions/commands
-- G1-T4: POST /sessions/{id}/permissions/always-allow
-- G1-T5: POST /runtime/mcp/register
-- G1-T6: GET /skills/kennel, POST /skills/add
-- G1-T7: session resume wiring (_InProcessGatewayRuntime._pending_resume_session_id)
-- G1-T8: hachi serve StaticFiles mount
+- PUT /config/limits, POST /config/permissions/folders, POST /config/permissions/commands
+- DELETE /config/permissions/folders, DELETE /config/permissions/commands
+- POST /sessions/{id}/permissions/always-allow
+- POST /runtime/mcp/register
+- GET /skills/kennel, POST /skills/add
+- Session resume wiring (_InProcessGatewayRuntime._pending_resume_session_id)
+- The hachi serve StaticFiles mount
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def _app(**kwargs: Any) -> TestClient:
 
 
 # ---------------------------------------------------------------------------
-# G1-T3 — PUT /config/limits
+# PUT /config/limits
 # ---------------------------------------------------------------------------
 
 
@@ -69,7 +69,7 @@ def test_put_config_limits_empty_body_accepted() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T3 — POST /config/permissions/folders
+# POST /config/permissions/folders
 # ---------------------------------------------------------------------------
 
 
@@ -101,7 +101,7 @@ def test_post_allowed_folder_rejects_missing_body() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T3 — POST /config/permissions/commands
+# POST /config/permissions/commands
 # ---------------------------------------------------------------------------
 
 
@@ -125,7 +125,7 @@ def test_post_allowed_command_returns_503_when_not_attached() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T4 — POST /sessions/{id}/permissions/always-allow
+# POST /sessions/{id}/permissions/always-allow
 # ---------------------------------------------------------------------------
 
 
@@ -167,7 +167,7 @@ def test_always_allow_missing_fields_returns_422() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T5 — POST /runtime/mcp/register
+# POST /runtime/mcp/register
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +240,7 @@ def test_mcp_register_returns_503_when_not_attached() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T6 — GET /skills/kennel + POST /skills/add
+# GET /skills/kennel and POST /skills/add
 # ---------------------------------------------------------------------------
 
 
@@ -290,7 +290,7 @@ def test_skill_add_missing_kennel_id_returns_422() -> None:
 
 
 # ---------------------------------------------------------------------------
-# G1-T7 — Session resume wiring
+# Session resume wiring
 # ---------------------------------------------------------------------------
 
 
@@ -400,7 +400,7 @@ def test_update_limits_runtime_writes_config(
 
 
 # ---------------------------------------------------------------------------
-# G1-T8 — hachi serve StaticFiles mount
+# hachi serve StaticFiles mount
 # ---------------------------------------------------------------------------
 
 
@@ -411,7 +411,7 @@ def test_serve_mounts_static_files_when_dist_exists(tmp_path: Path) -> None:
     # Create a minimal dist directory with an index.html carrying a marker that
     # cannot appear in any API response.
     #
-    # This previously used the literal "Hachi" as the assertion — which the
+    # This previously used the literal "Hachi" as the assertion, which the
     # gateway's own service descriptor ({"service": "Hachi Gateway"}) also
     # satisfies. The test therefore passed while GET / was returning JSON
     # instead of the SPA, and never verified the mount at all.
@@ -435,7 +435,7 @@ def test_serve_mounts_static_files_when_dist_exists(tmp_path: Path) -> None:
 def test_serve_skips_mount_when_dist_missing() -> None:
     """create_gateway_app does NOT mount StaticFiles when frontend_dist does not exist."""
     cp = GatewayControlPlane()
-    # Non-existent path — should not raise, just log a warning.
+    # Non-existent path: should not raise, only log a warning.
     app = create_gateway_app(cp, frontend_dist=Path("/nonexistent/path/dist"))
 
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -444,7 +444,7 @@ def test_serve_skips_mount_when_dist_missing() -> None:
 
 
 # ---------------------------------------------------------------------------
-# T2b — DELETE /config/permissions/folders and /config/permissions/commands
+# DELETE /config/permissions/folders and /config/permissions/commands
 # ---------------------------------------------------------------------------
 
 

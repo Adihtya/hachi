@@ -86,7 +86,7 @@ afterEach(() => {
 
 // ---- T6 / BB-82: Next gate on key step ----
 
-describe('SetupWizard — key step gate (BB-82)', () => {
+describe('SetupWizard: key step gate (BB-82)', () => {
   it('Next button is disabled when key is empty and no key pre-configured', () => {
     setupAt({ keyAlreadySet: false, key: '' });
     render(<SetupWizard />);
@@ -111,7 +111,7 @@ describe('SetupWizard — key step gate (BB-82)', () => {
 
 // ---- T6 / BB-82: Skip advances a step; Set up later closes ----
 
-describe('SetupWizard — Skip and Set-up-later (BB-82)', () => {
+describe('SetupWizard: Skip and Set-up-later (BB-82)', () => {
   it('Skip button is hidden on KEY_STEP when keyAlreadySet=false', () => {
     setupAt({ step: 1, keyAlreadySet: false });
     render(<SetupWizard />);
@@ -139,7 +139,7 @@ describe('SetupWizard — Skip and Set-up-later (BB-82)', () => {
 
 // ---- T6 / BB-82: openSetup preserves step progress ----
 
-describe('SetupWizard — openSetup step preservation (BB-82)', () => {
+describe('SetupWizard: openSetup step preservation (BB-82)', () => {
   beforeEach(() => {
     useStore.setState({
       setup: { open: false, step: 0, key: '', safety: 'standard', routine: true, google: false, channel: false, mode: 'onboard', keyAlreadySet: false, tier: 'lightning', completed: false },

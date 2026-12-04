@@ -1,7 +1,7 @@
-"""Tavily search provider adapter (Initiative A — Search Platform).
+"""Tavily search provider adapter for the search platform.
 
 This is the ONLY module that may import from the ``tavily`` SDK (domain-boundary
-rule, doc 11 §3).  The import is lazy and guarded so the SDK is optional —
+rule, doc 11 §3).  The import is lazy and guarded so the SDK is optional:
 the provider degrades gracefully when ``tavily-python`` is not installed or when
 no API key is configured.
 
@@ -25,10 +25,10 @@ _TAVILY_KEY_REF = "tavily_api_key"
 # BB-14: the integrations credential dialog stores the key namespaced as
 # "apikey.tavily.tavily_api_key" (oauth_flow.store_apikey_credential), while
 # `hachi set tavily_api_key=...` stores the bare name. The provider must check
-# BOTH — this list mirrors ProviderRegistry.from_config's detection list, so a
+# BOTH. This list mirrors ProviderRegistry.from_config's detection list, so a
 # key saved via the UI both registers the provider AND resolves at call time
-# (previously only the bare name was read here, so a UI-saved key registered the
-# adapter but every search then failed to find the key → "No Tavily API key").
+# (reading only the bare name here would let a UI-saved key register the
+# adapter while every search fails to find the key → "No Tavily API key").
 _TAVILY_KEY_REFS = ("apikey.tavily.tavily_api_key", "tavily_api_key")
 
 
@@ -36,7 +36,7 @@ def _resolve_api_key(secret_store: Any | None) -> str | None:
     """Resolve the Tavily API key lazily.
 
     Precedence:
-    1. ``secret_store`` (CredentialVault / SecretStore) — both the UI-namespaced
+    1. ``secret_store`` (CredentialVault / SecretStore): both the UI-namespaced
        key and the bare name (see :data:`_TAVILY_KEY_REFS`).
     2. ``TAVILY_API_KEY`` environment variable.
 
@@ -67,7 +67,7 @@ def _try_import_tavily() -> Any:
 class TavilySearchProvider:
     """Search + extract adapter backed by the Tavily API.
 
-    The client is constructed lazily at first use — no network call at import
+    The client is constructed lazily at first use, with no network call at import
     or at boot.  If no API key is available, every method returns a clear
     "search not configured" error rather than raising.
 
@@ -95,7 +95,7 @@ class TavilySearchProvider:
         self._policy = retry_policy or RetryPolicy()
         self._recorder = HealthRecorder(provider_name, self._policy)
         self.name: str = provider_name
-        # Lazy — built on first use.
+        # Lazy: built on first use.
         self._client: Any | None = None
 
     # ------------------------------------------------------------------
@@ -136,7 +136,7 @@ class TavilySearchProvider:
     # ------------------------------------------------------------------
 
     def capabilities(self) -> set[Capability]:
-        """Advertise ``{WEB_SEARCH}`` — no crawl capability."""
+        """Advertise ``{WEB_SEARCH}``; no crawl capability."""
         return {Capability.WEB_SEARCH}
 
     def search(self, query: str, *, limit: int = 5) -> list[SearchResult]:
@@ -204,7 +204,7 @@ class TavilySearchProvider:
         return resilient_call(_call, self._policy, self._recorder)
 
     def crawl(self, url: str, *, max_pages: int = 1) -> list[ExtractResult]:
-        """Not implemented — Tavily is search+extract only.
+        """Not implemented: Tavily is search+extract only.
 
         Raises:
             NotImplementedError: Always.  The router must never route crawl

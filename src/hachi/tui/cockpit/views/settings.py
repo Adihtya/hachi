@@ -1,7 +1,7 @@
-"""SettingsView — provider / memory / sub-agents / appearance / setup nav.
+"""SettingsView: provider / memory / sub-agents / appearance / setup nav.
 
 Faithful recreation of the Settings panel from the Hachi Cockpit design
-(lines 421–445 of Hachi Cockpit.dc.html).  Left rail with five nav items;
+(the Settings section of Hachi Cockpit.dc.html).  Left rail with five nav items;
 content pane shows Provider & Model by default with live data from
 ``ConfigSnapshot`` and ``ModelInfo`` list.
 
@@ -176,12 +176,12 @@ class SettingsView(CockpitView):  # type: ignore[misc]
     # ------------------------------------------------------------------
 
     def _section_provider(self) -> Text:
-        """Provider & model section — uses config() + models()."""
+        """Build the provider & model section from config() + models()."""
         cfg = self._data.config() if self._data else None
         model_list = self._data.models() if self._data else []
 
         provider = cfg.provider_kind if cfg else "anthropic"
-        model = cfg.model if cfg else "—"
+        model = cfg.model if cfg else "—"  # prose: ignore[em-dash]
         tier = cfg.tier if cfg else "guided"
 
         t = Text()
@@ -221,7 +221,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         return t
 
     def _section_memory(self) -> Text:
-        """Memory section — uses ConfigSnapshot flags."""
+        """Build the memory section from ConfigSnapshot flags."""
         cfg = self._data.config() if self._data else None
         history = cfg.enable_session_history if cfg else True
         semantic = cfg.enable_semantic_memory if cfg else True
@@ -245,7 +245,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         return t
 
     def _section_subagents(self) -> Text:
-        """Sub-agents section — shows model defaults."""
+        """Build the sub-agents section with model defaults."""
         cfg = self._data.config() if self._data else None
         model = cfg.model if cfg else "claude-haiku-4-5"
 
@@ -270,7 +270,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
 
     @staticmethod
     def _section_appearance() -> Text:
-        """Appearance section — static display."""
+        """Build the appearance section (static display)."""
         t = Text()
         t.append("Appearance\n\n", style=FOREGROUND)
         t.append("theme     ", style=_DIM)
@@ -285,11 +285,11 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         return t
 
     def _section_setup(self) -> Text:
-        """Setup wizard section — uses SetupState."""
+        """Build the setup wizard section from SetupState."""
         state = self._data.setup() if self._data else None
         needs = state.needs_setup if state else False
         steps = state.completed_steps if state else ()
-        tier = state.selected_tier if state else "—"
+        tier = state.selected_tier if state else "—"  # prose: ignore[em-dash]
         env_ok = state.anthropic_env if state else False
 
         t = Text()

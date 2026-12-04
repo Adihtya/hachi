@@ -10,7 +10,7 @@ Architecture:
     - `integration` nodes define the connection type, config, and tool schema.
     - Built-in handlers (SMTP, HTTP) know how to establish persistent connections.
     - Each integration registers a REAL tool in the ToolRegistry so the LLM
-      calls it natively — no script writing, no curl commands.
+      calls it natively, with no script writing and no curl commands.
 
 Supported integration types:
     - smtp  : Persistent SMTP connection for email sending.

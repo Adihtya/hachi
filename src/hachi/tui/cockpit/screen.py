@@ -1,12 +1,12 @@
-"""CockpitScreen — the single Textual Screen for the Hachi Cockpit.
+"""CockpitScreen: the single Textual Screen for the Hachi Cockpit.
 
 Implements the full keyboard model from the design's ``onKey`` handler:
 - g-prefix navigation (0.9 s window)
-- ctrl+k / : → command palette stub
+- ctrl+k / : → command palette
 - ctrl+o → altitude toggle (chat ↔ last cockpit view)
 - ctrl+j → session switcher toast
 - ctrl+r → snapshot refresh
-- ? → help modal stub
+- ? → help modal
 - j/k / arrows → move_selection on active view
 - enter/i → toggle_inspector
 - escape → close inspector
@@ -14,16 +14,13 @@ Implements the full keyboard model from the design's ``onKey`` handler:
 - y/n/A → decide_top on approvals / dashboard views
 - dashboard drill-down shortcuts a/p/t/r/l
 
-Public methods (stable — Wave-3 must NOT rename these)
-------------------------------------------------------
+Public methods (stable; do NOT rename these)
+----------------------------------------------
 ``go(view_id)``           Switch to a view by id.
 ``toggle_altitude()``     Toggle between chat and the last cockpit view.
-``open_palette()``        Open the command palette overlay (stub → Wave-3 wires real modal).
-``open_help()``           Open the help keymap overlay (stub → Wave-3 wires real modal).
+``open_palette()``        Open the command palette overlay.
+``open_help()``           Open the help keymap overlay.
 ``notify_toast(text, glyph, color)``  Show a Textual notify toast.
-
-Wave-3 overlay agent: replace the notify stubs in ``open_palette`` and ``open_help``
-with real modal pushes.  Signature must not change.
 
 The screen reads ``self.app.cockpit_data`` if present; otherwise it constructs
 ``CockpitData(None)`` (offline mode).
@@ -63,7 +60,7 @@ class CockpitScreen(Screen[None]):
     Layout
     ------
     TrustBar (top, height 4)
-    ContentSwitcher (middle, 1fr — holds all 12 view widgets)
+    ContentSwitcher (middle, 1fr; holds all 12 view widgets)
     CockpitFooter (bottom, height 1)
     """
 
@@ -110,7 +107,7 @@ class CockpitScreen(Screen[None]):
         yield CockpitFooter(id="cockpit-footer")
 
     # ------------------------------------------------------------------
-    # Mount — populate initial view
+    # Mount: populate initial view
     # ------------------------------------------------------------------
 
     def on_mount(self) -> None:
@@ -212,7 +209,7 @@ class CockpitScreen(Screen[None]):
         if approvals:
             self.app.push_screen(ApprovalModal(approvals[0], self))
         else:
-            self.notify_toast("no approvals waiting — Hachi is resting", color=NAVY)
+            self.notify_toast("no approvals waiting. Hachi is resting", color=NAVY)
 
     def notify_toast(self, text: str, glyph: str = "", color: str = NAVY) -> None:
         """Show a Textual notify toast.
@@ -234,7 +231,7 @@ class CockpitScreen(Screen[None]):
         """Handle the full keyboard model from the design prototype."""
         key = event.key
 
-        # g-prefix armed — next letter routes to a view
+        # g-prefix armed: next letter routes to a view
         if self._g_prefix:
             if self._g_timer is not None:
                 self._g_timer.stop()
@@ -350,7 +347,7 @@ class CockpitScreen(Screen[None]):
                 return
 
         # Connections-specific shortcuts
-        # e — toggle enable/disable the selected capability (mirrors the inspector
+        # e: toggle enable/disable the selected capability (mirrors the inspector
         #     "enable / configure" primary action label in the design).
         if view == "connections":
             if key == "e":
@@ -359,9 +356,9 @@ class CockpitScreen(Screen[None]):
                 return
 
         # Governance-specific shortcuts
-        # a — apply the selected authoring target's pending patch
-        # v — revert the selected authoring target to disk
-        # T — cycle permission tier (sandbox → guided → unrestricted)
+        # a: apply the selected authoring target's pending patch
+        # v: revert the selected authoring target to disk
+        # T: cycle permission tier (sandbox → guided → unrestricted)
         # (H = hot-reload listed in design footer for governance; a/v/T are unambiguous
         #  and not already claimed in that view)
         if view == "governance":
@@ -379,8 +376,8 @@ class CockpitScreen(Screen[None]):
                 return
 
         # Memory-specific shortcuts
-        # x — delete the selected vault fact
-        # a — open the add-fact modal
+        # x: delete the selected vault fact
+        # a: open the add-fact modal
         if view == "memory":
             if key == "x":
                 self._dispatch_optional(active, "delete_selected")
@@ -392,7 +389,7 @@ class CockpitScreen(Screen[None]):
                 return
 
         # Settings-specific shortcuts
-        # m — cycle to the next available model
+        # m: cycle to the next available model
         if view == "settings":
             if key == "m":
                 self._dispatch_optional(active, "switch_model")
@@ -417,7 +414,7 @@ class CockpitScreen(Screen[None]):
                 return
 
     def _clear_g_prefix(self) -> None:
-        """Timer callback — clear the g-prefix window after timeout."""
+        """Clear the g-prefix window after the timer fires."""
         self._g_prefix = False
         self._g_timer = None
 
@@ -472,7 +469,7 @@ class CockpitScreen(Screen[None]):
         """Dispatch *decide_top(action)* then refresh the trust bar + show a toast.
 
         Keeps the post-action cycle (decide → re-fetch → toast) in one place so
-        both the approvals view and the dashboard view share identical behaviour.
+        both the approvals view and the dashboard view share identical behavior.
 
         Args:
             active: The currently active CockpitView widget (may be None).

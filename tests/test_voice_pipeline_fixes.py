@@ -1,4 +1,4 @@
-"""Tests for voice pipeline fixes (P1, P4, P6, cost tracking).
+"""Tests for the voice pipeline: client reuse, model config, stream fallback, and cost tracking.
 
 All tests run fully offline: no real HTTP calls, no real audio files.
 """
@@ -12,7 +12,7 @@ from unittest.mock import (
 )
 
 # ---------------------------------------------------------------------------
-# FIX P4 — shared httpx.Client reuse across calls (voice.py)
+# Shared httpx.Client reuse across calls (voice.py)
 # ---------------------------------------------------------------------------
 
 
@@ -47,7 +47,7 @@ def test_shared_http_client_created_once() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX P4 — ElevenLabs shared client (speech.py)
+# ElevenLabs shared client (speech.py)
 # ---------------------------------------------------------------------------
 
 
@@ -74,12 +74,12 @@ def test_elevenlabs_shared_http_client_reused() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX P6 — ElevenLabs model from config (speech.py)
+# ElevenLabs model from config (speech.py)
 # ---------------------------------------------------------------------------
 
 
 def test_elevenlabs_model_from_config() -> None:
-    """ElevenLabs provider reads model_id from config (contract C-VOICECFG)."""
+    """ElevenLabs provider reads model_id from config."""
     from hachi.core.providers.speech import ElevenLabsSpeechProvider
 
     provider = ElevenLabsSpeechProvider(api_key="fake-key", model_id="eleven_turbo_v2_5")
@@ -131,7 +131,7 @@ def test_elevenlabs_model_sent_in_payload() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX — Cost tracking after transcribe (voice_endpoints.py)
+# Cost tracking after transcribe (voice_endpoints.py)
 # ---------------------------------------------------------------------------
 
 
@@ -170,7 +170,7 @@ def test_transcribe_records_voice_cost() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX — Cost tracking after speak (voice_endpoints.py)
+# Cost tracking after speak (voice_endpoints.py)
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +206,7 @@ def test_speak_records_voice_cost() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX — Cost tracking is non-fatal (voice_endpoints.py)
+# Cost tracking is non-fatal (voice_endpoints.py)
 # ---------------------------------------------------------------------------
 
 
@@ -235,7 +235,7 @@ def test_speak_cost_tracking_failure_is_non_fatal() -> None:
 
 
 # ---------------------------------------------------------------------------
-# FIX P1 — speak_stream falls back to buffered path for non-streaming providers
+# speak_stream falls back to buffered path for non-streaming providers
 # ---------------------------------------------------------------------------
 
 
@@ -261,4 +261,4 @@ def test_speak_stream_falls_back_to_buffered() -> None:
     # All chunks together should equal the original audio.
     total = b"".join(chunks)
     assert total == b"A" * 20_000
-    assert len(chunks) > 1, "Expected multiple chunks for streaming behaviour"
+    assert len(chunks) > 1, "Expected multiple chunks for streaming behavior"

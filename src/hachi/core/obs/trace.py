@@ -1,9 +1,9 @@
-"""TraceContext — per-turn correlation carrier.
+"""TraceContext: per-turn correlation carrier.
 
 The ``trace_id`` is identical to the ``turn_id`` that ``_chat_impl`` already
 generates (``orchestrator.py``), promoted to the canonical correlation id.
 Context is carried via :mod:`contextvars` and (when OTel is available) also
-set as OTel baggage so it propagates across serialisation boundaries.
+set as OTel baggage so it propagates across serialization boundaries.
 
 Usage
 -----
@@ -31,7 +31,7 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-# Module-level contextvars token — one per thread-of-execution copy.
+# Module-level contextvars token, one per thread-of-execution copy.
 _CURRENT: ContextVar[TraceContext | None] = ContextVar("hachi.trace_context", default=None)
 
 
@@ -40,7 +40,7 @@ class TraceContext:
     """Immutable per-turn correlation carrier.
 
     Attributes:
-        trace_id:   Canonical trace identifier — equals the ``turn_id`` generated
+        trace_id:   Canonical trace identifier; equals the ``turn_id`` generated
                     in ``orchestrator._chat_impl`` so a single id spans all layers.
         session_id: The session this turn belongs to.
         principal:  A stable (non-reversible) token hash identifying the caller.
@@ -82,7 +82,7 @@ def bind(ctx: TraceContext) -> Iterator[TraceContext]:
 
     Also sets OTel baggage entries (``trace_id``, ``session_id``, ``surface``)
     when the OTel SDK is available so the context propagates across
-    serialisation and thread boundaries via :func:`propagate`.
+    serialization and thread boundaries via :func:`propagate`.
 
     Args:
         ctx: The context to activate.
@@ -121,7 +121,7 @@ def _attach_otel_baggage(ctx: TraceContext) -> object | None:
         bag = baggage.set_baggage("hachi.session_id", ctx.session_id, bag)
         bag = baggage.set_baggage("hachi.surface", ctx.surface, bag)
         return otel_context.attach(bag)
-    except Exception:  # pragma: no cover — OTel unavailable or import error
+    except Exception:  # pragma: no cover (OTel unavailable or import error)
         return None
 
 

@@ -1,5 +1,5 @@
 // ============================================================
-// Hachi Web App — live-data bootstrap (foundation)
+// Hachi web app: live-data bootstrap (foundation)
 //
 // Each wired domain module (lib/data/domains/<x>.ts) self-registers a loader
 // via registerLoader() at import time. bootstrapLiveData() runs them all on
@@ -34,6 +34,6 @@ export function registeredLoaderNames(): string[] {
 // This module must have ZERO imports of domains/*. Each domain calls
 // registerLoader() at import time, so importing them here creates a cycle
 // (live -> domain -> live) where the domain runs registerLoader() before this
-// module's `const loaders` has been initialized — a temporal-dead-zone throw
+// module's `const loaders` has been initialized: a temporal-dead-zone throw
 // ("Cannot access 'loaders' before initialization") that blanks the whole app.
 // Eager registration lives in ./bootstrap.ts, which imports THIS module first.

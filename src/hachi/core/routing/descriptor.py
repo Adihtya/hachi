@@ -5,7 +5,7 @@ capabilities, context window, output budget, pricing, and feature flags.
 
 ``BUNDLED_MODEL_DEFAULTS`` is loaded from ``src/hachi/data/model-registry.json``
 (via :func:`~hachi.core.routing.registry_data.load_model_registry_json`).  Adding a
-model is a JSON-only edit — no Python change required.  The deferred import in
+model is a JSON-only edit; no Python change required.  The deferred import in
 :func:`_load_bundled` breaks the ``descriptor ↔ registry_data`` circular reference
 because ``Pricing`` and ``ModelDescriptor`` are already defined by the time the
 function runs.
@@ -22,7 +22,7 @@ class Pricing(BaseModel):
     """USD per 1,000,000 tokens for one model.
 
     ``cache_read_mult`` and ``cache_write_mult`` are multipliers relative to the
-    base ``input_per_mtok`` price — mirrors the Anthropic-style accounting already
+    base ``input_per_mtok`` price. This mirrors the Anthropic-style accounting already
     in ``cost.py``.
     """
 
@@ -67,7 +67,7 @@ class ModelDescriptor(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Bundled defaults — loaded from model-registry.json (JSON is the source of truth)
+# Bundled defaults, loaded from model-registry.json (the JSON file is authoritative)
 # ---------------------------------------------------------------------------
 
 

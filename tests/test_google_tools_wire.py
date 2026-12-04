@@ -1,6 +1,6 @@
 """Tests for the Google Workspace tool registration wire-up.
 
-All tests are fully offline — no real OAuth calls are made.
+All tests are fully offline: no real OAuth calls are made.
 """
 
 from __future__ import annotations
@@ -110,8 +110,8 @@ class TestRegisterGoogleToolsWithCredentials:
 
     def test_mounts_hub_when_client_id_only_in_dotenv(self, monkeypatch, tmp_path) -> None:
         # config_dir/.env scenario: GOOGLE_CLIENT_ID is NOT in os.environ but IS in a project
-        # .env (e.g. written by `hachi setup`). Registration must still mount the real hub —
-        # the regression fix: it now resolves the same lazy way the OAuth flow does.
+        # .env (e.g. written by `hachi setup`). Registration must still mount the real hub,
+        # because it resolves the same lazy way the OAuth flow does.
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
         (tmp_path / ".env").write_text("GOOGLE_CLIENT_ID=dotenv-only-id\n", encoding="utf-8")
         monkeypatch.chdir(tmp_path)

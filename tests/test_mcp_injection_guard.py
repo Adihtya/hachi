@@ -1,5 +1,5 @@
 """MCP tool outputs (from third-party servers) must be spotlighted if they carry
-a prompt-injection — same guard as web/REST content."""
+a prompt-injection, using the same guard as web and REST content."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def test_mcp_injection_output_is_wrapped() -> None:
 
 
 def test_mcp_clean_output_framed_as_data() -> None:
-    # SEC-002: clean third-party MCP output is still framed as untrusted data
+    # Clean third-party MCP output is still framed as untrusted data
     # (not escalated), with the original result preserved inside the envelope.
     registry = _registry_with("Result: 42 items processed successfully.")
     out = registry._tools["srv_echo"]()

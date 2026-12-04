@@ -1,16 +1,16 @@
-"""File / Attachment Platform — core store (Initiative E, Slice 2.4).
+"""Core store for the file and attachment platform.
 
 Implements:
-- ``FileMeta``            — Pydantic model for file metadata.
-- ``StorageProvider``     — Protocol: streaming put/open/delete.
-- ``LocalStorageProvider``— Bytes under ``paths.blobs_dir``, atomic os.replace.
-- ``ContentExtractor``    — Protocol: bytes → extracted text, per media type.
-- ``TextExtractor``       — Zero-dep extractor for text/plain, text/csv, JSON, code.
-- ``VirusScanHook``       — Protocol: scan before storage.
-- ``NoOpScanner``         — Default allow-all scanner.
-- ``ScanResult``          — Scan outcome dataclass.
-- ``FileMetaStore``       — SQLite ``files`` table via ``apply_migrations``.
-- ``FilePipeline``        — Orchestrates Validate → Scan → Store → emit file.uploaded.
+- ``FileMeta``: Pydantic model for file metadata.
+- ``StorageProvider``: Protocol: streaming put/open/delete.
+- ``LocalStorageProvider``: Bytes under ``paths.blobs_dir``, atomic os.replace.
+- ``ContentExtractor``: Protocol: bytes → extracted text, per media type.
+- ``TextExtractor``: Zero-dep extractor for text/plain, text/csv, JSON, code.
+- ``VirusScanHook``: Protocol: scan before storage.
+- ``NoOpScanner``: Default allow-all scanner.
+- ``ScanResult``: Scan outcome dataclass.
+- ``FileMetaStore``: SQLite ``files`` table via ``apply_migrations``.
+- ``FilePipeline``: Orchestrates Validate → Scan → Store → emit file.uploaded.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 # Size / type constants
 # ---------------------------------------------------------------------------
 
-# Hard upload ceiling — default 50 MB.  Overridden by FileSettings.max_size_bytes.
+# Hard upload ceiling, default 50 MB.  Overridden by FileSettings.max_size_bytes.
 _DEFAULT_MAX_SIZE_BYTES: int = 50 * 1024 * 1024
 
 # Media types that are trivially extractable by the zero-dep text extractor.
@@ -76,7 +76,7 @@ FileStatus = Literal[
 class FileMeta(BaseModel):
     """Metadata record for a managed file attachment.
 
-    ``file_id`` is the SHA-256 hex-digest of the raw file bytes — identical
+    ``file_id`` is the SHA-256 hex-digest of the raw file bytes, so identical
     content deduplicates automatically, mirroring the ``memory_vault`` fact-id
     convention.
     """
@@ -177,7 +177,7 @@ class LocalStorageProvider:
 
     def _blob_path(self, file_id: str) -> Path:
         """Resolve the on-disk path for *file_id*, rejecting path traversal."""
-        # Strip any directory separators — file_id must be a flat hex string.
+        # Strip any directory separators: file_id must be a flat hex string.
         safe = Path(file_id).name
         if safe != file_id or not safe:
             raise ValueError(f"Invalid file_id (path traversal rejected): {file_id!r}")
@@ -203,9 +203,7 @@ class LocalStorageProvider:
                     break
                 if written + len(chunk) > self._max_size:
                     tmp_path.unlink(missing_ok=True)
-                    raise ValueError(
-                        f"File exceeds maximum allowed size ({self._max_size} bytes)"
-                    )
+                    raise ValueError(f"File exceeds maximum allowed size ({self._max_size} bytes)")
                 tmp.write(chunk)
                 written += len(chunk)
         os.replace(tmp_path, dest)
@@ -235,7 +233,7 @@ class LocalStorageProvider:
 
 
 class NoOpScanner:
-    """Default virus scanner — allows all files (interface only).
+    """Default virus scanner that allows all files (interface only).
 
     A real ClamAV / cloud scanner is a drop-in replacement.
     """
@@ -299,7 +297,7 @@ def _build_extractor_chain() -> list[ContentExtractor]:
         chain.append(_PdfExtractor())
         logger.debug("FilePlatform: pypdf extractor registered")
     except ImportError:
-        logger.debug("FilePlatform: pypdf not installed — PDF extraction unavailable")
+        logger.debug("FilePlatform: pypdf not installed; PDF extraction unavailable")
 
     # --- python-docx (DOCX) ---
     try:
@@ -320,7 +318,7 @@ def _build_extractor_chain() -> list[ContentExtractor]:
         chain.append(_DocxExtractor())
         logger.debug("FilePlatform: python-docx extractor registered")
     except ImportError:
-        logger.debug("FilePlatform: python-docx not installed — DOCX extraction unavailable")
+        logger.debug("FilePlatform: python-docx not installed; DOCX extraction unavailable")
 
     # --- openpyxl (XLSX) ---
     try:
@@ -346,14 +344,12 @@ def _build_extractor_chain() -> list[ContentExtractor]:
         chain.append(_XlsxExtractor())
         logger.debug("FilePlatform: openpyxl extractor registered")
     except ImportError:
-        logger.debug("FilePlatform: openpyxl not installed — XLSX extraction unavailable")
+        logger.debug("FilePlatform: openpyxl not installed; XLSX extraction unavailable")
 
     return chain
 
 
-def find_extractor(
-    chain: list[ContentExtractor], media_type: str
-) -> ContentExtractor | None:
+def find_extractor(chain: list[ContentExtractor], media_type: str) -> ContentExtractor | None:
     """Return the first extractor in *chain* that supports *media_type*."""
     base = media_type.split(";")[0].strip().lower()
     for ext in chain:
@@ -436,9 +432,7 @@ class FileMetaStore:
     def get(self, file_id: str) -> FileMeta | None:
         """Return the :class:`FileMeta` for *file_id*, or ``None``."""
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM files WHERE file_id = ?", (file_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM files WHERE file_id = ?", (file_id,)).fetchone()
         if row is None:
             return None
         return FileMeta(**dict(row))
@@ -446,9 +440,7 @@ class FileMetaStore:
     def list_all(self) -> list[FileMeta]:
         """Return all file records, newest first."""
         with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM files ORDER BY created_at DESC"
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM files ORDER BY created_at DESC").fetchall()
         return [FileMeta(**dict(r)) for r in rows]
 
     def update_status(
@@ -519,7 +511,7 @@ class FilePipeline:
         """Hash *data* in streaming chunks.
 
         Returns (hex_digest, byte_count, raw_bytes).  This is the only place
-        where bytes accumulate in memory — but we enforce the size cap here so
+        where bytes accumulate in memory, but we enforce the size cap here so
         unbounded files are rejected before growing large.
         """
         h = hashlib.sha256()
@@ -531,9 +523,7 @@ class FilePipeline:
                 break
             size += len(chunk)
             if size > self._max_size:
-                raise ValueError(
-                    f"File exceeds maximum allowed size ({self._max_size} bytes)"
-                )
+                raise ValueError(f"File exceeds maximum allowed size ({self._max_size} bytes)")
             h.update(chunk)
             buf.write(chunk)
         return h.hexdigest(), size, buf.getvalue()
@@ -566,8 +556,7 @@ class FilePipeline:
         # 1. Type validation (before storage).
         if self._allowed_types and base_type not in self._allowed_types:
             raise ValueError(
-                f"Media type not allowed: {base_type!r}. "
-                f"Allowed: {sorted(self._allowed_types)}"
+                f"Media type not allowed: {base_type!r}. Allowed: {sorted(self._allowed_types)}"
             )
 
         # 2. Hash + size check (streams once; size cap enforced in _sha256_stream).
@@ -590,7 +579,7 @@ class FilePipeline:
             meta = meta.model_copy(update={"status": "quarantined"})
             self._meta.save(meta)
             logger.warning(
-                "FilePipeline: quarantined %r — threat=%r scanner=%r",
+                "FilePipeline: quarantined %r: threat=%r scanner=%r",
                 file_id,
                 result.threat,
                 result.scanner,

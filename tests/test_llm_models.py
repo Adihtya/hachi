@@ -1,7 +1,7 @@
 """Tests for live model discovery + the allowlist guardrail.
 
 Covers the pure resolver/guard helpers and the per-client ``list_models`` (which
-must never raise — it returns [] when discovery is unavailable).
+must never raise; it returns [] when discovery is unavailable).
 """
 
 from __future__ import annotations

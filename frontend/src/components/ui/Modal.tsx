@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useFocusTrap } from '../../lib/hooks/useFocusTrap'
 
 export interface ModalProps {
-  /** Unmount instead of passing open=false — Modal is always "open" when rendered. */
+  /** Unmount instead of passing open=false; Modal is always "open" when rendered. */
   onClose: () => void
   /** id of the <h2> title element inside children, wired to aria-labelledby. */
   titleId: string

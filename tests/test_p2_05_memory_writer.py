@@ -1,4 +1,4 @@
-"""P2-05: MemoryWriter typed-node write path tests.
+"""MemoryWriter typed-node write path tests.
 
 Verifies:
 - MemoryNode objects are written to the correct .og file by role

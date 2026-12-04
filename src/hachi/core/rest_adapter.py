@@ -33,7 +33,7 @@ def _redact_mapping_secrets(mapping: dict | None) -> tuple[dict | None, int]:
 
     REST auth is injected via vault-interpolated *headers*, never via these request
     kwargs, so this only strips a credential the agent accidentally placed in a query
-    param or body — it never breaks a legitimate call. Returns ``(mapping, count)``.
+    param or body, and it never breaks a legitimate call. Returns ``(mapping, count)``.
 
     The opt-out (``HACHI_ALLOW_OUTBOUND_SECRETS``) is the shared outbound policy.
     """
@@ -56,10 +56,12 @@ def _truncate_rest_response(text: str, limit: int = _MAX_REST_RESPONSE_CHARS) ->
     if len(text) <= limit:
         return text
     dropped = len(text) - limit
+    # prose: off
     return (
         f"{text[:limit]}\n\n... [truncated {dropped} chars — add a `fields=` directive "
         "to this skill's ::api block to return only the keys you need]"
     )
+    # prose: on
 
 
 def _project_fields(data: dict[str, Any], wanted: list[str]) -> dict[str, Any]:
@@ -132,7 +134,7 @@ class UniversalRestAdapter:
         """Validate ``raw_url`` before sending a request.
 
         Delegates host/IP safety to :func:`~hachi.core.net_guard.validate_outbound_url`
-        (the single source of truth for SSRF mitigations). Additional REST-layer checks
+        (the one implementation of the SSRF mitigations). Additional REST-layer checks
         (allowlist, secret-interpolation guard) are applied on top.
 
         Args:
@@ -143,7 +145,7 @@ class UniversalRestAdapter:
             ``(None, None)`` if the URL is safe to request, or
             ``(error_string, None)`` that should be returned to the caller without making
             the request.  When safe, the second element is the :class:`ValidationResult`
-            which carries the pre-resolved IP set — callers SHOULD use it to build a
+            which carries the pre-resolved IP set. Callers SHOULD use it to build a
             pinned connection and avoid a second DNS lookup (DNS-rebinding TOCTOU).
         """
         from urllib.parse import urlparse
@@ -159,12 +161,12 @@ class UniversalRestAdapter:
 
         host_lc = host.lower()
         # BB-53: fail CLOSED when no allowlist is configured. An empty/unset
-        # HACHI_REST_ALLOWLIST means NO outbound REST host is permitted — it must
-        # never be treated as "no restriction" (that was the fail-open bug).
+        # HACHI_REST_ALLOWLIST means NO outbound REST host is permitted. It must
+        # never be treated as "no restriction", which would fail open.
         if not self.allowed_hosts:
             return (
                 f"Host '{host_lc}' is not allowed: HACHI_REST_ALLOWLIST is not configured "
-                "(fails closed — configure it to permit any outbound REST host)",
+                "(fails closed — configure it to permit any outbound REST host)",  # prose: ignore
                 None,
             )
         if not self._host_in_allowlist(host_lc, self.allowed_hosts):
@@ -329,7 +331,7 @@ class UniversalRestAdapter:
                     # Format IPv6 addresses with brackets as required by RFC 2732.
                     _ip_host = f"[{_pinned_ip}]" if ":" in _pinned_ip else _pinned_ip
                     # Preserve the original Host header if the caller set one (blocked
-                    # by the header policy above, so in practice we set it ourselves).
+                    # by the header policy above, so we normally set it ourselves).
                     if "host" not in {k.lower() for k in headers}:
                         headers["Host"] = _parsed.hostname or ""
                     _port = _parsed.port

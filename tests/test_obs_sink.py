@@ -1,11 +1,10 @@
-"""Tests for core/obs/sink.py — ObservabilitySink.
+"""Tests for ObservabilitySink in core/obs/sink.py.
 
-Phase 2 contract change (CX2, intentional — see docs/DECISIONS.md):
-The sink was demoted from a span *emitter* to an attribute *stamper*.
-It no longer creates new spans; instead it stamps attributes + span-events
-onto the *currently active* span.  The three tests below that previously
-asserted marker-span creation have been rewritten to assert the new contract.
-This is an intended contract change, not a weakened test.
+The sink is an attribute *stamper*, not a span *emitter*: it creates no new
+spans and stamps attributes + span-events onto the *currently active* span.
+See "Observability sink demoted from span-emitter to attribute-stamper" in
+docs/DECISIONS.md. The tests that once asserted marker-span creation now assert
+this contract; that is an intended contract change, not a weakened test.
 """
 
 from __future__ import annotations
@@ -41,13 +40,13 @@ def _configure() -> InMemorySpanExporter:
 
 
 # ---------------------------------------------------------------------------
-# Phase 2 contract: sink stamps attributes onto the current span, does NOT
-# create new spans.  The three tests below replace the old marker-span tests.
+# Contract: the sink stamps attributes onto the current span and does NOT
+# create new spans.
 # ---------------------------------------------------------------------------
 
 
 def test_sink_stamps_correlation_attrs_on_current_span():
-    """NEW (Phase 2): sink stamps hachi.trace_id onto the *active* span — no new span created."""
+    """The sink stamps hachi.trace_id onto the *active* span and creates no new span."""
     exp = _configure()
     sink = ObservabilitySink()
     event = _make_event("tool.call.started", {"name": "bash", "trace_id": "t1", "session_id": "s1"})
@@ -56,7 +55,7 @@ def test_sink_stamps_correlation_attrs_on_current_span():
         sink.handle(event)
 
     spans = exp.get_finished_spans()
-    # Still exactly one span — no extra marker span was created.
+    # Still exactly one span: no extra marker span was created.
     assert len(spans) == 1
     assert spans[0].name == "tool.call"
     attrs = dict(spans[0].attributes or {})
@@ -64,7 +63,7 @@ def test_sink_stamps_correlation_attrs_on_current_span():
 
 
 def test_sink_carries_correlation_attributes_on_active_span():
-    """NEW (Phase 2): correlation ids land on the active span, not a throwaway span."""
+    """Correlation ids land on the active span, not a throwaway span."""
     exp = _configure()
     sink = ObservabilitySink()
     event = _make_event(
@@ -83,11 +82,11 @@ def test_sink_carries_correlation_attributes_on_active_span():
 
 
 def test_sink_noop_when_tracing_off():
-    """Sink is a no-op when tracing is not configured — no error, no spans."""
+    """Sink is a no-op when tracing is not configured: no error, no spans."""
     assert not _tracing.is_active()
     sink = ObservabilitySink()
     sink.handle(_make_event("tool.call.started", {"name": "bash"}))
-    # No assertion needed — we just verify it doesn't raise.
+    # No assertion needed: the test only checks that it doesn't raise.
 
 
 def test_sink_ignores_unmapped_events():
@@ -113,7 +112,7 @@ def test_sink_does_not_block():
 
 
 def test_sink_does_not_raise_on_exception(monkeypatch):
-    """An internal error in _handle_safe is caught and logged — never propagated."""
+    """An internal error in _handle_safe is caught and logged, never propagated."""
     _configure()
     sink = ObservabilitySink()
 
@@ -131,9 +130,9 @@ def test_sink_does_not_raise_on_exception(monkeypatch):
 
 
 def test_sink_does_not_leak_secrets():
-    """NEW (Phase 2): denied payload keys never reach span attributes (same intent, new mechanism).
+    """Denied payload keys never reach span attributes.
 
-    The sink now stamps attributes onto the *active* span.  Denied fields
+    The sink stamps attributes onto the *active* span.  Denied fields
     (prompt_preview, user_input, authorization, *_body, etc.) must not appear
     in any attribute on the active span, just as they could not reach the old
     marker spans.

@@ -1,14 +1,14 @@
 """Tests for `hachi mcp` CLI sub-commands.
 
 Covers:
-1. mcp list — no servers → informational message; JSON with empty list
-2. mcp list — with a configured server .og node → shows the server
-3. mcp add — creates mcp-<name>.og in the skills dir with correct content
-4. mcp add — adds env vars into the ::config block
-5. mcp add — rejects invalid names (spaces, special chars)
-6. mcp add --json — emits JSON with file path
-7. mcp remove — deletes the .og file
-8. mcp remove — missing file exits 1
+1. mcp list: no servers → informational message; JSON with empty list
+2. mcp list: with a configured server .og node → shows the server
+3. mcp add: creates mcp-<name>.og in the skills dir with correct content
+4. mcp add: adds env vars into the ::config block
+5. mcp add: rejects invalid names (spaces, special chars)
+6. mcp add --json: emits JSON with file path
+7. mcp remove: deletes the .og file
+8. mcp remove: missing file exits 1
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _setup_skills_dir(tmp_path: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 1. mcp list — no servers
+# 1. mcp list: no servers
 # ---------------------------------------------------------------------------
 
 
@@ -60,7 +60,7 @@ def test_mcp_list_json_empty(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. mcp list — with a pre-existing mcp node
+# 2. mcp list: with a pre-existing mcp node
 # ---------------------------------------------------------------------------
 
 
@@ -93,7 +93,7 @@ args: -y @modelcontextprotocol/server-github
 
 
 # ---------------------------------------------------------------------------
-# 3. mcp add — creates the .og file
+# 3. mcp add: creates the .og file
 # ---------------------------------------------------------------------------
 
 
@@ -166,7 +166,7 @@ def test_mcp_add_json_output(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 7. mcp remove — deletes the .og file
+# 7. mcp remove: deletes the .og file
 # ---------------------------------------------------------------------------
 
 
@@ -184,7 +184,7 @@ def test_mcp_remove_deletes_og_file(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 8. mcp remove — missing file exits 1
+# 8. mcp remove: missing file exits 1
 # ---------------------------------------------------------------------------
 
 

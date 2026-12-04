@@ -1,5 +1,5 @@
 /**
- * useMediaQuery — SSR-safe hook that tracks a CSS media query.
+ * useMediaQuery: SSR-safe hook that tracks a CSS media query.
  * Returns true when the query matches, false otherwise.
  * Updates synchronously on first render and on every subsequent change.
  */
@@ -34,7 +34,7 @@ export function useMediaQuery(query: string): boolean {
   return matches
 }
 
-/** Convenience wrapper — true when viewport is phone-width (< 768px). */
+/** Convenience wrapper: true when viewport is phone-width (< 768px). */
 export function useIsMobile(): boolean {
   return useMediaQuery('(max-width: 767px)')
 }

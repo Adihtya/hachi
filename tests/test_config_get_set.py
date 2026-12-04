@@ -1,13 +1,11 @@
 """Tests for `hachi config-get` and `hachi config-set`.
 
-These tests exercise the **real** ``ResolvedConfig`` shape. The previous version
-of this file (WB-N07 in the 2026-06-18-v2 audit) mocked a flat ``SimpleNamespace``
-with ``safety_tier`` / ``max_tokens`` / ``session_cost_cap_usd`` as top-level
-attributes — a shape the real ``ResolvedConfig`` never had (it exposes
-``permissions.tier``, ``agent.max_tokens``, and ``limits.max_session_cost_usd``).
-That false-green let ``config-get`` ship a 100%-reproducible ``AttributeError``
-crash while the suite stayed green. The rule going forward: use the real type,
-and prove persistence with a real config-file round-trip.
+These tests exercise the **real** ``ResolvedConfig`` shape, which exposes
+``permissions.tier``, ``agent.max_tokens``, and ``limits.max_session_cost_usd``.
+A flat ``SimpleNamespace`` mock with top-level ``safety_tier`` / ``max_tokens`` /
+``session_cost_cap_usd`` attributes once let ``config-get`` ship an
+``AttributeError`` crash while the suite stayed green. So these tests use the
+real type and prove persistence with a real config-file round-trip.
 """
 
 from __future__ import annotations
@@ -37,7 +35,7 @@ _ENV_VARS = (
 
 
 def _real_cfg() -> ResolvedConfig:
-    """A REAL ResolvedConfig with known values — the actual type the command sees."""
+    """A REAL ResolvedConfig with known values: the actual type the command sees."""
     cfg = default_config()
     cfg.provider.model = "claude-sonnet-4-6"
     cfg.permissions.tier = "guided"
@@ -67,7 +65,7 @@ def _tmp_paths(tmp: Path) -> HachiPaths:
     )
 
 
-# ─── config-get (real ResolvedConfig — would crash on any wrong attribute path) ──
+# ─── config-get (real ResolvedConfig; would crash on any wrong attribute path) ──
 
 
 class TestConfigGet:
@@ -206,7 +204,7 @@ class TestConfigSet:
         assert data["value"] == "claude-haiku-4-5"
 
 
-# ─── Round-trip against a real settings.toml (catches persistence, not just mutation) ──
+# ─── Round-trip against a real settings.toml (checks persistence as well as mutation) ──
 
 
 class TestConfigRoundTrip:

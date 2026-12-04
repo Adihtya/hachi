@@ -275,7 +275,7 @@ def forget_provider_api_key(
     A key rejected by a live probe must not survive anywhere, otherwise the next
     setup pass finds it again and silently re-uses it: ``validate_provider``
     checks the process env *and* the OS keyring, so clearing only ``os.environ``
-    (the pre-BB-121 behaviour) left the rejected key in place and the wizard
+    (the pre-BB-121 behavior) left the rejected key in place and the wizard
     skipped the "paste a key" prompt (issue #196).
 
     Clears, best effort, in this order:
@@ -334,7 +334,7 @@ def persist_provider_api_key(
     Mirrors the TUI's paste-key flow: the key is written to the OS secret store
     (keyring) under the provider's conventional env-var name AND exported into
     ``os.environ`` for the running process, so the next LLM client build resolves
-    it. The raw secret is never written to the config file — only the env-var
+    it. The raw secret is never written to the config file; only the env-var
     *name* is (returned here, to be stored as ``api_key_ref`` / ``api_key_env``).
 
     Returns the env-var name, or ``None`` when there is nothing to persist
@@ -383,7 +383,7 @@ def probe_provider_connection(
         )
 
     # The endpoint is called with the user's credentials attached, so only
-    # http(s) may be reached — never file:// or another local scheme.
+    # http(s) may be reached, never file:// or another local scheme.
     explicit_endpoint = bool((base_url or "").strip())
     if explicit_endpoint:
         scheme = urlparse(str(base_url)).scheme.lower()
@@ -711,8 +711,9 @@ class OnboardingService:
     ) -> tuple[bool, str]:
         """Check that a provider is usable BEFORE the first chat.
 
-        Today a missing/typo'd API key only surfaces when the agent first tries to
-        answer — the most common stumbling block for non-technical users. This
+        Without this check, a missing/typo'd API key only surfaces when the agent
+        first tries to answer, the most common stumbling block for non-technical
+        users. This
         validates the provider kind and that an API key is actually resolvable
         (passed directly, or present in the named/conventional environment
         variable). Local providers (ollama) need no key.
@@ -725,11 +726,11 @@ class OnboardingService:
                 f"Unknown provider '{kind}'. Choose one of: {', '.join(sorted(_PROVIDER_KINDS))}."
             )
         if kind_n in _KEYLESS_PROVIDERS:
-            return True, "Local provider — no API key required."
+            return True, "Local provider. No API key required."
 
         env_name = (api_key_env or default_api_key_env_for(kind_n)).strip()
         resolved = api_key or (os.environ.get(env_name) if env_name else None)
-        # Also check the secret store (keyring) — a key pasted during a prior
+        # Also check the secret store (keyring): a key pasted during a prior
         # setup run is stored there and does not reappear in os.environ after a
         # restart, but the LLM client can still use it.
         if not resolved and env_name:
@@ -826,9 +827,9 @@ class OnboardingService:
         if normalized_tier not in TIER_STEP_PLANS:
             normalized_tier = "lightning"
 
-        # M7 (MED-029/UX-14): memory is core to the product — enable it on ALL tiers,
-        # including lightning.  The lightning tier stays fast and minimal (no memory
-        # *setup step* in its flow) but the resulting config now activates memory so
+        # Memory is core to the product, so enable it on ALL tiers, including
+        # lightning.  The lightning tier stays fast and minimal (no memory
+        # *setup step* in its flow) but the resulting config activates memory so
         # users who choose the fastest path still benefit from retention.
         return SetupPlan(
             tier=normalized_tier,  # type: ignore[arg-type]
@@ -888,7 +889,7 @@ class OnboardingService:
 
             # API key handling. The web wizard sends the raw key as `api_key`;
             # older clients sent it as `api_key_ref`. A raw secret must never land
-            # in the config file — persist it to the secret store + process env
+            # in the config file: persist it to the secret store + process env
             # and record only the env-var NAME.
             raw_api_key = api_key
             if not raw_api_key and api_key_ref and not looks_like_env_var_name(str(api_key_ref)):

@@ -63,7 +63,7 @@ def test_get_schemas_filters_by_active_groups() -> None:
     assert "schedule_task" not in core and "python_sandbox" not in core
     sched = {s["name"] for s in reg.get_schemas({"schedule"})}
     assert "schedule_task" in sched and "python_sandbox" not in sched
-    assert core < all_names  # strict subset — gating actually reduces the set
+    assert core < all_names  # strict subset: gating actually reduces the set
 
 
 def test_classify_assigns_groups_and_preserves_explicit_stamps() -> None:
@@ -205,6 +205,6 @@ def test_classify_routes_trimmed_tools_to_their_groups() -> None:
     core = {s["name"] for s in reg.get_schemas(set())}
     assert {"read_file", "skill_dependencies"} <= core  # contract tool stays core
     assert "delegate_task" not in core and "save_skill" not in core  # trimmed out
-    # Unlocking the group surfaces the moved tool again — never permanently hidden.
+    # Unlocking the group surfaces the moved tool again, so it is never permanently hidden.
     assert "delegate_task" in {s["name"] for s in reg.get_schemas({"delegation"})}
     assert "save_skill" in {s["name"] for s in reg.get_schemas({"authoring"})}

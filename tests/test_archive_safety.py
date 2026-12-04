@@ -1,9 +1,7 @@
 """Regression tests for archive path-traversal and tar-bomb protection.
 
-ADV-010 / ADV-025 / UAT meta-risk MR-4.
-
 These tests exercise the MANUAL guards in ``safe_extract`` directly.  They do
-NOT rely on the Python 3.12+ ``data_filter`` default — every assertion targets
+NOT rely on the Python 3.12+ ``data_filter`` default. Every assertion targets
 the hand-written member validation code, so the suite is safe on 3.11–3.14.
 """
 
@@ -53,7 +51,7 @@ def _make_safe_tar(files: dict[str, str]) -> tarfile.TarFile:
 
 
 # ---------------------------------------------------------------------------
-# 1. Path traversal — dot-dot member
+# 1. Path traversal: dot-dot member
 # ---------------------------------------------------------------------------
 
 
@@ -68,12 +66,12 @@ def test_dotdot_traversal_raises(tmp_path: Path) -> None:
             safe_extract(tf, dest)
 
     # No file must have been created outside dest.
-    assert not evil_outside.exists(), "Traversal attack succeeded — file escaped dest!"
+    assert not evil_outside.exists(), "Traversal attack succeeded: a file escaped dest."
     assert list(dest.rglob("*")) == [], "No files should be written on attack."
 
 
 # ---------------------------------------------------------------------------
-# 2. Path traversal — absolute path member
+# 2. Path traversal: absolute path member
 # ---------------------------------------------------------------------------
 
 

@@ -1,6 +1,6 @@
 """Interactive inline CLI setup guide for Hachi.
 
-Provides a modern, stepped terminal setup experience (similar to ``gh auth login``,
+Provides a stepped terminal setup flow (similar to ``gh auth login``,
 ``claude``, or ``create-vite``) that runs inline in the terminal scrollback:
 
 - Pure stdlib + Rich (zero extra dependencies).
@@ -77,7 +77,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         kind="anthropic",
         label="Anthropic (Claude)",
-        tagline="Recommended — best tool use & .og skill reliability",
+        tagline="Recommended. Most reliable tool use and .og skill following",
         env_flag="anthropic_env",
     ),
     ProviderSpec(
@@ -102,7 +102,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         kind="groq",
         label="Groq",
-        tagline="Ultra-fast Llama inference, free developer tier",
+        tagline="Fast Llama inference, free developer tier",
         env_flag="groq_env",
         free_hint=True,
     ),
@@ -121,20 +121,20 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         kind="ollama",
         label="Ollama (Local, Free)",
-        tagline="100% private — runs locally on your machine, no API key",
+        tagline="Private: runs locally on your machine, no API key",
         env_flag="ollama_cli",
         free_hint=True,
     ),
     ProviderSpec(
         kind="custom",
         label="Custom / self-hosted endpoint",
-        tagline="Any OpenAI-compatible server over http — LM Studio, vLLM, llama.cpp",
+        tagline="Any OpenAI-compatible server over http (LM Studio, vLLM, llama.cpp)",
         env_flag="",
     ),
 )
 
 # The "custom" entry above is a UI affordance, not a provider kind. It configures
-# an `openai-compatible` provider at a user-supplied base URL — the wire protocol
+# an `openai-compatible` provider at a user-supplied base URL. That is the wire protocol
 # every local inference server speaks (LM Studio, vLLM, llama.cpp's server,
 # LocalAI, LiteLLM). Reusing the existing kind means no new provider plumbing in
 # the client factory, router or registry.
@@ -142,7 +142,7 @@ CUSTOM_ENDPOINT_KIND = "custom"
 
 CUSTOM_ENDPOINT_HINT = (
     "Any OpenAI-compatible server. Plain http:// is fine for a service running on "
-    "this machine — http://127.0.0.1:1234/v1 (LM Studio), "
+    "this machine: http://127.0.0.1:1234/v1 (LM Studio), "
     "http://127.0.0.1:8000/v1 (vLLM), http://127.0.0.1:8080/v1 (llama.cpp), "
     "http://127.0.0.1:4000/v1 (LiteLLM proxy). Use https:// for a remote host."
 )
@@ -154,13 +154,13 @@ KEEP_CURRENT_PROVIDER = "__keep_current__"
 def _configured_provider_for_quickstart(svc: OnboardingService, paths: HachiPaths) -> Any | None:
     """Return the provider in settings.toml when it is complete and usable.
 
-    ``quickstart`` is a reconfigure flow, but it used to ignore the existing
-    settings entirely: re-running it always started at the provider menu, and
-    choosing the same catalog kind then re-used that kind's *conventional* env
-    var (e.g. ``OPENAI_API_KEY``) instead of the configured ``api_key_env``.
-    That failed the key check and prompted for a base URL that was already
-    saved. Offering the current provider first keeps a working custom endpoint
-    intact; a genuinely broken config still walks the user through setup.
+    ``quickstart`` is a reconfigure flow, so it offers the current provider first.
+    Without this, re-running it starts at the provider menu, and choosing the same
+    catalog kind re-uses that kind's *conventional* env var (e.g.
+    ``OPENAI_API_KEY``) instead of the configured ``api_key_env``. That fails the
+    key check and prompts for a base URL that was already saved. Offering the
+    current provider keeps a working custom endpoint intact; a broken config
+    still walks the user through setup.
     """
     if not paths.global_config_toml.exists():
         return None
@@ -182,7 +182,7 @@ def _configured_provider_for_quickstart(svc: OnboardingService, paths: HachiPath
     key_ok, _ = svc.validate_provider(kind=kind, api_key_env=env_name or None)
     if key_ok:
         return provider
-    # Some configs keep only api_key_ref; honour that too.
+    # Some configs keep only api_key_ref; honor that too.
     if provider.api_key_ref:
         try:
             from hachi.core.secret_store import create_default_secret_store
@@ -284,24 +284,24 @@ def _menu_mode(fd: int) -> Iterator[bool]:
     """Put the terminal in cbreak mode ONCE for a whole menu, then restore it.
 
     Entering raw mode around each individual keypress breaks input twice over.
-    ``tty.setraw`` defaults to ``TCSAFLUSH``, so every call *discarded* whatever
-    had already been typed — a key pressed while the menu was redrawing was
-    silently dropped, and holding an arrow key lost presses. Meanwhile, in the
-    cooked window between keys, the tty echoed those bytes as literal ``^[[B``
-    noise into the scrollback.
+    ``tty.setraw`` defaults to ``TCSAFLUSH``, so every call *discards* whatever
+    has already been typed: a key pressed while the menu redraws is silently
+    dropped, and holding an arrow key loses presses. Meanwhile, in the cooked
+    window between keys, the tty echoes those bytes as literal ``^[[B`` noise
+    into the scrollback.
 
     ``setcbreak`` keeps output post-processing (a plain ``\\n`` still returns the
     cursor) while turning off line buffering and echo, so queued keystrokes
     survive and nothing is echoed back.
 
-    ``TCSANOW`` is deliberate. ``TCSAFLUSH`` is what discarded the keystrokes in
-    the first place, and ``TCSADRAIN`` — the conventional choice — *blocks* until
+    ``TCSANOW`` is deliberate. ``TCSAFLUSH`` discards the keystrokes, and
+    ``TCSADRAIN`` (the conventional choice) *blocks* until
     the terminal's output queue drains, which never happens if the reading side
     is not consuming (a test pty, or a terminal paused with Ctrl+S). ``TCSANOW``
     preserves pending input and cannot block.
 
-    Yields ``True`` when the mode was applied, ``False`` when the fd is not a tty
-    — the caller then falls back to clean numbered prompts.
+    Yields ``True`` when the mode was applied, and ``False`` when the fd is not a
+    tty; the caller then falls back to clean numbered prompts.
     """
     if sys.platform == "win32":
         yield False
@@ -419,7 +419,7 @@ def _arrow_select(
         for i, opt in enumerate(options):
             pointer = "\033[1;36m❯\033[0m" if i == active else " "
             label = f"\033[1;36m{opt.label}\033[0m" if i == active else opt.label
-            desc = f"  \033[2m— {opt.description}\033[0m" if opt.description else ""
+            desc = f"  \033[2m{opt.description}\033[0m" if opt.description else ""
             badge = f"  \033[32m[{opt.badge}]\033[0m" if opt.badge else ""
             lines.append(f"  {pointer} {label}{badge}{desc}")
         return lines
@@ -496,7 +496,7 @@ def select_option(
     console.print(f"\n[bold]{title}[/bold]")
     for i, opt in enumerate(options, start=1):
         badge = f" [green]({opt.badge})[/green]" if opt.badge else ""
-        desc = f" [dim]— {opt.description}[/dim]" if opt.description else ""
+        desc = f"  [dim]{opt.description}[/dim]" if opt.description else ""
         console.print(f"  [cyan]{i}[/cyan] [bold]{opt.label}[/bold]{badge}{desc}")
 
     valid = [str(i) for i in range(1, len(options) + 1)]
@@ -610,12 +610,12 @@ def run_guided_setup(
 
     out.print(
         Panel(
-            "[bold]Welcome to Hachi[/bold] — Autonomous Agent Engine (.og)\n"
+            "[bold]Welcome to Hachi[/bold], the autonomous agent engine (.og)\n"
             "[dim]This guided setup connects an AI model, verifies it live, and configures "
             "safety guardrails.\n"
             "Nothing is saved until the last step, so pressing Ctrl+C exits without "
-            "changing your config — run [bold]hachi quickstart[/bold] to start over.[/dim]",
-            title="[bold cyan]Hachi Guided Setup[/bold cyan]",
+            "changing your config. Run [bold]hachi quickstart[/bold] to start over.[/dim]",
+            title="[bold cyan]Hachi guided setup[/bold cyan]",
             border_style="cyan",
             padding=(1, 2),
         )
@@ -738,7 +738,7 @@ def run_guided_setup(
             out.print(f"  Endpoint: [cyan]{chosen_base_url}[/cyan]")
             if not yes:
                 entered = Prompt.ask(
-                    "  API key [dim](optional — Enter for a local server with no auth)[/dim]",
+                    "  API key [dim](optional; press Enter for a local server with no auth)[/dim]",
                     password=True,
                     default="",
                     console=out,
@@ -770,7 +770,7 @@ def run_guided_setup(
                 portal = PROVIDER_KEY_URLS.get(chosen_kind, "")
                 if portal:
                     out.print(f"  Get a key here: [link={portal}][cyan]{portal}[/cyan][/link]")
-                # BB-121: a retry is about the key, not the endpoint — do not make the
+                # BB-121: a retry is about the key, not the endpoint, so do not make the
                 # user re-answer the base URL they just supplied.
                 if chosen_kind == "openai-compatible" and not force_key_prompt:
                     custom_url = Prompt.ask(
@@ -881,7 +881,7 @@ def run_guided_setup(
         out.print(f"  [red]✗[/red] {probe.message}")
         recovery = select_option(
             out,
-            "Connection check failed — what next?",
+            "Connection check failed. What next?",
             [
                 SelectOption("retry", "Retry connection / re-enter key"),
                 SelectOption("switch", "Switch to a different provider"),
@@ -891,10 +891,10 @@ def run_guided_setup(
             interactive_arrows=interactive_arrows,
         )
         if recovery == "retry":
-            # BB-121: clear every store, not just os.environ. validate_provider()
-            # also reads the OS keyring, so leaving the rejected key there made the
-            # next iteration report "API key found (keyring)" and skip the prompt —
-            # the user could never recover inside quickstart (issue #196).
+            # BB-121: clear every store, including os.environ. validate_provider()
+            # also reads the OS keyring, so a rejected key left there makes the
+            # next iteration report "API key found (keyring)" and skip the prompt,
+            # and the user can't recover inside quickstart (issue #196).
             if env_name:
                 cleared = forget_provider_api_key(
                     chosen_kind, api_key_env=env_name, paths=resolved_paths
@@ -989,7 +989,7 @@ def run_guided_setup(
         4,
         total_steps,
         "Budget guardrail & save",
-        "Prevents runaway API spend — enforced pre-flight before every LLM call.",
+        "Caps API spend. Hachi checks it before every LLM call.",
     )
 
     session_cap: float | None = None

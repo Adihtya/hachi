@@ -149,7 +149,7 @@ export function Terminal({ lines = [], prompt, children, style, streaming = true
         {children}
       </div>
 
-      {/* Jump to latest pill — shown when user has scrolled away mid-stream */}
+      {/* Jump to latest pill, shown when user has scrolled away mid-stream */}
       {!following && streaming && (
         <button
           type="button"
@@ -187,7 +187,7 @@ export function Terminal({ lines = [], prompt, children, style, streaming = true
             {prompt !== undefined && (
               <span style={promptTextStyle}>{prompt}</span>
             )}
-            {/* blinking caret — className enables the reduced-motion rule */}
+            {/* blinking caret: className enables the reduced-motion rule */}
             <span
               className="hachi-caret"
               style={{

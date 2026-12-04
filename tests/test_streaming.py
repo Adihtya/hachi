@@ -1,4 +1,4 @@
-"""P2-01a — generate_stream() provider seam unit tests.
+"""Unit tests for the generate_stream() provider seam.
 
 Verifies that:
   - BaseLLMClient default fallback yields one chunk = full content, returns LLMResponse
@@ -115,7 +115,7 @@ def test_drain_stream_returns_chunks_and_response() -> None:
 
 
 # ---------------------------------------------------------------------------
-# AnthropicClient.generate_stream() — mocked SDK
+# AnthropicClient.generate_stream() with a mocked SDK
 # ---------------------------------------------------------------------------
 
 
@@ -169,7 +169,7 @@ def test_anthropic_generate_stream_returns_tool_calls() -> None:
     fake_stream = MagicMock()
     fake_stream.__enter__ = MagicMock(return_value=fake_stream)
     fake_stream.__exit__ = MagicMock(return_value=False)
-    fake_stream.text_stream = iter([])  # no text — pure tool call response
+    fake_stream.text_stream = iter([])  # no text: pure tool call response
 
     # 'name' is a special MagicMock constructor arg (sets repr); set it as attribute instead
     fake_tc = MagicMock()
@@ -231,7 +231,7 @@ def test_anthropic_generate_stream_passes_system_prompt() -> None:
 
 
 # ---------------------------------------------------------------------------
-# OpenAICompatibleClient.generate_stream() — mocked httpx
+# OpenAICompatibleClient.generate_stream() with mocked httpx
 # ---------------------------------------------------------------------------
 
 
@@ -340,7 +340,7 @@ def test_openai_generate_splits_cached_prompt_tokens() -> None:
 
 def test_openai_request_keeps_time_header_out_of_system_message() -> None:
     # BB-29: the volatile dynamic block (time header / recall) must NOT be
-    # appended to the cacheable system message — that changes the prefix every
+    # appended to the cacheable system message. That changes the prefix every
     # turn and defeats OpenAI's automatic prefix caching. It belongs in a
     # trailing message after the conversation.
     client = _make_openai_client()
@@ -521,7 +521,7 @@ def test_openai_stream_no_usage_chunk_returns_zeros() -> None:
 
 
 def test_openai_stream_no_usage_chunk_logs_warning(caplog: Any) -> None:
-    """S1: real content was generated but usage came back all-zero (unknown) — this
+    """Real content was generated but usage came back all-zero (unknown). This
     silently under-counts spend against any configured cost/token cap, so it must be
     logged at WARNING (not silently swallowed), even though the zero-usage fallback
     return value itself is unchanged (see test_openai_stream_no_usage_chunk_returns_zeros).
@@ -548,7 +548,7 @@ def test_openai_stream_no_usage_chunk_logs_warning(caplog: Any) -> None:
 
 
 def test_anthropic_generate_still_works_after_refactor() -> None:
-    """Refactoring generate() to use _build_kwargs must not change its behaviour."""
+    """Refactoring generate() to use _build_kwargs must not change its behavior."""
     from hachi.core.llm import AnthropicClient
 
     client = AnthropicClient.__new__(AnthropicClient)
@@ -574,7 +574,7 @@ def test_anthropic_generate_still_works_after_refactor() -> None:
 
 
 def test_openai_generate_still_works_after_refactor() -> None:
-    """Refactoring generate() to use _build_request must not change its behaviour."""
+    """Refactoring generate() to use _build_request must not change its behavior."""
     client = _make_openai_client()
     client._http.post = MagicMock(
         return_value=MagicMock(
@@ -594,7 +594,7 @@ def test_openai_generate_still_works_after_refactor() -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-54 — malformed/truncated tool-arg JSON must NOT silently execute with
+# BB-54: malformed/truncated tool-arg JSON must NOT silently execute with
 # input={}; must be logged and the specific tool call must carry a visible
 # parse_error instead of empty args.
 # ---------------------------------------------------------------------------
@@ -619,7 +619,7 @@ def test_openai_generate_malformed_tool_json_sets_parse_error(caplog: Any) -> No
                                         "type": "function",
                                         "function": {
                                             "name": "transfer_funds",
-                                            # Truncated JSON — e.g. cut off mid-object by
+                                            # Truncated JSON, e.g. cut off mid-object by
                                             # a max_tokens stop.
                                             "arguments": '{"amount": 500, "account":',
                                         },
@@ -640,7 +640,7 @@ def test_openai_generate_malformed_tool_json_sets_parse_error(caplog: Any) -> No
 
     assert len(result.tool_calls) == 1
     tc = result.tool_calls[0]
-    # The dangerous behaviour this regression guards against: treating empty
+    # The dangerous behavior this regression guards against: treating empty
     # args as a *successful* parse instead of visibly flagging the failure.
     assert tc.parse_error, "ToolCall.parse_error must be set on malformed JSON"
     assert any(
@@ -672,7 +672,7 @@ def test_openai_stream_truncated_tool_json_sets_parse_error(caplog: Any) -> None
             ]
         },
     ]
-    # No closing brace ever arrives — simulates a max_tokens cutoff mid-tool-call.
+    # No closing brace ever arrives, which simulates a max_tokens cutoff mid-tool-call.
     lines = (
         "\n".join(f"data: {json.dumps(d)}" for d in chunks_data)
         + f"\ndata: {json.dumps({'choices': [{'delta': {}, 'finish_reason': 'length'}]})}"
@@ -695,7 +695,7 @@ def test_openai_stream_truncated_tool_json_sets_parse_error(caplog: Any) -> None
 
 
 # ---------------------------------------------------------------------------
-# BB-54 — empty/constant streamed tool_use_id must not collide across calls.
+# BB-54: empty/constant streamed tool_use_id must not collide across calls.
 # ---------------------------------------------------------------------------
 
 
@@ -752,7 +752,7 @@ def test_openai_stream_empty_tool_use_id_gets_synthesized_unique_ids() -> None:
 
 
 # ---------------------------------------------------------------------------
-# BB-54 — stop_reason/finish_reason must be surfaced on LLMResponse so callers
+# BB-54: stop_reason/finish_reason must be surfaced on LLMResponse so callers
 # can distinguish a clean completion from a max_tokens mid-tool-call cutoff.
 # ---------------------------------------------------------------------------
 

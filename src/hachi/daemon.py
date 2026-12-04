@@ -9,11 +9,11 @@ Installs the gateway as a persistent background service that auto-starts on logi
 - **Windows** → Task Scheduler (ONLOGON trigger, current user, no ``shell=True``)
 
 The ``runner`` parameter on :class:`DaemonInstaller` is injectable so tests run
-fully offline — no actual launchctl/systemctl/schtasks calls are made.
+fully offline: no actual launchctl/systemctl/schtasks calls are made.
 
-Auth (UC-AUTH-002):
+Auth:
     The daemon always authenticates its gateway surface.  :meth:`DaemonInstaller.install`
-    calls :func:`_ensure_daemon_token` before writing the service unit — this generates
+    calls :func:`_ensure_daemon_token` before writing the service unit. This generates
     and persists a bearer token to ``~/.hachi/gateway-token`` (0600) if one does
     not already exist.  The spawned ``hachi gateway`` process resolves the same
     file at startup via :func:`_resolve_gateway_auth_token`.
@@ -99,7 +99,7 @@ def _ensure_daemon_token() -> str:
     try:
         token_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     except NotImplementedError:
-        pass  # Windows — chmod is a no-op; OS-level ACLs protect the home dir.
+        pass  # Windows: chmod is a no-op; OS-level ACLs protect the home dir.
     return token
 
 
@@ -147,8 +147,8 @@ def locate_executable() -> Path:
     """Return the absolute path of the ``hachi`` CLI entry point.
 
     Resolution order:
-    1. ``shutil.which("hachi")`` — preferred; works for ``pip install`` / ``uv tool install``.
-    2. ``sys.executable -m hachi`` — fallback for editable/development installs.
+    1. ``shutil.which("hachi")``: preferred; works for ``pip install`` / ``uv tool install``.
+    2. ``sys.executable -m hachi``: fallback for editable/development installs.
 
     Raises:
         RuntimeError: When neither resolution succeeds.
@@ -177,11 +177,10 @@ def _build_argv(config: DaemonConfig) -> list[str]:
     #
     # Match on the prefix, not a fixed set of names: `locate_executable` returns
     # `sys.executable`, which is version-stamped (python3.12, python3.13t, or
-    # /opt/.../pyvenv/bin/python3.12). The old membership test against
-    # ("python", "python3", "python.exe", "python3.exe") missed all of those, so the
-    # daemon installed a service running `python3.12 gateway --host ...` — which is
-    # not a valid command; the fallback path was broken for every versioned
-    # interpreter. See BB-1xx / tests/test_daemon.py::
+    # /opt/.../pyvenv/bin/python3.12). A membership test against
+    # ("python", "python3", "python.exe", "python3.exe") misses all of those and
+    # drops the `-m hachi` prefix, producing `python3.12 gateway --host ...`, which
+    # is not a valid command. See BB-98 / tests/test_daemon.py::
     # test_build_argv_python_module_fallback.
     if exe.name.lower().startswith("python"):
         cmd = [str(exe), "-m", "hachi"]
@@ -198,7 +197,7 @@ def _build_argv(config: DaemonConfig) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Service-file builders (pure — no I/O, unit-testable)
+# Service-file builders (pure: no I/O, unit-testable)
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +205,7 @@ def _build_windows_task_xml(argv: list[str], task_name: str, log_path: Path) -> 
     """Build a Windows Task Scheduler XML definition with restart-on-failure.
 
     Uses an ONLOGON trigger and a ``RestartOnFailure`` element (30 s delay,
-    3 attempts) — equivalent to systemd's ``Restart=on-failure RestartSec=30``.
+    3 attempts), equivalent to systemd's ``Restart=on-failure RestartSec=30``.
     The XML format is consumed by ``schtasks /create /xml``.
 
     Args:
@@ -228,7 +227,7 @@ def _build_windows_task_xml(argv: list[str], task_name: str, log_path: Path) -> 
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>{name_escaped} — Hachi always-on agent gateway</Description>
+    <Description>{name_escaped}: Hachi always-on agent gateway</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -362,7 +361,7 @@ class DaemonInstaller:
     def install(self) -> str:
         """Install and start the gateway daemon.  Returns a human-readable summary.
 
-        UC-AUTH-002: Ensures a bearer token exists (generating + persisting one if
+        Ensures a bearer token exists (generating + persisting one if
         absent) before writing the service unit.  The spawned ``hachi gateway``
         process resolves the same ``~/.hachi/gateway-token`` file at startup,
         so the daemon surface is always authenticated without encoding the token in
@@ -455,7 +454,7 @@ class DaemonInstaller:
         try:
             self._run(["launchctl", "unload", str(plist_path)])
         except subprocess.CalledProcessError:
-            pass  # Not loaded yet — fine.
+            pass  # Not loaded yet; nothing to unload.
         self._run(["launchctl", "load", "-w", str(plist_path)])
         return (
             f"Installed launchd agent '{_LAUNCHD_LABEL}'.\n"
