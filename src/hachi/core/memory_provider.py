@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
 from hachi.core.memory_embeddings import MINILM_NAME, EmbeddingError, MiniLMEmbedder
+from hachi.core.memory_profiles import Profile, count_profile, profile_file, save_profile_fact
 from hachi.core.memory_snapshot import file_snapshot, vault_snapshot
 from hachi.core.memory_vectors import (
     VectorStore,
@@ -122,6 +123,31 @@ class MemoryProvider(ABC):
 
     def shutdown(self) -> None:  # noqa: B027
         """Optional: release resources."""
+
+    def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:  # noqa: ARG002 (a default; backends with profiles override it)
+        """Save a fact to the user's or the agent's profile.
+
+        Args:
+            profile: ``user`` or ``agent``.
+            content: The fact.
+            category: Stored with the fact, such as ``preference``.
+
+        Returns:
+            The fact's id, ``BLOCKED:<threat>``, or ``LIMIT_REACHED`` when the profile
+            is full.
+
+        Raises:
+            MemoryUnavailableError: When the backend keeps no profiles.
+        """
+        raise MemoryUnavailableError("this memory backend keeps no profiles")
+
+    def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:  # noqa: ARG002
+        """Search the user's profile; a backend without profiles finds nothing."""
+        return []
+
+    def count_profile(self, profile: Profile) -> int:
+        """Return how many facts a profile holds; a backend without profiles holds none."""
+        return 0
 
     def read_memory_snapshot(self) -> str:
         """Return the long-term memory block for the start of a turn.
@@ -214,6 +240,23 @@ class ChromaMemoryProvider(MemoryProvider):
     def read_memory_snapshot(self) -> str:
         """Return the memory block from the vault's profiles and newest facts."""
         return vault_snapshot(self._vault)
+
+    def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:
+        """Save to the vault's ``user_profile`` or ``agent_profile`` collection."""
+        if profile == "user":
+            return str(self._vault.upsert_user_fact(content, category))
+        return str(self._vault.upsert_agent_fact(content, category))
+
+    def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
+        """Search the vault's ``user_profile`` collection."""
+        results: list[dict[str, Any]] = self._vault.search_user_profile(query, top_k)
+        return results
+
+    def count_profile(self, profile: Profile) -> int:
+        """Count a profile collection's facts."""
+        if profile == "user":
+            return int(self._vault.get_profile_stats()["entries"])
+        return int(self._vault.agent_profile.count())
 
 
 class InMemoryProvider(MemoryProvider):
@@ -310,7 +353,8 @@ class FTS5MemoryProvider(MemoryProvider):
             category: Stored with the fact as a keyword.
 
         Returns:
-            The node id.
+            The fact's id in the index, such as ``core_memory:fact-1a2b3c``, which
+            search results show and :meth:`delete` takes.
 
         Raises:
             MemoryUnavailableError: When no MemoryWriter is attached.
@@ -319,7 +363,9 @@ class FTS5MemoryProvider(MemoryProvider):
         # A failed write is raised, never reported as a saved fact (BB-140).
         if self._memory_writer is None:
             raise MemoryUnavailableError("no memory writer is attached")
-        return str(self._memory_writer.write_fact(content, category=category))
+        name = self._memory_writer.write_fact(content, category=category)
+        # write_fact writes core_memory.og; the id is the index's, so delete() takes it.
+        return f"core_memory:{name}"
 
     def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
         """FTS5 similarity search via the attached MemoryIndex."""
@@ -332,8 +378,31 @@ class FTS5MemoryProvider(MemoryProvider):
             return []
 
     def delete(self, fact_id: str) -> bool:
-        """Not supported for file-based facts; always returns False."""
-        return False
+        """Remove a fact, given its id in the index, from its memory file."""
+        if self._memory_writer is None:
+            return False
+        return bool(self._memory_writer.remove_node(fact_id))
+
+    def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:
+        """Save to ``profile.og`` or ``agent.og``, with the vault's limit and guard."""
+        if self._memory_writer is None or self._graph_index is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        return save_profile_fact(self._memory_writer, self._graph_index, profile, content, category)
+
+    def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
+        """Search ``profile.og``."""
+        if self._graph_index is None:
+            return []
+        results: list[dict[str, Any]] = self._graph_index.search(
+            query, top_k, file_name=profile_file("user")
+        )
+        return results
+
+    def count_profile(self, profile: Profile) -> int:
+        """Count the facts in ``profile.og`` or ``agent.og``."""
+        if self._graph_index is None:
+            return 0
+        return count_profile(self._graph_index, profile)
 
     def read_memory_snapshot(self) -> str:
         """Return the memory block from ``profile.og``, ``agent.og``, and the newest facts."""

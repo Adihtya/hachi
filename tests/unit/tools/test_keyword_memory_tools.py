@@ -1,0 +1,63 @@
+"""The memory and user profile tools on the keyword-only backend (#292)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from hachi.core.llm import ToolCall
+from hachi.core.loop import ToolRegistry
+from hachi.core.memory_index import MemoryIndex
+from hachi.core.memory_profiles import PROFILE_LIMIT
+from hachi.core.memory_provider import FTS5MemoryProvider
+from hachi.core.memory_writer import MemoryWriter
+from hachi.tools.keyword_memory_tools import use_keyword_memory
+from hachi.tools.memory_tools import register_memory_tools
+
+
+def _registry(tmp_path: Path) -> ToolRegistry:
+    memory_dir = tmp_path / "memory"
+    index = MemoryIndex(memory_dir=memory_dir, db_path=tmp_path / "index.db")
+    provider = FTS5MemoryProvider()
+    provider.attach_graph_index(index)
+    provider.attach_memory_writer(MemoryWriter(memory_dir=memory_dir, graph_index=index))
+    registry = ToolRegistry()
+    register_memory_tools(registry, None)
+    use_keyword_memory(registry, provider)
+    return registry
+
+
+def _run(registry: ToolRegistry, name: str, **args: object) -> str:
+    return str(registry.execute(ToolCall(id="1", name=name, input=args)))
+
+
+def test_user_profile_tools_save_search_and_delete(tmp_path: Path) -> None:
+    registry = _registry(tmp_path)
+    saved = _run(
+        registry, "core_save_user_profile", facts=[{"content": "The user prefers dark mode."}]
+    )
+    assert saved == "Successfully saved 1 user profile facts."
+    found = _run(registry, "core_search_user_profile", query="dark mode")
+    assert f"User Profile (1/{PROFILE_LIMIT} slots used):" in found
+    fact_id = found.split("(ID: ")[1].split(")")[0]
+    assert "has been removed" in _run(registry, "core_delete_user_profile", fact_id=fact_id)
+    assert "No user profile facts found" in _run(
+        registry, "core_search_user_profile", query="dark mode"
+    )
+
+
+def test_a_full_profile_tells_the_model_how_to_make_room(tmp_path: Path) -> None:
+    registry = _registry(tmp_path)
+    facts = [{"content": f"Preference number {n}."} for n in range(PROFILE_LIMIT + 1)]
+    reply = _run(registry, "core_save_user_profile", facts=facts)
+    assert reply.startswith(
+        f"Saved {PROFILE_LIMIT} facts. Stopped because the user profile is full"
+    )
+
+
+def test_delete_memory_removes_a_workspace_fact(tmp_path: Path) -> None:
+    registry = _registry(tmp_path)
+    _run(registry, "core_save_memory", facts=[{"content": "Deploys go out on Thursdays."}])
+    found = _run(registry, "core_search_memory", query="deploys")
+    fact_id = found.split("(ID: ")[1].split(")")[0]
+    assert "has been removed" in _run(registry, "core_delete_memory", fact_id=fact_id)
+    assert "No relevant memories" in _run(registry, "core_search_memory", query="deploys")

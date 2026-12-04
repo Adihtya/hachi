@@ -2281,8 +2281,12 @@ class _InProcessGatewayRuntime:
             raise GatewayProtocolError("fact_id cannot be empty")
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
-        if agent is None or agent.vault is None:
-            return {"ok": False, "error": "no active session or vault unavailable"}
+        if agent is None:
+            return {"ok": False, "error": "no active session"}
+        if agent.vault is None:
+            # Without a vault, the fact is a node in the memory files (#292).
+            provider = agent.memory_provider
+            return {"ok": provider is not None and provider.delete(fact_id.strip())}
         vault = agent.vault
         # Try all three writable collections; each delete is idempotent on absent ids.
         results: list[bool] = []

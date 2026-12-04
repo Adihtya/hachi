@@ -119,6 +119,17 @@ def atomic_write_chunks(path: Path, chunks: Iterable[bytes], *, sha256: str) -> 
         raise
 
 
+def atomic_write_text(path: Path, text: str) -> None:
+    """Write UTF-8 *text* to *path* atomically.
+
+    Args:
+        path: Destination file path. Parent directory is created if missing.
+        text: The new contents.
+    """
+    data = text.encode("utf-8")
+    atomic_write_chunks(path, [data], sha256=hashlib.sha256(data).hexdigest())
+
+
 def quarantine_corrupt_file(path: Path) -> Path | None:
     """Rename an unparseable state file out of the way so it is never clobbered.
 
