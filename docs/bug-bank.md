@@ -1743,6 +1743,39 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: give every "newest first" sort a tie-breaker in insertion order (`rowid` in SQLite), and treat a cutoff as inclusive.
 - Locked by: `tests/test_interaction_log.py::test_get_interactions_newest_first_and_respects_limit`, `tests/test_p2_02_job_queue.py::test_get_recent_jobs_returns_most_recent_first`, `tests/test_p2_02_job_queue.py::test_cleanup_completed_removes_old_jobs`, `tests/test_job_dead_letter.py::test_no_handler_job_is_cleaned_up_by_cleanup`.
 
+### BB-129: The setup wizard's arrow-key menu never worked on Python 3.11
+
+- Symptom: on Python 3.11, `hachi quickstart` always showed the numbered prompt instead of the arrow-key menu, and the terminal stayed in cbreak mode afterward.
+  `tests/test_cli_wizard.py::test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu` failed on Linux; it can't run on Windows, and CI ran no tests, so nothing reported it.
+- Root cause: `_menu_mode` in `src/hachi/cli/wizard.py` kept the return value of `tty.setcbreak` to restore the terminal, but `tty.setcbreak` returns the old settings only from Python 3.12 on.
+  On 3.11 it returns `None`, restoring raised `TypeError`, and the `except Exception` in `select_option` hid it by falling back to the numbered prompt.
+- Avoid: save terminal settings with `termios.tcgetattr` before changing them, and check the Python version that added a return value before relying on it.
+  A catch-all that falls back silently hides bugs like this one.
+- Locked by: `tests/test_cli_wizard.py::test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu`, which runs on Linux in CI.
+
+### BB-130: QA report file names depended on the machine's timezone
+
+- Symptom: `generate_qa_report` named the same report `..._203015.html` on one machine and `..._150015.html` on another, for the same explicit `generated_at`.
+- Root cause: `qa/metrics/report.py` called `.astimezone()` with no argument on the timestamp before formatting it, which converts it to the machine's local timezone, even when the caller passed a time in a specific zone.
+- Avoid: format an aware timestamp in its own zone; convert to local time only when the value comes from `datetime.now()`.
+- Locked by: `tests/test_qa_report.py::test_report_contains_persisted_data_and_filename`.
+
+### BB-131: `hachi skill new` split the created path across lines
+
+- Symptom: in a narrow terminal, `hachi skill new --output <path>` printed `Created .../my_skill.o` and `g` on the next line, so the path couldn't be copied.
+- Root cause: Rich wraps printed text at the terminal width, including inside a file name.
+- Avoid: print paths and commands that people copy with `soft_wrap=True`, so Rich doesn't insert line breaks.
+- Locked by: `tests/test_p5_02_skill_new.py::test_skill_new_output_flag_respects_path`.
+
+### BB-132: Tests passed only on machines with an audio player or a keyring
+
+- Symptom: on a Linux CI runner, three `play_audio` tests failed with "No audio player available", and `test_keyring_delete_metadata_desync_is_self_healed` failed with `NoKeyringError`.
+  On a developer's Windows machine they passed, and the keyring test read the real Credential Manager.
+- Root cause: the audio tests injected a fake player, but `AudioPlayer.is_available` checks the host for a real player, as designed.
+  The keyring test stubbed `keyring.delete_password` but not `keyring.get_password`, which `KeyringSecretStore.delete` calls first.
+- Avoid: stub every call a test makes to the host (audio devices, the OS keyring), not only the one the test is about.
+- Locked by: the `host_has_player` fixture in `tests/test_play_audio.py`, and `tests/test_secret_store.py::test_keyring_delete_metadata_desync_is_self_healed`, both run on Linux in CI.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
