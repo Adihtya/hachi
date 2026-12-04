@@ -116,6 +116,13 @@ STEPS: list[Step] = [
     # indexed (no orphans, NNNN-kebab names, required sections). Baseline is clean, so this can
     # ratchet to blocking; kept advisory for one cycle like the other rails. See scripts/check_adrs.py.
     Step("adr-lint (docs)", [["uv", "run", "python", "scripts/check_adrs.py"]], blocking=False),
+    # Writing style (docs/style-guide.md). Advisory until the existing text is cleaned up,
+    # then blocking. Prints counts per rule; run the script without --stats for details.
+    Step(
+        "prose (style guide)",
+        [["uv", "run", "python", "scripts/check_prose.py", "--stats"]],
+        blocking=False,
+    ),
     Step("eval regression", [["uv", "run", "hachi", "eval", "run"]]),
     # CI parity. `.github/workflows/ci.yml` has a blocking `benchmark` job; it was
     # missing from this gate, so `preflight.py` could report a clean run while CI came

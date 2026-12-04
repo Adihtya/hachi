@@ -16,6 +16,7 @@ No API key is needed to develop or to run the test suite. Everything below works
 ```bash
 git clone https://github.com/OpenGigantic/hachi && cd hachi
 uv sync --extra dev                      # Python 3.11+; uv provisions it for you
+uv run pre-commit install                # commit checks: writing style, commit message, ruff
 uv run pytest -q                         # ~4,300 tests, a couple of minutes
 uv run python scripts/preflight.py --quick   # the fast gate: ruff, mypy, skill lint, eval
 ```

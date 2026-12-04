@@ -34,6 +34,11 @@ contract you enforce is below.
   (it belongs only at the CLI edge, gated by `HACHI_DISABLE_DOTENV_AUTOLOAD`); per-turn mutation
   of shared loop state instead of the frozen `TurnContext`; fire-and-forget threads where the
   jobs queue belongs; any committed secret or `.env`.
+- **Writing.** Text added or changed in the diff follows `docs/style-guide.md`: no em dashes,
+  no hype, filler, or internal jargon, American spelling, sentence-case headings, one sentence
+  per line in Markdown, and docstrings that describe current behavior without audit ids or
+  line numbers. Run `uv run python scripts/check_prose.py <changed files>` and flag findings on
+  the changed lines as a WARNING (the check is advisory until the repo-wide cleanup is done).
 - **`tokoboros`.** The old name is fully removed — flag any reintroduced `tokoboros` shim,
   import, or reference in tracked code/docs.
 

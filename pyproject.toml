@@ -89,6 +89,7 @@ dev = [
     "import-linter>=2.0",
     "deptry>=0.20.0",
     "vulture>=2.11",
+    "pre-commit>=4.0",
 ]
 memory = [
     "chromadb>=1.5.9",

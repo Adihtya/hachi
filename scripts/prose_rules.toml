@@ -1,0 +1,224 @@
+# Rules for scripts/check_prose.py. The reasoning behind each list is in docs/style-guide.md.
+#
+# To add a word: append a [[phrases]] entry with a rule id, a regex pattern, and a hint that
+# tells the writer what to do instead. Patterns match whole words, case-insensitively unless
+# case_sensitive = true. Keep hints short and actionable.
+
+[files]
+# Globs match the repo-relative path or the file name.
+include = [
+    "*.md",
+    "*.py",
+    "*.pyi",
+    "*.yml",
+    "*.yaml",
+    "*.toml",
+    "*.ts",
+    "*.tsx",
+    "*.sh",
+    "*.ps1",
+    "*.ini",
+    "Dockerfile",
+]
+exclude = [
+    # Standard texts we reuse verbatim.
+    "LICENSE",
+    "CODE_OF_CONDUCT.md",
+    # Generated files. Fix the generator, not the output.
+    "uv.lock",
+    "frontend/src/lib/data/schema.d.ts",
+    "frontend/src/routeTree.gen.ts",
+    "openapi/*",
+    # This file lists the words it bans.
+    "scripts/prose_rules.toml",
+]
+
+[headings]
+# Capitalized words allowed in sentence-case headings. Words with internal capitals
+# (GitHub, FastAPI) and all-caps words (CLI, API) are allowed automatically.
+# Multi-word names such as "Claude Code" match only as a whole.
+proper_nouns = [
+    "Claude Code", "GitHub Actions",
+    "Hachi", "ObjectGraph", "Open", "Gigantic",
+    "Python", "Node", "React", "TypeScript", "Textual", "Typer", "Rich", "Vite", "Vitest",
+    "Docker", "Compose", "Kubernetes", "Linux", "Windows", "Mac", "Ubuntu", "WSL",
+    "Anthropic", "Claude", "Codex", "Cursor", "Copilot", "Gemini", "Groq", "Ollama",
+    "Google", "Gmail", "Drive", "Calendar", "Workspace", "Notion", "Slack", "Telegram",
+    "Discord", "WhatsApp", "Chroma", "Langfuse", "Playwright", "Tavily",
+    "Apache", "Contributor", "Covenant", "Conventional", "Commits", "Markdown",
+    "English", "Stripe", "Linear",
+]
+
+[sentences]
+# Tokens that end in a period without ending a sentence.
+abbreviations = ["e.g.", "i.e.", "etc.", "vs.", "cf.", "approx.", "no.", "mr.", "ms.", "dr.", "st."]
+
+[tracking_ids]
+# Internal audit and task ids mean nothing to a reader. BB-n and ADR ids are allowed.
+pattern = '\b(?:ADV|HIGH|MED|MEDIUM|LOW|CRIT|PERF|SEC|BE|FE)-\d+\b|\bP[0-4]-\d+\b|\bAUDIT\s+P-?\d|\bE\d+/T\d+(?:\.\d+)?\b|\bT\d+\.\d+\b|\bG-A\d+\b'
+
+# Hype: adjectives that sell instead of inform. State the fact or the number.
+
+[[phrases]]
+rule = "hype"
+pattern = 'robust(?:ly|ness)?'
+hint = "say what it handles"
+
+[[phrases]]
+rule = "hype"
+pattern = 'seamless(?:ly)?'
+hint = "describe what actually happens"
+
+[[phrases]]
+rule = "hype"
+pattern = 'powerful'
+hint = "say what it can do"
+
+[[phrases]]
+rule = "hype"
+pattern = 'comprehensive(?:ly)?'
+hint = "say what it covers"
+
+[[phrases]]
+rule = "hype"
+pattern = 'crucial(?:ly)?'
+hint = "explain the consequence instead"
+
+[[phrases]]
+rule = "hype"
+pattern = 'cutting-edge|state-of-the-art|best-in-class|world-class|first-class'
+hint = "drop it or state the comparison"
+
+[[phrases]]
+rule = "hype"
+pattern = 'leverag(?:e|es|ed|ing)'
+hint = "use 'use'"
+
+[[phrases]]
+rule = "hype"
+pattern = 'game[- ]changer|game[- ]changing|revolutionary|groundbreaking|unparalleled'
+hint = "drop it"
+
+[[phrases]]
+rule = "hype"
+pattern = 'effortless(?:ly)?|supercharge[sd]?|blazing(?:ly)?[- ]fast'
+hint = "give the number or drop it"
+
+[[phrases]]
+rule = "hype"
+pattern = 'delv(?:e|es|ed|ing)|tapestry|testament to|pivotal|paramount'
+hint = "use a plain word"
+
+[[phrases]]
+rule = "hype"
+pattern = 'plays? an? (?:vital|crucial|key|pivotal) role'
+hint = "say what it does"
+
+# Filler: words that vouch for the text instead of adding to it.
+
+[[phrases]]
+rule = "filler"
+pattern = 'honest(?:ly)?|honesty'
+hint = "state the fact; it doesn't need a label"
+
+[[phrases]]
+rule = "filler"
+pattern = 'genuine(?:ly)?'
+hint = "drop it"
+
+[[phrases]]
+rule = "filler"
+pattern = 'truly|frankly|needless to say|rest assured|make no mistake'
+hint = "drop it"
+
+[[phrases]]
+rule = "filler"
+pattern = "(?:it's |it is )?(?:worth noting|important to note)(?: that)?"
+hint = "state the point directly"
+
+[[phrases]]
+rule = "filler"
+pattern = 'to be clear|in practice|not theoretical|simply put'
+hint = "drop it"
+
+[[phrases]]
+rule = "filler"
+pattern = 'simply|obviously'
+hint = "drop it; what is simple to you may not be to the reader"
+
+# Jargon: internal shorthand a new contributor won't share.
+
+[[phrases]]
+rule = "jargon"
+pattern = 'moats?'
+hint = "name the actual advantage"
+
+[[phrases]]
+rule = "jargon"
+pattern = 'god-tier'
+hint = "drop it"
+
+[[phrases]]
+rule = "jargon"
+pattern = 'load-bearing'
+hint = "say what depends on it"
+
+[[phrases]]
+rule = "jargon"
+pattern = 'single source of truth|north star'
+hint = "say which file or value is authoritative"
+
+[[phrases]]
+rule = "jargon"
+pattern = 'The (?:Rails|Net|Locks|Map|Wall)'
+hint = "use the plain name of the check or document"
+case_sensitive = true
+
+# Drama: constructions that build suspense instead of informing.
+
+[[phrases]]
+rule = "drama"
+pattern = 'structurally impossible'
+hint = "say which check prevents it"
+
+[[phrases]]
+rule = "drama"
+pattern = "here's (?:the thing|why|how)|the reality is|the key insight|at the end of the day"
+hint = "state the point directly"
+
+[[phrases]]
+rule = "drama"
+pattern = "(?:not|isn't|aren't|more than) just"
+hint = "state what it is"
+
+[[phrases]]
+rule = "drama"
+pattern = "let's dive in|dive into|deep dive|buckle up|in today's"
+hint = "drop it"
+
+# American spelling.
+
+[[phrases]]
+rule = "spelling"
+pattern = 'behaviours?|behavioural(?:ly)?'
+hint = "behavior"
+
+[[phrases]]
+rule = "spelling"
+pattern = 'colours?|coloured|favour(?:s|ed|ite|able)?|honour(?:s|ed)?|labour'
+hint = "use American spelling (color, favor, honor, labor)"
+
+[[phrases]]
+rule = "spelling"
+pattern = 'licences?|defence|centre[sd]?|catalogue|artefacts?|grey|whilst|amongst|judgement'
+hint = "use American spelling (license, defense, center, catalog, artifact, gray, while, among, judgment)"
+
+[[phrases]]
+rule = "spelling"
+pattern = '(?:organi|reali|recogni|initiali|seriali|normali|optimi|prioriti|summari|utili|authori|customi|minimi|maximi|categori|synchroni|saniti|emphasi|speciali|standardi|visuali|finali|memori|tokeni|capitali)s(?:e|ed|es|ing|ation|ations|er|ers)'
+hint = "use -ize (organize, initialize, serialize)"
+
+[[phrases]]
+rule = "spelling"
+pattern = 'analys(?:e|ed|ing)|catalys(?:e|ed|ing)|paralys(?:e|ed|ing)'
+hint = "use -yze (analyze)"
