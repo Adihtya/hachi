@@ -1700,6 +1700,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: never infer a timezone name from the tzinfo object you got from `astimezone()`: it is a fixed offset with no name; resolve names explicitly (symlink/file/offset lookup) and validate them, rather than trusting a `hasattr` probe that can never be true.
 - Locked by: `tests/test_calendar_tasks_hardening.py::test_create_event_default_path_honours_hachi_timezone_env`, `tests/test_calendar_tasks_hardening.py::test_create_event_default_path_uses_resolved_host_timezone`, `tests/test_calendar_tasks_hardening.py::test_create_event_naive_datetime_normalised_into_resolved_zone`, `tests/test_calendar_tasks_hardening.py::test_update_event_naive_datetime_normalised_into_resolved_zone`, `tests/test_calendar_tasks_hardening.py::test_find_free_time_uses_resolved_host_timezone`, `tests/test_calendar_tasks_hardening.py::test_resolver_falls_back_to_utc_when_nothing_resolves`, `tests/test_calendar_tasks_hardening.py::test_scheduler_local_uses_the_shared_resolver`, `tests/test_calendar_tasks_hardening.py::test_tool_schema_does_not_claim_a_false_timezone_default`.
 
+### BB-123: The prose check counted missing build folders as dead paths on CI only
+
+- Symptom: `scripts/check_prose.py` passed locally but failed in CI with `dead-path` for `frontend/dist` and `frontend/node_modules`.
+- Root cause: the check treats a gitignored path as valid, and asks `git check-ignore` about it.
+  A `.gitignore` pattern with a trailing slash, such as `dist/`, matches only directories, and git can't tell that a path that doesn't exist is a directory.
+  The folders existed on the developer's machine and not on a clean CI checkout, so the answer depended on local state.
+- Avoid: a check that gates CI must give the same answer on a clean checkout; never let it depend on build output or other untracked files being present.
+- Locked by: `tests/test_check_prose.py::test_gitignored_directory_counts_as_existing_even_when_absent`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

@@ -11,30 +11,6 @@ from scripts import check_prose as cp
 RULES = cp.load_rules()
 ROOT = Path(__file__).resolve().parents[1]
 
-# Files that already follow docs/style-guide.md. Add a file here once it is clean, so it stays
-# clean. The list goes away when the check becomes blocking for the whole repo.
-CLEAN_FILES = [
-    "scripts/check_prose.py",
-    "tests/test_check_prose.py",
-    "docs/style-guide.md",
-    "docs/README.md",
-    "AGENTS.md",
-    "CLAUDE.md",
-    ".pre-commit-config.yaml",
-    "README.md",
-    "CONTRIBUTING.md",
-    "SECURITY.md",
-    "TRADEMARK.md",
-    "CHANGELOG.md",
-    ".github/PULL_REQUEST_TEMPLATE.md",
-    ".github/ISSUE_TEMPLATE/bug_report.md",
-    ".github/ISSUE_TEMPLATE/feature_request.md",
-    ".github/ISSUE_TEMPLATE/config.yml",
-    ".github/workflows/pr.yml",
-    "scripts/check_pr.py",
-    "tests/test_check_pr.py",
-]
-
 # prose: off
 # The fixtures below break the rules on purpose.
 EM = "\u2014"
@@ -333,7 +309,6 @@ def test_every_phrase_has_a_rule_and_a_hint() -> None:
         assert phrase.hint.strip()
 
 
-@pytest.mark.parametrize("rel", CLEAN_FILES)
-def test_clean_files_stay_clean(rel: str) -> None:
-    ctx = cp.make_context(RULES, cp.git_tracked(ROOT) + CLEAN_FILES, root=ROOT)
-    assert [str(f) for f in cp.check_file(rel, ctx, root=ROOT)] == []
+def test_repo_follows_the_style_guide() -> None:
+    findings = cp.run(None, cp.make_context(RULES, cp.git_tracked(ROOT), root=ROOT), root=ROOT)
+    assert [str(f) for f in findings] == []
