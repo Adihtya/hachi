@@ -88,7 +88,7 @@ Most of the code predates this standard, so the rules apply with a ratchet:
 | Public APIs of subpackages | `import-linter` contracts | Added with each subpackage's cleanup. |
 | Tests pass | the full suite in `scripts/preflight.py` | You run it before every push; it is an advisory step there. CI doesn't run the tests. |
 | Coverage floor | `pytest-cov` | Comes with the checks under #238. It can only block where the tests block, which #238 decides. |
-| Frontend lint and format | Biome | Comes with the checks under #238. |
+| Frontend lint and format | Biome, with `scripts/check_standard.py --part frontend` for lint | Formatting blocks on every file in CI and preflight; new lint findings block like the docstring check. |
 | Everything else | review, and the `code-standard-reviewer` agent in `.claude/agents/` | Applies now. |
 
 Until a check lands, its rule still applies, and reviewers enforce it by hand.

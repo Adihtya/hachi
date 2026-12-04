@@ -93,9 +93,12 @@ They move to CSS Modules with each feature's cleanup.
 
 ## Lint and format
 
-Biome will lint and format the frontend, with one config file in `frontend/`, once the checks under #238 add it.
-Until then, `tsc` in strict mode is the only check, so match the style of the code around you.
-Once Biome is in, format only the files you changed.
+Biome lints and formats the frontend, configured in `frontend/biome.json`: single quotes, semicolons, and 100 columns, with Biome's recommended lint rules.
+
+- Run `npm run --prefix frontend format` before you commit; CI fails on any unformatted file.
+- Run `npm run --prefix frontend lint` to see lint findings.
+  `scripts/check_standard.py` fails when a change adds findings to the files it touches, and existing findings are cleaned up area by area.
+- Frontend files are checked out with LF line endings on every platform (`.gitattributes`), which is what Biome writes.
 
 ## Naming
 

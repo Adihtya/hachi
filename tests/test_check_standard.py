@@ -9,10 +9,8 @@ from scripts.changeset import Change
 from scripts.check_standard import (
     SIZE_ALLOWANCE,
     SIZE_LIMIT,
-    Version,
     check,
     complexity_findings,
-    count_lines,
     counted_findings,
     describe_env,
     describe_rule,
@@ -25,6 +23,7 @@ from scripts.check_standard import (
     size_findings,
     strict_findings,
 )
+from scripts.ratchet import Version, count_lines
 
 
 def _lines(n: int) -> str:

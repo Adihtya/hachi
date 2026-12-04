@@ -35,7 +35,7 @@ repos:
         name: code standard
         entry: uv run python scripts/check_standard.py
         language: system
-        files: ^(src/hachi/.*\.py|frontend/src/.*\.tsx?)$
+        files: ^(src/hachi/.*\.py|frontend/(src|tests)/.*\.(tsx?|css))$
 
       # Same scope as the ruff step in CI.
       - id: ruff
