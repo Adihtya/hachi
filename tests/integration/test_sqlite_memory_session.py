@@ -11,16 +11,21 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("sqlite_vec")
-
 import hachi.core.config_loader
 import hachi.core.memory_provider
 import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
+from hachi.core.memory_vectors import vector_search_supported
 from hachi.core.memory_writer import MemoryWriter
 from hachi.core.paths import HachiPaths
 from hachi.core.testing import FixedEmbedder
+
+pytestmark = pytest.mark.skipif(
+    not vector_search_supported(),
+    reason="needs sqlite-vec and a Python whose sqlite3 can load extensions",
+)
+
 
 FACT = "The user prefers Neovim as their code editor."
 REWORDED = "Which program does the person change source files in?"

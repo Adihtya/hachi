@@ -36,8 +36,8 @@ def vector_packages_installed() -> bool:
 def vector_search_supported() -> bool:
     """Return True when the ``sqlite`` backend's packages are installed and SQLite loads extensions.
 
-    Some Python builds, such as the system Python on macOS, are compiled without
-    extension loading.
+    Some Python builds, such as the python.org installer for macOS, are compiled
+    without extension loading.
     """
     return vector_packages_installed() and hasattr(sqlite3.Connection, "enable_load_extension")
 

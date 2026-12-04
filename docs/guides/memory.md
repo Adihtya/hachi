@@ -35,7 +35,8 @@ pip install 'hachi-og[memory]'   # or, from a clone: uv sync --extra memory
   The vector index rebuilds from the `.og` files, so deleting it loses nothing.
 
 Without the extra, both fall back to `fts5_only`: keyword search over the `.og` memory files.
-`sqlite` also falls back when Python's `sqlite3` module can't load extensions, as with some system Python builds on macOS.
+`sqlite` also falls back when Python's `sqlite3` module can't load extensions, as with the python.org installer for macOS.
+A Python that uv installs (`uv python install 3.11`) can load them on Linux, macOS, and Windows.
 Hachi logs a warning at startup, and `hachi doctor` shows the backend in use as `memory_backend`.
 Facts already stored in ChromaDB stay on disk, and Hachi uses them again once the extra is installed.
 

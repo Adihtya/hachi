@@ -419,7 +419,10 @@ def effective_backend(memory_settings: MemorySettings) -> str:
 def _fallback_note(requested: str) -> str:
     """Say how to get semantic memory back after a backend fell back to keywords."""
     if requested == "sqlite" and vector_packages_installed():
-        return "this Python's sqlite3 module can't load extensions, which sqlite-vec needs"
+        return (
+            "this Python's sqlite3 module can't load extensions, which sqlite-vec needs;"
+            " a Python installed by uv can"
+        )
     return f"for semantic memory run: {SEMANTIC_MEMORY_INSTALL}"
 
 

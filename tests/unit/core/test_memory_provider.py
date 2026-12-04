@@ -12,12 +12,11 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("sqlite_vec")
-
 from hachi.core import memory_vectors
 from hachi.core.memory_embeddings import EmbeddingError
 from hachi.core.memory_index import MemoryIndex
 from hachi.core.memory_provider import SqliteMemoryProvider, describe_backend, effective_backend
+from hachi.core.memory_vectors import vector_search_supported
 from hachi.core.memory_writer import MemoryWriter
 from hachi.core.settings import MemorySettings
 from hachi.core.testing import FixedEmbedder
@@ -25,6 +24,12 @@ from hachi.core.testing import FixedEmbedder
 EDITOR = "The user prefers Neovim as their code editor."
 BILLING = "The billing service is deployed to AWS us-east-1."
 REWORDED = "Which program does the person change source files in?"
+
+
+needs_vector_search = pytest.mark.skipif(
+    not vector_search_supported(),
+    reason="needs sqlite-vec and a Python whose sqlite3 can load extensions",
+)
 
 
 def _unit(*values: float) -> list[float]:
@@ -50,6 +55,7 @@ def _provider(
     return provider, index
 
 
+@needs_vector_search
 def test_finds_a_reworded_fact_that_keyword_search_misses(tmp_path: Path) -> None:
     provider, index = _provider(tmp_path, _embedder())
     provider.upsert(EDITOR)
@@ -58,6 +64,7 @@ def test_finds_a_reworded_fact_that_keyword_search_misses(tmp_path: Path) -> Non
     assert [r["content"] for r in provider.search(REWORDED, top_k=1)] == [EDITOR]
 
 
+@needs_vector_search
 def test_drops_distant_vectors_and_keeps_keyword_matches(tmp_path: Path) -> None:
     provider, _ = _provider(tmp_path, _embedder(), recall_distance_max=0.5)
     provider.upsert(EDITOR)
@@ -65,6 +72,7 @@ def test_drops_distant_vectors_and_keeps_keyword_matches(tmp_path: Path) -> None
     assert [r["content"] for r in provider.search("billing", top_k=5)] == [BILLING]
 
 
+@needs_vector_search
 def test_embeds_facts_written_after_the_first_search(tmp_path: Path) -> None:
     embedder = _embedder()
     provider, _ = _provider(tmp_path, embedder)
@@ -75,6 +83,7 @@ def test_embeds_facts_written_after_the_first_search(tmp_path: Path) -> None:
     assert embedder.embedded.count(BILLING) == 1
 
 
+@needs_vector_search
 def test_a_failing_model_leaves_keyword_results_and_is_not_retried_at_once(
     tmp_path: Path,
 ) -> None:
@@ -86,6 +95,7 @@ def test_a_failing_model_leaves_keyword_results_and_is_not_retried_at_once(
     assert embedder.calls == 1
 
 
+@needs_vector_search
 def test_sqlite_backend_is_used_when_its_packages_are_installed() -> None:
     assert effective_backend(MemorySettings(backend="sqlite")) == "sqlite"
 

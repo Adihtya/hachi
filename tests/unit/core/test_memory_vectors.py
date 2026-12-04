@@ -8,15 +8,18 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("sqlite_vec")
-
-
-from hachi.core.memory_vectors import VectorStore
+from hachi.core.memory_vectors import VectorStore, vector_search_supported
 from hachi.core.testing import FixedEmbedder
 
 EDITOR = "The user prefers Neovim as their code editor."
 BILLING = "The billing service is deployed to AWS us-east-1."
 REWORDED = "Which program does the person change source files in?"
+
+
+pytestmark = pytest.mark.skipif(
+    not vector_search_supported(),
+    reason="needs sqlite-vec and a Python whose sqlite3 can load extensions",
+)
 
 
 def _unit(*values: float) -> list[float]:
