@@ -10,6 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from hachi.core.loop import ToolRegistry
 from hachi.core.voice import AudioPlayer
 from hachi.tools.voice_tools import (
@@ -46,6 +48,12 @@ def _fake_player(returncode: int = 0, stderr: str = "") -> AudioPlayer:
 
     ap = AudioPlayer(player=_play)
     return ap
+
+
+@pytest.fixture
+def host_has_player(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Report an audio player on the host, so tool tests don't depend on the machine (BB-132)."""
+    monkeypatch.setattr("hachi.core.voice._detect_player_binary", lambda: "fake-player")
 
 
 def _wav(tmp_path: Path, name: str = "speech.wav") -> Path:
@@ -150,7 +158,7 @@ def test_play_audio_no_player_available(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_play_audio_happy_path(tmp_path: Path) -> None:
+def test_play_audio_happy_path(tmp_path: Path, host_has_player: None) -> None:
     p = _wav(tmp_path)
     fn = _make_play_audio(None, _fake_player(returncode=0))
     result = fn(str(p))
@@ -158,7 +166,7 @@ def test_play_audio_happy_path(tmp_path: Path) -> None:
     assert p.name in result
 
 
-def test_play_audio_player_failure(tmp_path: Path) -> None:
+def test_play_audio_player_failure(tmp_path: Path, host_has_player: None) -> None:
     p = _wav(tmp_path)
     fn = _make_play_audio(None, _fake_player(returncode=1, stderr="no sound card"))
     result = fn(str(p))
@@ -166,7 +174,7 @@ def test_play_audio_player_failure(tmp_path: Path) -> None:
     assert "no sound card" in result
 
 
-def test_play_audio_player_exception(tmp_path: Path) -> None:
+def test_play_audio_player_exception(tmp_path: Path, host_has_player: None) -> None:
     """If player raises unexpectedly, the tool returns a friendly message."""
 
     def _boom(path: Path) -> tuple[int, str]:

@@ -209,7 +209,7 @@ success: TODO: define what success looks like
 """
 
     output_path.write_text(scaffold, encoding="utf-8")
-    console.print(f"[green]Created[/green] {output_path}")
+    console.print(f"[green]Created[/green] {output_path}", soft_wrap=True)  # BB-131
 
 
 @skill_app.command("import")
@@ -327,9 +327,12 @@ def skill_show(
     name: str = typer.Argument(..., help="Exact skill node name (see `skill list`)."),
     as_json: bool = typer.Option(False, "--json", help="Emit the skill view as JSON."),
 ):
-    """Inspect one skill's Pass-2 view: metadata, dense summary, and a manifest of
-    heavy blocks with their token cost, without loading the full body (the .og
-    3-pass model). Shows why selective loading saves tokens."""
+    """Inspect one skill's Pass-2 view without loading the full body.
+
+    Shows the metadata, the dense summary, and a manifest of heavy blocks with
+    their token cost (the .og 3-pass model), which is why selective loading saves
+    tokens.
+    """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -388,8 +391,11 @@ def skill_search(
     query: str = typer.Argument(..., help="Keywords / natural-language query to route on."),
     as_json: bool = typer.Option(False, "--json", help="Emit matches as JSON."),
 ):
-    """Test Pass-1 routing: which skills match a query by keyword (the agent's
-    first step, before peek/load). Shows the .og index doing O(1) routing."""
+    """Test Pass-1 routing: which skills match a query by keyword.
+
+    This is the agent's first step, before peek and load, and shows the .og index
+    doing O(1) routing.
+    """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -421,7 +427,8 @@ def skill_changelog(
     """Show a skill's version and ::changelog entries.
 
     This is the .og delta load: check what changed (a few tokens) without
-    re-reading the heavy content."""
+    re-reading the heavy content.
+    """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -500,7 +507,8 @@ def skill_assert(
 
     The check is deterministic: a bounded comparison grammar over the params you
     supply, with no shell or LLM. Exits non-zero if any assertion fails or needs a value, so it
-    works as a CI gate. Supply inputs with --param k=v (repeatable)."""
+    works as a CI gate. Supply inputs with --param k=v (repeatable).
+    """
     from hachi.core.assertion_eval import evaluate_assertions
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
@@ -563,7 +571,8 @@ def skill_graph(
     Builds an adjacency view across every loaded skill from their typed
     `requires` edges, then flags entry-point roots, missing (referenced but not
     loaded) dependencies, and any dependency cycles. This is the .og
-    dependency-aware traversal applied to the whole library."""
+    dependency-aware traversal applied to the whole library.
+    """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 
@@ -612,7 +621,8 @@ def skill_viz(
     `mermaid` renders inline on GitHub/Markdown/Obsidian with no tooling; `dot`
     is Graphviz source (pipe to `dot -Tsvg -o skills.svg`); `html` is a
     self-contained interactive graph (drag/zoom/hover) to open in a browser.
-    Nodes are colored by role; roots, cycles, and missing deps are highlighted."""
+    Nodes are colored by role; roots, cycles, and missing deps are highlighted.
+    """
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
     from hachi.og_engine.graph_viz import render_graph

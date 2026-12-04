@@ -29,6 +29,9 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- On Python 3.11, the setup wizard's arrow-key menu works instead of falling back to the numbered prompt, and the terminal is restored afterward.
+- `hachi skill new` prints the created path on one line, so it can be copied.
+- QA report file names keep the timezone of the time they were generated for.
 - Garbled text in the TUI's schedule rows and the web UI's voice settings panel.
 - Empty values now show the same marker in the CLI, the TUI, and the web UI.
 - On Windows, unknown API paths return 404 instead of the web app.
