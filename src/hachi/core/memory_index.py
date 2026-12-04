@@ -1,5 +1,4 @@
-"""
-MemoryIndex: the read side of memory, an FTS5 index over memory/*.og files.
+"""MemoryIndex: the read side of memory, an FTS5 index over memory/*.og files.
 
 Provides BM25-scored symbolic retrieval over the user's personal memory graph
 (profile.og, agent.og, projects/*.og, people/*.og, journal/*.og). Results are
@@ -13,6 +12,7 @@ MemoryIndex only reads from ``memory/*.og`` files.
 from __future__ import annotations
 
 import logging
+import re
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -158,8 +158,7 @@ class MemoryIndex:
         if not query.strip():
             return []
 
-        # Sanitize: FTS5 MATCH will throw on unbalanced quotes/operators
-        safe_query = _sanitize_fts5(query)
+        safe_query = _match_expression(query)
         if not safe_query:
             return []
 
@@ -197,6 +196,96 @@ class MemoryIndex:
         with self._conn() as conn:
             row = conn.execute("SELECT COUNT(*) FROM mem_nodes").fetchone()
             return int(row[0]) if row else 0
+
+
+# Words too common to tell facts apart. A query made only of these finds nothing.
+_STOPWORDS = frozenset(
+    {
+        "a",
+        "about",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "can",
+        "could",
+        "did",
+        "do",
+        "does",
+        "for",
+        "from",
+        "had",
+        "has",
+        "have",
+        "how",
+        "i",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "me",
+        "my",
+        "of",
+        "on",
+        "or",
+        "our",
+        "should",
+        "so",
+        "than",
+        "that",
+        "the",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "we",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "who",
+        "whom",
+        "why",
+        "will",
+        "with",
+        "would",
+        "you",
+        "your",
+    }
+)
+_WORD = re.compile(r"[A-Za-z0-9]+")
+
+
+def _match_expression(query: str) -> str:
+    """Build an FTS5 MATCH expression that finds facts sharing any meaningful word.
+
+    FTS5 treats words separated by spaces as AND, so a question would need every
+    word, including "what" and "the", in one fact (BB-137). Quoting each remaining
+    word and joining them with OR matches any of them, and BM25 ranks the facts that
+    share more and rarer words first. The porter tokenizer stems both sides.
+
+    Args:
+        query: The text to search for.
+
+    Returns:
+        The MATCH expression, or an empty string when no meaningful word is left.
+    """
+    words = (w.lower() for w in _WORD.findall(_sanitize_fts5(query)))
+    terms = [w for w in dict.fromkeys(words) if w not in _STOPWORDS]
+    if not terms:
+        return ""
+    return "text : (" + " OR ".join(f'"{t}"' for t in terms) + ")"
 
 
 def _sanitize_fts5(query: str) -> str:

@@ -47,18 +47,20 @@ When a change affects recall, rerun the benchmark, update `results.json` and the
 
 ## Results
 
-Measured on 2026-12-05, after the recall distance fix (BB-136):
+Measured on 2026-12-05, after the fixes in BB-136 and BB-137:
 
 | Backend | Recall at 1 | Recall at 10 | MRR | Keyword, at 1 | Natural, at 1 | Paraphrase, at 1 |
 |:--|--:|--:|--:|--:|--:|--:|
-| `fts5_only` | 0.29 | 0.29 | 0.29 | 0.87 | 0.00 | 0.00 |
+| `fts5_only` | 0.71 | 0.82 | 0.74 | 1.00 | 1.00 | 0.13 |
 | `chroma` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 | `hybrid` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 
 With 60 facts, recall at 10 says little once a backend returns ten results, so recall at 1 and MRR are the numbers to compare.
+Paraphrased questions share few words with their facts, which is where vector search is needed (#281).
 
 What changed the numbers:
 
 - BB-136: the ChromaDB recall filter compared squared L2 distances against a threshold written for cosine distance, so it kept at most one result per query.
-  Before the fix, `chroma` had recall at 10 of 0.64 overall and 0.13 on paraphrased questions.
-- The keyword backend still requires every word of a query to appear in one fact, and doesn't stem, so natural questions find nothing (#283).
+  Before the fix, `chroma` had recall at 1 of 0.64, and 0.13 on paraphrased questions.
+- BB-137: the keyword backend required every word of a query to appear in one fact, so a natural question found nothing.
+  Before the fix, `fts5_only` had recall at 1 of 0.29, and 0.00 on natural questions.
