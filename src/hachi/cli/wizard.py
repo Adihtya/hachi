@@ -281,7 +281,7 @@ def _stdin_fd() -> int:
 
 @contextlib.contextmanager
 def _menu_mode(fd: int) -> Iterator[bool]:
-    """Put the terminal in cbreak mode ONCE for a whole menu, then restore it.
+    r"""Put the terminal in cbreak mode ONCE for a whole menu, then restore it.
 
     Entering raw mode around each individual keypress breaks input twice over.
     ``tty.setraw`` defaults to ``TCSAFLUSH``, so every call *discards* whatever
@@ -290,7 +290,7 @@ def _menu_mode(fd: int) -> Iterator[bool]:
     window between keys, the tty echoes those bytes as literal ``^[[B`` noise
     into the scrollback.
 
-    ``setcbreak`` keeps output post-processing (a plain ``\\n`` still returns the
+    ``setcbreak`` keeps output post-processing (a plain ``\n`` still returns the
     cursor) while turning off line buffering and echo, so queued keystrokes
     survive and nothing is echoed back.
 
@@ -311,7 +311,9 @@ def _menu_mode(fd: int) -> Iterator[bool]:
     import tty
 
     try:
-        saved = tty.setcbreak(fd, termios.TCSANOW)
+        # tty.setcbreak returns the old settings only on Python 3.12 and later (BB-129).
+        saved = termios.tcgetattr(fd)
+        tty.setcbreak(fd, termios.TCSANOW)
     except (OSError, termios.error):
         yield False
         return

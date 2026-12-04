@@ -108,6 +108,10 @@ def test_keyring_delete_metadata_desync_is_self_healed(tmp_path: Path, monkeypat
     store = KeyringSecretStore(service_name="hachi-test", metadata_store=metadata)
 
     metadata.upsert("slack.bot_token", {"name": "slack.bot_token", "backend": "keyring"})
+    # Stub the read too: the real keyring is missing on CI and personal on a laptop (BB-132).
+    monkeypatch.setattr(
+        "hachi.core.secret_store.keyring.get_password", lambda *_args, **_kwargs: None
+    )
     monkeypatch.setattr(
         "hachi.core.secret_store.keyring.delete_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("missing in keyring")),
