@@ -35,6 +35,7 @@ import type {
   AskRule,
   OpTool,
 } from "./types";
+import { EMPTY_VALUE } from '../ui/format';
 
 // Scalars
 export const initialSpent = 0.41;
@@ -258,8 +259,8 @@ export const mcpServers: McpServer[] = [
   { name: "filesystem", status: "connected", tools: 11, transport: "stdio", uptime: "2h 14m" },
   { name: "git", status: "connected", tools: 9, transport: "stdio", uptime: "2h 14m" },
   { name: "search", status: "connected", tools: 7, transport: "sse", uptime: "1h 02m" },
-  { name: "browser", status: "starting", tools: 0, transport: "stdio", uptime: "—" }, // prose: ignore[em-dash] (placeholder glyph for a missing value)
-  { name: "postgres", status: "blocked", tools: 0, transport: "stdio", uptime: "—", err: "can't reach 127.0.0.1:5432" }, // prose: ignore[em-dash] (placeholder glyph)
+  { name: "browser", status: "starting", tools: 0, transport: "stdio", uptime: EMPTY_VALUE },
+  { name: "postgres", status: "blocked", tools: 0, transport: "stdio", uptime: EMPTY_VALUE, err: "can't reach 127.0.0.1:5432" },
 ];
 
 export const mcpTools: McpTool[] = [
@@ -328,7 +329,7 @@ export const spendModels: SpendModel[] = [
 ];
 
 export const packRoster: PackMember[] = [
-  { role: "researcher", task: "survey this week's pull requests", status: "working", outcome: "—", tokens: 12480 }, // prose: ignore[em-dash] (placeholder glyph)
+  { role: "researcher", task: "survey this week's pull requests", status: "working", outcome: EMPTY_VALUE, tokens: 12480 },
   { role: "planner", task: "decompose the summary into steps", status: "done", outcome: "3-step plan", tokens: 2140 },
   { role: "critic", task: "check the draft reads clearly", status: "done", outcome: "clear · approved", tokens: 1860 },
 ];

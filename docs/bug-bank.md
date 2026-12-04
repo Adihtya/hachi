@@ -1709,6 +1709,40 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a check that gates CI must give the same answer on a clean checkout; never let it depend on build output or other untracked files being present.
 - Locked by: `tests/test_check_prose.py::test_gitignored_directory_counts_as_existing_even_when_absent`.
 
+### BB-124: Empty values showed garbled text, and each surface used a different marker
+
+- Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
+  Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
+- Root cause: `src/hachi/client/models.py` and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
+  Every surface also wrote its empty marker as its own literal.
+- Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
+  `scripts/check_prose.py` flags garbled text with the `mojibake` rule.
+- Locked by: `tests/test_empty_value_marker.py::test_missing_next_run_shows_the_empty_marker` and `tests/test_check_prose.py::test_garbled_encoding_is_flagged_everywhere`.
+
+### BB-125: Unknown API paths returned the web app instead of a 404 on Windows
+
+- Symptom: with the web UI mounted, `GET /api/definitely-not-a-route` returned `index.html` with status 200 on Windows, and a 404 on Linux and macOS.
+- Root cause: Starlette's `StaticFiles.get_path` returns the path with OS separators, so `_SPAStaticFiles.get_response` saw `api\definitely-not-a-route`, and its `startswith("api/")` check never matched.
+- Avoid: normalize separators before comparing a path from `StaticFiles` with URL prefixes.
+- Locked by: `tests/test_serve_frontend_routing.py::test_unknown_api_prefix_does_not_get_html`.
+
+### BB-126: On Windows the test suite wrote to the developer's real Hachi config
+
+- Symptom: running `pytest` on Windows changed `settings.toml`, `device-permissions.og`, `sessions.db`, and the memory vault in `%LOCALAPPDATA%\hachi`, the folder an installed Hachi uses.
+  The hermeticity guard skipped itself, so nothing reported it.
+- Root cause: `tests/conftest.py` redirected `HOME` and the XDG folders, but Windows ignores them: `Path.home()` reads `USERPROFILE`, and platformdirs asks the shell for the AppData folders.
+  The guard read the real home from `HOME`, which Windows usually leaves unset, took the empty value to mean the redirect was off, and skipped.
+- Avoid: when you isolate tests from user state, redirect what each platform actually reads (`USERPROFILE` and the `WIN_PD_OVERRIDE_*` variables on Windows), and make the guard assert the config folder is inside the throwaway home rather than outside the real one.
+- Locked by: `tests/test_suite_hermeticity.py::test_suite_uses_a_throwaway_config_dir_not_the_real_home`, which now runs on Windows.
+
+### BB-127: Newest-first lists and job cleanup broke when timestamps were equal
+
+- Symptom: on Windows, `SessionStore.get_interactions` and the job queues' `get_recent_jobs` returned rows created in quick succession oldest first, and `cleanup_completed(older_than_hours=0)` removed nothing.
+- Root cause: the Windows clock is coarse, so rows created back to back get equal timestamps.
+  The queries sorted on the timestamp alone, the in-memory queue's stable sort kept equal items in insertion order, and cleanup removed only jobs strictly older than the cutoff.
+- Avoid: give every "newest first" sort a tie-breaker in insertion order (`rowid` in SQLite), and treat a cutoff as inclusive.
+- Locked by: `tests/test_interaction_log.py::test_get_interactions_newest_first_and_respects_limit`, `tests/test_p2_02_job_queue.py::test_get_recent_jobs_returns_most_recent_first`, `tests/test_p2_02_job_queue.py::test_cleanup_completed_removes_old_jobs`, `tests/test_job_dead_letter.py::test_no_handler_job_is_cleaned_up_by_cleanup`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

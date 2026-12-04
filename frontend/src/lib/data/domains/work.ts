@@ -18,6 +18,7 @@ import { apiGet, apiSend, USE_MOCKS } from "../client";
 import { registerLoader } from "../live";
 import { useStore } from "../../store/store";
 import type { Run, FailedTask, FinishedTask, Routine } from "../types";
+import { EMPTY_VALUE } from '../../ui/format';
 
 // ---- Gateway shapes (mirror Python dataclasses / dict exactly) ----
 
@@ -172,7 +173,7 @@ function humanizeSchedule(raw: GatewaySchedule): string {
 }
 
 function humanizeNextRun(nextRun: string | null | undefined): string {
-  if (!nextRun) return "—"; // prose: ignore[em-dash] (placeholder glyph for a missing value)
+  if (!nextRun) return EMPTY_VALUE;
   try {
     const d = new Date(nextRun);
     const now = Date.now();

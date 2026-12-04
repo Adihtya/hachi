@@ -19,6 +19,15 @@ include = [
     "*.ps1",
     "*.ini",
     "Dockerfile",
+    "*.css",
+    "*.bat",
+    "*.example",
+    "*.template",
+    "CODEOWNERS",
+    ".gitignore",
+    ".dockerignore",
+    ".secret-scan-allowlist",
+    "hachi",
 ]
 exclude = [
     # Standard texts we reuse verbatim.

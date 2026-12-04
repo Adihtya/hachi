@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from hachi.core.display import EMPTY_VALUE
+
 # ---------------------------------------------------------------------------
 # Helpers (private)
 # ---------------------------------------------------------------------------
@@ -89,7 +91,7 @@ def _humanize_schedule(kind: str, cron: str | None, interval_seconds: float | No
 
 def _humanize_next_run(next_run: str | None) -> str:
     if not next_run:
-        return "â€”"
+        return EMPTY_VALUE
     try:
         d = datetime.fromisoformat(next_run.replace("Z", "+00:00"))
         now = datetime.now(tz=UTC)
@@ -109,12 +111,12 @@ def _humanize_next_run(next_run: str | None) -> str:
 
 def _format_ts(iso_ts: str | None) -> str:
     if not iso_ts:
-        return "â€”"
+        return EMPTY_VALUE
     try:
         d = datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
         return d.strftime("%H:%M:%S")
     except Exception:
-        return iso_ts or "â€”"
+        return iso_ts or EMPTY_VALUE
 
 
 # ---------------------------------------------------------------------------
@@ -698,8 +700,8 @@ class McpServer:
             name=d.get("name") or "unknown",
             status=status_map.get(raw_status, "starting"),
             tools=d.get("tool_count") or 0,
-            transport="â€”",
-            uptime="â€”",
+            transport=EMPTY_VALUE,
+            uptime=EMPTY_VALUE,
             err="",
         )
 
@@ -858,9 +860,9 @@ class AgentRow:
         }
         return cls(
             role=d.get("role") or "agent",
-            task=d.get("summary") or "â€”",
+            task=d.get("summary") or EMPTY_VALUE,
             status=status_map.get(d.get("status") or "", "pending"),
-            outcome=d.get("summary") or d.get("status") or "â€”",
+            outcome=d.get("summary") or d.get("status") or EMPTY_VALUE,
             tokens=0,
         )
 
@@ -965,7 +967,7 @@ class TrustBarSnapshot:
         return cls(
             tier=config.tier if config else "guided",
             safety=config.safety if config else "standard",
-            model=config.model if config else "â€”",
+            model=config.model if config else EMPTY_VALUE,
             approval_count=len(approvals),
             active_job_count=len(jobs),
             total_cost_usd=sum(m.cost for m in spend.models) if spend else 0.0,

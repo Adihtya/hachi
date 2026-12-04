@@ -74,7 +74,7 @@ token.json
 # ==========================================
 settings.toml
 **/.hachi/settings.toml
-# Local Docker self-host runtime dir — holds the gateway token secret the compose recipe
+# Local Docker self-host runtime dir: holds the gateway token secret the compose recipe
 # reads (./.hachi/gateway_api_token.txt). Never commit it.
 .hachi/
 

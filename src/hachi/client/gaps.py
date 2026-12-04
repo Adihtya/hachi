@@ -12,6 +12,8 @@ Expose ``DATA_GAPS``, a frozenset naming any domain still considered preview
 
 from __future__ import annotations
 
+from hachi.core.display import EMPTY_VALUE
+
 from .models import (
     ActivityEvent,
     AgentRow,
@@ -315,7 +317,7 @@ def placeholder_agents() -> list[AgentRow]:
             role="writer",
             task="Draft summary paragraph",
             status="working",
-            outcome="—",  # prose: ignore[em-dash]
+            outcome=EMPTY_VALUE,
             tokens=0,
         ),
     ]
@@ -381,8 +383,8 @@ def placeholder_mcp_servers() -> list[McpServer]:
             name="filesystem",
             status="connected",
             tools=5,
-            transport="—",  # prose: ignore[em-dash]
-            uptime="—",  # prose: ignore[em-dash]
+            transport=EMPTY_VALUE,
+            uptime=EMPTY_VALUE,
             err="",
         ),
     ]

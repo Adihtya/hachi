@@ -275,17 +275,18 @@ class InMemoryJobQueue(JobQueue):
     def get_recent_jobs(self, limit: int = 50, job_type: str | None = None) -> list[Job]:
         """Fetch recent jobs."""
         with self._lock:
-            jobs = list(self._jobs.values())
+            # Newest insertions first, so jobs with equal timestamps (common on Windows,
+            # where the clock is coarse) keep newest-first order through the stable sort.
+            jobs = list(reversed(self._jobs.values()))
             if job_type:
                 jobs = [j for j in jobs if j.job_type == job_type]
-            # Sort by creation time, most recent first
             jobs.sort(key=lambda j: j.created_at, reverse=True)
             return jobs[:limit]
 
     def get_failed_jobs(self, limit: int = 20) -> list[Job]:
         """Fetch failed jobs."""
         with self._lock:
-            failed = [j for j in self._jobs.values() if j.status == JobStatus.FAILED]
+            failed = [j for j in reversed(self._jobs.values()) if j.status == JobStatus.FAILED]
             failed.sort(key=lambda j: j.completed_at or j.created_at, reverse=True)
             return failed[:limit]
 
@@ -304,7 +305,7 @@ class InMemoryJobQueue(JobQueue):
                 if job.status in (JobStatus.COMPLETED, JobStatus.FAILED):
                     if job.completed_at:
                         completed_dt = datetime.fromisoformat(job.completed_at)
-                        if completed_dt < cutoff:
+                        if completed_dt <= cutoff:
                             to_delete.append(job_id)
                             count += 1
 
@@ -896,20 +897,22 @@ class SQLiteJobQueue(JobQueue):
         if job_type:
             with self._conn() as conn:
                 rows = conn.execute(
-                    "SELECT * FROM jobs WHERE job_type = ? ORDER BY created_at DESC LIMIT ?",
+                    "SELECT * FROM jobs WHERE job_type = ? "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT ?",
                     (job_type, limit),
                 ).fetchall()
         else:
             with self._conn() as conn:
                 rows = conn.execute(
-                    "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
+                    "SELECT * FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
                 ).fetchall()
         return [self._row_to_job(r) for r in rows]
 
     def get_failed_jobs(self, limit: int = 20) -> list[Job]:
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT * FROM jobs WHERE status = 'failed' ORDER BY completed_at DESC LIMIT ?",
+                "SELECT * FROM jobs WHERE status = 'failed' "
+                "ORDER BY completed_at DESC, rowid DESC LIMIT ?",
                 (limit,),
             ).fetchall()
         return [self._row_to_job(r) for r in rows]
@@ -927,7 +930,7 @@ class SQLiteJobQueue(JobQueue):
                 DELETE FROM jobs
                 WHERE status IN ('completed', 'failed', 'cancelled')
                   AND completed_at IS NOT NULL
-                  AND completed_at < ?
+                  AND completed_at <= ?
                 """,
                 (cutoff,),
             )

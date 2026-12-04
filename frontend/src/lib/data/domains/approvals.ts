@@ -8,6 +8,7 @@ import { registerLoader } from "../live";
 import { invalidate } from "../cache";
 import { useStore } from "../../store/store";
 import type { Approval, AuditEntry } from "../types";
+import { EMPTY_VALUE } from '../../ui/format';
 
 // ============================================================
 // 1. Raw gateway shapes (mirror Python dicts exactly)
@@ -146,7 +147,7 @@ function adaptAuditEntry(raw: GatewayPermissionAudit): AuditEntry {
   return {
     // Gateway's PermissionAuditSnapshot carries no timestamp field, so render a
     // dash placeholder rather than pass off the fetch time as the decision time.
-    ts: "—", // prose: ignore[em-dash] (placeholder glyph for a missing value)
+    ts: EMPTY_VALUE,
     op: raw.operation ?? raw.tool ?? "unknown",
     target: raw.target ?? "",
     policy: raw.reason ?? raw.operation ?? "",

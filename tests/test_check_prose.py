@@ -81,6 +81,14 @@ def test_tracking_ids(tmp_path: Path) -> None:
     assert _check(tmp_path, "c.md", "See BB-114 and ADR 0003.\n") == []
 
 
+def test_garbled_encoding_is_flagged_everywhere(tmp_path: Path) -> None:
+    garbled = "Saving" + chr(0xE2) + chr(0x20AC) + chr(0xA6)
+    newline = chr(10)
+    assert _rules(_check(tmp_path, "a.md", garbled + newline)) == ["mojibake"]
+    assert _rules(_check(tmp_path, "a.tsx", "label = '" + garbled + "'" + newline)) == ["mojibake"]
+    assert _check(tmp_path, "b.md", "Saving" + chr(0x2026) + newline) == []
+
+
 def test_line_reference(tmp_path: Path) -> None:
     assert _rules(_check(tmp_path, "a.md", "Look at `llm.py:50` first.\n")) == ["line-ref"]
 
@@ -249,6 +257,13 @@ def test_lowercase_continuation_is_wrapped_even_after_a_period(tmp_path: Path) -
 def test_badge_lines_are_not_prose(tmp_path: Path) -> None:
     text = "[![A](https://a.io/a.svg)](https://a.io)\n[![B](https://b.io/b.svg)](LICENSE)\n"
     assert _check(tmp_path, "a.md", text, extra=("LICENSE",)) == []
+
+
+def test_trailing_pragma_comment_does_not_hide_the_period(tmp_path: Path) -> None:
+    text = (
+        "- First sentence. <!-- prose: ignore[hype] -->" + chr(10) + "  Second sentence." + chr(10)
+    )
+    assert _check(tmp_path, "a.md", text) == []
 
 
 def test_hard_line_break_is_allowed(tmp_path: Path) -> None:

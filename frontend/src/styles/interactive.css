@@ -1,4 +1,4 @@
-/* interactive.css — CSS-driven hover/focus states for interactive elements that
+/* interactive.css: CSS-driven hover/focus states for interactive elements that
    previously tracked hover via useState + onMouseEnter/onMouseLeave. Replacing
    the JS toggle with a real :hover pseudo-class means the state also applies
    correctly to focus-visible keyboard users and doesn't need a render per
@@ -90,7 +90,7 @@
   border-color: var(--hover-border-color, inherit);
 }
 
-/* Review-screen thumbs up/down: base + hover only apply when not selected —
+/* Review-screen thumbs up/down: base + hover only apply when not selected;
    an inline `background` (set when aria-pressed) always wins over these since
    inline style specificity beats any class-based rule, hover included. */
 .hachi-rating-btn {
@@ -211,9 +211,9 @@
   opacity: 0.9;
 }
 
-/* Ghost tertiary next to outlined "Decline" and solid "Allow once" — the hairline
+/* Ghost tertiary next to outlined "Decline" and solid "Allow once": the hairline
  * border carries it, so the fill is the card beneath. Base rule required: without
- * it the UA paints ButtonFace grey. See BB-76. */
+ * it the UA paints ButtonFace gray. See BB-76. */
 .hachi-leash-always-btn {
   background: transparent;
 }
@@ -367,8 +367,8 @@
   color: var(--hachi-ink);
 }
 
-/* Base background is load-bearing: a <button> with no background declared falls
- * through to the UA stylesheet, which paints ButtonFace (#F0F0F0 cold grey) —
+/* The base background is required: a <button> with no background declared falls
+ * through to the UA stylesheet, which paints ButtonFace (#F0F0F0 cold gray);
  * jarring on the warm bone canvas. See BB-76. */
 .hachi-composer-voice-btn {
   background: transparent;
@@ -379,7 +379,7 @@
   color: var(--hachi-ink);
 }
 
-/* Session title — a heading that doubles as the recents-menu trigger. It carries a
+/* Session title: a heading that doubles as the recents-menu trigger. It carries a
  * persistent hairline so users can SEE there is a session picker here: NN/g's
  * clickability research finds hover-only cues are weak signifiers that "reduce target
  * discoverability", while a border is a strong one. Fill stays empty at rest, so the
@@ -396,14 +396,14 @@
 }
 
 /* Keyed off the ARIA state so the visual and the a11y state can never drift.
- * Must follow :hover — equal specificity, so source order decides, and the open
+ * Must follow :hover; equal specificity, so source order decides, and the open
  * styling should hold even while the pointer is over the trigger. */
 .hachi-session-title-btn[aria-expanded='true'] {
   background: var(--hachi-surface);
   border-color: var(--hachi-line);
 }
 
-/* Scroll-to-latest pill (JumpToLatest) — base required so :hover can override (BB-76). */
+/* Scroll-to-latest pill (JumpToLatest): base required so :hover can override (BB-76). */
 .hachi-jump-pill {
   background: var(--hachi-surface);
   color: var(--hachi-ink);

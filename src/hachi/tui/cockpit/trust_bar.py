@@ -18,6 +18,7 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from hachi.client.models import TrustBarSnapshot
+from hachi.core.display import EMPTY_VALUE
 from hachi.tui.cockpit.mascot import Mascot
 from hachi.tui.theme import (
     AMBER,
@@ -233,7 +234,7 @@ class TrustBar(Widget):
             t.append(_bar(fill), style=GREEN)
 
             # Model name: navy, dotted underline (terminal: use bold navy)
-            model = snap.model or "—"  # prose: ignore[em-dash]
+            model = snap.model or EMPTY_VALUE
             t.append(f"  {model}", style=f"bold {NAVY}")
 
         try:

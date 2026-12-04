@@ -509,12 +509,13 @@ class SessionStore:
         with self._lock:
             if session_id is not None:
                 rows = self._conn.execute(
-                    "SELECT * FROM interaction_log WHERE session_id = ? ORDER BY ts DESC LIMIT ?",
+                    "SELECT * FROM interaction_log WHERE session_id = ? "
+                    "ORDER BY ts DESC, rowid DESC LIMIT ?",
                     (session_id, limit),
                 ).fetchall()
             else:
                 rows = self._conn.execute(
-                    "SELECT * FROM interaction_log ORDER BY ts DESC LIMIT ?",
+                    "SELECT * FROM interaction_log ORDER BY ts DESC, rowid DESC LIMIT ?",
                     (limit,),
                 ).fetchall()
         out: list[dict[str, Any]] = []

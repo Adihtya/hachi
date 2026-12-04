@@ -85,7 +85,7 @@ STEPS: list[Step] = [
     Step("import-linter (layers)", [["uv", "run", "lint-imports"]]),
     # Advisory, like the CI security audit step (continue-on-error). Shown, never blocks.
     # --scan-tree also scans the tracked files for committed credentials, on top of the
-    # environment and config posture checks. CI doesn't run a tree scan yet.
+    # environment and config posture checks, the same as the CI security job.
     Step(
         "security audit (high)",
         [["uv", "run", "hachi", "security-audit", "--json", "--fail-on-high", "--scan-tree"]],

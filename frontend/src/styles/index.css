@@ -1,4 +1,4 @@
-/* index.css — import order is load-order; must match this sequence exactly */
+/* index.css: import order is load-order; must match this sequence exactly */
 @import "./tokens/fonts.css";
 @import "./tokens/colors.css";
 @import "./tokens/typography.css";

@@ -30,6 +30,25 @@ INSTALL_PS1 = REPO_ROOT / "install.ps1"
 SHIM = REPO_ROOT / "hachi"
 
 
+def _working_bash() -> str | None:
+    """Return a bash that can run a command, or None.
+
+    On Windows, `bash` on PATH can be the WSL launcher with no Linux distro
+    installed: it exists but fails every command, so finding it isn't enough.
+    """
+    bash = shutil.which("bash")
+    if bash is None:
+        return None
+    try:
+        ok = subprocess.run([bash, "-c", "exit 0"], capture_output=True, timeout=20).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return bash if ok == 0 else None
+
+
+BASH = _working_bash()
+
+
 # ── install.sh ───────────────────────────────────────────────────────────────
 
 
@@ -92,13 +111,11 @@ def test_shell_installer_supports_pypi_and_source_fallback_and_no_setup() -> Non
 
 
 def test_shell_installer_has_valid_bash_syntax() -> None:
-    import shutil
     import subprocess
 
-    bash = shutil.which("bash")
-    if bash is None:
-        pytest.skip("bash not available on this platform")
-    res = subprocess.run([bash, "-n", str(INSTALL_SH)], capture_output=True, text=True, check=False)
+    if BASH is None:
+        pytest.skip("no working bash on this machine")
+    res = subprocess.run([BASH, "-n", str(INSTALL_SH)], capture_output=True, text=True, check=False)
     assert res.returncode == 0, f"install.sh syntax error: {res.stderr}"
 
 
@@ -120,7 +137,11 @@ exit 0
 """
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@pytest.mark.skipif(BASH is None, reason="no working bash on this machine")
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="builds a POSIX PATH (/usr/bin:/bin) that has no git under Git Bash on Windows",
+)
 def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
     tmp_path: Path,
 ) -> None:
@@ -146,7 +167,7 @@ def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
         "TERM": "dumb",
     }
     result = subprocess.run(
-        ["bash", str(INSTALL_SH)],
+        [BASH, str(INSTALL_SH)],
         env=env,
         stdin=subprocess.DEVNULL,  # no TTY: step 4 must report, not prompt
         capture_output=True,
