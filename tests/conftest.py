@@ -36,6 +36,7 @@ import atexit
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -58,7 +59,8 @@ os.environ.setdefault("HACHI_DISABLE_DOTENV_AUTOLOAD", "1")
 # before any hachi module is imported, because module-level constants such as
 # permissions._HOME are captured at import time.
 # Set HACHI_PYTEST_REAL_HOME=1 to opt out (e.g. to debug against real state).
-_REAL_HOME = os.environ.get("HOME", "")
+# Path.home() reads HOME on POSIX and USERPROFILE on Windows, where HOME is often unset.
+_REAL_HOME = str(Path.home())
 if os.environ.get("HACHI_PYTEST_REAL_HOME") != "1":
     _HERMETIC_HOME = tempfile.mkdtemp(prefix="hachi-pytest-home-")
     for _var, _sub in (
@@ -71,6 +73,19 @@ if os.environ.get("HACHI_PYTEST_REAL_HOME") != "1":
         _target = _HERMETIC_HOME if _sub is None else os.path.join(_HERMETIC_HOME, _sub)
         os.makedirs(_target, exist_ok=True)
         os.environ[_var] = _target
+    if os.name == "nt":
+        # Windows ignores HOME: Path.home() reads USERPROFILE, and platformdirs asks the
+        # shell for the AppData folders. platformdirs honors its WIN_PD_OVERRIDE_*
+        # variables first, so set those rather than APPDATA and LOCALAPPDATA, which
+        # tools such as uv also use for their caches.
+        for _var, _sub in (
+            ("USERPROFILE", None),
+            ("WIN_PD_OVERRIDE_APPDATA", os.path.join("AppData", "Roaming")),
+            ("WIN_PD_OVERRIDE_LOCAL_APPDATA", os.path.join("AppData", "Local")),
+        ):
+            _target = _HERMETIC_HOME if _sub is None else os.path.join(_HERMETIC_HOME, _sub)
+            os.makedirs(_target, exist_ok=True)
+            os.environ[_var] = _target
     # Keep the real home reachable for the regression guard below. atexit runs
     # after pytest's own shutdown, so open vault handles are already closed.
     os.environ["HACHI_PYTEST_REAL_HOME"] = _REAL_HOME
@@ -99,6 +114,20 @@ os.environ.setdefault("HACHI_GATEWAY_CLIENT_TIMEOUT", "90")
 try:
     import chromadb  # noqa: F401
     import chromadb.config  # noqa: F401
+except Exception:  # pragma: no cover - chromadb is optional in some CI envs
+    pass
+
+# chromadb caches its embedding model (about 80 MB) under Path.home(), which the
+# redirect above points at the throwaway home, so every run would download it again.
+# The model cache isn't Hachi state, so read it from the real home when it is there.
+try:
+    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+
+    _real_model_dir = (
+        Path(_REAL_HOME) / ".cache" / "chroma" / "onnx_models" / ONNXMiniLM_L6_V2.MODEL_NAME
+    )
+    if _REAL_HOME and _real_model_dir.is_dir():
+        ONNXMiniLM_L6_V2.DOWNLOAD_PATH = _real_model_dir
 except Exception:  # pragma: no cover - chromadb is optional in some CI envs
     pass
 

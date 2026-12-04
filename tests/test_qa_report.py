@@ -88,7 +88,7 @@ def test_report_contains_persisted_data_and_filename(tmp_path, completed_store):
         generated_at=_FIXED,
     )
     assert path.name == "Hachi_API_Test_Report_25112026_203015.html"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     for expected in (
         "report-run-1",
         "test_ok",
@@ -123,7 +123,7 @@ def test_report_escapes_untrusted_html(tmp_path, completed_store):
         path = generate_qa_report(
             "escape", output_dir=tmp_path / "out", store=store, generated_at=_FIXED
         )
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         assert "<script>alert(1)</script>" not in text
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in text
         assert "&lt;img src=x onerror=alert(1)&gt;" in text
@@ -149,12 +149,12 @@ def test_existing_report_is_never_overwritten(tmp_path, completed_store):
     first = generate_qa_report(
         "report-run-1", output_dir=tmp_path, store=completed_store, generated_at=_FIXED
     )
-    original = first.read_text()
+    original = first.read_text(encoding="utf-8")
     with pytest.raises(FileExistsError, match="refusing to overwrite"):
         generate_qa_report(
             "report-run-1", output_dir=tmp_path, store=completed_store, generated_at=_FIXED
         )
-    assert first.read_text() == original
+    assert first.read_text(encoding="utf-8") == original
 
 
 def test_report_type_and_naive_datetime_are_rejected(tmp_path, completed_store):
@@ -309,7 +309,7 @@ def test_report_uses_row_level_filters_and_category_distribution(tmp_path, compl
         store=completed_store,
         generated_at=_FIXED,
     )
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
 
     assert 'id="qa-category"' in text
     assert "All QA categories" in text
@@ -377,7 +377,7 @@ def test_report_displays_pass_rate_denominators_explicitly(tmp_path):
         path = generate_qa_report(
             "rate-run", output_dir=tmp_path / "out", store=store, generated_at=_FIXED
         )
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
 
     assert "Pass rate · all results" in text
     assert "Pass rate · excluding skipped" in text

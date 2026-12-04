@@ -137,7 +137,8 @@ def test_uptime_seconds_increases() -> None:
     try:
         inst = _patched_shared()
         t1 = inst.uptime_seconds()
-        time.sleep(0.01)
+        # Longer than one tick of the Windows monotonic clock (about 15.6 ms).
+        time.sleep(0.05)
         t2 = inst.uptime_seconds()
         assert t2 > t1
     finally:

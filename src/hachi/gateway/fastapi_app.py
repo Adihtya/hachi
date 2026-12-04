@@ -460,7 +460,10 @@ class _SPAStaticFiles(StaticFiles):
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code != 404 or path.startswith(self._NON_SPA_PREFIXES):
+            # Starlette hands over the path with OS separators, so on Windows an API
+            # path arrives as "api\..." and must be normalized before the check (BB-125).
+            posix_path = path.replace("\\", "/")
+            if exc.status_code != 404 or posix_path.startswith(self._NON_SPA_PREFIXES):
                 raise
             return await super().get_response("index.html", scope)
 

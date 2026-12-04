@@ -25,6 +25,9 @@ Until 1.0, a minor version can include breaking changes.
 
 - Garbled text in the TUI's schedule rows and the web UI's voice settings panel.
 - Empty values now show the same marker in the CLI, the TUI, and the web UI.
+- On Windows, unknown API paths return 404 instead of the web app.
+- On Windows, the test suite no longer writes to an installed Hachi's settings, permissions, sessions, or memory.
+- Recent jobs and interactions list newest first even when their timestamps are equal.
 
 ### Removed
 
