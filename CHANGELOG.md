@@ -36,6 +36,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- With the `memory` extra, recall returns every relevant fact under the distance threshold instead of at most one; recall at 1 on the memory benchmark rose from 0.64 to 0.91.
 - Validating a routing change (`POST /config/routing/validate`) reports when a capability is routed to a much pricier model than the default.
 - Waking a durable run no longer logs a job queue failure on every call.
 - The strict mypy gate checks types across Hachi's own modules; before, it read every `hachi` import as untyped.

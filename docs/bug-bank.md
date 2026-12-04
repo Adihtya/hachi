@@ -1802,6 +1802,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `mypy-strict-gate.ini` now sets `mypy_path` and `explicit_package_bases`.
 - Locked by: `tests/test_p1_14_mypy_gate.py::test_gate_resolves_hachi_imports`.
 
+### BB-136: Memory recall dropped nearly every relevant fact
+
+- Symptom: with the `memory` extra, a recall query returned at most one fact and often none.
+  On the memory recall benchmark, `chroma` had recall at 10 of 0.64 overall and 0.13 on paraphrased questions.
+- Root cause: `MemoryVault` drops results whose distance is above `memory.recall_distance_max` (0.85), a threshold written for cosine distance.
+  The collections are created without `hnsw:space`, so ChromaDB returns squared L2 distance, which is twice the cosine distance for the default model's unit-length vectors.
+  The filter was twice as strict as intended; a comment in `memory_vault.py` said the space was cosine.
+- Avoid: when code compares a distance against a threshold, check the space the index actually uses, and convert in one place.
+  `src/hachi/core/vector_distance.py` converts ChromaDB distances to cosine distance before the threshold and recency decay see them.
+- Locked by: `tests/test_memory_recall_distance.py::test_paraphrased_question_recalls_its_fact_at_the_default_threshold`, and the numbers in `docs/reference/memory-benchmark.md`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
