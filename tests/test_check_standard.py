@@ -275,3 +275,13 @@ def test_form_feed_is_not_a_line_end() -> None:
 def test_route_labels_are_not_commented_out_code() -> None:
     source = "# POST /sessions/{session_id}/cancel\nX = 1\n"
     assert rule_counts(source, "src/hachi/gateway/a.py")["ERA001"] == 0
+
+
+def test_docstrings_and_comments_added_to_an_over_limit_file_are_not_growth() -> None:
+    """A change must fix the docstrings of a file it touches, which adds lines."""
+    before = "".join(f"class M{i}:\n    x: int = {i}\n\n\n" for i in range(200))
+    after = "".join(
+        f'class M{i}:\n    """Model {i}."""\n\n    # Why: an example.\n    x: int = {i}\n\n\n'
+        for i in range(200)
+    )
+    assert size_findings(_modified("src/hachi/core/a.py", before, after)) == []

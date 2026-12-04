@@ -156,6 +156,24 @@ def size_findings(v: Version, formatted_before: str | None = None) -> list[Findi
                 )
             ]
         return []
+    if is_python(v.change.path) and v.before is not None:
+        # Docstrings, comments, and blank lines don't count: a change must fix the
+        # docstrings of a file it touches, even one over the limit.
+        old_code = code_lines(v.before)
+        if formatted_before is not None:
+            old_code = max(old_code, code_lines(formatted_before))
+        new_code = code_lines(v.after)
+        if new_code > old_code + SIZE_ALLOWANCE:
+            return [
+                Finding(
+                    v.change.path,
+                    "size",
+                    f"grew from {old_code} to {new_code} lines of code. A file over the "
+                    f"{SIZE_LIMIT}-line limit may grow by at most {SIZE_ALLOWANCE} lines of "
+                    "code; put new code in a new module.",
+                )
+            ]
+        return []
     if after > before + SIZE_ALLOWANCE:
         return [
             Finding(
@@ -166,6 +184,34 @@ def size_findings(v: Version, formatted_before: str | None = None) -> list[Findi
             )
         ]
     return []
+
+
+def code_lines(source: str) -> int:
+    """Count the lines of Python code: not blank, not only a comment, not a docstring."""
+    docstrings: set[int] = set()
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in ast.walk(tree):
+            if not isinstance(
+                node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+            ):
+                continue
+            first = node.body[0] if node.body else None
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+                and first.end_lineno is not None
+            ):
+                docstrings.update(range(first.lineno, first.end_lineno + 1))
+    return sum(
+        1
+        for number, line in enumerate(source_lines(source), start=1)
+        if number not in docstrings and line.strip() and not line.lstrip().startswith("#")
+    )
 
 
 # Ruff

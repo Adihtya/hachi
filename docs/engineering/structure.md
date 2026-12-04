@@ -136,6 +136,7 @@ When a function needs more, group the related arguments into a dataclass.
 
 A file or function already over a limit must not grow, with one allowance: a change may add up to 10 lines to such a file for an import, a call into new code, or a registration line.
 Everything else the change needs goes in a new module.
+In a Python file, growth counts lines of code: docstrings, comments, and blank lines don't count, because a change must fix the docstrings of every file it touches.
 A change inside an over-limit function, such as a bug fix, may add up to 10 statements to it; its complexity, branches, returns, and arguments must not grow.
 `scripts/check_standard.py` checks all of these against the merge base of each change.
 
