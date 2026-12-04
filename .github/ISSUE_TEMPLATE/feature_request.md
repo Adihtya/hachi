@@ -1,19 +1,23 @@
 ---
 name: Feature request
-about: Suggest an idea or enhancement
+about: Suggest a new feature or an improvement
 title: ''
 labels: enhancement
 assignees: ''
 ---
 
-**Is your feature request related to a problem?**
-A clear description of the problem or gap (e.g. "I'm always frustrated when...").
+## The problem
 
-**Describe the solution you'd like**
-What you want to happen.
+<!-- What are you trying to do, and what gets in the way? -->
 
-**Describe alternatives you've considered**
-Any alternative solutions or workarounds you've tried.
+## What you'd like
 
-**Additional context**
-Anything else — mockups, related issues, links.
+<!-- What should happen instead? -->
+
+## Alternatives you've tried
+
+<!-- Workarounds or other approaches you've considered. -->
+
+## Anything else
+
+<!-- Related issues, links, or sketches. -->

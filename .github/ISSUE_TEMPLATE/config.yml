@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/OpenGigantic/hachi/blob/main/SECURITY.md
+    about: Don't open a public issue. Follow the private reporting steps in SECURITY.md.
+  - name: Report a conduct concern
+    url: https://github.com/OpenGigantic/hachi/blob/main/CODE_OF_CONDUCT.md
+    about: Email the moderators as described in the code of conduct.

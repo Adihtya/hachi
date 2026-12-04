@@ -6,22 +6,26 @@ labels: bug
 assignees: ''
 ---
 
-**Describe the bug**
-A clear, concise description of what's wrong.
+## What happened
 
-**To reproduce**
-Steps to reproduce the behavior, including exact commands run.
+<!-- What's wrong, in a sentence or two. -->
 
-**Expected behavior**
-What you expected to happen instead.
+## Steps to reproduce
 
-**Environment**
+<!-- The exact commands you ran, in order. -->
+
+## What you expected
+
+## Environment
+
 - OS:
 - Python version:
-- Hachi version (`hachi --version` or commit SHA):
+- Hachi version (`hachi --version` or the commit SHA):
 
-**Logs / output**
-Paste any relevant error output or stack trace.
+## Output
 
-**Additional context**
-Anything else that might help (config, `.og` skill content, etc).
+<!-- Paste the error output or stack trace. -->
+
+## Anything else
+
+<!-- Config, `.og` skill content, or anything else that would help. -->

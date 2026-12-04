@@ -1,20 +1,22 @@
-## Summary
+## What and why
 
-<!-- What does this PR change, and why? -->
+<!-- What does this change, and why? Keep it to what a reviewer can't see in the diff. -->
 
-## Test plan
+Closes #
 
-<!-- How did you verify this works? Include actual command output where relevant
-     (e.g. `uv run pytest -q` pass/fail counts), not "should work". -->
+## How you tested it
 
-- [ ] `uv run python scripts/preflight.py` (or `--quick` for an inner loop) is green
-- [ ] For a bug fix: a failing regression test was added first, then the fix, then
-      a `docs/bug-bank.md` entry
-- [ ] No unrelated files changed (see `CONTRIBUTING.md`)
+<!-- Paste real output, such as the pytest pass and fail counts. "Should work" isn't a test result. -->
+
+## AI use
+
+<!-- Which AI tools did you use, and for what? Write "None" if you didn't use any. You're responsible for every line either way. -->
 
 ## Checklist
 
-- [ ] I've read `CONTRIBUTING.md`
-- [ ] This PR does not introduce a new runtime dependency without prior discussion
-- [ ] Any gateway route change regenerates `openapi/hachi-openapi.json` and the
-      frontend's generated API types (`npm run --prefix frontend generate:api`)
+- [ ] `uv run python scripts/preflight.py` passes.
+- [ ] For a bug fix, a failing regression test came first, then the fix, then an entry in `docs/bug-bank.md`.
+- [ ] The diff contains only what this pull request needs.
+- [ ] No new runtime dependency without an agreed issue.
+- [ ] A gateway route change regenerates `openapi/hachi-openapi.json` and the frontend API types (`npm run --prefix frontend generate:api`).
+- [ ] Text follows the writing style guide in `docs/style-guide.md`.
