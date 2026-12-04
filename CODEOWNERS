@@ -1,8 +1,40 @@
-# CODEOWNERS: default reviewers for all pull requests.
-
+# CODEOWNERS: who reviews a pull request, by the paths it changes.
 # See https://docs.github.com/en/repositories/managing-your-repository-settings/about-code-owners
+# The last matching line wins, so the default comes first and the narrowest rules last.
 
+# Default for everything without an area below.
 * @opsingh861 @mohit-dubey66 @NaMan6122
+
+# Areas from docs/engineering/structure.md. Each lists every maintainer for now; to make
+# someone the owner of an area, change its line.
+
+# Engine core.
+/src/hachi/core/ @opsingh861 @mohit-dubey66 @NaMan6122
+
+# The .og engine and format.
+/src/hachi/og_engine/ @opsingh861 @mohit-dubey66 @NaMan6122
+/spec/ @opsingh861 @mohit-dubey66 @NaMan6122
+
+# Gateway and its API contract.
+/src/hachi/gateway/ @opsingh861 @mohit-dubey66 @NaMan6122
+/openapi/ @opsingh861 @mohit-dubey66 @NaMan6122
+
+# Web UI.
+/frontend/ @opsingh861 @mohit-dubey66 @NaMan6122
+
+# CI, checks, and agent tooling.
+/.github/ @opsingh861 @mohit-dubey66 @NaMan6122
+/scripts/ @opsingh861 @mohit-dubey66 @NaMan6122
+/.claude/ @opsingh861 @mohit-dubey66 @NaMan6122
+/.pre-commit-config.yaml @opsingh861 @mohit-dubey66 @NaMan6122
+/pyproject.toml @opsingh861 @mohit-dubey66 @NaMan6122
+/uv.lock @opsingh861 @mohit-dubey66 @NaMan6122
+/mypy-strict-gate.ini @opsingh861 @mohit-dubey66 @NaMan6122
+
+# The code standard and settled decisions.
+/docs/engineering/ @opsingh861 @mohit-dubey66 @NaMan6122
+/docs/architecture/adr/ @opsingh861 @mohit-dubey66 @NaMan6122
+/AGENTS.md @opsingh861 @mohit-dubey66 @NaMan6122
 
 # The tree-scan allowlist gates the CI secret scan: entries here suppress
 # real findings, so changes need the same owners' review explicitly.

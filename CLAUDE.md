@@ -14,7 +14,7 @@ If a hook blocks something it shouldn't, say so.
 - `bash_guard.py` blocks a push to `main` or `master` until the maintainer creates the approval file, and blocks a commit that stages `.env` or a likely secret.
 - `auto_format.py` runs `ruff format` on each Python file you write or edit.
 - `stop_guard.py` won't let you finish while `ruff check src tests` fails.
-- `session_start.py` adds the gate command, the branch, and the top bug bank rules to a new session.
+- `session_start.py` adds the gate command, the branch, the top code standard rules, and the top bug bank rules to a new session.
 
 `.claude/hooks/README.md` explains each hook and how to approve a push.
 

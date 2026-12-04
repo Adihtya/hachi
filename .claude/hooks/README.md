@@ -10,7 +10,7 @@ Shared helpers live in `_common.py`.
 
 | Hook | Event | What it does | Block? |
 |------|-------|--------------|--------|
-| `session_start.py` | `SessionStart` | Injects the gate command, current branch, and the top bug bank `Avoid:` rules into context, so a fresh agent never starts cold. | no (additive context) |
+| `session_start.py` | `SessionStart` | Injects the gate command, current branch, the top code standard rules with the ratchet check command, and the top bug bank `Avoid:` rules into context, so a fresh agent never starts cold. | no (additive context) |
 | `bash_guard.py` | `PreToolUse(Bash\|PowerShell)` | (1) Blocks `git push` to main/master without an approval sentinel. (2) Blocks a `git commit` that stages a `.env` or a high-confidence secret. (3) Blocks forging the sentinel through Bash. | yes (exit 2) |
 | `auto_format.py` | `PostToolUse(Write\|Edit\|MultiEdit)` | Runs `ruff format` on the single touched `.py` file. Keeps diffs clean; never a repo-wide reflow. | no (best-effort) |
 | `stop_guard.py` | `Stop` | Refuses to let the agent finish while `ruff check src tests` is red. | yes (exit 2) |
