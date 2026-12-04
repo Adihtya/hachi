@@ -7,7 +7,16 @@
     "root": ".."
   },
   "files": {
-    "includes": ["src/**", "tests/**", "*.ts", "!src/routeTree.gen.ts", "!src/lib/data/schema.d.ts"]
+    "includes": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "src/**/*.css",
+      "tests/**/*.ts",
+      "tests/**/*.tsx",
+      "*.ts",
+      "!src/routeTree.gen.ts",
+      "!src/lib/data/schema.d.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
