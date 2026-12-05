@@ -309,8 +309,6 @@ def handle_auto_extract(
       4. Update FileMeta status → ``extracted`` (or ``stored`` on degradation).
       5. Emit ``file.extracted`` via a fresh EventBus publish (no queue to avoid
          recursion).
-      6. Optionally index extracted chunks into the ``attachments`` Chroma
-         collection when ``[files] index_on_extract = true`` in settings.
 
     Failures in any step are logged; the handler always returns a status string
     so the JobRegistry marks the job completed (not failed), preventing spurious
@@ -384,9 +382,6 @@ def handle_auto_extract(
             sidecar_id,
         )
 
-        # Optionally index into 'attachments' Chroma collection (RAG seam).
-        _try_index_attachment(file_id, name, raw_text, guarded_text)
-
         # Emit file.extracted event.
         _emit_file_extracted(file_id, name, media_type, sidecar_id)
 
@@ -403,48 +398,6 @@ def handle_auto_extract(
         except Exception:
             pass
         return f"error:{file_id}:{exc}"
-
-
-def _try_index_attachment(file_id: str, name: str, raw_text: str, guarded_text: str) -> None:
-    """Index extracted text chunks into the ``attachments`` Chroma collection.
-
-    Uses the RRF fusion seam in ``MemoryVault.semantic_search``: chunks are
-    inserted into a separate ``attachments`` collection so it can merge them
-    without any caller changes.  Skipped gracefully when chromadb is
-    unavailable or ``[files] index_on_extract = false``.
-    """
-    try:
-        from hachi.core.config_loader import load_effective_config
-
-        cfg = load_effective_config()
-        if not getattr(cfg.files, "index_on_extract", True):
-            return
-    except Exception:
-        pass  # Default: index when we can
-
-    try:
-        import chromadb
-
-        from hachi.core.paths import get_hachi_paths
-
-        paths = get_hachi_paths()
-        client = chromadb.PersistentClient(path=str(paths.chroma_dir / "attachments"))
-        coll = client.get_or_create_collection(
-            "attachments",
-            metadata={"description": "File attachment extracted text chunks"},
-        )
-        # Simple whole-doc chunk (chunking at scale is deferred per §8).
-        chunk_id = f"{file_id}:0"
-        coll.upsert(
-            ids=[chunk_id],
-            documents=[raw_text[:8000]],  # Chroma default embedding window
-            metadatas=[{"file_id": file_id, "name": name, "chunk": 0}],
-        )
-        logger.debug("handle_auto_extract: indexed chunk %r into attachments collection", chunk_id)
-    except ImportError:
-        logger.debug("handle_auto_extract: chromadb not available; skipping index")
-    except Exception:
-        logger.debug("handle_auto_extract: index failed (non-fatal)", exc_info=True)
 
 
 def _emit_file_extracted(file_id: str, name: str, media_type: str, sidecar_id: str) -> None:

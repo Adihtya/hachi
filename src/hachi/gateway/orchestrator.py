@@ -3119,7 +3119,7 @@ def boot_agent(
         ),
         ToolSpec(
             # File / attachment platform.
-            # attach_file, list_attachments, read_attachment, search_attachments.
+            # attach_file, list_attachments, read_attachment.
             # Permission-gated like os_tools; extraction runs as durable job handler.
             name="files",
             register_fn=lambda d: register_file_tools(d.tool_registry, d.gate),
