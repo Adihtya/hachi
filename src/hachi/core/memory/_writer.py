@@ -51,6 +51,8 @@ class MemoryNode:
     edges: list[str] = field(default_factory=list)
     # Optional status field used by task nodes ("open" | "done" | "blocked")
     status: str = ""
+    # When the node was saved, as an ISO 8601 time; empty means now.
+    updated: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +111,7 @@ def _node_block(node: MemoryNode, session_id: str = "") -> str:
         if e:
             lines.append(e)
     lines += [
-        f"->[:updated={_ts()}]",
+        f"->[:updated={_one_line(node.updated) or _ts()}]",
         "::dense",
         _inert(node.dense),
         "",
@@ -254,6 +256,7 @@ class MemoryWriter:
                     person_slug=n.person_slug,
                     edges=list(n.edges) + [provenance_edge],
                     status=n.status,
+                    updated=n.updated,
                 )
                 for n in nodes
             ]

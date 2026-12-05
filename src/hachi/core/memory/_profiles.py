@@ -54,14 +54,31 @@ def save_profile_fact(
     Returns:
         The fact's id, or ``LIMIT_REACHED`` when the profile already holds 25 other facts.
     """
-    name = f"{_PREFIXES[profile]}-{hashlib.sha256(content.encode('utf-8')).hexdigest()[:12]}"
-    fact_id = f"{_FILES[profile]}:{name}"
+    node = profile_node(profile, content, category)
+    fact_id = f"{_FILES[profile]}:{node.name}"
     held = {row["id"] for row in index.read_file_nodes(_FILES[profile], PROFILE_LIMIT + 1)}
     if fact_id not in held and len(held) >= PROFILE_LIMIT:
         return LIMIT_REACHED
-    node = MemoryNode(name=name, role=_ROLES[profile], dense=content, keywords=[category])
     writer.write_nodes([node])
     return fact_id
+
+
+def profile_node(profile: Profile, content: str, category: str, updated: str = "") -> MemoryNode:
+    """Return the node that holds a profile fact, named after a hash of its text.
+
+    Args:
+        profile: ``user`` or ``agent``.
+        content: The fact.
+        category: Stored with the fact as a keyword, such as ``preference``.
+        updated: When the fact was saved, as an ISO 8601 time; empty means now.
+
+    Returns:
+        The node, which MemoryWriter writes to ``profile.og`` or ``agent.og``.
+    """
+    name = f"{_PREFIXES[profile]}-{hashlib.sha256(content.encode('utf-8')).hexdigest()[:12]}"
+    return MemoryNode(
+        name=name, role=_ROLES[profile], dense=content, keywords=[category], updated=updated
+    )
 
 
 def count_profile(index: MemoryIndex, profile: Profile) -> int:

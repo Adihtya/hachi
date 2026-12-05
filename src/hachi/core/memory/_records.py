@@ -150,13 +150,27 @@ class MemoryRecords:
         """
         record_id = f"quarantine-{uuid.uuid4().hex[:16]}"
         created_at = datetime.now(UTC).isoformat()
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO quarantine (id, content, category, threat_id, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (record_id, content, category, threat_id, created_at),
-            )
+        self.import_quarantined(
+            QuarantinedWrite(record_id, content, category, threat_id, created_at)
+        )
         return record_id
+
+    def import_quarantined(self, write: QuarantinedWrite) -> bool:
+        """Keep a blocked write from another store, such as the vault, under its own id.
+
+        Args:
+            write: The blocked write, with its id and the time it was refused.
+
+        Returns:
+            True when it was added; False when a record with its id is already kept.
+        """
+        with self._connect() as conn:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO quarantine (id, content, category, threat_id, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (write.id, write.content, write.category, write.threat_id, write.created_at),
+            )
+        return cursor.rowcount == 1
 
     def read_quarantine(self, limit: int) -> list[QuarantinedWrite]:
         """Return the blocked writes, newest first.
@@ -185,10 +199,25 @@ class MemoryRecords:
             The log entry's id.
         """
         entry_id = f"delegation-{uuid.uuid4().hex[:16]}"
+        self.import_delegation(entry_id, delegation, datetime.now(UTC).isoformat())
+        return entry_id
+
+    def import_delegation(self, entry_id: str, delegation: Delegation, created_at: str) -> bool:
+        """Log a delegation from another store, such as the vault, under its own id.
+
+        Args:
+            entry_id: The entry's id.
+            delegation: The task and how it ended.
+            created_at: When it was logged, as an ISO 8601 time.
+
+        Returns:
+            True when it was added; False when an entry with its id is already kept.
+        """
         with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO delegations (id, role, task, status, summary, duration_seconds,"
-                " iterations, tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO delegations (id, role, task, status, summary,"
+                " duration_seconds, iterations, tokens, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     entry_id,
                     delegation.role,
@@ -198,10 +227,10 @@ class MemoryRecords:
                     delegation.duration_seconds,
                     delegation.iterations,
                     delegation.tokens,
-                    datetime.now(UTC).isoformat(),
+                    created_at,
                 ),
             )
-        return entry_id
+        return cursor.rowcount == 1
 
     def read_delegations(self, limit: int) -> list[LoggedDelegation]:
         """Return the logged delegations, newest first.

@@ -20,11 +20,12 @@ def memory_search(
         False, "--profile", help="Search the user_profile collection instead of core memory."
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit results as JSON."),
-):
+) -> None:
     """Semantic search over the long-term memory vault from the terminal.
 
     Searches core_memory by default (what the agent has learned about the
-    workspace); --profile searches the bounded user_profile (identity/prefs)."""
+    workspace); --profile searches the bounded user_profile (identity/prefs).
+    """
     from hachi.core.memory import MemoryVault
 
     vault = MemoryVault()
@@ -53,7 +54,7 @@ def memory_search(
 @memory_app.command("stats")
 def memory_stats(
     as_json: bool = typer.Option(False, "--json", help="Emit counts as JSON."),
-):
+) -> None:
     """Show how many facts are stored in each memory collection."""
     from hachi.core.memory import MemoryVault
 
@@ -209,7 +210,7 @@ def memory_import(
 
     Each conversation becomes a searchable session (visible in `hachi session list`)
     and a summary fact in long-term memory for semantic retrieval.
-    """
+    """  # noqa: D301 (Click reads the backspace line as: keep the next lines as written)
     from pathlib import Path
 
     from hachi.core.memory import ImportResult, MemoryVault, ingest, parse_file
@@ -295,15 +296,16 @@ def memory_migrate_files(
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit result as JSON."),
 ) -> None:
-    """Migrate Chroma collections to .og files, which then become the primary store.
+    """Copy the ChromaDB vault to the memory files, which then become the primary store.
 
-    Reads all five Chroma collections and writes them as ``::node`` blocks into
-    ``memory/`` .og files.  Existing nodes are skipped (additive only).
+    Facts, profiles, and past-session episodes go to the ``.og`` memory files, and the
+    blocked writes and the delegation log to the memory records.  Whatever an earlier
+    run copied is skipped.
 
-    After running, set ``memory.backend = "fts5_only"`` in your config to
-    switch to the file-only path and stop using Chroma.
+    After running, set ``memory.backend = "sqlite"`` (or ``"fts5_only"``) in your
+    config to stop using ChromaDB.
     """
-    from hachi.core.memory import MemoryVault, chroma_to_files
+    from hachi.core.memory import MemoryRecords, MemoryVault, chroma_to_files
     from hachi.core.paths import get_hachi_paths
 
     paths = get_hachi_paths()
@@ -313,17 +315,23 @@ def memory_migrate_files(
         console.print(f"[red]Could not open Chroma vault: {exc}[/red]")
         raise typer.Exit(1) from exc
 
-    result = chroma_to_files(vault, memory_dir=paths.memory_dir, dry_run=dry_run)
-    vault.close()
+    # A dry run counts the records without creating their store.
+    records = None if dry_run else MemoryRecords(paths.memory_records_db)
+    try:
+        result = chroma_to_files(vault, paths.memory_dir, dry_run=dry_run, records=records)
+    finally:
+        vault.close()
 
     if as_json:
         print(
             json.dumps(
                 {
                     "exported": result.exported,
+                    "recorded": result.recorded,
                     "skipped_existing": result.skipped_existing,
                     "errors": result.errors,
                     "output_files": result.output_files,
+                    "legacy_files": result.legacy_files,
                     "dry_run": dry_run,
                 }
             )
@@ -334,12 +342,19 @@ def memory_migrate_files(
     console.print(
         f"{prefix}[green]Migration complete[/green]\n"
         f"  Exported:  {result.exported} fact(s)\n"
-        f"  Skipped:   {result.skipped_existing} already in files\n"
+        f"  Recorded:  {result.recorded} blocked write(s) and delegation(s)\n"
+        f"  Skipped:   {result.skipped_existing} already copied\n"
         f"  Errors:    {result.errors}\n"
         f"  Files:     {', '.join(result.output_files) or 'none'}"
     )
+    if result.legacy_files:
+        console.print(
+            "\n[yellow]An earlier version of this command left these files, which "
+            "recall still searches; journal/quarantine.og holds writes the memory guard "
+            "blocked. Review them and delete them:[/yellow]\n  " + "\n  ".join(result.legacy_files)
+        )
     if not dry_run and result.exported > 0:
         console.print(
-            '\n[dim]Tip: set [bold]memory.backend = "fts5_only"[/bold] in your config '
-            "to activate the file-canonical path (no Chroma required).[/dim]"
+            '\n[dim]Tip: set [bold]memory.backend = "sqlite"[/bold] in your config '
+            "to use the memory files without ChromaDB.[/dim]"
         )

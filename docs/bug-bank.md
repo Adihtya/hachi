@@ -1911,6 +1911,22 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: `MemoryWriter.write_nodes`, the one place Hachi writes memory nodes, drops a node the memory guard flags, and keeps it in `MemoryRecords` when it has one; background extraction gives it one without a vault.
 - Locked by: `tests/unit/core/runtime/test_job_handlers.py::test_extraction_keeps_flagged_nodes_out_of_the_memory_files`.
 
+### BB-149: Migrating a vault made blocked writes recallable
+
+- Symptom: after `hachi memory migrate-files`, recall could return what the memory guard had blocked: a search for words in a blocked write found it in `journal/quarantine.og`.
+  The delegation log landed in the memory files too.
+- Root cause: `chroma_to_files` in `src/hachi/core/memory/_exporter.py` wrote every vault collection, the quarantine included, as nodes in the memory files, which the index searches.
+- Avoid: content the guard blocked never goes to the memory files; the migration copies the quarantine and the delegation log to `MemoryRecords`, screens each node again, and keeps a flagged one there under its vault id.
+  Files an earlier run wrote stay where recall finds them, so `migrate-files` lists them for the user to delete.
+- Locked by: `tests/unit/core/test_memory_migration.py::test_blocked_writes_and_delegations_go_to_the_records`, `test_without_records_blocked_writes_and_delegations_stay_behind`, `test_a_fact_the_guard_now_flags_is_recorded_once`, and `test_files_an_earlier_export_left_are_reported`.
+
+### BB-150: Migrating a vault cut every fact to 100 characters
+
+- Symptom: `hachi memory migrate-files` kept only the first 100 characters of each fact, on one line, and skipped past-session episodes.
+- Root cause: `_build_node_block` in `src/hachi/core/memory/_exporter.py` truncated and flattened the text to keep nodes short.
+- Avoid: a migration copies text whole; `MemoryWriter` keeps multi-line text inside its node (BB-142).
+- Locked by: `tests/unit/core/test_memory_migration.py::test_the_vault_moves_to_the_memory_files_whole`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
