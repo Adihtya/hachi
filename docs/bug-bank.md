@@ -1972,6 +1972,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `MemorySettings.backend` in `src/hachi/core/settings.py` accepts only the backends that exist, and nothing read the old value.
 - Avoid: when you remove a value that settings files hold, read it as its replacement, or the settings that worked yesterday stop every command.
 - Locked by: `tests/unit/core/test_memory_settings.py::test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite`.
+
 ### BB-158: `file.extracted` never reached a session's event bus
 
 - Symptom: after Hachi extracted the text of an uploaded file, no subscriber on the session's bus received `file.extracted`.
@@ -1980,6 +1981,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `boot_agent` binds the session's bus to `handle_auto_extract` with `functools.partial` when it registers the handler.
 - Locked by: `tests/integration/test_file_extracted_event.py::test_an_extracted_file_is_announced_on_the_session_bus`.
 
+### BB-159: Fact extraction saved trivial facts such as "ok"
+
+- Symptom: when the model returned a node such as "ok" or "thanks", fact extraction wrote it to the memory files, where recall could return it.
+- Root cause: `extract_facts` in `src/hachi/core/memory/_session.py` checked facts with `_is_substantive_fact` only on the vault's path; the typed path that writes the memory files never called it, and once the vault was removed nothing did.
+- Avoid: when you remove one of two paths, move the checks it ran onto the path that stays, and search for functions the removal leaves without callers.
+- Locked by: `tests/test_memory_fixes.py::test_extraction_keeps_trivial_nodes_out_of_the_memory_files`.
+
 ### BB-160: `enable_semantic_memory = false` changed nothing
 
 - Symptom: the semantic memory setting, shown in the TUI and settable from onboarding, the gateway, and an agent tool, made no difference; Hachi still embedded and searched by vector.
@@ -1987,12 +1995,6 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a setting that the UI shows has a test that it changes behavior; if nothing should read it, remove it.
   `_requested_backend` in `src/hachi/core/memory/_backends.py` turns `sqlite` into `fts5_only` when it is off.
 - Locked by: `tests/unit/core/test_memory_settings.py::test_turning_semantic_memory_off_gives_keyword_only_memory`.
-### BB-159: Fact extraction saved trivial facts such as "ok"
-
-- Symptom: when the model returned a node such as "ok" or "thanks", fact extraction wrote it to the memory files, where recall could return it.
-- Root cause: `extract_facts` in `src/hachi/core/memory/_session.py` checked facts with `_is_substantive_fact` only on the vault's path; the typed path that writes the memory files never called it, and once the vault was removed nothing did.
-- Avoid: when you remove one of two paths, move the checks it ran onto the path that stays, and search for functions the removal leaves without callers.
-- Locked by: `tests/test_memory_fixes.py::test_extraction_keeps_trivial_nodes_out_of_the_memory_files`.
 
 ### BB-161: The real-browser test failed when example.com changed its text
 
