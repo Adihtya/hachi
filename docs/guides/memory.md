@@ -49,7 +49,7 @@ Every write goes through the memory guard first; a blocked one is kept in `memor
 
 1. Auto-sync: after every clean turn, `sync_turn` queues a durable `extract_fact` job (`core/runtime/job_handlers.py`).
    The job asks the model for typed nodes (facts, preferences, rules, and so on) and writes them to the memory files through `MemoryWriter`, which refreshes the index so the next turn can recall them.
-   Exchanges under 30 characters are skipped.
+   Exchanges under 30 characters are skipped, and `_is_substantive_fact` drops extracted facts that are trivial, such as "ok" or "thanks".
 2. Tools: `core_save_memory` saves workspace facts, and `core_save_user_profile` saves profile facts, through the session's memory provider.
    `/remember` and `POST /memory/facts` do the same.
 3. Episodes: when a session ends, its turns are digested into an episode in `journal/<session>.og`.
@@ -86,4 +86,3 @@ The [memory recall benchmark](../reference/memory-benchmark.md) measures recall 
 - Skip paraphrased duplicates at write time, by cosine similarity.
 - Bound the delegation log.
 - Nothing runs the gardener (`core/memory/_gardener.py`), which would merge duplicates across files.
-- `_is_substantive_fact` in `core/memory/_session.py` is no longer called; typed extraction doesn't filter trivial facts.
