@@ -47,8 +47,15 @@ To try the SQLite backend, set it in `settings.toml`:
 backend = "sqlite"
 ```
 
+To bring what an existing vault holds to the memory files first, run `hachi memory migrate-files` (add `--dry-run` to see the counts first).
+It copies facts, both profiles, and past-session episodes whole into the `.og` files, through the memory guard, and the blocked writes and the delegation log into `memory_records.db`, never into the memory files.
+It skips whatever an earlier run copied, so it can run again.
+A profile can end up with more than its 25 facts, none lost; Hachi then asks for room before it saves another.
+Before this version, the command wrote everything, the blocked writes included, as nodes in `journal/quarantine.og`, `journal/delegations.og`, `journal/chroma_export.og`, `profile.og`, and `agent.og`, where recall still finds them.
+It lists the three journal files if they exist; review them, delete them, and remove the `chroma-` nodes the old run added to the two profile files.
+
 [ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md) moves semantic memory to SQLite, with the `.og` files as the source of truth, so that semantic recall no longer needs ChromaDB.
-The `sqlite` backend is its third step; making it the default, with a migration for existing vaults, is the next.
+The `sqlite` backend is its third step, and `migrate-files` brings existing vaults to it; making it the default is the next.
 
 ## Writing
 

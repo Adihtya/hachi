@@ -143,7 +143,8 @@ def test_chroma_to_files_exports_facts(tmp_path: Path) -> None:
     assert len(result.output_files) >= 1
 
     # Verify content was written
-    export_og = tmp_path / "journal" / "chroma_export.og"
+    # Workspace facts go where the file backends keep them.
+    export_og = tmp_path / "core_memory.og"
     assert export_og.exists()
     text = export_og.read_text(encoding="utf-8")
     assert "::node[" in text

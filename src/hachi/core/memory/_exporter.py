@@ -1,201 +1,303 @@
-"""Migrate Chroma collections to .og files.
+"""Migrate a ChromaDB vault to the ``.og`` memory files and the memory records (ADR-0009).
 
-Converts the five Chroma collections (core_memory, user_profile, agent_profile,
-delegation_log, memory_quarantine) into .og files under a ``memory/`` directory
-so the FTS5-only backend can take over as the canonical store.
+:func:`chroma_to_files` copies each kind of memory to where the file backends keep it:
 
-Migration is **additive**: existing .og files are never overwritten; facts are
-appended as new ``::node`` blocks if their SHA-256 ID is not already present.
+- workspace facts to ``core_memory.og``, named as ``MemoryWriter.write_fact`` names them;
+- the user's profile to ``profile.og`` and the agent's directives to ``agent.og``,
+  named as ``_profiles.py`` names them, so saving the same fact again updates it;
+- past-session episodes to ``journal/<session>.og``;
+- the delegation log and the writes the memory guard blocked to :class:`MemoryRecords`,
+  never to the memory files, so recall can't find blocked content.
+
+Facts are copied whole, with the time the vault saved them. The memory guard
+screens each one again, and one it flags goes to the memory records with the
+quarantine. The migration is additive and can run again: whatever it already
+copied is skipped. A profile can end up with more than its 25 facts, none lost;
+Hachi then asks for room before it saves another.
 """
 
 from __future__ import annotations
 
 import datetime
+import hashlib
+import json
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from hachi.core.memory._profiles import Profile, profile_node
+from hachi.core.memory._records import Delegation, QuarantinedWrite
+from hachi.core.memory._writer import MemoryNode, MemoryWriter, _read_node_ids, _route
+from hachi.core.memory_guard import scan as guard_scan
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from hachi.core.memory._records import MemoryRecords
+    from hachi.core.memory._vault import MemoryVault
 
 logger = logging.getLogger(__name__)
 
-# Category → role mapping for the .og node schema
-_CATEGORY_TO_ROLE = {
-    "name": "preference",
-    "role": "preference",
-    "preference": "preference",
-    "habit": "preference",
-    "relationship": "preference",
-    "timezone": "preference",
-    "style": "preference",
-    "identity": "preference",
-    "directive": "preference",
-    "workspace_state": "fact",
-    "auto_synced": "fact",
-    "auto_flushed_context": "fact",
-    "architecture": "fact",
-    "decision": "fact",
-    "task": "task",
-    "event": "event",
-    "delegation": "fact",
-    "quarantined": "fact",
-}
+# How the vault wraps a blocked write before it keeps it.
+_UNTRUSTED_START = "BEGIN_UNTRUSTED_CONTENT_JSON\n"
+_UNTRUSTED_END = "\nEND_UNTRUSTED_CONTENT_JSON"
+# How the vault writes a delegation log entry: "[role] [status] task\nResult: summary".
+_DELEGATION_ENTRY = re.compile(
+    r"\[(?P<role>[^\]]*)\] \[(?P<status>[^\]]*)\] (?P<task>.*?)\nResult: (?P<summary>.*)",
+    re.DOTALL,
+)
+# Files the exporter wrote before it moved the quarantine and the delegation log to
+# the memory records (BB-149). The index still searches them.
+_EARLIER_EXPORTS = ("journal/quarantine.og", "journal/delegations.og", "journal/chroma_export.og")
 
 
 @dataclass
 class ExportResult:
-    """Summary of a Chroma→files migration run."""
+    """Summary of a migration run.
+
+    Attributes:
+        run_ts: When the run started, as an ISO 8601 time.
+        exported: Nodes written to the memory files.
+        skipped_existing: Nodes and records an earlier run already copied.
+        errors: Vault collections that couldn't be read.
+        output_files: The memory files written to.
+        recorded: Blocked writes and delegations added to the memory records.
+        legacy_files: Files an earlier version of this export wrote, which the index
+            still searches; ``journal/quarantine.og`` holds blocked content.
+    """
 
     run_ts: str = ""
     exported: int = 0
     skipped_existing: int = 0
     errors: int = 0
     output_files: list[str] = field(default_factory=list)
+    recorded: int = 0
+    legacy_files: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
         return (
-            f"ExportResult(exported={self.exported}, "
+            f"ExportResult(exported={self.exported}, recorded={self.recorded}, "
             f"skipped={self.skipped_existing}, errors={self.errors}, "
             f"files={len(self.output_files)})"
         )
 
 
+@dataclass(frozen=True)
+class _Row:
+    """One entry of a vault collection."""
+
+    id: str
+    document: str
+    metadata: dict[str, Any]
+
+    @property
+    def timestamp(self) -> str:
+        return str(self.metadata.get("timestamp", ""))
+
+
 def chroma_to_files(
-    vault: Any,
+    vault: MemoryVault,
     memory_dir: Path,
     *,
     dry_run: bool = False,
+    records: MemoryRecords | None = None,
 ) -> ExportResult:
-    """Export all Chroma collections to .og files in ``memory_dir``.
-
-    Each Chroma collection maps to an output file:
-    - ``core_memory``     → ``memory_dir/journal/chroma_export.og``
-    - ``user_profile``    → ``memory_dir/profile.og``
-    - ``agent_profile``   → ``memory_dir/agent.og``
-    - ``delegation_log``  → ``memory_dir/journal/delegations.og``
-    - ``memory_quarantine`` → ``memory_dir/journal/quarantine.og``
+    """Copy a vault's memory to the memory files and, given ``records``, the memory records.
 
     Args:
-        vault: A ``MemoryVault`` instance (Chroma must be running).
-        memory_dir: Destination directory for .og files.
-        dry_run: If True, log what would be written but don't touch disk.
+        vault: A ``MemoryVault``.
+        memory_dir: The folder that holds the memory files.
+        dry_run: Count what would be copied without writing anything. Blocked writes
+            and delegations are counted as if ``records`` were given, including ones
+            an earlier run copied.
+        records: The store for blocked writes and the delegation log. Without it, a
+            real run leaves those in the vault.
 
     Returns:
-        An ``ExportResult`` with counts and file paths.
+        What was copied, skipped, and couldn't be read.
     """
     result = ExportResult(run_ts=datetime.datetime.now(datetime.UTC).isoformat())
     memory_dir = Path(memory_dir)
-
-    # Collection → output file mapping
-    collection_map = [
-        ("collection", memory_dir / "journal" / "chroma_export.og", "core_memory"),
-        ("user_collection", memory_dir / "profile.og", "user_profile"),
-        ("agent_profile", memory_dir / "agent.og", "agent_profile"),
-        ("delegation_collection", memory_dir / "journal" / "delegations.og", "delegation_log"),
-        ("quarantine_collection", memory_dir / "journal" / "quarantine.og", "quarantine"),
+    clean: list[MemoryNode] = []
+    flagged: list[QuarantinedWrite] = []
+    for collection, to_node in _NODE_SOURCES:
+        for row in _read(vault, collection, result):
+            node = to_node(row)
+            blocked = _blocked(row, node)
+            if blocked is None:
+                clean.append(node)
+            else:
+                flagged.append(blocked)
+    _write_nodes(clean, MemoryWriter(memory_dir), memory_dir, result, dry_run=dry_run)
+    if records is not None or dry_run:
+        _copy_records(vault, records, flagged, result, dry_run=dry_run)
+    result.legacy_files = [
+        str(memory_dir / name) for name in _EARLIER_EXPORTS if (memory_dir / name).exists()
     ]
-
-    for attr_name, out_path, title in collection_map:
-        collection = getattr(vault, attr_name, None)
-        if collection is None:
-            continue
-        try:
-            rows = collection.get()
-        except Exception as exc:
-            logger.warning("chroma_to_files: could not read %s: %s", attr_name, exc)
-            result.errors += 1
-            continue
-
-        ids = rows.get("ids") or []
-        docs = rows.get("documents") or []
-        metas = rows.get("metadatas") or []
-
-        if not ids:
-            continue
-
-        # Load already-present node IDs from the destination file to skip dupes.
-        existing_ids: set[str] = set()
-        if out_path.exists():
-            for line in out_path.read_text(encoding="utf-8").splitlines():
-                if line.startswith("::node["):
-                    nid = line[7 : line.index("]")]
-                    existing_ids.add(nid)
-
-        new_blocks: list[str] = []
-        for i, doc_id in enumerate(ids):
-            if _safe_node_name(doc_id) in existing_ids:
-                result.skipped_existing += 1
-                continue
-            doc = docs[i] if i < len(docs) else ""
-            meta = metas[i] if i < len(metas) else {}
-            category = meta.get("category", "workspace_state")
-            ts = meta.get("timestamp", "")
-            role = _CATEGORY_TO_ROLE.get(category, "fact")
-            # Sanitize to a safe node name
-            node_name = _safe_node_name(doc_id)
-            block = _build_node_block(
-                node_name=node_name,
-                content=doc,
-                role=role,
-                category=category,
-                ts=ts,
-            )
-            new_blocks.append(block)
-            result.exported += 1
-
-        if new_blocks and not dry_run:
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            header_needed = not out_path.exists()
-            with out_path.open("a", encoding="utf-8") as fh:
-                if header_needed:
-                    fh.write(_file_header(title))
-                fh.write("\n".join(new_blocks) + "\n")
-            if str(out_path) not in result.output_files:
-                result.output_files.append(str(out_path))
-        elif new_blocks and dry_run:
-            logger.info("DRY RUN: would write %d blocks to %s", len(new_blocks), out_path)
-
     return result
 
 
-# ---------------------------------------------------------------------------
-# Private helpers
-# ---------------------------------------------------------------------------
-
-
-def _safe_node_name(raw: str) -> str:
-    """Convert a Chroma SHA-256 ID to a short, safe node name."""
-    return "chroma-" + raw[:12]
-
-
-def _build_node_block(
-    *,
-    node_name: str,
-    content: str,
-    role: str,
-    category: str,
-    ts: str,
-) -> str:
-    """Render a single ``::node`` .og block from a Chroma fact."""
-    updated = ts or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    # Truncate dense to ~100 chars for compliance
-    dense = content[:100].replace("\n", " ").strip()
-    keywords = _extract_keywords(content)
-    kw_str = ", ".join(keywords)
-    return (
-        f"\n::node[{node_name}]\n"
-        f"->[:role={role}]\n"
-        f"->[:category={category}]\n"
-        f"->[:keywords={kw_str}]\n"
-        f"->[:updated={updated}]\n"
-        f"->[:evidence=chroma_export]\n"
-        f"::dense\n"
-        f"{dense}\n"
+def _blocked(row: _Row, node: MemoryNode) -> QuarantinedWrite | None:
+    """Return the node as a blocked write, under its vault id, if the memory guard flags it."""
+    is_safe, threat_id = guard_scan(node.dense)
+    if is_safe:
+        return None
+    return QuarantinedWrite(
+        id=f"vault-{row.id}",
+        content=node.dense,
+        category=str(row.metadata.get("category", node.role)),
+        threat_id=threat_id or "unknown",
+        created_at=row.timestamp,
     )
 
 
-def _file_header(title: str) -> str:
-    ts = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
-    return f"::meta\n  title: {title} (exported {ts})\n  source: chroma_export\n\n"
+def _read(vault: MemoryVault, collection: str, result: ExportResult) -> list[_Row]:
+    """Return a vault collection's entries; one that can't be read counts as an error."""
+    store = getattr(vault, collection)
+    try:
+        rows = store.get()
+    except Exception:
+        # Boundary: ChromaDB raises its own errors, and one unreadable collection
+        # shouldn't stop the others from being copied.
+        logger.warning("chroma_to_files: could not read %s", collection, exc_info=True)
+        result.errors += 1
+        return []
+    ids = list(rows.get("ids") or [])
+    docs = list(rows.get("documents") or [])
+    metas = list(rows.get("metadatas") or [])
+    return [
+        _Row(
+            id=str(entry_id),
+            document=str(docs[i]) if i < len(docs) else "",
+            metadata=dict(metas[i] or {}) if i < len(metas) else {},
+        )
+        for i, entry_id in enumerate(ids)
+    ]
+
+
+def _fact_node(row: _Row) -> MemoryNode:
+    category = str(row.metadata.get("category", "workspace_state"))
+    return MemoryNode(
+        # The name MemoryWriter.write_fact gives the same text.
+        name="fact-" + hashlib.sha256(row.document.encode()).hexdigest()[:12],
+        role="task" if category == "task" else "fact",
+        dense=row.document,
+        keywords=[category, *_extract_keywords(row.document)],
+        updated=row.timestamp,
+    )
+
+
+def _profile_node(profile: Profile, default_category: str) -> Callable[[_Row], MemoryNode]:
+    def to_node(row: _Row) -> MemoryNode:
+        category = str(row.metadata.get("category", default_category))
+        return profile_node(profile, row.document, category, updated=row.timestamp)
+
+    return to_node
+
+
+def _episode_node(row: _Row) -> MemoryNode:
+    session_id = str(row.metadata["session_id"])
+    return MemoryNode(
+        name=f"episode-{session_id}",
+        role="episode",
+        dense=row.document,
+        keywords=["session", "episode"],
+        session_id=session_id,
+        updated=row.timestamp,
+    )
+
+
+# The vault collections that become memory nodes, and how each entry becomes one.
+_NODE_SOURCES: tuple[tuple[str, Callable[[_Row], MemoryNode]], ...] = (
+    ("collection", _fact_node),
+    ("user_collection", _profile_node("user", "preference")),
+    ("agent_profile", _profile_node("agent", "directive")),
+    ("episodic_collection", _episode_node),
+)
+
+
+def _write_nodes(
+    nodes: list[MemoryNode],
+    writer: MemoryWriter,
+    memory_dir: Path,
+    result: ExportResult,
+    *,
+    dry_run: bool,
+) -> None:
+    """Write the nodes the memory files don't hold yet, through the memory guard."""
+    new = [node for node in nodes if node.name not in _read_node_ids(_route(node, memory_dir))]
+    result.skipped_existing += len(nodes) - len(new)
+    if dry_run:
+        result.exported += len(new)
+        return
+    result.exported += writer.write_nodes(new)
+    result.output_files = sorted({str(_route(node, memory_dir)) for node in new})
+
+
+def _copy_records(
+    vault: MemoryVault,
+    records: MemoryRecords | None,
+    flagged: list[QuarantinedWrite],
+    result: ExportResult,
+    *,
+    dry_run: bool,
+) -> None:
+    """Copy the blocked writes, the flagged facts, and the delegation log under vault ids."""
+    blocked = flagged + [
+        QuarantinedWrite(
+            id=f"vault-{row.id}",
+            content=_unwrapped(row.document),
+            category=str(row.metadata.get("category", "workspace_state")),
+            threat_id=str(row.metadata.get("threat_id", "unknown")),
+            created_at=row.timestamp,
+        )
+        for row in _read(vault, "quarantine_collection", result)
+    ]
+    delegations = _read(vault, "delegation_collection", result)
+    if dry_run or records is None:
+        result.recorded += len(blocked) + len(delegations)
+        return
+    for write in blocked:
+        _count(result, added=records.import_quarantined(write))
+    for row in delegations:
+        added = records.import_delegation(f"vault-{row.id}", _delegation(row), row.timestamp)
+        _count(result, added=added)
+
+
+def _count(result: ExportResult, *, added: bool) -> None:
+    if added:
+        result.recorded += 1
+    else:
+        result.skipped_existing += 1
+
+
+def _unwrapped(document: str) -> str:
+    """Return the text the vault blocked, without the envelope it keeps it in."""
+    start = document.find(_UNTRUSTED_START)
+    end = document.rfind(_UNTRUSTED_END)
+    if start == -1 or end < start:
+        return document
+    try:
+        return str(json.loads(document[start + len(_UNTRUSTED_START) : end]))
+    except json.JSONDecodeError:
+        return document
+
+
+def _delegation(row: _Row) -> Delegation:
+    """Rebuild a delegation from a vault log entry's text and metadata."""
+    entry = _DELEGATION_ENTRY.fullmatch(row.document)
+    meta = row.metadata
+    return Delegation(
+        role=str(meta.get("role", entry["role"] if entry else "unknown")),
+        task=entry["task"] if entry else row.document,
+        status=str(meta.get("status", entry["status"] if entry else "unknown")),
+        summary=entry["summary"] if entry else "",
+        duration_seconds=float(meta.get("duration") or 0.0),
+        iterations=int(meta.get("iterations") or 0),
+        tokens=int(meta.get("tokens") or 0),
+    )
 
 
 def _extract_keywords(content: str, max_kw: int = 5) -> list[str]:
