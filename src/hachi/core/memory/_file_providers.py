@@ -138,7 +138,7 @@ class FTS5MemoryProvider(MemoryProvider):
             logger.warning("Keyword memory search failed for %r", query[:80], exc_info=True)
             return []
 
-    def save_episode(self, session_id: str, summary: str, started_at: str) -> str:  # noqa: ARG002 (the journal node keeps its own write time)
+    def save_episode(self, session_id: str, summary: str) -> str:
         """Write the episode to ``journal/<session_id>.og``, through the memory guard.
 
         Returns:

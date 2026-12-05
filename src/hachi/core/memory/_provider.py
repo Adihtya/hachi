@@ -168,7 +168,7 @@ class MemoryProvider(ABC):
             fact_id: The fact's id.
 
         Returns:
-            True when the fact was removed; the vault, whose deletes are idempotent,
+            True when the fact was removed; a backend whose deletes are idempotent,
             also returns True for an id the profile doesn't hold.
         """
         return False
@@ -177,13 +177,12 @@ class MemoryProvider(ABC):
         """Return how much the backend holds; a backend that keeps nothing holds none."""
         return MemoryCounts()
 
-    def save_episode(self, session_id: str, summary: str, started_at: str) -> str:  # noqa: ARG002 (a default; backends with episodes override it)
+    def save_episode(self, session_id: str, summary: str) -> str:  # noqa: ARG002 (a default; backends with episodes override it)
         """Save a digest of what a session did, replacing the session's earlier one.
 
         Args:
             session_id: The session.
             summary: The digest of its turns.
-            started_at: When the session started, as an ISO 8601 time.
 
         Returns:
             The episode's id, ``BLOCKED:<threat>`` when the memory guard refused it, or

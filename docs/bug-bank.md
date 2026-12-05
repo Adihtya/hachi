@@ -1882,7 +1882,6 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Symptom: the vault's `episodic_memory` collection stored `started_at` as an empty string for every session.
 - Root cause: `AgentSession.shutdown` read the start time from `_current_started_at`, which `SessionStore` doesn't have, through `getattr` with an empty default.
 - Avoid: read stored values through the store's methods, not `getattr` with a default that hides a missing attribute.
-  `save_session_episode` in `src/hachi/core/memory/_episodes.py` reads the start time from `SessionStore.get_session`.
 - Locked by: nothing now; the vault and its tests were removed with ChromaDB (#336).
 
 ### BB-146: Workspace facts skipped the memory guard without a vault

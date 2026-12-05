@@ -16,6 +16,8 @@ PROTOCOL_VERSION = "1.0"
 
 @dataclass(frozen=True)
 class ConnectRequest:
+    """A client's request to open a gateway session."""
+
     client_id: str
     surface: str
     protocol_version: str
@@ -24,6 +26,8 @@ class ConnectRequest:
 
 @dataclass(frozen=True)
 class ConnectResponse:
+    """The gateway's answer to a connect request."""
+
     session_id: str
     protocol_version: str
     accepted: bool
@@ -32,18 +36,24 @@ class ConnectResponse:
 
 @dataclass(frozen=True)
 class ChatRequest:
+    """A prompt for a session."""
+
     session_id: str
     prompt: str
 
 
 @dataclass(frozen=True)
 class ChatResponse:
+    """A session's reply to a prompt."""
+
     session_id: str
     response: str
 
 
 @dataclass(frozen=True)
 class GatewayEvent:
+    """One event in a session's ordered event stream."""
+
     sequence: int
     event_type: str
     payload: dict[str, Any]
@@ -499,6 +509,8 @@ class GatewayControlPlane:
         reuse it so the conversation keeps continuity.
 
         Args:
+            prompt: The user's message.
+            session_key: The key that picks the auto-managed session.
             owner_token_hash: Forwarded to ``get_or_create_session`` so a
                 freshly-created facade session is stamped with the caller's
                 identity instead of staying ownerless.
@@ -993,15 +1005,15 @@ class GatewayControlPlane:
         return handler(cap_id, bool(enabled))
 
     def add_memory_fact(self, group: str, text: str) -> Any:
-        """Add a fact to a vault collection (POST /memory/facts)."""
+        """Add a fact to a memory group (POST /memory/facts)."""
         if self._add_memory_fact is None:
-            return {"id": "", "error": "memory vault not available"}
+            return {"id": "", "error": "memory not available"}
         return self._add_memory_fact(group, text)
 
     def delete_memory_fact(self, fact_id: str) -> Any:
-        """Delete a fact from the vault (DELETE /memory/facts/{fact_id})."""
+        """Delete a fact from long-term memory (DELETE /memory/facts/{fact_id})."""
         if self._delete_memory_fact is None:
-            return {"ok": False, "error": "memory vault not available"}
+            return {"ok": False, "error": "memory not available"}
         return self._delete_memory_fact(fact_id)
 
     # ==========================================

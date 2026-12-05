@@ -2076,7 +2076,7 @@ def create_gateway_app(
 
     @memory_router.post("/facts")
     async def post_memory_fact(payload: MemoryFactAddRequest) -> Any:
-        """Add a fact to a vault collection.
+        """Add a fact to a memory group.
 
         Body: ``{"group": "user_profile", "text": "..."}``
         Returns: ``{"id": "<fact_id>"}``
@@ -2085,7 +2085,7 @@ def create_gateway_app(
 
     @memory_router.delete("/facts/{fact_id:path}")
     async def delete_memory_fact(fact_id: str) -> Any:
-        """Delete a fact from the vault by its content-hash id.
+        """Delete a fact from long-term memory by its id.
 
         Returns: ``{"ok": true}``
         """

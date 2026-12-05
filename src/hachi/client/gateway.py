@@ -84,7 +84,7 @@ class GatewayClient:
         # Resolve the request timeout. Explicit arg > HACHI_GATEWAY_CLIENT_TIMEOUT env
         # > DEFAULT_TIMEOUT. The env override exists so the test harness can grant a
         # generous timeout for cold/loaded in-process gateway boots (POST /sessions
-        # does heavy synchronous skill-engine + vault init that can exceed 15s on a
+        # does heavy synchronous skill-engine + memory init that can exceed 15s on a
         # cold Windows process or under full-suite load) without changing the
         # production default. See tests/conftest.py.
         if timeout is None:
@@ -557,11 +557,7 @@ def _derive_tool_calls(events: list[dict[str, Any]]) -> list[ToolCallRow]:
     for s in started:
         comp = completed.get(s["tool"])
         comp_payload = (comp or {}).get("payload") or {}
-        out = (
-            comp_payload.get("result_preview")
-            or comp_payload.get("detail")
-            or EMPTY_VALUE
-        )
+        out = comp_payload.get("result_preview") or comp_payload.get("detail") or EMPTY_VALUE
         dur = EMPTY_VALUE
         if comp and s["ts"]:
             try:

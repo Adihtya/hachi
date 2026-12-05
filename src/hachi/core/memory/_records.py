@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS delegations (
 );
 """
 
-# The longest task and result a logged delegation's text shows, as the vault stores it.
+# The longest task and result a logged delegation's text shows.
 _TASK_SHOWN = 300
 _RESULT_SHOWN = 500
 

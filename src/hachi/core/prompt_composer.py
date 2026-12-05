@@ -111,7 +111,7 @@ def compose(
         stable_base: The stable session prompt (from build_stable_base).
         user_profile_snapshot: Session-frozen user profile facts (goes in cacheable).
         agent_profile_snapshot: Session-frozen agent persona (goes in cacheable).
-        recalled_context: Per-query vault recall (goes in dynamic; changes every turn).
+        recalled_context: Per-query memory recall (goes in dynamic; changes every turn).
 
     Returns:
         (cacheable_system, dynamic_system) where cacheable carries the cache breakpoint

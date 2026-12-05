@@ -706,7 +706,7 @@ class SubAgentRuntime:
         """
         start_time = time.monotonic()
 
-        # Create isolated memory (no compaction, no vault, no ledger)
+        # Create isolated memory (no compaction, no long-term memory, no ledger)
         memory = SubAgentMemory()
 
         # Create the execution loop.

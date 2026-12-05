@@ -77,8 +77,7 @@ class FileMeta(BaseModel):
     """Metadata record for a managed file attachment.
 
     ``file_id`` is the SHA-256 hex-digest of the raw file bytes, so identical
-    content deduplicates automatically, mirroring the ``memory_vault`` fact-id
-    convention.
+    content deduplicates automatically.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -166,7 +165,8 @@ class LocalStorageProvider:
     """
 
     def __init__(self, blobs_dir: Path, max_size_bytes: int = _DEFAULT_MAX_SIZE_BYTES) -> None:
-        """
+        """Create the blob folder if needed.
+
         Args:
             blobs_dir:      Root directory for raw blobs.
             max_size_bytes: Hard cap on any single file (enforced in ``put``).
@@ -389,7 +389,8 @@ class FileMetaStore:
     """
 
     def __init__(self, db_path: Path) -> None:
-        """
+        """Open the store, creating the database and its table if needed.
+
         Args:
             db_path: Path to the SQLite database file.  Created if absent.
         """
