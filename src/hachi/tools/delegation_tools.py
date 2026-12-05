@@ -1,5 +1,4 @@
-"""
-Delegation tools: the sub-agent spawning interface for the orchestrator.
+"""Delegation tools: the sub-agent spawning interface for the orchestrator.
 
 This module exposes the Sub-Agent Runtime to the LLM as a callable tool.
 It is the bridge between the orchestrator's intent ("I need a coder to handle this")
@@ -31,6 +30,7 @@ from concurrent.futures import wait as futures_wait
 from typing import Any
 
 from hachi.core.loop import ToolRegistry
+from hachi.core.memory import Delegation, MemoryProvider
 from hachi.core.permissions import PermissionGate
 from hachi.core.sub_agent import (
     RoleResolver,
@@ -374,7 +374,7 @@ def _make_delegate_task(
     parent_registry: ToolRegistry,
     gate: PermissionGate | None = None,
     on_event: Callable[..., None] | None = None,
-    vault=None,
+    memory: MemoryProvider | None = None,
     job_queue=None,
     sub_agent_llm=None,
     cost_tracker=None,
@@ -393,7 +393,7 @@ def _make_delegate_task(
 ) -> Callable[..., str]:
     """Factory: creates the delegate_task tool handler.
 
-    The handler is a closure that captures the parent_registry, gate, and vault,
+    The handler is a closure that captures the parent_registry, gate, and memory,
     ensuring each sub-agent gets a properly scoped copy of the tools and
     every delegation result is persisted to long-term memory.
 
@@ -401,8 +401,10 @@ def _make_delegate_task(
         parent_registry: The orchestrator's full ToolRegistry.
         gate:            The device permission gate.
         on_event:        Optional progress callback for the CLI/UI.
-        vault:           Optional MemoryVault for persisting delegation results.
+        memory:          Optional memory provider that logs delegation results.
         job_queue:       Optional job queue for persistence work.
+        sub_agent_llm:   Credential-resolved LLM client for sub-agents.
+        cost_tracker:    Shared cost tracker (thread-safe).
         skill_engine:    Optional SkillEngine; when provided, OG skill tools in
                          the sub-agent registry are rebound to a
                          ``skill_engine.with_role(role)`` view, preventing the
@@ -605,7 +607,7 @@ def _make_delegate_task(
                     },
                 )
 
-            _enqueue_delegation_persistence(job_queue, vault, report)
+            _enqueue_delegation_persistence(job_queue, memory, report)
 
             # Return the compact orchestrator string (not raw JSON)
             return report.to_orchestrator_string()
@@ -619,7 +621,7 @@ def _make_delegate_task(
                 role=role,
                 task=task,
             )
-            _enqueue_delegation_persistence(job_queue, vault, error_report)
+            _enqueue_delegation_persistence(job_queue, memory, error_report)
             return error_report.to_orchestrator_string()
 
         except Exception as exc:
@@ -631,7 +633,7 @@ def _make_delegate_task(
                 role=role,
                 task=task,
             )
-            _enqueue_delegation_persistence(job_queue, vault, error_report)
+            _enqueue_delegation_persistence(job_queue, memory, error_report)
             return error_report.to_orchestrator_string()
 
         finally:
@@ -650,7 +652,7 @@ def _make_delegate_parallel_tasks(
     parent_registry: ToolRegistry,
     gate: PermissionGate | None = None,
     on_event: Callable[..., None] | None = None,
-    vault: Any = None,
+    memory: MemoryProvider | None = None,
     job_queue: Any = None,
     sub_agent_llm: Any = None,
     cost_tracker: Any = None,
@@ -669,7 +671,7 @@ def _make_delegate_parallel_tasks(
         parent_registry: The orchestrator's full ToolRegistry.
         gate:            The device permission gate.
         on_event:        Optional progress callback.
-        vault:           Optional MemoryVault for delegation persistence.
+        memory:          Optional memory provider that logs delegation results.
         job_queue:       Optional job queue.
         sub_agent_llm:   Credential-resolved LLM client for sub-agents.
         cost_tracker:    Shared cost tracker (thread-safe).
@@ -687,7 +689,7 @@ def _make_delegate_parallel_tasks(
         parent_registry,
         gate,
         on_event,
-        vault,
+        memory,
         job_queue,
         sub_agent_llm,
         cost_tracker,
@@ -858,13 +860,13 @@ DELEGATE_PARALLEL_TASKS_SCHEMA: dict[str, Any] = {
 # prose: on
 
 
-def _enqueue_delegation_persistence(job_queue, vault, report: SubAgentReport) -> None:
+def _enqueue_delegation_persistence(job_queue, memory, report: SubAgentReport) -> None:
     """Persist a delegation result through the job queue when available.
 
     When no queue is configured, the persistence work runs inline so tests and
     development workflows still retain delegation history.
     """
-    if not vault:
+    if memory is None:
         return
 
     if job_queue:
@@ -873,7 +875,7 @@ def _enqueue_delegation_persistence(job_queue, vault, report: SubAgentReport) ->
             name="persist_delegation",
             status=JobStatus.PENDING,
             func=_persist_delegation_result,
-            args=(vault, report),
+            args=(memory, report),
             job_type="persist",
         )
 
@@ -883,10 +885,10 @@ def _enqueue_delegation_persistence(job_queue, vault, report: SubAgentReport) ->
         except Exception:
             logger.debug("Failed to enqueue delegation persistence job", exc_info=True)
 
-    _persist_delegation_result(vault, report)
+    _persist_delegation_result(memory, report)
 
 
-def _persist_delegation_result(vault, report: SubAgentReport) -> str:
+def _persist_delegation_result(memory, report: SubAgentReport) -> str:
     """Persist a delegation result to long-term memory.
 
     Two writes happen:
@@ -897,25 +899,27 @@ def _persist_delegation_result(vault, report: SubAgentReport) -> str:
     This function is queue-friendly and returns the delegation log ID.
 
     Args:
-        vault:  The MemoryVault instance (may be None if vault is not configured).
+        memory: The session's memory provider, or None when there is none.
         report: The SubAgentReport to persist.
     """
-    if not vault:
+    if memory is None:
         return ""
 
     try:
-        entry_id = vault.log_delegation(
-            role=report.role,
-            task=report.task,
-            status=report.status.value,
-            summary=report.summary,
-            duration_seconds=report.duration_seconds,
-            iterations=report.iterations,
-            token_estimate=report.token_estimate,
+        entry_id = memory.log_delegation(
+            Delegation(
+                role=report.role,
+                task=report.task,
+                status=report.status.value,
+                summary=report.summary,
+                duration_seconds=report.duration_seconds,
+                iterations=report.iterations,
+                tokens=report.token_estimate,
+            )
         )
 
         if report.status == SubAgentStatus.SUCCESS and len(report.summary) > 30:
-            vault.upsert_fact(
+            memory.upsert(
                 f"[delegation:{report.role}] {report.summary[:500]}",
                 category="delegation_result",
             )
@@ -967,7 +971,7 @@ def register_delegation_tools(
     registry: ToolRegistry,
     gate: PermissionGate | None = None,
     on_event: Callable[..., None] | None = None,
-    vault=None,
+    memory: MemoryProvider | None = None,
     job_queue=None,
     sub_agent_llm=None,
     cost_tracker=None,
@@ -988,8 +992,10 @@ def register_delegation_tools(
         registry:     The orchestrator's tool registry (will be the parent for sub-agents).
         gate:         The device PermissionGate instance.
         on_event:     Optional callback for delegation progress events.
-        vault:        Optional MemoryVault for persisting delegation results.
+        memory:       Optional memory provider that logs delegation results.
         job_queue:    Optional job queue for delegation persistence.
+        sub_agent_llm: Credential-resolved LLM client for sub-agents.
+        cost_tracker: Shared cost tracker (thread-safe).
         skill_engine: Optional SkillEngine passed from the orchestrator.  When
                       provided, sub-agent OG tools are rebound to a
                       ``skill_engine.with_role(role)`` view so each sub-agent
@@ -1011,7 +1017,7 @@ def register_delegation_tools(
             registry,
             gate,
             on_event,
-            vault,
+            memory,
             job_queue,
             sub_agent_llm,
             cost_tracker,
@@ -1029,7 +1035,7 @@ def register_delegation_tools(
             registry,
             gate,
             on_event,
-            vault,
+            memory,
             job_queue,
             sub_agent_llm,
             cost_tracker,

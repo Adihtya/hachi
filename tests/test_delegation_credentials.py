@@ -44,7 +44,7 @@ def test_delegate_task_passes_resolved_client(monkeypatch) -> None:
         ToolRegistry(),
         gate=None,
         on_event=None,
-        vault=None,
+        memory=None,
         job_queue=None,
         sub_agent_llm=_FakeLLM(),
     )

@@ -1,9 +1,9 @@
 """MemoryRecords: what the file backends keep outside the memory files.
 
-The writes the memory guard blocked go here, in their own SQLite file next to
-``sessions.db``. Nothing here is written to the ``.og`` memory files or their
-search index, so blocked content can't be recalled, and the records survive a
-rebuild of the index (ADR-0009).
+The writes the memory guard blocked and the log of delegated tasks go here, in
+their own SQLite file next to ``sessions.db``. Nothing here is written to the
+``.og`` memory files or their search index, so blocked content can't be recalled,
+and the records survive a rebuild of the index (ADR-0009).
 """
 
 from __future__ import annotations
@@ -27,7 +27,28 @@ CREATE TABLE IF NOT EXISTS quarantine (
     threat_id   TEXT NOT NULL,
     created_at  TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS delegations (
+    id                TEXT PRIMARY KEY,
+    role              TEXT NOT NULL,
+    task              TEXT NOT NULL,
+    status            TEXT NOT NULL,
+    summary           TEXT NOT NULL,
+    duration_seconds  REAL NOT NULL,
+    iterations        INTEGER NOT NULL,
+    tokens            INTEGER NOT NULL,
+    created_at        TEXT NOT NULL
+);
 """
+
+# The longest task and result a logged delegation's text shows, as the vault stores it.
+_TASK_SHOWN = 300
+_RESULT_SHOWN = 500
+
+
+def delegation_text(role: str, status: str, task: str, summary: str) -> str:
+    """Return how a logged delegation reads: its role, status, task, and result."""
+    return f"[{role}] [{status}] {task[:_TASK_SHOWN]}\nResult: {summary[:_RESULT_SHOWN]}"
 
 
 @dataclass(frozen=True)
@@ -49,8 +70,52 @@ class QuarantinedWrite:
     created_at: str
 
 
+@dataclass(frozen=True)
+class Delegation:
+    """A task a sub-agent ran, to log when it ends.
+
+    Attributes:
+        role: The sub-agent's role, such as ``coder``.
+        task: The task it was given.
+        status: How it ended: ``success``, ``error``, or ``timeout``.
+        summary: The sub-agent's report.
+        duration_seconds: How long it ran.
+        iterations: How many model turns it took.
+        tokens: About how many tokens it used.
+    """
+
+    role: str
+    task: str
+    status: str
+    summary: str
+    duration_seconds: float = 0.0
+    iterations: int = 0
+    tokens: int = 0
+
+
+@dataclass(frozen=True)
+class LoggedDelegation:
+    """A delegation as the log returns it.
+
+    Attributes:
+        id: The log entry's id.
+        role: The sub-agent's role.
+        status: How it ended.
+        text: Its role, status, task, and result, as :func:`delegation_text` writes them.
+        duration_seconds: How long it ran.
+        iterations: How many model turns it took.
+    """
+
+    id: str
+    role: str
+    status: str
+    text: str
+    duration_seconds: float
+    iterations: int
+
+
 class MemoryRecords:
-    """A SQLite store for the writes the memory guard blocked on the file backends."""
+    """A SQLite store for the blocked writes and the delegation log of the file backends."""
 
     def __init__(self, db_path: Path) -> None:
         """Open the store, creating the file and its tables if needed.
@@ -109,3 +174,58 @@ class MemoryRecords:
                 (limit,),
             ).fetchall()
         return [QuarantinedWrite(*row) for row in rows]
+
+    def log_delegation(self, delegation: Delegation) -> str:
+        """Log a delegated task that ended.
+
+        Args:
+            delegation: The task and how it ended.
+
+        Returns:
+            The log entry's id.
+        """
+        entry_id = f"delegation-{uuid.uuid4().hex[:16]}"
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO delegations (id, role, task, status, summary, duration_seconds,"
+                " iterations, tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    entry_id,
+                    delegation.role,
+                    delegation.task,
+                    delegation.status,
+                    delegation.summary,
+                    delegation.duration_seconds,
+                    delegation.iterations,
+                    delegation.tokens,
+                    datetime.now(UTC).isoformat(),
+                ),
+            )
+        return entry_id
+
+    def read_delegations(self, limit: int) -> list[LoggedDelegation]:
+        """Return the logged delegations, newest first.
+
+        Args:
+            limit: The most entries to return.
+
+        Returns:
+            The entries.
+        """
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, role, task, status, summary, duration_seconds, iterations"
+                " FROM delegations ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            LoggedDelegation(
+                id=entry_id,
+                role=role,
+                status=status,
+                text=delegation_text(role, status, task, summary),
+                duration_seconds=duration,
+                iterations=iterations,
+            )
+            for entry_id, role, task, status, summary, duration, iterations in rows
+        ]

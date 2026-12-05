@@ -22,7 +22,7 @@ import hachi.core.memory._vault
 import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
-from hachi.core.memory import MemoryIndex, MemoryNode, MemoryWriter
+from hachi.core.memory import Delegation, MemoryIndex, MemoryNode, MemoryRecords, MemoryWriter
 from hachi.core.paths import HachiPaths
 from hachi.gateway.fastapi_app import create_gateway_app
 
@@ -161,3 +161,21 @@ def test_the_memory_screen_lists_a_fact_the_guard_blocked(
     blocked = client.get("/memory").json()["blocked"]
     assert [(b["text"], b["reason"]) for b in blocked] == [(injection, "instruction_override")]
     assert paths.memory_records_db.is_file()
+
+
+def test_the_subagent_reports_list_the_logged_delegations(
+    paths: HachiPaths, client: TestClient
+) -> None:
+    MemoryRecords(paths.memory_records_db).log_delegation(
+        Delegation(
+            role="coder",
+            task="Fix the login bug in auth.py.",
+            status="success",
+            summary="Patched the token check.",
+            duration_seconds=12.5,
+            iterations=4,
+        )
+    )
+    reports = client.get("/subagents/reports").json()
+    assert [(r["role"], r["status"], r["iterations"]) for r in reports] == [("coder", "success", 4)]
+    assert reports[0]["summary"].startswith("[coder] [success] Fix the login bug in auth.py.")

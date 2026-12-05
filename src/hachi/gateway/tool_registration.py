@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from hachi.core.memory import FTS5MemoryProvider
 from hachi.tools.keyword_memory_tools import use_keyword_memory
 from hachi.tools.memory_tools import register_memory_tools
 
@@ -47,18 +48,19 @@ class BootDeps:
     provider_registry: Any = None
     # Session LLM client (raw, pre-routing); used to check supports_vision for vision tools.
     session_llm: Any = None
-    # The keyword-only memory backend, used by the memory tools when vault is None (BB-138).
+    # The session's memory provider on every backend; the memory tools use it when
+    # vault is None (BB-138), and the delegation tools log through it.
     memory_provider: Any = None
 
 
 def register_memory_tool_set(deps: BootDeps) -> None:
-    """Register the memory tools, on the keyword-only backend when there is no vault.
+    """Register the memory tools, over the memory files when the backend keeps them there.
 
     Args:
         deps: The boot dependencies.
     """
     register_memory_tools(deps.tool_registry, deps.vault, job_queue=deps.job_queue)
-    if deps.vault is None:
+    if isinstance(deps.memory_provider, FTS5MemoryProvider):
         use_keyword_memory(deps.tool_registry, deps.memory_provider)
 
 

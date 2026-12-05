@@ -23,7 +23,7 @@ from hachi.core.memory._vectors import (
 from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
-    from hachi.core.memory._records import MemoryRecords
+    from hachi.core.memory._records import Delegation, LoggedDelegation, MemoryRecords
     from hachi.core.memory._writer import MemoryWriter
     from hachi.core.providers import Embedder
 
@@ -143,6 +143,21 @@ class FTS5MemoryProvider(MemoryProvider):
     def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
         """Search the episodes in ``journal/`` by keyword."""
         return self._keyword_results(query, top_k, episodes=True)
+
+    def log_delegation(self, delegation: Delegation) -> str:
+        """Log to the attached :class:`MemoryRecords`, outside the memory files."""
+        if self._records is None:
+            return ""
+        return self._records.log_delegation(delegation)
+
+    def search_delegations(self, query: str, top_k: int = 10) -> list[LoggedDelegation]:  # noqa: ARG002 (the log isn't indexed)
+        """Return the newest logged delegations.
+
+        The log is kept out of the search index (ADR-0009), so the query doesn't rank them.
+        """
+        if self._records is None:
+            return []
+        return self._records.read_delegations(top_k)
 
     def delete(self, fact_id: str) -> bool:
         """Remove a fact, given its id in the index, from its memory file."""
