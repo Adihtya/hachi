@@ -259,3 +259,25 @@ def test_get_og_graph_runtime_populated_without_session() -> None:
     # multiple skill files define same-named nodes (e.g. "identity").
     ids = [n["id"] for n in graph["nodes"]]
     assert len(ids) == len(set(ids)), "OG graph node ids must be unique"
+
+
+def test_a_config_that_names_the_default_backend_shares_its_instance() -> None:
+    """With sqlite the default, naming it matches leaving it out, and chroma differs."""
+    from hachi.gateway.shared_services import ProcessSharedServices
+
+    ProcessSharedServices.clear()
+    try:
+        with patch.object(
+            ProcessSharedServices, "_init", side_effect=lambda *a, **k: _make_fake_instance()
+        ):
+            unset = ProcessSharedServices.get_or_create(config={}, brain_dir="/tmp/fake_brain")
+            named = ProcessSharedServices.get_or_create(
+                config={"memory": {"backend": "sqlite"}}, brain_dir="/tmp/fake_brain"
+            )
+            chroma = ProcessSharedServices.get_or_create(
+                config={"memory": {"backend": "chroma"}}, brain_dir="/tmp/fake_brain"
+            )
+        assert unset is named
+        assert chroma is not unset
+    finally:
+        ProcessSharedServices.clear()

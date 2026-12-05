@@ -2491,3 +2491,21 @@ With a vault, the short journal node is still written, now with the `episode` ro
 
 Why.
 Episodes and facts answer different questions, and recall shows up to `episodic_top_k` episodes after the facts on every backend, as the vault already did.
+
+## Make sqlite the default memory backend, and copy a vault once at start (2026-12-05)
+
+Found.
+ADR-0009 makes SQLite the memory store once its backend matches ChromaDB, with a migration for existing vaults.
+The `sqlite` backend now does what the vault did: profiles, the per-turn snapshot, the Memory screen, episodes, the quarantine, the delegation log, the `hachi memory` commands, and the structured profile tool (#292), and `migrate-files` copies a vault whole.
+With the full suite run on `sqlite` as the default, only the two tests that named the old default failed, and no test downloaded the embedding model.
+
+Decided.
+`memory.backend` defaults to `sqlite`, which falls back to `fts5_only` without the `memory` extra or where SQLite can't load extensions, as before.
+The first time a file backend starts with a vault on disk, `ProcessSharedServices` (and `open_memory`, for the `hachi memory` commands) copies it to the memory files, once, through `migrate_vault_once`; `memory_records.db` notes when it finished, and a claim there keeps two processes starting together from both copying.
+The copy only adds to the memory files and the records, so a user who sets `backend = "chroma"` again finds the vault as it was.
+Without chromadb the vault can't be read, so Hachi logs how to install it and tries again at the next start.
+A copy moves the files an earlier `migrate-files` left in the memory folder, where recall found blocked content, into `memory-export-backup/` beside it, instead of only listing them; nothing is deleted.
+The maintainer chose both: copying at start over asking users to run the command, and moving the old files aside over listing or deleting them.
+
+Why.
+Every user gets semantic recall without ChromaDB's 54 packages and open advisories, and nobody loses what the vault holds or has to know a command to keep it.

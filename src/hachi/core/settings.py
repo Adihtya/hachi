@@ -99,7 +99,7 @@ class MemorySettings(BaseModel):
 
     enable_session_history: bool = True
     enable_semantic_memory: bool = True
-    backend: MemoryBackend = "chroma"
+    backend: MemoryBackend = "sqlite"
     # M0: FTS5 index over memory/*.og files, merged via RRF with Chroma.
     graph: bool = False
     # Issue 10: retrieval-quality controls, consumed by MemoryVault:

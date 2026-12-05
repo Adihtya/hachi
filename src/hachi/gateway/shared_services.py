@@ -55,8 +55,12 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     ``memory.backend``, ``memory.graph``, and ``brain_dir``.  All other
     per-session config keys are irrelevant to the singleton.
     """
+    from hachi.core.settings import MemorySettings
+
     memory = config.get("memory", {}) if isinstance(config.get("memory"), dict) else {}
-    backend = str(memory.get("backend", "chroma"))
+    # The backend a config gets, so a config that names the default matches one that
+    # leaves it out, and one that names another backend doesn't.
+    backend = MemorySettings.model_validate(memory).backend
     graph = str(bool(memory.get("graph", False)))
     raw = f"{brain_dir}|{backend}|{graph}"
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
@@ -272,6 +276,7 @@ class ProcessSharedServices:
         from hachi.core.memory import (
             ChromaMemoryProvider,
             FTS5MemoryProvider,
+            copy_vault_at_start,
             resolve_provider,
         )
         from hachi.core.paths import get_hachi_paths
@@ -308,6 +313,9 @@ class ProcessSharedServices:
             # closes it on shutdown; only shutdown_all() (atexit) closes it once.
             if vault is not None:
                 vault.is_shared = True
+
+        # Before the index below is built from the memory files (ADR-0009).
+        copy_vault_at_start(_provider, paths)
 
         # --- MemoryIndex / MemoryWriter (when memory.graph=true) ---
         graph_index: Any = None

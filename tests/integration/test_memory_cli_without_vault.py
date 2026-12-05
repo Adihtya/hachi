@@ -97,3 +97,19 @@ def test_import_saves_a_summary_fact_in_the_memory_files(paths: HachiPaths, tmp_
     assert imported["memory_facts_added"] == 1
     _, found = _run("search", "rotate staging database password")
     assert len(found["results"]) == 1
+
+
+def test_a_command_run_before_any_session_copies_the_vault(paths: HachiPaths) -> None:
+    pytest.importorskip("chromadb")
+    from hachi.core.memory import MemoryVault
+
+    # ChromaDB can't reopen a store in a process that closed it, so this vault stays
+    # open while the command copies from it.
+    vault = MemoryVault(brain_dir=str(paths.data_dir))
+    try:
+        vault.upsert_fact(FACT)
+        _, found = _run("search", "when do deploys go out")
+    finally:
+        vault.close()
+
+    assert [r["raw_content"] for r in found["results"]] == [FACT]

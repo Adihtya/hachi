@@ -28,9 +28,9 @@ It reports:
 | Backend | What it is |
 |:--|:--|
 | `fts5_only` | Keyword search over the `.og` memory files, which an install without the `memory` extra uses. |
-| `chroma` | Semantic search on ChromaDB, the default with the `memory` extra. |
+| `chroma` | Semantic search on ChromaDB. |
 | `hybrid` | ChromaDB and the keyword index merged with reciprocal rank fusion (`memory.graph = true`). |
-| `sqlite` | Vector search with `sqlite-vec`, with keyword results filling the places left, over the `.og` memory files (ADR-0009). |
+| `sqlite` | Vector search with `sqlite-vec`, with keyword results filling the places left, over the `.og` memory files (ADR-0009); the default with the `memory` extra. |
 
 ## Running it
 

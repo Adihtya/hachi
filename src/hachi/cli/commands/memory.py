@@ -332,6 +332,7 @@ def memory_migrate_files(
                     "errors": result.errors,
                     "output_files": result.output_files,
                     "legacy_files": result.legacy_files,
+                    "legacy_moved_to": result.legacy_moved_to,
                     "dry_run": dry_run,
                 }
             )
@@ -347,14 +348,19 @@ def memory_migrate_files(
         f"  Errors:    {result.errors}\n"
         f"  Files:     {', '.join(result.output_files) or 'none'}"
     )
-    if result.legacy_files:
+    if result.legacy_moved_to:
         console.print(
-            "\n[yellow]An earlier version of this command left these files, which "
-            "recall still searches; journal/quarantine.og holds writes the memory guard "
-            "blocked. Review them and delete them:[/yellow]\n  " + "\n  ".join(result.legacy_files)
+            "\n[yellow]An earlier version of this command left files in the memory folder, "
+            "where recall searched them; journal/quarantine.og held writes the memory guard "
+            f"blocked. They're moved to {result.legacy_moved_to}.[/yellow]"
+        )
+    elif result.legacy_files:
+        console.print(
+            "\n[yellow]A real run moves these files an earlier version left out of the "
+            "memory folder:[/yellow]\n  " + "\n  ".join(result.legacy_files)
         )
     if not dry_run and result.exported > 0:
         console.print(
-            '\n[dim]Tip: set [bold]memory.backend = "sqlite"[/bold] in your config '
-            "to use the memory files without ChromaDB.[/dim]"
+            '\n[dim]If your config sets [bold]memory.backend = "chroma"[/bold], remove it '
+            "to use the memory files, which sqlite, the default, searches.[/dim]"
         )

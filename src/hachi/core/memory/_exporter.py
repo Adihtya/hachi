@@ -9,6 +9,9 @@
 - the delegation log and the writes the memory guard blocked to :class:`MemoryRecords`,
   never to the memory files, so recall can't find blocked content.
 
+:func:`migrate_vault_once` runs it the first time the file backends start
+with a vault on disk.
+
 Facts are copied whole, with the time the vault saved them. The memory guard
 screens each one again, and one it flags goes to the memory records with the
 quarantine. The migration is additive and can run again: whatever it already
@@ -20,13 +23,16 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import importlib.util
 import json
 import logging
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.memory._backends import SEMANTIC_MEMORY_INSTALL
 from hachi.core.memory._profiles import Profile, profile_node
 from hachi.core.memory._records import Delegation, QuarantinedWrite
 from hachi.core.memory._writer import MemoryNode, MemoryWriter, _read_node_ids, _route
@@ -35,8 +41,10 @@ from hachi.core.memory_guard import scan as guard_scan
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from hachi.core.memory._provider import MemoryProvider
     from hachi.core.memory._records import MemoryRecords
     from hachi.core.memory._vault import MemoryVault
+    from hachi.core.paths import HachiPaths
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +59,14 @@ _DELEGATION_ENTRY = re.compile(
 # Files the exporter wrote before it moved the quarantine and the delegation log to
 # the memory records (BB-149). The index still searches them.
 _EARLIER_EXPORTS = ("journal/quarantine.og", "journal/delegations.og", "journal/chroma_export.og")
+# The folder next to the memory folder that a run moves those files into.
+_BACKUP_FOLDER = "memory-export-backup"
+# The memory records key that says the vault was copied, and when.
+_VAULT_MIGRATED = "vault_migrated_at"
+# The claim a process holds while it copies, so two starting at once don't both copy.
+_COPY_CLAIM = "vault_copy_claimed"
+# How long a claim holds before another process takes it as abandoned.
+_COPY_CLAIM_SECONDS = 600.0
 
 
 @dataclass
@@ -64,8 +80,10 @@ class ExportResult:
         errors: Vault collections that couldn't be read.
         output_files: The memory files written to.
         recorded: Blocked writes and delegations added to the memory records.
-        legacy_files: Files an earlier version of this export wrote, which the index
-            still searches; ``journal/quarantine.og`` holds blocked content.
+        legacy_files: Files an earlier version of this export wrote, where the index
+            searched them; ``journal/quarantine.og`` holds blocked content.
+        legacy_moved_to: The folder a real run moved them into, out of the memory
+            folder; empty for a dry run or when there were none.
     """
 
     run_ts: str = ""
@@ -75,6 +93,7 @@ class ExportResult:
     output_files: list[str] = field(default_factory=list)
     recorded: int = 0
     legacy_files: list[str] = field(default_factory=list)
+    legacy_moved_to: str = ""
 
     def __str__(self) -> str:
         return (
@@ -133,10 +152,105 @@ def chroma_to_files(
     _write_nodes(clean, MemoryWriter(memory_dir), memory_dir, result, dry_run=dry_run)
     if records is not None or dry_run:
         _copy_records(vault, records, flagged, result, dry_run=dry_run)
-    result.legacy_files = [
-        str(memory_dir / name) for name in _EARLIER_EXPORTS if (memory_dir / name).exists()
-    ]
+    earlier = [name for name in _EARLIER_EXPORTS if (memory_dir / name).exists()]
+    result.legacy_files = [str(memory_dir / name) for name in earlier]
+    if earlier and not dry_run:
+        result.legacy_moved_to = str(_move_aside(memory_dir, earlier, result.run_ts))
     return result
+
+
+def _move_aside(memory_dir: Path, names: list[str], run_ts: str) -> Path:
+    """Move files out of the memory folder into a backup folder beside it, and return it."""
+    stamp = datetime.datetime.fromisoformat(run_ts).strftime("%Y%m%dT%H%M%S%fZ")
+    backup = memory_dir.parent / _BACKUP_FOLDER / stamp
+    for name in names:
+        target = backup / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(memory_dir / name), str(target))
+    logger.warning("Moved %d files an earlier export left into %s", len(names), backup)
+    return backup
+
+
+def migrate_vault_once(paths: HachiPaths, records: MemoryRecords) -> ExportResult | None:
+    """Copy the ChromaDB vault to the memory files the first time a file backend starts.
+
+    The copy runs once: the memory records note when it finished, and later starts
+    skip it. It only adds to the memory files and the records, and leaves the vault
+    as it was, so setting ``memory.backend = "chroma"`` again finds everything there.
+    Without chromadb the vault can't be read, so it logs how to install it and tries
+    again at the next start.
+
+    Args:
+        paths: Hachi's folders.
+        records: The memory records, which get the blocked writes and the delegation log.
+
+    Another process copying at the same time holds a claim in the memory records, and
+    this one skips the copy; a copy that fails gives the claim back.
+
+    Returns:
+        What was copied, or None when there was no vault, it was already copied, or
+        another process is copying it.
+    """
+    if records.read_meta(_VAULT_MIGRATED) is not None:
+        return None
+    # Any account's vault; the one for HACHI_ACCOUNT is checked once it's opened.
+    if not any((paths.data_dir / "chroma_vault").glob("**/chroma.sqlite3")):
+        return None
+    if importlib.util.find_spec("chromadb") is None:
+        logger.warning(
+            "A ChromaDB memory vault exists, but chromadb isn't installed, so Hachi can't "
+            "copy it to the memory files. Install the memory extra (%s), then restart Hachi "
+            "or run `hachi memory migrate-files`.",
+            SEMANTIC_MEMORY_INSTALL,
+        )
+        return None
+    if not records.claim(_COPY_CLAIM, _COPY_CLAIM_SECONDS):
+        logger.info("Another Hachi process is copying the ChromaDB vault")
+        return None
+    copied: ExportResult | None = None
+    try:
+        copied = _copy_vault(paths, records)
+    finally:
+        if copied is None or copied.errors:
+            records.release(_COPY_CLAIM)
+    return copied
+
+
+def _copy_vault(paths: HachiPaths, records: MemoryRecords) -> ExportResult | None:
+    """Copy the active account's vault, if it has one, and note that it was copied."""
+    from hachi.core.memory._vault import MemoryVault
+
+    # Left open: ChromaDB can't reopen a store in a process that closed it, and the
+    # chroma backend may open it again in this process.
+    vault = MemoryVault(brain_dir=str(paths.data_dir))
+    if not (Path(vault.db_path) / "chroma.sqlite3").is_file():
+        logger.info("This account has no ChromaDB vault to copy at %s", vault.db_path)
+        return None
+    result = chroma_to_files(vault, paths.memory_dir, records=records)
+    if result.errors == 0:
+        records.write_meta(_VAULT_MIGRATED, result.run_ts)
+    logger.info("Copied the ChromaDB vault to the memory files: %s", result)
+    return result
+
+
+def copy_vault_at_start(provider: MemoryProvider, paths: HachiPaths) -> None:
+    """Copy a ChromaDB vault to the memory files once, when a file backend starts.
+
+    Args:
+        provider: The memory provider being started; only the file backends copy.
+        paths: Hachi's folders.
+    """
+    from hachi.core.memory._file_providers import FTS5MemoryProvider
+    from hachi.core.memory._records import MemoryRecords
+
+    if not isinstance(provider, FTS5MemoryProvider):
+        return
+    try:
+        migrate_vault_once(paths, MemoryRecords(paths.memory_records_db))
+    except Exception:
+        # Boundary: starting Hachi keeps going when the copy fails. The next start
+        # tries again, and a second copy adds nothing twice.
+        logger.exception("Couldn't copy the ChromaDB vault to the memory files")
 
 
 def _blocked(row: _Row, node: MemoryNode) -> QuarantinedWrite | None:
