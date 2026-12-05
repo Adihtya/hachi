@@ -52,19 +52,18 @@ It is not multi-tenant, so don't expose one Hachi gateway to several users.
 
 ### Memory isolation
 
-Every ChromaDB collection (`core_memory`, `user_profile`, `agent_profile`, and `delegation_log`) is shared across the whole install.
-`MemoryVault` accepts an `account_id` that prefixes collection names per account, but nothing passes one yet.
-`boot_agent` creates the vault without an `account_id`, and the `principal` in `TraceContext` is a fixed placeholder (`src/hachi/gateway/orchestrator.py`).
+The memory files (the user's profile, the agent's directives, the workspace facts, and the session journal) and the memory records beside them live in one folder per install, which every session shares.
+Nothing selects a folder per account, and the `principal` in `TraceContext` is a fixed placeholder (`src/hachi/gateway/orchestrator.py`).
 
 With one operator, this is safe, because a normal install has only one authenticated principal.
-With a second user, it isn't: both would share one `user_profile` and `core_memory`, so each could recall the other's personal data.
+With a second user, it isn't: both would share one profile and one set of workspace facts, so each could recall the other's personal data.
 
 Before adding a second user or tenant:
 
-1. Pass the authenticated principal through to `MemoryVault` as its `account_id`.
-2. Add the account to the `ProcessSharedServices` fingerprint, so each account gets its own shared vault.
+1. Give each authenticated principal its own memory folder and memory records.
+2. Add the account to the `ProcessSharedServices` fingerprint, so each account gets its own shared memory provider.
 
-The `MemoryVault` docstring in `src/hachi/core/memory/_vault.py` and the single-tenant entry in [docs/DECISIONS.md](docs/DECISIONS.md) explain the design.
+The single-tenant entry in [docs/DECISIONS.md](docs/DECISIONS.md) explains the design.
 Multi-tenant isolation is a long-term roadmap item.
 
 ## How Hachi is built for security
