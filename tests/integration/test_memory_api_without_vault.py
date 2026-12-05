@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +21,7 @@ import hachi.core.memory._vault
 import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
-from hachi.core.memory import MemoryIndex, MemoryWriter
+from hachi.core.memory import MemoryIndex, MemoryNode, MemoryWriter
 from hachi.core.paths import HachiPaths
 from hachi.gateway.fastapi_app import create_gateway_app
 
@@ -129,3 +130,20 @@ def test_the_memory_screen_lists_the_memory_files(client: TestClient) -> None:
     }
     assert groups["user_profile"] == [FACT]
     assert groups["core_memory"] == ["Deploys go out on Thursdays."]
+
+
+def test_the_api_deletes_a_listed_project_fact(paths: HachiPaths, client: TestClient) -> None:
+    """BB-144: a project fact's id has a slash, so the screen couldn't delete it."""
+    index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
+    MemoryWriter(memory_dir=paths.memory_dir, graph_index=index).write_nodes(
+        [MemoryNode(name="fact-deploys", role="fact", dense=FACT, project_slug="hachi")]
+    )
+    [workspace] = [g for g in client.get("/memory").json()["groups"] if g["id"] == "core_memory"]
+    [fact] = workspace["facts"]
+    assert fact["id"] == "projects/hachi:fact-deploys"
+
+    deleted = client.delete(f"/memory/facts/{quote(fact['id'], safe='')}")
+
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["ok"] is True
+    assert client.get("/memory/recall", params={"query": QUESTION}).json() == []
