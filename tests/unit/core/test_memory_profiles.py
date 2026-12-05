@@ -1,4 +1,4 @@
-"""The user and agent profiles in the .og memory files (#292)."""
+"""The user and agent profiles in the .og memory files."""
 
 from __future__ import annotations
 

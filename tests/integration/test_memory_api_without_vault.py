@@ -107,7 +107,7 @@ def test_remember_says_so_when_the_fact_was_not_saved(
 def test_a_profile_fact_from_the_api_goes_to_the_profile(
     paths: HachiPaths, client: TestClient
 ) -> None:
-    """A user_profile fact is saved in profile.og, not with the workspace facts (#292)."""
+    """A user_profile fact is saved in profile.og, not with the workspace facts."""
     saved = client.post("/memory/facts", json={"group": "user_profile", "text": FACT}).json()
     assert saved["id"].startswith("profile:")
     assert "Neovim" in (paths.memory_dir / "profile.og").read_text(encoding="utf-8")
@@ -122,7 +122,7 @@ def test_the_api_deletes_a_fact_from_the_memory_files(client: TestClient) -> Non
 
 
 def test_the_memory_screen_lists_the_memory_files(client: TestClient) -> None:
-    """GET /memory lists the facts in the memory files when there is no vault (#292)."""
+    """GET /memory lists the facts in the memory files when there is no vault."""
     client.post("/memory/facts", json={"group": "user_profile", "text": FACT})
     client.post(
         "/memory/facts", json={"group": "core_memory", "text": "Deploys go out on Thursdays."}

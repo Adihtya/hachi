@@ -3,7 +3,7 @@
 Each turn's system prompt carries what Hachi knows independent of the question: the
 user's profile, the agent's directives, and the newest workspace facts. The ChromaDB
 vault and the ``.og`` memory files each produce that block here, with the same
-headings, so the model sees the same shape whichever backend is in use (#292).
+headings, so the model sees the same shape whichever backend is in use.
 """
 
 from __future__ import annotations

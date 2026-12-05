@@ -532,7 +532,7 @@ class AgentSession:
     """
 
     # The memory backend: it searches when there is no vault, and builds each turn's
-    # long-term memory block on every backend (#292).
+    # long-term memory block on every backend.
     _memory_provider: MemoryProvider | None = None
 
     def __init__(
