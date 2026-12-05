@@ -186,6 +186,19 @@ def test_gitignored_directory_counts_as_existing_even_when_absent(tmp_path: Path
     assert findings == []
 
 
+def test_a_blank_line_in_a_crlf_gitignore_ignores_no_path(tmp_path: Path) -> None:
+    """BB-162: on Windows, a blank CRLF line in .gitignore matched every folder path."""
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitignore").write_bytes(b"dist/\r\n\r\nbuild/\r\n")
+    text = "See `src/gone.py` and the output in `src/dist`." + chr(10)
+    findings = _check(tmp_path, "a.md", text, extra=("src/real.py",))
+    assert [(f.rule, f.message) for f in findings] == [
+        ("dead-path", "'src/gone.py' does not exist in the repo")
+    ]
+
+
 # Markdown structure
 
 

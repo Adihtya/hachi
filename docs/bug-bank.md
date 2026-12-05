@@ -1994,6 +1994,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a test asserts content it controls; to exercise a real browser, serve the page from a loopback server and navigate with `allow_private=True`.
 - Locked by: `tests/test_browser_tools.py::test_real_controller_reads_a_page_when_available`.
 
+### BB-162: The prose check never reported a dead path on Windows
+
+- Symptom: `scripts/check_prose.py` passed locally on Windows with docs that named deleted files, and CI then failed on the same docs.
+- Root cause: with `core.autocrlf`, `.gitignore` is checked out with CRLF endings, and Git for Windows reads a blank CRLF line as a pattern that matches every folder path; `is_ignored` tries each path with a trailing slash, so every path counted as ignored.
+- Avoid: when a tool asks git whether something matched, check what matched (`git check-ignore -v`), not only the exit status.
+- Locked by: `tests/test_check_prose.py::test_a_blank_line_in_a_crlf_gitignore_ignores_no_path`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
