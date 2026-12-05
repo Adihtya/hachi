@@ -1914,7 +1914,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: after `hachi memory migrate-files`, recall could return what the memory guard had blocked: a search for words in a blocked write found it in `journal/quarantine.og`.
   The delegation log landed in the memory files too.
-- Root cause: `chroma_to_files` in `src/hachi/core/memory/_exporter.py` wrote every vault collection, the quarantine included, as nodes in the memory files, which the index searches.
+- Root cause: `chroma_to_files` in the memory exporter wrote every vault collection, the quarantine included, as nodes in the memory files, which the index searches.
 - Avoid: content the guard blocked never goes to the memory files; the migration copies the quarantine and the delegation log to `MemoryRecords`, screens each node again, and keeps a flagged one there under its vault id.
   Files an earlier run wrote stay where recall finds them, so `migrate-files` lists them for the user to delete.
 - Locked by: nothing now; the migration and its tests were removed with ChromaDB (#336).
@@ -1922,7 +1922,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-150: Migrating a vault cut every fact to 100 characters
 
 - Symptom: `hachi memory migrate-files` kept only the first 100 characters of each fact, on one line, and skipped past-session episodes.
-- Root cause: `_build_node_block` in `src/hachi/core/memory/_exporter.py` truncated and flattened the text to keep nodes short.
+- Root cause: `_build_node_block` in the memory exporter truncated and flattened the text to keep nodes short.
 - Avoid: a migration copies text whole; `MemoryWriter` keeps multi-line text inside its node (BB-142).
 - Locked by: nothing now; the migration and its tests were removed with ChromaDB (#336).
 
