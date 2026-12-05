@@ -1,4 +1,4 @@
-"""Ops hygiene tests: log rotation, thread join on shutdown, Chroma close.
+"""Ops hygiene tests: log rotation and thread join on shutdown.
 
 Tests:
   1. setup_rotating_log() attaches a RotatingFileHandler and creates the file.

@@ -28,8 +28,6 @@ It reports:
 | Backend | What it is |
 |:--|:--|
 | `fts5_only` | Keyword search over the `.og` memory files, which an install without the `memory` extra uses. |
-| `chroma` | Semantic search on ChromaDB. |
-| `hybrid` | ChromaDB and the keyword index merged with reciprocal rank fusion (`memory.graph = true`). |
 | `sqlite` | Vector search with `sqlite-vec`, with keyword results filling the places left, over the `.og` memory files (ADR-0009); the default with the `memory` extra. |
 
 ## Running it
@@ -41,23 +39,21 @@ uv run python -m benchmarks.memory_bench --output benchmarks/memory_bench/result
 ```
 
 `fts5_only` runs offline in a few seconds.
-`chroma` and `hybrid` need the `memory` extra, and ChromaDB downloads its embedding model the first time, so that run needs a network connection.
-None of them needs a model key.
+`sqlite` needs the `memory` extra and downloads its embedding model the first time, so that run needs a network connection.
+Neither needs a model key.
 
 When a change affects recall, rerun the benchmark, update `results.json` and the table below in the same pull request, and say what changed.
 
 ## Results
 
-Measured on 2026-12-05, after the fixes in BB-136 and BB-137, with the `sqlite` backend added in #281:
+Measured on 2026-12-06:
 
 | Backend | Recall at 1 | Recall at 10 | MRR | Keyword, at 1 | Natural, at 1 | Paraphrase, at 1 |
 |:--|--:|--:|--:|--:|--:|--:|
 | `fts5_only` | 0.71 | 0.82 | 0.74 | 1.00 | 1.00 | 0.13 |
-| `chroma` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
-| `hybrid` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 | `sqlite` | 0.91 | 1.00 | 0.93 | 1.00 | 1.00 | 0.73 |
 
-The `sqlite` backend matches `chroma` on every number, because it embeds with the same model and its vectors are the same.
+On 2026-12-05, the ChromaDB backend (`chroma`) and its merge with the keyword index (`hybrid`) measured the same as `sqlite` on every number, since `sqlite` embeds with the same model; both were then removed (ADR-0010).
 Merging its vector and keyword results with equal-weight reciprocal rank fusion scored 0.80 at 1 overall and 0.40 at 1 on paraphrased questions: a fact found by both searches got both scores, so a wrong fact that shared a word with the question outranked the right one.
 So the backend lists vector results first, and keyword results fill the places left.
 

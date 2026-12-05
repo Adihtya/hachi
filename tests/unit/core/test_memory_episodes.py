@@ -1,4 +1,4 @@
-"""Past-session episodes, in the memory files and in the ChromaDB vault."""
+"""Past-session episodes in the memory files."""
 
 from __future__ import annotations
 

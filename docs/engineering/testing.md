@@ -71,7 +71,7 @@ If code is hard to test without that, pass the dependency in instead (see [the P
   Fakes used by one test file stay in that file.
 - Use `tmp_path` for files and databases.
   Never touch the user's real Hachi folders: `tests/conftest.py` points `HOME`, `USERPROFILE`, and the XDG folders at a temporary directory for every test.
-- Never `patch.dict(sys.modules)` over `chromadb` (BB-3).
+- Never `patch.dict(sys.modules)` over a package with a compiled extension, such as `tokenizers` (BB-3).
 
 ## Coverage
 

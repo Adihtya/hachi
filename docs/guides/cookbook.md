@@ -509,7 +509,7 @@ Common issues:
 | Symptom | Fix |
 |---------|-----|
 | `ANTHROPIC_API_KEY not set` | Export the key or run `hachi setup` |
-| `ChromaDB unavailable` | `uv sync --extra memory` |
+| `hachi doctor` shows `memory_backend` as `fts5_only` | `uv sync --extra memory` |
 | `python-pptx not found` | `uv sync --extra presentations` |
 | `Google OAuth failed` | Check `client_id`/`client_secret` in settings.toml |
 | TUI won't start on Windows | Ensure Windows Terminal or a VT100-capable console |

@@ -510,7 +510,7 @@ Layers (left rail):
 - Active (ctx): the live in-context window, with message count vs `max_active_messages`, the last compaction events (skill-switch / sliding-window / stale-tool-clear), and a `compact now` action.
   Read-mostly; this is "what's in its head right now."
 - Sessions: SQLite transcript search (`search_sessions`), recent sessions list, open a transcript, resume (`hachi -r`), delete a session.
-- Vault: the five ChromaDB collections with counts and caps: `core_memory` (unbounded), `user_profile` (n/25), `agent_profile` (n/25), `delegation_log`, and `memory_quarantine` (blocked writes; a trust feature in its own right, surfaced loudly).
+- Long-term memory: the groups with counts and caps: workspace facts (unbounded), about you (n/25), about Hachi (n/25), the delegation log, and the blocked writes (a trust feature in its own right, surfaced loudly).
 
 Interactions: `/` semantic search (scopes to the focused collection or all); `↵`/`i` inspect a fact in the Inspector; `e` edit (re-upsert), `x` delete, `a` add a fact (pick collection + category), `y` copy.
 `→` shows graph-related facts (RRF/FTS5 edges).

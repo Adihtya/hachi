@@ -38,11 +38,11 @@ logger = logging.getLogger(__name__)
 
 
 class FTS5MemoryProvider(MemoryProvider):
-    """FTS5-only memory provider that needs no ChromaDB.
+    """FTS5-only memory provider over the ``.og`` memory files.
 
     Reads from ``.og`` memory files via a MemoryIndex (FTS5 + graph expansion).
-    Writes new facts as ``.og`` nodes via MemoryWriter.  Chroma is never
-    initialized, making this backend viable in offline / lightweight environments.
+    Writes new facts as ``.og`` nodes via MemoryWriter.  It needs no embedding
+    model, making this backend viable in offline / lightweight environments.
 
     Every write passes the memory guard first; a blocked one is kept in the
     attached :class:`MemoryRecords`, never in the memory files.
@@ -247,9 +247,9 @@ class SqliteMemoryProvider(FTS5MemoryProvider):
     Vector results from ``sqlite-vec`` come first, closest first and within the
     distance cutoff. Keyword results from the FTS5 index in the same file fill the
     places left, so a fact that only keyword search finds appears when fewer vector
-    results are close enough (ADR-0009). On the memory recall benchmark this order
-    matches ChromaDB, while an equal-weight rank fusion ranked the right fact first
-    less often for reworded questions.
+    results are close enough (ADR-0009). On the memory recall benchmark an
+    equal-weight rank fusion ranked the right fact first less often for reworded
+    questions.
 
     Facts are written to the ``.og`` files through the MemoryWriter, as on
     ``fts5_only``. The vectors follow the keyword index: after it refreshes, the next

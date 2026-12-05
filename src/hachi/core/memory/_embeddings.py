@@ -1,10 +1,8 @@
 """The local embedding model for semantic memory (ADR-0009).
 
 :class:`MiniLMEmbedder` implements the :class:`~hachi.core.providers.Embedder`
-protocol with ``all-MiniLM-L6-v2`` on ONNX Runtime. It is the model ChromaDB uses by
-default and gives the same vectors, so facts stored by the ``chroma`` backend compare
-directly with the ``sqlite`` backend's. A provider's embedding API can implement the
-same protocol instead.
+protocol with ``all-MiniLM-L6-v2`` on ONNX Runtime. A provider's embedding API can
+implement the same protocol instead.
 
 The model files come from Hugging Face at a pinned revision, are checked against
 their SHA-256 hashes, and are kept in Hachi's cache folder. They are downloaded the

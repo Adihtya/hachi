@@ -1,8 +1,7 @@
-"""Memory works on the keyword-only backend, which has no ChromaDB vault (BB-138).
+"""Memory works on the keyword-only backend (BB-138).
 
 Installs without the ``memory`` extra use the ``fts5_only`` backend (ADR-0009).
-These tests use that backend directly, so they run whether or not chromadb is
-installed.
+These tests use that backend directly.
 """
 
 from __future__ import annotations

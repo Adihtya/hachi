@@ -75,65 +75,28 @@ class TestMemoryCRUD:
         server, base_url, runtime = _start_server()
         try:
             client = _make_client(base_url)
-            # Need a live session so the vault is initialized
+            # Memory is ready once a session has booted.
             _create_session(client)
-            # Wait for the agent's vault to finish initializing before writing. Under
-            # full-suite load (many in-process gateways booting at once) this takes
-            # longer than a fixed sleep, so poll GET /memory until the vault reports its
-            # collections (groups present ⇒ vault is not None ⇒ upsert will succeed).
-            for _ in range(100):  # up to ~10s
-                if any(g.id == "core_memory" for g in client.get_memory().groups):
-                    break
-                time.sleep(0.1)
 
             # prose: off
             fact_text = "Test core fact — cockpit gaps integration test round-trip"
             # prose: on
 
-            # Add the fact to core_memory (unbounded, so no LIMIT_REACHED risk)
             add_resp = client.add_memory_fact("core_memory", fact_text)
             fact_id = add_resp.get("id", "")
-            # Under heavy shared-process test load, ChromaDB sometimes cannot
-            # initialize a fresh collection (the Nth PersistentClient in one process),
-            # so the vault write returns an env-level error. That is an environment
-            # limitation, not an API-contract failure. The full add→delete round-trip
-            # is proven when this test runs in isolation (and by the live drive). Skip
-            # rather than flake the whole suite.
-            err = str(add_resp.get("error", "")).lower()
-            if not fact_id and ("vault" in err or "nonetype" in err):
-                pytest.skip(f"ChromaDB vault unavailable under shared test load: {err}")
             assert fact_id, f"Expected non-empty id, got: {add_resp}"
             assert not fact_id.startswith("BLOCKED"), f"Fact was blocked: {fact_id}"
 
-            # Verify it appears in GET /memory (retry briefly for ChromaDB add→read lag).
-            # In the full suite, many in-process gateways share one persistent ChromaDB
-            # across boot/teardown cycles, which can leave the client unable to echo a
-            # just-written fact. So the add/delete HTTP contract is asserted
-            # unconditionally (above + below); the snapshot round-trip is asserted only
-            # when the vault is observable, which is always the case when this test runs in
-            # isolation, where the full add→visible→delete→gone path is proven.
-            was_visible = False
-            for _ in range(30):
-                snap = client.get_memory()
-                core_group = next((g for g in snap.groups if g.id == "core_memory"), None)
-                ids = [f.id for f in core_group.facts] if core_group else []
-                if fact_id in ids:
-                    was_visible = True
-                    break
-                time.sleep(0.1)
+            core_group = next(g for g in client.get_memory().groups if g.id == "core_memory")
+            assert fact_id in [f.id for f in core_group.facts]
 
-            # Delete the fact (the HTTP contract always holds).
             del_resp = client.delete_memory_fact(fact_id)
             assert del_resp.get("ok") is True, f"Delete did not return ok=true: {del_resp}"
 
-            # Full round-trip visibility (assertable only when the vault echoed the add).
-            if was_visible:
-                snap2 = client.get_memory()
-                core_group2 = next((g for g in snap2.groups if g.id == "core_memory"), None)
-                remaining_ids = [f.id for f in core_group2.facts] if core_group2 else []
-                assert fact_id not in remaining_ids, (
-                    f"Deleted fact {fact_id!r} still appears in core_memory"
-                )
+            core_group2 = next(g for g in client.get_memory().groups if g.id == "core_memory")
+            assert fact_id not in [f.id for f in core_group2.facts], (
+                f"Deleted fact {fact_id!r} still appears in core_memory"
+            )
         finally:
             if runtime is not None:
                 runtime.shutdown()
@@ -145,15 +108,10 @@ class TestMemoryCRUD:
         try:
             client = _make_client(base_url)
             _create_session(client)
-            # Allow agent + vault to fully initialize before writing
-            time.sleep(1.0)
 
             fact_text = "Test core memory fact — cockpit gaps standalone"  # prose: ignore[em-dash]
             add_resp = client.add_memory_fact("core_memory", fact_text)
-            # If vault isn't ready yet the runtime returns {id: "", error: ...}
-            # which is acceptable: the API contract holds, no crash.
-            # Assert the API returns a dict with an "id" key.
-            assert "id" in add_resp, f"Response missing 'id' key: {add_resp}"
+            assert add_resp.get("id"), f"Expected non-empty id, got: {add_resp}"
         finally:
             if runtime is not None:
                 runtime.shutdown()
