@@ -1941,6 +1941,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: code outside a session opens memory with `open_memory`, which follows `[memory]` as boot does, and uses the provider interface.
 - Locked by: `tests/integration/test_memory_cli_without_vault.py`.
 
+### BB-153: The structured profile tool wasn't available without a vault
+
+- Symptom: on the `sqlite` and `fts5_only` backends, `core_save_user_profile_structured` answered that the structured user profile wasn't available, though those backends keep a user profile in `profile.og`.
+- Root cause: the tool wrote only through `UserProfileStore`, which needs the vault, and `use_keyword_memory` didn't point it at the memory provider as it does the other profile tools.
+- Avoid: when a backend gains a feature, rebind every tool that uses it; `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` now covers `core_save_user_profile_structured` with `save_structured_profile`.
+- Locked by: `tests/unit/tools/test_keyword_memory_tools.py::test_the_structured_profile_tool_saves_to_the_profile`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

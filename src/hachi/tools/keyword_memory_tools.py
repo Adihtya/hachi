@@ -12,7 +12,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
-from hachi.core.memory import LIMIT_REACHED, PROFILE_LIMIT, Profile
+from hachi.core.memory import LIMIT_REACHED, PROFILE_CATEGORIES, PROFILE_LIMIT, Profile
 
 if TYPE_CHECKING:
     from hachi.core.loop import ToolRegistry
@@ -119,6 +119,37 @@ def save_user_profile(provider: MemoryProvider, facts: list[dict[str, Any]]) -> 
     return f"Successfully saved {saved} user profile facts."
 
 
+def save_structured_profile(provider: MemoryProvider, category: str, value: str) -> str:
+    """Save a user profile fact under a profile category, as ``core_save_user_profile_structured``.
+
+    Args:
+        provider: The keyword-only memory provider.
+        category: One of identity, preferences, routines, or knowledge; stored as the
+            fact's category.
+        value: The fact.
+
+    Returns:
+        A message for the model that says whether the fact was saved, and why not.
+    """
+    if category not in PROFILE_CATEGORIES:
+        return f"Invalid category: {category!r}. Use one of {sorted(PROFILE_CATEGORIES)}."
+    try:
+        result = provider.save_profile_fact("user", value, category)
+    except (HachiError, OSError) as exc:
+        return f"Failed to save profile fact: {exc}"
+    if result == LIMIT_REACHED:
+        return (
+            f"Profile is full ({PROFILE_LIMIT}/{PROFILE_LIMIT} entries). "
+            "Use core_search_user_profile to find outdated facts and "
+            "core_delete_user_profile to remove them before saving new ones."
+        )
+    if result.startswith("BLOCKED:"):
+        return f"Content rejected by security scanner: {result}"
+    return (
+        f"Saved [{category}] profile fact (id: {result}). This will be recalled in future sessions."
+    )
+
+
 def search_user_profile(provider: MemoryProvider, query: str, top_k: int = 10) -> str:
     """Search the user's profile, as the ``core_search_user_profile`` tool.
 
@@ -189,3 +220,6 @@ def use_keyword_memory(registry: ToolRegistry, provider: MemoryProvider | None) 
     registry.update_handler("core_save_user_profile", partial(save_user_profile, provider))
     registry.update_handler("core_search_user_profile", partial(search_user_profile, provider))
     registry.update_handler("core_delete_user_profile", partial(delete_fact, provider))
+    registry.update_handler(
+        "core_save_user_profile_structured", partial(save_structured_profile, provider)
+    )
