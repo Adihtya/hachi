@@ -196,7 +196,6 @@ All values default to `null` (no cap).
 | `allowed_types` | list[str] | `[]` | MIME type allowlist; empty = all allowed |
 | `storage_backend` | str | `"local"` | Storage backend (`"local"` is the only active impl) |
 | `scan_hook` | str | `"noop"` | Virus-scan hook (`"clamav"` / `"cloudmersive"` are future seams) |
-| `index_on_extract` | bool | `true` | Index extracted text into Chroma for RAG |
 
 ### [routing]
 

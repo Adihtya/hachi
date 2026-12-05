@@ -358,8 +358,7 @@ class FileSettings(BaseModel):
     """Optional ``[files]`` config section for file attachments.
 
     Controls the file ingest pipeline: size cap, allowed MIME types, storage
-    backend, scan hook, and whether extracted text is indexed into the
-    ``attachments`` Chroma collection for RAG.
+    backend, and scan hook.
 
     Attributes:
         max_size_bytes:  Hard upload ceiling in bytes.  Default 50 MB.
@@ -370,9 +369,6 @@ class FileSettings(BaseModel):
                          implementations.
         scan_hook:       ``"noop"`` (default).  ``"clamav"`` / ``"cloudmersive"`` are
                          future :class:`~hachi.core.files.store.VirusScanHook` impls.
-        index_on_extract: When ``True``, extracted text chunks are indexed into the
-                         ``attachments`` Chroma collection via the RRF fusion seam
-                         so ``search_attachments`` merges through ``semantic_search``.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -381,7 +377,6 @@ class FileSettings(BaseModel):
     allowed_types: list[str] = Field(default_factory=list)
     storage_backend: str = "local"
     scan_hook: str = "noop"
-    index_on_extract: bool = True
 
 
 class SearchSettings(BaseModel):
