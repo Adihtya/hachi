@@ -53,7 +53,11 @@ from hachi.core.memory._records import (
 )
 from hachi.core.memory._session import MemoryManager, build_episode_summary, extract_facts
 from hachi.core.memory._snapshot import file_snapshot
-from hachi.core.memory._user_profile import CorrectionLog, UserProfileStore
+from hachi.core.memory._user_profile import (
+    PROFILE_CATEGORIES,
+    CorrectionLog,
+    UserProfileStore,
+)
 from hachi.core.memory._vault import MemoryVault, get_memory_vault
 from hachi.core.memory._vectors import VectorStore, vector_search_supported
 from hachi.core.memory._writer import MemoryNode, MemoryWriter
@@ -61,6 +65,7 @@ from hachi.core.memory._writer import MemoryNode, MemoryWriter
 __all__ = [
     "LIMIT_REACHED",
     "MINILM_NAME",
+    "PROFILE_CATEGORIES",
     "PROFILE_LIMIT",
     "SEMANTIC_MEMORY_INSTALL",
     "ChromaMemoryProvider",
