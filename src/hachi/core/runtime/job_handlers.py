@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from hachi.core.event_bus import EventBus
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +247,7 @@ def handle_auto_extract(
     event_payload: dict[str, Any] | None = None,
     event_timestamp: str = "",
     event_sequence: int = 0,
+    event_bus: EventBus | None = None,
     **_kwargs: Any,
 ) -> str:
     """Reactive handler for ``file.uploaded`` events.
@@ -253,8 +257,8 @@ def handle_auto_extract(
       2. Find the first ContentExtractor that supports the file's media_type.
       3. Extract text, guard_untrusted-wrap it, store as a sidecar (.txt) blob.
       4. Update FileMeta status → ``extracted`` (or ``stored`` on degradation).
-      5. Emit ``file.extracted`` via a fresh EventBus publish (no queue to avoid
-         recursion).
+      5. Publish ``file.extracted`` on *event_bus*, which ``boot_agent`` binds to the
+         session's bus when it registers the handler (BB-158).
 
     Failures in any step are logged; the handler always returns a status string
     so the JobRegistry marks the job completed (not failed), preventing spurious
@@ -329,7 +333,7 @@ def handle_auto_extract(
         )
 
         # Emit file.extracted event.
-        _emit_file_extracted(file_id, name, media_type, sidecar_id)
+        _emit_file_extracted(event_bus, file_id, name, media_type, sidecar_id)
 
         return f"extracted:{file_id}"
 
@@ -346,39 +350,29 @@ def handle_auto_extract(
         return f"error:{file_id}:{exc}"
 
 
-def _emit_file_extracted(file_id: str, name: str, media_type: str, sidecar_id: str) -> None:
-    """Publish ``file.extracted`` via a fresh in-process EventBus call."""
+def _emit_file_extracted(
+    bus: EventBus | None, file_id: str, name: str, media_type: str, sidecar_id: str
+) -> None:
+    """Publish ``file.extracted`` on *bus*; without one, nobody is listening."""
+    if bus is None:
+        return
+    from hachi.core.runtime_events import FILE_EXTRACTED, RuntimeEvent, now_iso
+
+    event = RuntimeEvent(
+        name=FILE_EXTRACTED,
+        payload={
+            "file_id": file_id,
+            "name": name,
+            "media_type": media_type,
+            "sidecar_id": sidecar_id,
+        },
+        timestamp=now_iso(),
+    )
     try:
-        from hachi.core.event_bus import EventBus
-        from hachi.core.runtime_events import FILE_EXTRACTED, RuntimeEvent, now_iso
-
-        # Fresh bus with no subscribers: publish propagates to any wired bus
-        # only if it was injected.  We re-use the shared _shared bus when
-        # available (best-effort; not required for correctness).
-        bus: Any = None
-        try:
-            from hachi.gateway.orchestrator import _shared  # type: ignore[attr-defined]
-
-            bus = getattr(_shared, "event_bus", None)
-        except Exception:
-            pass
-
-        if bus is None:
-            bus = EventBus()
-
-        event = RuntimeEvent(
-            name=FILE_EXTRACTED,
-            payload={
-                "file_id": file_id,
-                "name": name,
-                "media_type": media_type,
-                "sidecar_id": sidecar_id,
-            },
-            timestamp=now_iso(),
-        )
         bus.publish(event)
     except Exception:
-        logger.debug("_emit_file_extracted: publish failed (non-fatal)", exc_info=True)
+        # Boundary: a failing subscriber doesn't undo the extraction, which is stored.
+        logger.warning("_emit_file_extracted: publish failed for %r", file_id, exc_info=True)
 
 
 # ---------------------------------------------------------------------------

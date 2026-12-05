@@ -1973,6 +1973,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `MemorySettings.backend` in `src/hachi/core/settings.py` accepts only the backends that exist, and nothing read the old value.
 - Avoid: when you remove a value that settings files hold, read it as its replacement, or the settings that worked yesterday stop every command.
 - Locked by: `tests/unit/core/test_memory_settings.py::test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite`.
+### BB-158: `file.extracted` never reached a session's event bus
+
+- Symptom: after Hachi extracted the text of an uploaded file, no subscriber on the session's bus received `file.extracted`.
+- Root cause: `_emit_file_extracted` in `src/hachi/core/runtime/job_handlers.py` imported `_shared` from `hachi.gateway.orchestrator`, where it is a local variable of `boot_agent`, so the import always failed; `except Exception: pass` hid that, a `type: ignore` hid it from mypy, and the event went to a new bus with no subscribers.
+- Avoid: give the engine what it needs from the gateway as an argument, never by importing gateway state, and don't let a broad `except` and a `type: ignore` stack on one import.
+  `boot_agent` binds the session's bus to `handle_auto_extract` with `functools.partial` when it registers the handler.
+- Locked by: `tests/integration/test_file_extracted_event.py::test_an_extracted_file_is_announced_on_the_session_bus`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

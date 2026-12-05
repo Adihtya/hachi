@@ -3327,6 +3327,8 @@ def boot_agent(
     # machinery (the WaitConditionRegistry + restart recovery + timeout sweep)
     # stays gated behind [jobs] durable_handlers=true.
     # ------------------------------------------------------------------
+    from functools import partial
+
     from hachi.core.runtime.job_handlers import (
         handle_auto_extract,
         handle_extract_fact,
@@ -3338,7 +3340,8 @@ def boot_agent(
     _job_registry.register("extract_fact", handle_extract_fact)
     _job_registry.register("generate_title", handle_generate_title)
     _job_registry.register("resume_run", handle_resume_run)
-    _job_registry.register("auto_extract", handle_auto_extract)
+    # The handler announces each extraction on this session's bus (BB-158).
+    _job_registry.register("auto_extract", partial(handle_auto_extract, event_bus=_event_bus))
 
     if _jobs_cfg.durable_handlers:
         from hachi.core.runtime.waits import get_wait_registry
@@ -3393,6 +3396,7 @@ def boot_agent(
                     event_payload=event.payload,
                     event_timestamp=event.timestamp,
                     event_sequence=0,
+                    event_bus=_event_bus,
                 )
 
             _event_bus.subscribe(
