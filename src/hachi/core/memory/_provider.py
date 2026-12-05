@@ -23,6 +23,7 @@ from hachi.core.memory._listing import MemoryListing
 
 if TYPE_CHECKING:
     from hachi.core.memory._profiles import Profile
+    from hachi.core.memory._records import Delegation, LoggedDelegation
 
 
 class MemoryUnavailableError(HachiError):
@@ -138,6 +139,21 @@ class MemoryProvider(ABC):
 
     def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:  # noqa: ARG002
         """Find the past-session episodes nearest to a query; a backend without them finds none."""
+        return []
+
+    def log_delegation(self, delegation: Delegation) -> str:  # noqa: ARG002 (a default; backends with a log override it)
+        """Log a delegated task that ended.
+
+        Args:
+            delegation: The task and how it ended.
+
+        Returns:
+            The log entry's id, or an empty string for a backend that keeps no log.
+        """
+        return ""
+
+    def search_delegations(self, query: str, top_k: int = 10) -> list[LoggedDelegation]:  # noqa: ARG002
+        """Find logged delegations for a query; a backend without a log finds none."""
         return []
 
     def read_listing(self) -> MemoryListing:

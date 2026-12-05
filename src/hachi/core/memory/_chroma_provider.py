@@ -6,10 +6,12 @@ from typing import TYPE_CHECKING, Any
 
 from hachi.core.memory._listing import MemoryListing, vault_listing
 from hachi.core.memory._provider import MemoryProvider
+from hachi.core.memory._records import LoggedDelegation
 from hachi.core.memory._snapshot import vault_snapshot
 
 if TYPE_CHECKING:
     from hachi.core.memory._profiles import Profile
+    from hachi.core.memory._records import Delegation
 
 
 class ChromaMemoryProvider(MemoryProvider):
@@ -100,6 +102,35 @@ class ChromaMemoryProvider(MemoryProvider):
         """Search the vault's ``episodic_memory`` collection."""
         results: list[dict[str, Any]] = self._vault.search_episodic(query, top_k=top_k)
         return results
+
+    def log_delegation(self, delegation: Delegation) -> str:
+        """Log to the vault's ``delegation_log`` collection."""
+        return str(
+            self._vault.log_delegation(
+                role=delegation.role,
+                task=delegation.task,
+                status=delegation.status,
+                summary=delegation.summary,
+                duration_seconds=delegation.duration_seconds,
+                iterations=delegation.iterations,
+                token_estimate=delegation.tokens,
+            )
+        )
+
+    def search_delegations(self, query: str, top_k: int = 10) -> list[LoggedDelegation]:
+        """Search the vault's ``delegation_log`` collection by meaning."""
+        rows = self._vault.search_delegations(query=query, top_k=top_k)
+        return [
+            LoggedDelegation(
+                id=str(row["id"]),
+                role=str(row.get("role", "unknown")),
+                status=str(row.get("status", "unknown")),
+                text=str(row.get("content", "")),
+                duration_seconds=float(row.get("duration") or 0.0),
+                iterations=int(row.get("iterations") or 0),
+            )
+            for row in rows
+        ]
 
     def read_listing(self) -> MemoryListing:
         """List the vault's profile and workspace collections and its quarantine."""

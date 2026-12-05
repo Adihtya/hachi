@@ -91,6 +91,8 @@ Recall is query-driven, not bulk-injected, for the workspace store:
   On the file backends, the blocked writes come from `memory_records.db` in the state folder.
 - On those backends the memory provider screens each write with the memory guard first: workspace facts, profile facts, and episodes.
   A blocked write is kept in `memory_records.db` through `memory/_records.py`, never in the memory files or their index, so recall can't find it.
+- The delegation log is kept there too: each task a sub-agent ran, with its role, status, and result, logged through the memory provider when it ends.
+  The sub-agent reports (`GET /subagents/reports`) read it; without a vault, they list the newest entries, since the log isn't indexed.
 
 ### Retrieval-quality controls (issue 10)
 

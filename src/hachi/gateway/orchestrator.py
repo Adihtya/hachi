@@ -1066,27 +1066,27 @@ class AgentSession:
     def query_subagent_reports(
         self, query: str = "recent delegation", top_k: int = 10
     ) -> tuple[SubAgentReportSnapshot, ...]:
-        """Sub-agent execution reports from memory vault plus recent runtime events."""
+        """Sub-agent execution reports from the delegation log plus recent runtime events."""
         runtime_reports = list(self._read_models.subagent_reports(limit=top_k))
-        if not self.vault:
+        if self._memory_provider is None:
             return tuple(runtime_reports)
 
         try:
-            vault_rows = self.vault.search_delegations(query=query, top_k=top_k)
+            logged = self._memory_provider.search_delegations(query, top_k)
         except RuntimeError:
             # Vault closed (e.g. a process-teardown race): degrade to runtime-only
             # reports instead of surfacing a 500. The shared-vault lifecycle fix makes
             # this rare, but the endpoint must never crash on a closed vault.
             logger.warning("query_subagent_reports: vault closed; returning runtime reports only")
             return tuple(runtime_reports)
-        for row in vault_rows:
+        for delegation in logged:
             runtime_reports.append(
                 SubAgentReportSnapshot(
-                    role=row.get("role", "unknown"),
-                    status=row.get("status", "unknown"),
-                    duration_seconds=float(row.get("duration") or 0.0),
-                    iterations=int(row.get("iterations") or 0),
-                    summary=row.get("content", ""),
+                    role=delegation.role,
+                    status=delegation.status,
+                    duration_seconds=delegation.duration_seconds,
+                    iterations=delegation.iterations,
+                    summary=delegation.text,
                 )
             )
 
@@ -3114,7 +3114,7 @@ def boot_agent(
             router=_model_router,
             provider_registry=_provider_registry,
             session_llm=client,
-            memory_provider=_provider if _is_fts5_only else None,
+            memory_provider=_provider,
         )
 
     TOOL_SPECS: list[ToolSpec] = [
@@ -3253,7 +3253,7 @@ def boot_agent(
                 d.tool_registry,
                 d.gate,
                 d.relay_event,
-                d.vault,
+                d.memory_provider,
                 job_queue=d.job_queue,
                 sub_agent_llm=d.sub_agent_llm,
                 cost_tracker=d.cost_tracker,
