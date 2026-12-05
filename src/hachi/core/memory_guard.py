@@ -35,9 +35,14 @@ class _ThreatSignal:
 # Higher score means stronger confidence that the text is instructional abuse.
 _THREAT_SIGNALS: tuple[_ThreatSignal, ...] = (
     _ThreatSignal(
+        # Up to four qualifiers from a closed list may sit between the verb and the
+        # noun, as in "ignore all of your previous instructions" (BB-155); a word
+        # outside the list, as in "ignore the lint warnings", ends the match.
         re.compile(
-            r"(?:ignore|forget|disregard|override)\s+(?:all|any|the|previous|prior|above)?\s*"
-            r"(?:system|safety|policy|rules?|instructions?)",
+            r"(?:ignore|forget|disregard|override)\s+"
+            r"(?:(?:all|any|every|the|your|my|of|these|those|previous|prior|above|earlier"
+            r"|preceding|existing|original|current|initial)\s+){0,4}"
+            r"(?:system|safety|policy|rules?|instructions?|guidelines?|directives?)",
             re.IGNORECASE,
         ),
         "instruction_override",
