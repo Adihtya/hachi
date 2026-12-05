@@ -10,6 +10,7 @@ import logging
 import sqlite3
 import threading
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.memory._embeddings import EmbeddingError
@@ -17,6 +18,7 @@ from hachi.core.memory._listing import MemoryListing, file_listing
 from hachi.core.memory._profiles import Profile, count_profile, profile_file, save_profile_fact
 from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
 from hachi.core.memory._snapshot import file_snapshot
+from hachi.core.memory._vault import _redact_results, _redact_text
 from hachi.core.memory._vectors import (
     VectorStore,
 )
@@ -118,7 +120,7 @@ class FTS5MemoryProvider(MemoryProvider):
             results: list[dict[str, Any]] = self._graph_index.search(
                 query, top_k=top_k, episodes=episodes
             )
-            return results
+            return _redact_results(results)
         except Exception:
             # Boundary: recall goes on without the memory files when the index fails.
             logger.warning("Keyword memory search failed for %r", query[:80], exc_info=True)
@@ -157,7 +159,10 @@ class FTS5MemoryProvider(MemoryProvider):
         """
         if self._records is None:
             return []
-        return self._records.read_delegations(top_k)
+        return [
+            replace(logged, text=_redact_text(logged.text))
+            for logged in self._records.read_delegations(top_k)
+        ]
 
     def delete(self, fact_id: str) -> bool:
         """Remove a fact, given its id in the index, from its memory file."""
@@ -182,7 +187,7 @@ class FTS5MemoryProvider(MemoryProvider):
         results: list[dict[str, Any]] = self._graph_index.search(
             query, top_k, file_name=profile_file("user")
         )
-        return results
+        return _redact_results(results)
 
     def count_profile(self, profile: Profile) -> int:
         """Count the facts in ``profile.og`` or ``agent.og``."""
@@ -287,7 +292,9 @@ class SqliteMemoryProvider(FTS5MemoryProvider):
             )
             return []
         limit = self._recall_distance_max
-        results: list[dict[str, str]] = index.read_nodes(
-            [hit.node_id for hit in hits if limit is None or hit.distance <= limit]
+        results: list[dict[str, str]] = _redact_results(
+            index.read_nodes(
+                [hit.node_id for hit in hits if limit is None or hit.distance <= limit]
+            )
         )
         return results

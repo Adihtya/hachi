@@ -1897,6 +1897,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A caller of `upsert` checks for `BLOCKED:`.
 - Locked by: `tests/unit/core/test_memory_quarantine.py::test_a_blocked_fact_is_quarantined_and_never_recalled`, `tests/unit/tools/test_keyword_memory_tools.py::test_save_memory_says_when_the_guard_rejects_a_fact`, and `tests/integration/test_memory_api_without_vault.py::test_the_memory_screen_lists_a_fact_the_guard_blocked`.
 
+### BB-147: Searches of the memory files returned secrets as stored
+
+- Symptom: on the `sqlite` and `fts5_only` backends, a fact, profile fact, episode, or delegation that held an API key, bearer token, or password came back from search, and so from recall and the API, with the secret in it.
+- Root cause: the vault passes every search result through `_redact_results`, but the file providers in `src/hachi/core/memory/_file_providers.py` returned the index's rows and the logged delegations as stored.
+- Avoid: a memory search returns text through the vault's redaction, whatever the backend; the file providers apply `_redact_results` to keyword, vector, and profile results and `_redact_text` to logged delegations.
+- Locked by: `tests/unit/core/test_memory_redaction.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
