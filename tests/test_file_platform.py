@@ -259,7 +259,6 @@ class TestExtractorDegradation:
         with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
-            mock_paths.return_value.chroma_dir = tmp_path / "chroma"
 
             # With no pypdf extractor available, should return 'degraded' prefix.
             result = handle_auto_extract(
@@ -369,7 +368,6 @@ class TestSecurity:
         ):
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
-            mock_paths.return_value.chroma_dir = tmp_path / "chroma"
             mock_guard.return_value = ("[[guarded]] some text [[end]]", False)
 
             result = handle_auto_extract(
@@ -453,7 +451,6 @@ class TestReactive:
         with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
-            mock_paths.return_value.chroma_dir = tmp_path / "chroma"
 
             meta = pipeline.ingest("r.txt", "text/plain", _text_stream("reactive content"))
 
@@ -469,7 +466,6 @@ class TestReactive:
         with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
-            mock_paths.return_value.chroma_dir = tmp_path / "chroma"
 
             result = handle_auto_extract(
                 event_name=FILE_UPLOADED,
@@ -505,7 +501,6 @@ class TestReactive:
         ):
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
-            mock_paths.return_value.chroma_dir = tmp_path / "chroma"
             mock_emit.side_effect = lambda *a, **kw: extracted_events.append(a)
 
             result = handle_auto_extract(

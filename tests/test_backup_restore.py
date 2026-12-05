@@ -5,12 +5,13 @@ Strategy:
     so real user data is never touched.
   - Use a real (small) SQLite SessionStore so the hot-backup round-trip is tested
     against real SQL code rather than a plain file copy.
-  - Use a fake vault directory (plain files) to verify copytree round-trip.
+  - Use real memory files and memory records to verify the round-trip.
   - Confirm that restore without ``--yes`` is refused.
 """
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 from pathlib import Path
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
+from hachi.core.memory import Delegation, MemoryRecords, MemoryWriter
 from hachi.core.paths import HachiPaths
 
 # ---------------------------------------------------------------------------
@@ -59,12 +61,40 @@ def _seed_sessions_db(db_path: Path) -> None:
         conn.close()
 
 
-def _seed_fake_vault(vault_dir: Path) -> None:
-    """Create a fake ChromaDB vault directory with a sentinel file."""
-    vault_dir.mkdir(parents=True, exist_ok=True)
-    (vault_dir / "chroma.sqlite3").write_text("fake-chroma-data", encoding="utf-8")
-    (vault_dir / "collections").mkdir(exist_ok=True)
-    (vault_dir / "collections" / "core_memory").write_text("fake-collection", encoding="utf-8")
+FACT = "Deploys go out on Thursdays."
+
+
+def _seed_memory(paths: HachiPaths) -> None:
+    """Write a fact to the memory files and a delegation to the memory records."""
+    MemoryWriter(memory_dir=paths.memory_dir).write_fact(FACT)
+    MemoryRecords(paths.memory_records_db).log_delegation(
+        Delegation(role="coder", task="Fix the login bug.", status="success", summary="Done.")
+    )
+
+
+def _memory_text(memory_dir: Path) -> str:
+    return "".join(p.read_text(encoding="utf-8") for p in sorted(memory_dir.rglob("*.og")))
+
+
+def test_backup_and_restore_keep_the_memory_files_and_records(tmp_path: Path) -> None:
+    """BB-156: backup copied only the ChromaDB folder, so the memory files were lost."""
+    paths = _make_fake_paths(tmp_path)
+    _seed_memory(paths)
+    backup_dest = tmp_path / "backups"
+    with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+        made = CliRunner().invoke(app, ["backup", "--dest", str(backup_dest)])
+    assert made.exit_code == 0, made.output
+    [backup_dir] = list(backup_dest.iterdir())
+
+    shutil.rmtree(paths.memory_dir)
+    paths.memory_records_db.unlink()
+    with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+        restored = CliRunner().invoke(app, ["restore", str(backup_dir), "--yes"])
+
+    assert restored.exit_code == 0, restored.output
+    assert FACT in _memory_text(paths.memory_dir)
+    [delegation] = MemoryRecords(paths.memory_records_db).read_delegations(10)
+    assert delegation.role == "coder"
 
 
 # ---------------------------------------------------------------------------
@@ -73,7 +103,7 @@ def _seed_fake_vault(vault_dir: Path) -> None:
 
 
 class TestBackupCommand:
-    """hachi backup creates a timestamped directory with sessions.db and chroma_vault/."""
+    """hachi backup creates a timestamped directory with sessions.db and the memory."""
 
     def test_backup_creates_sessions_db(self, tmp_path: Path) -> None:
         """Backup produces a valid SQLite file at <backup_dir>/sessions.db."""
@@ -107,7 +137,7 @@ class TestBackupCommand:
     def test_backup_reports_failure_and_blocks_incomplete_restore(self, tmp_path: Path) -> None:
         paths = _make_fake_paths(tmp_path)
         _seed_sessions_db(paths.sessions_db)
-        _seed_fake_vault(paths.chroma_dir)
+        _seed_memory(paths)
         destination = tmp_path / "backups"
         cli = CliRunner()
 
@@ -123,10 +153,10 @@ class TestBackupCommand:
             assert restored.exit_code == 1
             assert "incomplete" in restored.output.lower()
 
-    def test_backup_copies_chroma_vault(self, tmp_path: Path) -> None:
-        """Backup copies the ChromaDB vault directory."""
+    def test_backup_copies_the_memory_files_and_records(self, tmp_path: Path) -> None:
+        """Backup copies the memory folder and backs up the memory records."""
         fake_paths = _make_fake_paths(tmp_path)
-        _seed_fake_vault(fake_paths.chroma_dir)
+        _seed_memory(fake_paths)
 
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
@@ -136,11 +166,9 @@ class TestBackupCommand:
 
         assert result.exit_code == 0, result.output
         backup_dir = list(backup_dest.iterdir())[0]
-        vault_backup = backup_dir / "chroma_vault"
-        assert vault_backup.is_dir(), "chroma_vault not found in backup"
-        sentinel = vault_backup / "chroma.sqlite3"
-        assert sentinel.exists()
-        assert sentinel.read_text(encoding="utf-8") == "fake-chroma-data"
+        assert FACT in _memory_text(backup_dir / "memory")
+        [delegation] = MemoryRecords(backup_dir / "memory_records.db").read_delegations(10)
+        assert delegation.role == "coder"
 
     def test_backup_copies_config_files(self, tmp_path: Path) -> None:
         """Backup includes settings.toml and device-permissions.og when present."""
@@ -211,12 +239,12 @@ class TestBackupCommand:
 
 
 class TestRestoreCommand:
-    """hachi restore recovers sessions.db and chroma_vault/ from a backup directory."""
+    """hachi restore recovers sessions.db and the memory from a backup directory."""
 
     def _make_backup(self, tmp_path: Path, fake_paths: HachiPaths) -> Path:
         """Run hachi backup and return the created backup directory."""
         _seed_sessions_db(fake_paths.sessions_db)
-        _seed_fake_vault(fake_paths.chroma_dir)
+        _seed_memory(fake_paths)
 
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
@@ -251,31 +279,11 @@ class TestRestoreCommand:
             conn.close()
         assert ("test-session-1",) in rows
 
-    def test_restore_round_trips_chroma_vault(self, tmp_path: Path) -> None:
-        """Restored chroma_vault/ contains the same sentinel file."""
-        import shutil
-
-        fake_paths = _make_fake_paths(tmp_path)
-        backup_dir = self._make_backup(tmp_path, fake_paths)
-
-        # Wipe the live vault to simulate data loss.
-        shutil.rmtree(str(fake_paths.chroma_dir), ignore_errors=True)
-
-        runner = CliRunner()
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
-            result = runner.invoke(app, ["restore", str(backup_dir), "--yes"])
-
-        assert result.exit_code == 0, result.output
-        assert fake_paths.chroma_dir.exists(), "chroma_vault was not restored"
-        sentinel = fake_paths.chroma_dir / "chroma.sqlite3"
-        assert sentinel.exists()
-        assert sentinel.read_text(encoding="utf-8") == "fake-chroma-data"
-
-    def test_failed_vault_copy_preserves_live_vault(self, tmp_path: Path) -> None:
+    def test_failed_memory_copy_preserves_live_memory(self, tmp_path: Path) -> None:
         paths = _make_fake_paths(tmp_path)
-        _seed_fake_vault(paths.chroma_dir)
+        _seed_memory(paths)
         snapshot = tmp_path / "snapshot"
-        (snapshot / "chroma_vault").mkdir(parents=True)
+        (snapshot / "memory").mkdir(parents=True)
 
         with (
             patch("hachi.cli.main.get_hachi_paths", return_value=paths),
@@ -285,13 +293,13 @@ class TestRestoreCommand:
 
         assert result.exit_code == 1
         assert "simulated disk failure" in result.output
-        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
+        assert FACT in _memory_text(paths.memory_dir)
 
-    def test_failed_vault_publish_rolls_back(self, tmp_path: Path) -> None:
+    def test_failed_memory_publish_rolls_back(self, tmp_path: Path) -> None:
         paths = _make_fake_paths(tmp_path)
-        _seed_fake_vault(paths.chroma_dir)
+        _seed_memory(paths)
         snapshot = tmp_path / "snapshot"
-        (snapshot / "chroma_vault").mkdir(parents=True)
+        (snapshot / "memory").mkdir(parents=True)
         replace = Path.replace
 
         def fail_staged_publish(path: Path, target: Path) -> Path:
@@ -307,42 +315,42 @@ class TestRestoreCommand:
 
         assert result.exit_code == 1
         assert "simulated publish failure" in result.output
-        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
-        assert list(paths.data_dir.glob(".chroma_vault-restore-*")) == []
+        assert FACT in _memory_text(paths.memory_dir)
+        assert list(paths.data_dir.glob(".memory-restore-*")) == []
 
-    def test_failed_vault_rollback_keeps_previous_vault(self, tmp_path: Path) -> None:
+    def test_failed_memory_rollback_keeps_previous_memory(self, tmp_path: Path) -> None:
         paths = _make_fake_paths(tmp_path)
-        _seed_fake_vault(paths.chroma_dir)
+        _seed_memory(paths)
         snapshot = tmp_path / "snapshot"
-        (snapshot / "chroma_vault").mkdir(parents=True)
+        (snapshot / "memory").mkdir(parents=True)
         replace = Path.replace
 
-        def fail_replacing_live_vault(path: Path, target: Path) -> Path:
-            if target == paths.chroma_dir:
+        def fail_replacing_live_memory(path: Path, target: Path) -> Path:
+            if target == paths.memory_dir:
                 raise OSError("simulated replacement failure")
             return replace(path, target)
 
         with (
             patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch.object(Path, "replace", fail_replacing_live_vault),
+            patch.object(Path, "replace", fail_replacing_live_memory),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
 
         assert result.exit_code == 1
-        assert "Could not put back the previous vault" in result.output
-        (staging_dir,) = paths.data_dir.glob(".chroma_vault-restore-*")
-        assert (staging_dir / "previous" / "chroma.sqlite3").read_text() == "fake-chroma-data"
+        assert "Could not put back the previous folder" in result.output
+        (staging_dir,) = paths.data_dir.glob(".memory-restore-*")
+        assert FACT in _memory_text(staging_dir / "previous")
 
-    def test_error_after_moving_live_vault_preserves_previous_vault(self, tmp_path: Path) -> None:
+    def test_error_after_moving_live_memory_preserves_previous_memory(self, tmp_path: Path) -> None:
         paths = _make_fake_paths(tmp_path)
-        _seed_fake_vault(paths.chroma_dir)
+        _seed_memory(paths)
         snapshot = tmp_path / "snapshot"
-        (snapshot / "chroma_vault").mkdir(parents=True)
+        (snapshot / "memory").mkdir(parents=True)
         replace = Path.replace
 
         def fail_after_moving_live(path: Path, target: Path) -> Path:
             result = replace(path, target)
-            if path == paths.chroma_dir:
+            if path == paths.memory_dir:
                 raise OSError("simulated interruption after rename")
             return result
 
@@ -354,7 +362,7 @@ class TestRestoreCommand:
 
         assert result.exit_code == 1
         assert "simulated interruption after rename" in result.output
-        assert (paths.chroma_dir / "chroma.sqlite3").read_text() == "fake-chroma-data"
+        assert FACT in _memory_text(paths.memory_dir)
 
     def test_restore_requires_yes_flag(self, tmp_path: Path) -> None:
         """Restore without --yes must refuse and exit cleanly (non-interactive simulation)."""

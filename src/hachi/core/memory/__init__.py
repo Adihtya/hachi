@@ -15,6 +15,7 @@ from hachi.core.memory._backends import (
     open_memory,
     resolve_provider,
 )
+from hachi.core.memory._backup import MEMORY_FOLDER, RECORDS_FILE, back_up_memory
 from hachi.core.memory._conversation import ConversationMemory, IterationState
 from hachi.core.memory._embeddings import (
     MINILM_NAME,
@@ -62,9 +63,11 @@ from hachi.core.memory._writer import MemoryNode, MemoryWriter
 
 __all__ = [
     "LIMIT_REACHED",
+    "MEMORY_FOLDER",
     "MINILM_NAME",
     "PROFILE_CATEGORIES",
     "PROFILE_LIMIT",
+    "RECORDS_FILE",
     "SEMANTIC_MEMORY_INSTALL",
     "ConversationMemory",
     "Delegation",
@@ -93,6 +96,7 @@ __all__ = [
     "SqliteMemoryProvider",
     "VectorStore",
     "add_episodes",
+    "back_up_memory",
     "build_episode_summary",
     "build_graph_recall_section",
     "compose_resume_pack",

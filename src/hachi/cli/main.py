@@ -37,7 +37,7 @@ from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
 from hachi.core.config_loader import load_effective_config, write_global_config
 from hachi.core.credential_vault import CredentialVault
-from hachi.core.memory import describe_backend
+from hachi.core.memory import MEMORY_FOLDER, RECORDS_FILE, back_up_memory, describe_backend
 from hachi.core.onboarding import (
     OnboardingService,
     default_api_key_env_for,
@@ -5544,11 +5544,11 @@ def backup(
         show_default=False,
     ),
 ) -> None:
-    """Create a timestamped backup of session history and the memory vault.
+    """Create a timestamped backup of session history and long-term memory.
 
     Backs up (1) the sessions SQLite database via an online hot-backup, (2) the
-    ChromaDB memory-vault directory via a directory copy, and (3) the config-dir
-    files ``settings.toml`` and ``device-permissions.og`` (non-secret config only).
+    memory files and the memory records, and (3) the config-dir files
+    ``settings.toml`` and ``device-permissions.og`` (non-secret config only).
 
     Secrets (.env files) are intentionally excluded because they contain credentials
     that should be managed through your secret manager, not copied into backup dirs.
@@ -5598,17 +5598,11 @@ def backup(
     else:
         manifest.append("  sessions.db  (skipped: not yet created)")
 
-    # 2. ChromaDB memory vault (directory copy, a stop-the-world snapshot).
-    chroma_src = paths.chroma_dir
-    chroma_dest = backup_dir / "chroma_vault"
-    if chroma_src.exists():
-        try:
-            shutil.copytree(str(chroma_src), str(chroma_dest))
-            manifest.append(f"  chroma_vault/ ({chroma_src})")
-        except Exception as exc:
-            errors.append(f"chroma_vault: {exc}")
-    else:
-        manifest.append("  chroma_vault/ (skipped: not yet created)")
+    # 2. The memory files and the memory records; the index is rebuilt from the files.
+    try:
+        manifest += back_up_memory(paths, backup_dir)
+    except Exception as exc:
+        errors.append(f"memory: {exc}")
 
     # 3. Config files (non-secret): settings.toml + device-permissions.og
     for config_file in (paths.global_config_toml, paths.permissions_file):
@@ -5685,8 +5679,8 @@ def _restore_file(source: Path, destination: Path) -> None:
             raise
 
 
-def _restore_vault(source: Path, destination: Path) -> None:
-    """Copy before moving the live vault, and put it back if publishing fails."""
+def _restore_folder(source: Path, destination: Path) -> None:
+    """Copy before moving the live folder, and put it back if publishing fails."""
     import shutil
     from tempfile import mkdtemp
 
@@ -5694,29 +5688,52 @@ def _restore_vault(source: Path, destination: Path) -> None:
 
     with file_lock(destination):
         staging_dir = Path(mkdtemp(prefix=f".{destination.name}-restore-", dir=destination.parent))
-        staged_vault = staging_dir / "new"
-        old_vault = staging_dir / "previous"
+        staged = staging_dir / "new"
+        previous = staging_dir / "previous"
         published = False
         try:
-            shutil.copytree(source, staged_vault)
+            shutil.copytree(source, staged)
             try:
                 if destination.exists():
-                    destination.replace(old_vault)
-                staged_vault.replace(destination)
+                    destination.replace(previous)
+                staged.replace(destination)
                 published = True
-            # Catch interrupts too so the previous vault is restored before control exits.
+            # Catch interrupts too so the previous folder is restored before control exits.
             except BaseException:
-                if old_vault.exists() and not destination.exists():
+                if previous.exists() and not destination.exists():
                     try:
-                        old_vault.replace(destination)
+                        previous.replace(destination)
                     except OSError as exc:
                         raise OSError(
-                            f"Could not put back the previous vault at {old_vault}"
+                            f"Could not put back the previous folder at {previous}"
                         ) from exc
                 raise
         finally:
-            if published or not old_vault.exists():
+            if published or not previous.exists():
                 shutil.rmtree(staging_dir, ignore_errors=True)
+
+
+def _restore_memory(src: Path, memory_dir: Path, records_db: Path) -> tuple[list[str], list[str]]:
+    """Put back the memory folder and the memory records from the backup at *src*.
+
+    Returns:
+        The lines saying what was restored or skipped, and the errors.
+    """
+    restored: list[str] = []
+    errors: list[str] = []
+    for name, dest, put_back in (
+        (MEMORY_FOLDER, memory_dir, _restore_folder),
+        (RECORDS_FILE, records_db, _restore_file),
+    ):
+        if not (src / name).exists():
+            restored.append(f"  {name}  (skipped: not in backup)")
+            continue
+        try:
+            put_back(src / name, dest)
+            restored.append(f"  {name}  → {dest}")
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+    return restored, errors
 
 
 @app.command("restore")
@@ -5732,17 +5749,16 @@ def restore(
         help="Skip the confirmation prompt (required for non-interactive / CI use).",
     ),
 ) -> None:
-    """Restore session history and memory vault from a backup directory.
+    """Restore session history and long-term memory from a backup directory.
 
-    WARNING: This operation overwrites live data.  The current sessions database and
-    memory vault will be replaced with the contents of the backup.  Any data created
-    after the backup was taken will be lost.
+    WARNING: This operation overwrites live data.  The current sessions database,
+    memory files, and memory records will be replaced with the contents of the
+    backup.  Any data created after the backup was taken will be lost.
 
     Requires ``--yes`` or interactive confirmation to proceed.
 
-    The gateway must not be running when restoring the memory vault (ChromaDB does
-    not support concurrent writers); the sessions database can be restored safely
-    (the hot-backup copy is consistent).
+    Stop the gateway before restoring, so no session writes the memory files while
+    they are replaced; the memory index is rebuilt from the restored files.
     """
     paths = get_hachi_paths()
     src = Path(src)
@@ -5779,17 +5795,10 @@ def restore(
     else:
         restored.append("  sessions.db  (skipped: not in backup)")
 
-    # 2. ChromaDB memory vault.
-    chroma_src = src / "chroma_vault"
-    chroma_dest = paths.chroma_dir
-    if chroma_src.exists():
-        try:
-            _restore_vault(chroma_src, chroma_dest)
-            restored.append(f"  chroma_vault/ → {chroma_dest}")
-        except Exception as exc:
-            errors.append(f"chroma_vault: {exc}")
-    else:
-        restored.append("  chroma_vault/ (skipped: not in backup)")
+    # 2. The memory files and the memory records.
+    memory_restored, memory_errors = _restore_memory(src, paths.memory_dir, paths.memory_records_db)
+    restored += memory_restored
+    errors += memory_errors
 
     # 3. Config files (non-secret).
     for config_name in ("settings.toml", "device-permissions.og"):

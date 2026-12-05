@@ -245,3 +245,18 @@ class MemoryRecords:
             )
             for entry_id, role, task, status, summary, duration, iterations in rows
         ]
+
+    def backup(self, dest: Path) -> None:
+        """Write a copy of the store to *dest* with SQLite's online backup.
+
+        The backup is consistent even while another connection writes.
+
+        Args:
+            dest: The file to write; its folder must exist.
+        """
+        target = sqlite3.connect(str(dest))
+        try:
+            with self._connect() as conn:
+                conn.backup(target)
+        finally:
+            target.close()

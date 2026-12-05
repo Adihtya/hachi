@@ -1961,6 +1961,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: test a guard pattern against the phrasings people actually use, and against ordinary sentences it must pass; the pattern now allows up to four qualifiers from a closed list.
 - Locked by: `tests/test_memory_guard.py::test_memory_guard_blocks_overrides_with_several_qualifiers` and `test_memory_guard_allows_facts_about_ordinary_rules_and_instructions`.
 
+### BB-156: `hachi backup` left out the memory files
+
+- Symptom: a backup held `sessions.db`, the config files, and an empty or missing `chroma_vault/`, so `hachi restore` brought back no long-term memory on the default `sqlite` backend.
+- Root cause: `backup` and `restore` in `src/hachi/cli/main.py` still copied only the ChromaDB folder after the memory moved to the `.og` memory files and `memory_records.db`.
+- Avoid: when data moves to a new store, update every path that copies, exports, or deletes it, and test the round-trip with real data in the new store.
+  `back_up_memory` in `src/hachi/core/memory/_backup.py` copies the memory folder and backs up the records with SQLite's online backup; the index is rebuilt from the files.
+- Locked by: `tests/test_backup_restore.py::test_backup_and_restore_keep_the_memory_files_and_records`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
