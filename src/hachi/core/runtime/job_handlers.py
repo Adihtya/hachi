@@ -127,14 +127,18 @@ def build_job_context(
                 logger.debug("build_job_context: injected MemoryWriter factory failed")
         else:
             try:
-                from hachi.core.memory import MemoryIndex, MemoryWriter
+                from hachi.core.memory import MemoryIndex, MemoryRecords, MemoryWriter
                 from hachi.core.paths import get_hachi_paths
 
                 paths = get_hachi_paths()
                 # Refresh the keyword index that sessions search, so recall sees the
                 # new facts without a restart (BB-138).
                 index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
-                ctx.memory_writer = MemoryWriter(paths.memory_dir, graph_index=index)
+                # Without a vault, the memory records keep what the guard blocks (BB-148).
+                records = None if ctx.vault else MemoryRecords(paths.memory_records_db)
+                ctx.memory_writer = MemoryWriter(
+                    paths.memory_dir, graph_index=index, records=records
+                )
             except Exception:
                 logger.debug(
                     "build_job_context: MemoryWriter not available; falling back to flat path"
