@@ -1856,6 +1856,22 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: services built outside a session follow the configured backend; `_job_vault` builds a vault only when `effective_backend` is `chroma`.
 - Locked by: `tests/unit/core/runtime/test_job_handlers.py`.
 
+### BB-142: A saved fact could add nodes to the memory files
+
+- Symptom: a fact whose text had a line starting with `::node[`, `::dense`, or `->[:` was saved as more than one node in the `.og` memory files.
+  The text after such a line became a node of its own, with whatever role and text it declared, so a fact could plant a node that the memory index then searched.
+  A category or edge with a line break did the same.
+- Root cause: `MemoryWriter` in `src/hachi/core/memory/_writer.py` wrote the text into the file as it was, and the `.og` parser reads those markers at the start of any line.
+- Avoid: text written into an `.og` file goes through `_inert`, which indents a line that starts with `::` or `->`, and an edge value goes through `_one_line`.
+- Locked by: `tests/unit/core/test_memory_writer.py::test_a_fact_with_lines_that_look_like_og_syntax_stays_one_fact`.
+
+### BB-143: Rewriting a node kept its old text after the first line
+
+- Symptom: when `MemoryWriter` rewrote a node that already existed, such as a session's episode, only the first line of the old text was replaced, and the rest stayed under the new text.
+- Root cause: `_update_dense` in `src/hachi/core/memory/_writer.py` matched only one line after `::dense`.
+- Avoid: replace a block's text up to the next `::` marker or the end of the file.
+- Locked by: `tests/unit/core/test_memory_writer.py::test_rewriting_a_node_replaces_all_of_its_text`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
