@@ -1,16 +1,15 @@
-"""
-Memory Importer: ingest portable conversation history.
+"""Memory Importer: ingest portable conversation history.
 
 Parses exported conversation files from ChatGPT, Gemini, and Hermes (and
 generic JSON chat logs) and loads them into Hachi as:
 
   1. SessionStore transcript rows, so imported conversations are searchable
      via ``hachi session search`` and resumable.
-  2. MemoryVault core_memory facts. Each conversation produces a compact
-     summary fact indexed for semantic retrieval.
+  2. Workspace facts in long-term memory. Each conversation produces a compact
+     summary fact that recall can find.
 
-The importer never writes directly to the DB; it goes through the normal
-``SessionStore`` and ``MemoryVault`` APIs so MemoryGuard, WAL locking, and
+The importer never writes directly to a database; it goes through the
+``SessionStore`` and the memory provider, so the memory guard, WAL locking, and
 capacity checks are all respected.
 
 Supported formats
@@ -30,7 +29,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hachi.core.memory._vault import MemoryVault
+    from hachi.core.memory._provider import MemoryProvider
     from hachi.core.session_store import SessionStore
 
 logger = logging.getLogger(__name__)
@@ -301,19 +300,19 @@ def _make_summary_fact(convo: Conversation) -> str:
 def ingest(
     conversations: list[Conversation],
     session_store: SessionStore,
-    memory_vault: MemoryVault | None = None,
+    memory: MemoryProvider | None = None,
     model_label: str = "imported",
 ) -> ImportResult:
-    """Load parsed conversations into SessionStore and optionally MemoryVault.
+    """Load parsed conversations into SessionStore and optionally long-term memory.
 
     Each conversation becomes:
     - One new session in SessionStore (title pre-set, all turns logged).
-    - One core_memory fact in MemoryVault (the opening exchange as a snippet).
+    - One workspace fact in long-term memory (the opening exchange as a snippet).
 
     Args:
         conversations: Output of :func:`parse_file`.
         session_store: The target session store.
-        memory_vault: Optional vault; memory facts skipped when None.
+        memory: The memory provider that saves the facts; skipped when None.
         model_label: Value stored in sessions.model for imported sessions.
 
     Returns:
@@ -337,9 +336,9 @@ def ingest(
         sessions_created += 1
 
         # Persist summary fact
-        if memory_vault is not None:
+        if memory is not None:
             fact = _make_summary_fact(convo)
-            result = memory_vault.upsert_fact(fact, category="imported_conversation")
+            result = memory.upsert(fact, category="imported_conversation")
             if not result.startswith("BLOCKED"):
                 facts_added += 1
 

@@ -1,8 +1,10 @@
-"""Tests for the `hachi memory` CLI: search/stats over the MemoryVault.
+"""Tests for the `hachi memory` CLI: search/stats over the ChromaDB backend.
 
 The vault is faked (ChromaDB + an embedding model are heavy and not needed to
-test the command's plumbing/formatting). The command imports MemoryVault inside
-the function from the hachi.core.memory package, so the fake is patched there."""
+test the command's plumbing/formatting). The command opens memory through
+`open_memory` in the hachi.core.memory package, so the tests patch it to return a
+ChromaMemoryProvider over the fake vault.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ import json
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
+from hachi.core.memory import ChromaMemoryProvider
 
 runner = CliRunner()
 
@@ -52,8 +55,10 @@ class _FakeVault:
         ]
 
 
-def _patch(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.memory.MemoryVault", _FakeVault)
+def _patch(monkeypatch, vault: type[_FakeVault] = _FakeVault) -> None:
+    monkeypatch.setattr(
+        "hachi.core.memory.open_memory", lambda _settings: ChromaMemoryProvider(vault=vault())
+    )
 
 
 def test_memory_search_core_json(monkeypatch) -> None:
@@ -87,7 +92,7 @@ def test_memory_search_no_results(monkeypatch) -> None:
         def semantic_search(self, query: str, top_k: int = 5) -> list[dict]:
             return []
 
-    monkeypatch.setattr("hachi.core.memory.MemoryVault", _EmptyVault)
+    _patch(monkeypatch, _EmptyVault)
     result = runner.invoke(app, ["memory", "search", "nothing"])
     assert result.exit_code == 0
     assert "No core memory facts matched" in result.output

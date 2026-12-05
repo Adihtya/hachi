@@ -250,14 +250,14 @@ hachi memory import ~/Downloads/conversations.json --format chatgpt
 # Dry run: shows what would be imported without writing anything
 hachi memory import ~/Downloads/conversations.json --dry-run
 
-# Import history only (skip MemoryVault semantic indexing)
+# Import history only (skip the summary facts in long-term memory)
 hachi memory import ~/Downloads/conversations.json --no-memory
 
 # JSON output for scripting
 hachi memory import ~/Downloads/conversations.json --json
 ```
 
-Each conversation becomes a searchable session and a MemoryVault fact.
+Each conversation becomes a searchable session and a summary fact in long-term memory, in whichever backend `[memory]` configures.
 After import, `hachi session list` shows the imported conversations with their original titles.
 
 ## Work with sessions

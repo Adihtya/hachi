@@ -260,6 +260,15 @@ class MemoryIndex:
             ).fetchall()
         return [_result(row) for row in rows]
 
+    def count_facts(self) -> int:
+        """Return how many fact and task nodes there are outside the profile and agent files."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM mem_nodes WHERE node_type IN ('fact', 'task')"
+                " AND node_id NOT LIKE 'profile:%' AND node_id NOT LIKE 'agent:%'"
+            ).fetchone()
+        return int(row[0])
+
     def read_node_texts(self) -> dict[str, str]:
         """Return each node's text, the fact itself or else its name, by node id."""
         with self._conn() as conn:

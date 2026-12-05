@@ -16,6 +16,7 @@ Lifecycle hooks:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
@@ -36,6 +37,25 @@ class MemoryUnavailableError(HachiError):
             detail: What is missing.
         """
         super().__init__(detail, code="memory.unavailable")
+
+
+@dataclass(frozen=True)
+class MemoryCounts:
+    """How much a memory backend holds, as ``hachi memory stats`` shows it.
+
+    Attributes:
+        core_memory: Workspace facts.
+        user_profile: Facts in the user's profile.
+        agent_profile: The agent's directives.
+        delegation_log: Logged delegations.
+        quarantine: Writes the memory guard blocked.
+    """
+
+    core_memory: int = 0
+    user_profile: int = 0
+    agent_profile: int = 0
+    delegation_log: int = 0
+    quarantine: int = 0
 
 
 class MemoryProvider(ABC):
@@ -122,6 +142,23 @@ class MemoryProvider(ABC):
     def count_profile(self, profile: Profile) -> int:
         """Return how many facts a profile holds; a backend without profiles holds none."""
         return 0
+
+    def delete_profile_fact(self, profile: Profile, fact_id: str) -> bool:  # noqa: ARG002 (a default; backends with profiles override it)
+        """Remove a fact from the user's or the agent's profile.
+
+        Args:
+            profile: ``user`` or ``agent``.
+            fact_id: The fact's id.
+
+        Returns:
+            True when the fact was removed; the vault, whose deletes are idempotent,
+            also returns True for an id the profile doesn't hold.
+        """
+        return False
+
+    def count_memory(self) -> MemoryCounts:
+        """Return how much the backend holds; a backend that keeps nothing holds none."""
+        return MemoryCounts()
 
     def save_episode(self, session_id: str, summary: str, started_at: str) -> str:  # noqa: ARG002 (a default; backends with episodes override it)
         """Save a digest of what a session did, replacing the session's earlier one.

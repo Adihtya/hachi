@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.memory._listing import MemoryListing, vault_listing
-from hachi.core.memory._provider import MemoryProvider
+from hachi.core.memory._provider import MemoryCounts, MemoryProvider
 from hachi.core.memory._records import LoggedDelegation
 from hachi.core.memory._snapshot import vault_snapshot
 
@@ -143,13 +143,30 @@ class ChromaMemoryProvider(MemoryProvider):
     def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:
         """Save to the vault's ``user_profile`` or ``agent_profile`` collection."""
         if profile == "user":
-            return str(self._vault.upsert_user_fact(content, category))
-        return str(self._vault.upsert_agent_fact(content, category))
+            return str(self._vault.upsert_user_fact(content, category=category))
+        return str(self._vault.upsert_agent_fact(content, category=category))
 
     def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
         """Search the vault's ``user_profile`` collection."""
         results: list[dict[str, Any]] = self._vault.search_user_profile(query, top_k)
         return results
+
+    def delete_profile_fact(self, profile: Profile, fact_id: str) -> bool:
+        """Delete from the vault's ``user_profile`` or ``agent_profile`` collection."""
+        if profile == "user":
+            return bool(self._vault.delete_user_fact(fact_id))
+        return bool(self._vault.delete_agent_fact(fact_id))
+
+    def count_memory(self) -> MemoryCounts:
+        """Count each of the vault's collections."""
+        vault = self._vault
+        return MemoryCounts(
+            core_memory=int(vault.collection.count()),
+            user_profile=int(vault.user_collection.count()),
+            agent_profile=int(vault.agent_profile.count()),
+            delegation_log=int(vault.delegation_collection.count()),
+            quarantine=int(vault.quarantine_collection.count()),
+        )
 
     def count_profile(self, profile: Profile) -> int:
         """Count a profile collection's facts."""
