@@ -2010,6 +2010,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a tool asks git whether something matched, check what matched (`git check-ignore -v`), not only the exit status.
 - Locked by: `tests/test_check_prose.py::test_a_blank_line_in_a_crlf_gitignore_ignores_no_path`.
 
+### BB-163: The circuit breaker tests depended on when Windows' clock ticked
+
+- Symptom: on Windows, `test_half_open_probe_failure_reopens_breaker` failed in most runs of `tests/test_resilience.py` with `'half_open' == 'open'`, and passed alone and on Linux.
+- Root cause: the tests used a 10 ms breaker cooldown, and `time.monotonic` on Windows ticks every 15.6 ms, so a tick between the failure and the snapshot made the cooldown look already over.
+- Avoid: a test of a timeout or cooldown controls the clock instead of sleeping; real-time durations shorter than about 20 ms aren't measurable on Windows.
+- Locked by: `tests/test_resilience.py::TestHealthRecorder::test_half_open_probe_failure_reopens_breaker` and `test_half_open_after_cooldown`, which use a fake clock.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
