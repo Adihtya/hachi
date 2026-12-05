@@ -44,6 +44,7 @@ from hachi.core.memory._in_memory_provider import InMemoryProvider
 from hachi.core.memory._index import MemoryIndex, rrf_merge
 from hachi.core.memory._profiles import LIMIT_REACHED, PROFILE_LIMIT, Profile
 from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
+from hachi.core.memory._records import MemoryRecords, QuarantinedWrite
 from hachi.core.memory._session import MemoryManager, build_episode_summary, extract_facts
 from hachi.core.memory._snapshot import file_snapshot
 from hachi.core.memory._user_profile import CorrectionLog, UserProfileStore
@@ -73,12 +74,14 @@ __all__ = [
     "MemoryManager",
     "MemoryNode",
     "MemoryProvider",
+    "MemoryRecords",
     "MemoryUnavailableError",
     "MemoryVault",
     "MemoryWriter",
     "MiniLMEmbedder",
     "Profile",
     "ProposalKind",
+    "QuarantinedWrite",
     "SqliteMemoryProvider",
     "UserProfileStore",
     "VectorStore",

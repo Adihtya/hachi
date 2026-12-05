@@ -31,14 +31,21 @@ def save_facts(provider: MemoryProvider, facts: list[dict[str, Any]]) -> str:
         facts: The tool's input: facts with ``content`` and an optional ``category``.
 
     Returns:
-        A message for the model that says how many facts were saved.
+        A message for the model that says how many facts were saved, and why it
+        stopped when the memory guard rejects a fact.
     """
     saved = 0
     for fact in facts:
         content = fact.get("content")
-        if content:
-            provider.upsert(str(content), str(fact.get("category", "workspace_state")))
-            saved += 1
+        if not content:
+            continue
+        result = provider.upsert(str(content), str(fact.get("category", "workspace_state")))
+        if result.startswith("BLOCKED:"):
+            return (
+                f"Saved {saved} fact(s). Stopped because content was rejected by the "
+                f"security scanner: {result}"
+            )
+        saved += 1
     if not saved:
         return "No facts provided."
     return f"Saved {saved} fact(s) to the memory files."
@@ -64,8 +71,9 @@ def save_fact(provider: MemoryProvider | None, text: str, *, category: str) -> d
     profile = _PROFILE_GROUPS.get(category)
     try:
         if profile is None:
-            return {"id": provider.upsert(text, category)}
-        fact_id = provider.save_profile_fact(profile, text, _PROFILE_CATEGORIES[profile])
+            fact_id = provider.upsert(text, category)
+        else:
+            fact_id = provider.save_profile_fact(profile, text, _PROFILE_CATEGORIES[profile])
     except (HachiError, OSError) as exc:
         return {"id": "", "error": f"memory write failed: {exc}"}
     if fact_id == LIMIT_REACHED:

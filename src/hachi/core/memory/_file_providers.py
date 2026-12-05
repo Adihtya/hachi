@@ -23,6 +23,8 @@ from hachi.core.memory._vectors import (
 from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
+    from hachi.core.memory._records import MemoryRecords
+    from hachi.core.memory._writer import MemoryWriter
     from hachi.core.providers import Embedder
 
 logger = logging.getLogger(__name__)
@@ -35,12 +37,16 @@ class FTS5MemoryProvider(MemoryProvider):
     Writes new facts as ``.og`` nodes via MemoryWriter.  Chroma is never
     initialized, making this backend viable in offline / lightweight environments.
 
+    Every write passes the memory guard first; a blocked one is kept in the
+    attached :class:`MemoryRecords`, never in the memory files.
+
     Wired automatically when ``memory.backend = "fts5_only"`` in config.
     """
 
     def __init__(self) -> None:
         self._graph_index: Any = None
         self._memory_writer: Any = None
+        self._records: MemoryRecords | None = None
         self._brain_dir: str = ""
 
     def initialize(self, brain_dir: str) -> None:
@@ -55,6 +61,27 @@ class FTS5MemoryProvider(MemoryProvider):
         """Bind the MemoryWriter so upsert() persists facts to .og files."""
         self._memory_writer = writer
 
+    def attach_records(self, records: MemoryRecords) -> None:
+        """Bind the store that keeps the writes the memory guard blocks."""
+        self._records = records
+
+    def _writer(self) -> MemoryWriter:
+        if self._memory_writer is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        writer: MemoryWriter = self._memory_writer
+        return writer
+
+    def _blocked(self, content: str, category: str) -> str | None:
+        """Return ``BLOCKED:<threat>`` and keep the write when the memory guard flags it."""
+        is_safe, threat_id = guard_scan(content)
+        if is_safe:
+            return None
+        threat = threat_id or "unknown"
+        logger.warning("MemoryGuard blocked write: threat=%s content=%.80s", threat, content)
+        if self._records is not None:
+            self._records.quarantine(content, category, threat)
+        return f"BLOCKED:{threat}"
+
     def upsert(self, content: str, category: str = "workspace_state") -> str:
         """Write a fact as an .og node through the MemoryWriter.
 
@@ -64,16 +91,19 @@ class FTS5MemoryProvider(MemoryProvider):
 
         Returns:
             The fact's id in the index, such as ``core_memory:fact-1a2b3c``, which
-            search results show and :meth:`delete` takes.
+            search results show and :meth:`delete` takes, or ``BLOCKED:<threat>``
+            when the memory guard flags it (BB-146).
 
         Raises:
             MemoryUnavailableError: When no MemoryWriter is attached.
             OSError: When the memory file can't be written.
         """
         # A failed write is raised, never reported as a saved fact (BB-140).
-        if self._memory_writer is None:
-            raise MemoryUnavailableError("no memory writer is attached")
-        name = self._memory_writer.write_fact(content, category=category)
+        writer = self._writer()
+        blocked = self._blocked(content, category)
+        if blocked:
+            return blocked
+        name = writer.write_fact(content, category=category)
         # write_fact writes core_memory.og; the id is the index's, so delete() takes it.
         return f"core_memory:{name}"
 
@@ -103,15 +133,11 @@ class FTS5MemoryProvider(MemoryProvider):
         Raises:
             MemoryUnavailableError: When no MemoryWriter is attached.
         """
-        if self._memory_writer is None:
-            raise MemoryUnavailableError("no memory writer is attached")
-        is_safe, threat_id = guard_scan(summary)
-        if not is_safe:
-            logger.warning(
-                "MemoryGuard blocked episode write: threat=%s session=%s", threat_id, session_id
-            )
-            return f"BLOCKED:{threat_id}"
-        self._memory_writer.write_episode(session_id, summary)
+        writer = self._writer()
+        blocked = self._blocked(summary, "episode")
+        if blocked:
+            return blocked
+        writer.write_episode(session_id, summary)
         return f"journal/{session_id}:episode-{session_id}"
 
     def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
@@ -126,9 +152,13 @@ class FTS5MemoryProvider(MemoryProvider):
 
     def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:
         """Save to ``profile.og`` or ``agent.og``, with the vault's limit and guard."""
-        if self._memory_writer is None or self._graph_index is None:
-            raise MemoryUnavailableError("no memory writer is attached")
-        return save_profile_fact(self._memory_writer, self._graph_index, profile, content, category)
+        writer = self._writer()
+        if self._graph_index is None:
+            raise MemoryUnavailableError("no memory index is attached")
+        blocked = self._blocked(content, category)
+        if blocked:
+            return blocked
+        return save_profile_fact(writer, self._graph_index, profile, content, category)
 
     def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
         """Search ``profile.og``."""
@@ -149,7 +179,7 @@ class FTS5MemoryProvider(MemoryProvider):
         """List the facts in ``profile.og``, ``agent.og``, and the other memory files."""
         if self._graph_index is None:
             return MemoryListing()
-        return file_listing(self._graph_index)
+        return file_listing(self._graph_index, self._records)
 
     def read_memory_snapshot(self) -> str:
         """Return the memory block from ``profile.og``, ``agent.og``, and the newest facts."""
