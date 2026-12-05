@@ -43,7 +43,6 @@ from hachi.core.memory import (
     MemoryProvider,
     MemoryVault,
     add_episodes,
-    resolve_provider,
     save_session_episode,
 )
 from hachi.core.obs.trace import TraceContext
@@ -2974,26 +2973,12 @@ def boot_agent(
     _raw_memory = config.get("memory", {})
     _memory_settings = MemorySettings.model_validate(_raw_memory)
 
-    # Reuse the shared vault when already initialized, so each session doesn't open
-    # its own Chroma PersistentClient (that could reach 100 clients per process).
-    if _shared.vault is not None:
-        vault: MemoryVault | None = _shared.vault
-        _provider = ChromaMemoryProvider(vault=vault)
-    else:
-        _provider = resolve_provider(_memory_settings)
-        # Pass the recall-distance threshold and core-memory cap from the
-        # [memory] config into the ChromaDB vault so settings.toml actually controls
-        # retrieval behavior. Non-Chroma backends keep the plain initialize() signature.
-        if isinstance(_provider, ChromaMemoryProvider):
-            _provider.initialize(
-                brain_dir=str(get_hachi_paths().data_dir),
-                recall_distance_max=_memory_settings.recall_distance_max,
-                core_memory_max_entries=_memory_settings.core_memory_max_entries,
-                decay_half_life_days=_memory_settings.decay_half_life_days,
-            )
-        else:
-            _provider.initialize(brain_dir=str(get_hachi_paths().data_dir))
-        vault = _provider.vault if isinstance(_provider, ChromaMemoryProvider) else None
+    # Sessions share the process's vault or memory-file provider, so each doesn't open
+    # its own ChromaDB client or load its own embedding model.
+    _provider = _shared.session_memory(_memory_settings)
+    vault: MemoryVault | None = (
+        _provider.vault if isinstance(_provider, ChromaMemoryProvider) else None
+    )
     memory.set_vault(vault)
 
     # The fts5_only backend forces graph=True (files are canonical; no Chroma needed)

@@ -151,15 +151,7 @@ def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
     """
     provider = resolve_provider(memory_settings)
     paths = get_hachi_paths()
-    if isinstance(provider, ChromaMemoryProvider):
-        provider.initialize(
-            brain_dir=str(paths.data_dir),
-            recall_distance_max=memory_settings.recall_distance_max,
-            core_memory_max_entries=memory_settings.core_memory_max_entries,
-            decay_half_life_days=memory_settings.decay_half_life_days,
-        )
-        return provider
-    provider.initialize(brain_dir=str(paths.data_dir))
+    initialize_provider(provider, memory_settings, str(paths.data_dir))
     if isinstance(provider, FTS5MemoryProvider):
         from hachi.core.memory._exporter import copy_vault_at_start
 
@@ -170,6 +162,27 @@ def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
         provider.attach_graph_index(index)
         provider.attach_memory_writer(MemoryWriter(paths.memory_dir, graph_index=index))
     return provider
+
+
+def initialize_provider(
+    provider: MemoryProvider, memory_settings: MemorySettings, brain_dir: str
+) -> None:
+    """Initialize a provider, giving the vault the ``[memory]`` settings that tune its recall.
+
+    Args:
+        provider: The provider ``resolve_provider`` returned.
+        memory_settings: The ``memory`` section of the resolved config.
+        brain_dir: Hachi's data folder.
+    """
+    if isinstance(provider, ChromaMemoryProvider):
+        provider.initialize(
+            brain_dir=brain_dir,
+            recall_distance_max=memory_settings.recall_distance_max,
+            core_memory_max_entries=memory_settings.core_memory_max_entries,
+            decay_half_life_days=memory_settings.decay_half_life_days,
+        )
+    else:
+        provider.initialize(brain_dir=brain_dir)
 
 
 def _with_records(provider: FTS5MemoryProvider) -> FTS5MemoryProvider:

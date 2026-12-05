@@ -12,6 +12,7 @@ from hachi.core.memory._backends import (
     SEMANTIC_MEMORY_INSTALL,
     describe_backend,
     effective_backend,
+    initialize_provider,
     open_memory,
     resolve_provider,
 )
@@ -118,6 +119,7 @@ __all__ = [
     "file_snapshot",
     "get_memory_vault",
     "ingest",
+    "initialize_provider",
     "migrate_vault_once",
     "open_memory",
     "parse_file",
