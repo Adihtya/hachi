@@ -32,6 +32,8 @@ The files are the source of truth ([ADR-0009](../architecture/adr/0009-store-mem
 - `fts5_only`: keyword search over the memory files.
 - `in_memory`: a list in the process, for tests; nothing is kept.
 
+Setting `memory.enable_semantic_memory = false` turns `sqlite` into keyword-only memory, as `fts5_only`, and the embedding model is never downloaded.
+
 `sqlite` needs the optional `memory` extra:
 
 ```bash

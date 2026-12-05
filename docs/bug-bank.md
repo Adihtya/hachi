@@ -1980,6 +1980,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `boot_agent` binds the session's bus to `handle_auto_extract` with `functools.partial` when it registers the handler.
 - Locked by: `tests/integration/test_file_extracted_event.py::test_an_extracted_file_is_announced_on_the_session_bus`.
 
+### BB-160: `enable_semantic_memory = false` changed nothing
+
+- Symptom: the semantic memory setting, shown in the TUI and settable from onboarding, the gateway, and an agent tool, made no difference; Hachi still embedded and searched by vector.
+- Root cause: nothing in the engine read `MemorySettings.enable_semantic_memory`.
+- Avoid: a setting that the UI shows has a test that it changes behavior; if nothing should read it, remove it.
+  `_requested_backend` in `src/hachi/core/memory/_backends.py` turns `sqlite` into `fts5_only` when it is off.
+- Locked by: `tests/unit/core/test_memory_settings.py::test_turning_semantic_memory_off_gives_keyword_only_memory`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
