@@ -66,9 +66,26 @@ def _ts() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+def _one_line(text: str) -> str:
+    """Join text onto one line, so an edge value can't end its line early (BB-142)."""
+    return " ".join(text.split())
+
+
+def _inert(text: str) -> str:
+    """Indent each line that ``.og`` syntax would read as a node, edge, or block (BB-142).
+
+    The parser reads ``::`` and ``->`` only at the start of a line, and it strips the
+    indent from the first line of a block, so the saved text reads back unchanged
+    apart from the indents.
+    """
+    return "\n".join(
+        f" {line}" if line.startswith(("::", "->")) else line for line in text.split("\n")
+    )
+
+
 def _node_block(node: MemoryNode, session_id: str = "") -> str:
     """Render a single OG ``::node`` block for the given node."""
-    kw = ", ".join(node.keywords) if node.keywords else node.role
+    kw = _one_line(", ".join(node.keywords)) if node.keywords else node.role
     lines: list[str] = [
         f"::node[{node.name}]",
         f"->[:role={node.role}]",
@@ -81,7 +98,7 @@ def _node_block(node: MemoryNode, session_id: str = "") -> str:
     # Write typed edge declarations.
     for edge in node.edges:
         # Normalize: ensure ->[:key=value] format
-        e = edge.strip()
+        e = _one_line(edge)
         if e and not e.startswith("->"):
             e = f"->[:about={e}]"
         if e:
@@ -89,7 +106,7 @@ def _node_block(node: MemoryNode, session_id: str = "") -> str:
     lines += [
         f"->[:updated={_ts()}]",
         "::dense",
-        node.dense,
+        _inert(node.dense),
         "",
     ]
     return "\n".join(lines)
@@ -311,16 +328,18 @@ def _append_blocks(path: Path, blocks: list[str]) -> None:
 
 
 def _update_dense(path: Path, node: MemoryNode) -> None:
-    """Replace the ::dense content of an existing node in-place."""
+    """Replace the whole ``::dense`` text of an existing node in place (BB-143)."""
     if not path.exists():
         return
     text = path.read_text(encoding="utf-8")
 
-    # Find the node block and replace its ::dense section
+    # The text runs to the next block or node marker, or to the end of the file.
     pattern = re.compile(
-        rf"(::node\[{re.escape(node.name)}\][^\n]*(?:\n(?!::node)[^\n]*)*\n::dense\n)([^\n]*)",
+        rf"(::node\[{re.escape(node.name)}\][^\n]*(?:\n(?!::node)[^\n]*)*\n::dense\n)"
+        r"(.*?)(?=\n::|\Z)",
         re.DOTALL,
     )
-    new_text = pattern.sub(lambda m: m.group(1) + node.dense, text, count=1)
+    dense = _inert(node.dense)
+    new_text = pattern.sub(lambda m: m.group(1) + dense + "\n", text, count=1)
     if new_text != text:
         path.write_text(new_text, encoding="utf-8")
