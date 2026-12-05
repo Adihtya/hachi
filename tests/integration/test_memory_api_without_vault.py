@@ -116,3 +116,16 @@ def test_the_api_deletes_a_fact_from_the_memory_files(client: TestClient) -> Non
     assert deleted["ok"] is True
     hits = client.get("/memory/recall", params={"query": QUESTION}).json()
     assert not any("Neovim" in hit["fact"] for hit in hits)
+
+
+def test_the_memory_screen_lists_the_memory_files(client: TestClient) -> None:
+    """GET /memory lists the facts in the memory files when there is no vault (#292)."""
+    client.post("/memory/facts", json={"group": "user_profile", "text": FACT})
+    client.post(
+        "/memory/facts", json={"group": "core_memory", "text": "Deploys go out on Thursdays."}
+    )
+    groups = {
+        g["id"]: [f["text"] for f in g["facts"]] for g in client.get("/memory").json()["groups"]
+    }
+    assert groups["user_profile"] == [FACT]
+    assert groups["core_memory"] == ["Deploys go out on Thursdays."]

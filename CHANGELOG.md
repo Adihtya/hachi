@@ -8,6 +8,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Added
 
+- On the `sqlite` and `fts5_only` memory backends, the Memory screen lists the user profile, Hachi's directives, and the workspace facts from the memory files.
 - On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with the same 25-fact limit per profile as ChromaDB.
 - On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files, as it does with ChromaDB.
 - A `sqlite` memory backend (`memory.backend = "sqlite"`, with the `memory` extra) that keeps vectors with `sqlite-vec` next to the keyword index over the `.og` memory files and matches ChromaDB on the memory recall benchmark.

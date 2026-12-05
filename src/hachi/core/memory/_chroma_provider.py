@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.memory._listing import MemoryListing, vault_listing
 from hachi.core.memory._provider import MemoryProvider
 from hachi.core.memory._snapshot import vault_snapshot
 
@@ -86,6 +87,10 @@ class ChromaMemoryProvider(MemoryProvider):
     def shutdown(self) -> None:
         """ChromaDB PersistentClient handles its own cleanup."""
         pass
+
+    def read_listing(self) -> MemoryListing:
+        """List the vault's profile and workspace collections and its quarantine."""
+        return vault_listing(self._vault)
 
     def read_memory_snapshot(self) -> str:
         """Return the memory block from the vault's profiles and newest facts."""
