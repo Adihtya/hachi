@@ -78,6 +78,9 @@ COMMIT_HEADER_MAX = 72
 FSTRING_MIDDLE = getattr(tokenize, "FSTRING_MIDDLE", None)
 
 
+IGNORE_MATCH = re.compile(r"^.*?:\d+:(.*)\t")
+
+
 @dataclass(frozen=True, order=True)
 class Finding:
     """One rule violation at one line."""
@@ -143,18 +146,29 @@ class Context:
         path which doesn't exist is a directory, so the path is also tried with a
         trailing slash. Without that, the answer depends on whether the folder happens
         to exist on this machine.
+
+        Only a match from a pattern with text counts. Git for Windows reads a blank
+        line in a ``.gitignore`` checked out with CRLF endings as a pattern that
+        matches every folder path, which hid every dead path there (BB-162).
         """
         if rel not in self._ignored:
             self._ignored[rel] = any(
-                subprocess.run(
-                    ["git", "check-ignore", "-q", "--no-index", "--", candidate],
-                    cwd=self.root,
-                    capture_output=True,
-                ).returncode
-                == 0
-                for candidate in (rel, rel.rstrip("/") + "/")
+                self._matched_by_a_pattern(candidate) for candidate in (rel, rel.rstrip("/") + "/")
             )
         return self._ignored[rel]
+
+    def _matched_by_a_pattern(self, candidate: str) -> bool:
+        result = subprocess.run(
+            ["git", "check-ignore", "-v", "--no-index", "--", candidate],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            return False
+        # Each line is "<source>:<line>:<pattern>\t<path>".
+        match = IGNORE_MATCH.match(result.stdout)
+        return bool(match and match.group(1).strip())
 
 
 def load_rules(path: Path = RULES_FILE) -> Rules:
