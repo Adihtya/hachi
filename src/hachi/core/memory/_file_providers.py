@@ -1,0 +1,202 @@
+"""The memory backends over the ``.og`` memory files.
+
+``fts5_only`` searches them by keyword; ``sqlite`` adds vector search with
+``sqlite-vec`` in the same index (ADR-0009).
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+import threading
+import time
+from typing import TYPE_CHECKING, Any
+
+from hachi.core.memory._embeddings import EmbeddingError
+from hachi.core.memory._profiles import Profile, count_profile, profile_file, save_profile_fact
+from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
+from hachi.core.memory._snapshot import file_snapshot
+from hachi.core.memory._vectors import (
+    VectorStore,
+)
+
+if TYPE_CHECKING:
+    from hachi.core.providers import Embedder
+
+logger = logging.getLogger(__name__)
+
+
+class FTS5MemoryProvider(MemoryProvider):
+    """FTS5-only memory provider that needs no ChromaDB.
+
+    Reads from ``.og`` memory files via a MemoryIndex (FTS5 + graph expansion).
+    Writes new facts as ``.og`` nodes via MemoryWriter.  Chroma is never
+    initialized, making this backend viable in offline / lightweight environments.
+
+    Wired automatically when ``memory.backend = "fts5_only"`` in config.
+    """
+
+    def __init__(self) -> None:
+        self._graph_index: Any = None
+        self._memory_writer: Any = None
+        self._brain_dir: str = ""
+
+    def initialize(self, brain_dir: str) -> None:
+        """Record brain_dir for lazy index/writer creation."""
+        self._brain_dir = brain_dir
+
+    def attach_graph_index(self, index: Any) -> None:
+        """Bind the FTS5 MemoryIndex so search() can delegate to it."""
+        self._graph_index = index
+
+    def attach_memory_writer(self, writer: Any) -> None:
+        """Bind the MemoryWriter so upsert() persists facts to .og files."""
+        self._memory_writer = writer
+
+    def upsert(self, content: str, category: str = "workspace_state") -> str:
+        """Write a fact as an .og node through the MemoryWriter.
+
+        Args:
+            content: The fact to save.
+            category: Stored with the fact as a keyword.
+
+        Returns:
+            The fact's id in the index, such as ``core_memory:fact-1a2b3c``, which
+            search results show and :meth:`delete` takes.
+
+        Raises:
+            MemoryUnavailableError: When no MemoryWriter is attached.
+            OSError: When the memory file can't be written.
+        """
+        # A failed write is raised, never reported as a saved fact (BB-140).
+        if self._memory_writer is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        name = self._memory_writer.write_fact(content, category=category)
+        # write_fact writes core_memory.og; the id is the index's, so delete() takes it.
+        return f"core_memory:{name}"
+
+    def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+        """FTS5 similarity search via the attached MemoryIndex."""
+        if self._graph_index is None:
+            return []
+        try:
+            results: list[dict[str, Any]] = self._graph_index.search(query, top_k=top_k)
+            return results
+        except Exception:
+            return []
+
+    def delete(self, fact_id: str) -> bool:
+        """Remove a fact, given its id in the index, from its memory file."""
+        if self._memory_writer is None:
+            return False
+        return bool(self._memory_writer.remove_node(fact_id))
+
+    def save_profile_fact(self, profile: Profile, content: str, category: str) -> str:
+        """Save to ``profile.og`` or ``agent.og``, with the vault's limit and guard."""
+        if self._memory_writer is None or self._graph_index is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        return save_profile_fact(self._memory_writer, self._graph_index, profile, content, category)
+
+    def search_profile(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
+        """Search ``profile.og``."""
+        if self._graph_index is None:
+            return []
+        results: list[dict[str, Any]] = self._graph_index.search(
+            query, top_k, file_name=profile_file("user")
+        )
+        return results
+
+    def count_profile(self, profile: Profile) -> int:
+        """Count the facts in ``profile.og`` or ``agent.og``."""
+        if self._graph_index is None:
+            return 0
+        return count_profile(self._graph_index, profile)
+
+    def read_memory_snapshot(self) -> str:
+        """Return the memory block from ``profile.og``, ``agent.og``, and the newest facts."""
+        if self._graph_index is None:
+            return ""
+        return file_snapshot(self._graph_index)
+
+    def shutdown(self) -> None:
+        """No resources to release."""
+
+
+class SqliteMemoryProvider(FTS5MemoryProvider):
+    """Semantic memory on SQLite: vector and keyword search over the ``.og`` memory files.
+
+    Vector results from ``sqlite-vec`` come first, closest first and within the
+    distance cutoff. Keyword results from the FTS5 index in the same file fill the
+    places left, so a fact that only keyword search finds appears when fewer vector
+    results are close enough (ADR-0009). On the memory recall benchmark this order
+    matches ChromaDB, while an equal-weight rank fusion ranked the right fact first
+    less often for reworded questions.
+
+    Facts are written to the ``.og`` files through the MemoryWriter, as on
+    ``fts5_only``. The vectors follow the keyword index: after it refreshes, the next
+    search embeds new or changed facts. When embedding or the vector index fails,
+    search returns the keyword results and leaves vectors alone for five minutes.
+
+    It extends the keyword provider so the gateway attaches the index and writer to
+    it the same way. Wired automatically when ``memory.backend = "sqlite"`` in config.
+    """
+
+    _PAUSE_AFTER_FAILURE_SECONDS = 300.0
+
+    def __init__(self, *, embedder: Embedder, recall_distance_max: float | None) -> None:
+        """Create the provider.
+
+        Args:
+            embedder: The embedding model.
+            recall_distance_max: Vector results farther than this cosine distance are
+                dropped; None keeps them all. Keyword results are always kept.
+        """
+        super().__init__()
+        self._embedder = embedder
+        self._recall_distance_max = recall_distance_max
+        self._vectors: VectorStore | None = None
+        self._synced_at: str | None = None
+        self._paused_until = 0.0
+        self._lock = threading.Lock()
+
+    def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+        """Return the vector results for a query, then the keyword results they missed.
+
+        Args:
+            query: The text to search for.
+            top_k: The most results to return.
+
+        Returns:
+            Ranked facts with id, content, category, timestamp, and raw_content.
+        """
+        keyword = super().search(query, top_k)
+        semantic = self._vector_results(query, top_k)
+        found = {result["id"] for result in semantic}
+        return (semantic + [result for result in keyword if result["id"] not in found])[:top_k]
+
+    def _vector_results(self, query: str, top_k: int) -> list[dict[str, str]]:
+        index = self._graph_index
+        if index is None or time.monotonic() < self._paused_until:
+            return []
+        try:
+            with self._lock:
+                if self._vectors is None:
+                    self._vectors = VectorStore(index.db_path, self._embedder)
+                refreshed_at = index.read_refresh_time()
+                if refreshed_at != self._synced_at:
+                    self._vectors.sync(index.read_node_texts())
+                    self._synced_at = refreshed_at
+                hits = self._vectors.search(query, top_k)
+        except (EmbeddingError, sqlite3.Error):
+            self._paused_until = time.monotonic() + self._PAUSE_AFTER_FAILURE_SECONDS
+            logger.warning(
+                "Vector memory search failed, so recall uses keyword search for %d minutes",
+                self._PAUSE_AFTER_FAILURE_SECONDS // 60,
+                exc_info=True,
+            )
+            return []
+        limit = self._recall_distance_max
+        results: list[dict[str, str]] = index.read_nodes(
+            [hit.node_id for hit in hits if limit is None or hit.distance <= limit]
+        )
+        return results

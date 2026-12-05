@@ -2437,7 +2437,7 @@ Decided.
 [ADR-0009](architecture/adr/0009-store-memory-in-sqlite.md) moves long-lived memory to SQLite: the `.og` memory files stay the source of truth, and one SQLite index holds FTS5 keywords and `sqlite-vec` vectors.
 As its first step, chromadb moves from the base dependencies to the `memory` extra.
 When the settings ask for the `chroma` backend and chromadb isn't installed, `resolve_provider` uses `fts5_only` and logs a warning, and `hachi doctor` reports `memory_backend`.
-The fallback lives in one place, `effective_backend` in `src/hachi/core/memory/_provider.py`.
+The fallback lives in one place, `effective_backend` in `src/hachi/core/memory/_backends.py`.
 The dev extra includes `memory`, so the tests still cover ChromaDB, and a test checks in a fresh interpreter that Hachi works without it.
 The Docker image takes a `HACHI_EXTRAS` build argument for installs that want the extra.
 
@@ -2454,7 +2454,7 @@ On the memory recall benchmark, that fusion ranked the right fact first for 6 of
 The two searches share node ids, so a keyword match on a wrong fact added to its vector score and pushed it above the right one.
 
 Decided.
-`SqliteMemoryProvider.search` in `src/hachi/core/memory/_provider.py` returns the vector results, closest first and within `memory.recall_distance_max`, and fills the places left with the keyword results they missed.
+`SqliteMemoryProvider.search` in `src/hachi/core/memory/_file_providers.py` returns the vector results, closest first and within `memory.recall_distance_max`, and fills the places left with the keyword results they missed.
 
 Why.
 The backend then matches ChromaDB on every benchmark number.
