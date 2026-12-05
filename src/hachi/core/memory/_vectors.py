@@ -4,7 +4,9 @@
 keyword index in ``_index.py``. It mirrors the nodes it's given: it embeds new
 or changed text, drops vectors for nodes that are gone, and embeds everything again
 when the model changes. Like the keyword index, it can always be rebuilt from the
-``.og`` memory files, so a model change drops the old tables instead of migrating them.
+``.og`` memory files, so a model or layout change drops the old tables instead of
+migrating them. Each vector is marked as a session episode or not, so a search finds
+episodes and facts apart.
 
 ``sqlite-vec`` is a SQLite extension, so the Python build must allow loading
 extensions; :func:`vector_search_supported` checks that.
@@ -20,12 +22,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Mapping
+    from collections.abc import Collection, Generator, Mapping
     from pathlib import Path
 
     from hachi.core.providers import Embedder
 
 _REQUIRED_MODULES = ("sqlite_vec", "onnxruntime", "tokenizers", "numpy")
+
+# Changing the vector tables' columns needs a new layout, which rebuilds them.
+_LAYOUT = 2
 
 
 def vector_packages_installed() -> bool:
@@ -55,8 +60,9 @@ class VectorHit:
     distance: float
 
 
-def _text_hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def _text_hash(text: str, *, episode: bool) -> str:
+    kind = "episode" if episode else "node"
+    return hashlib.sha256(f"{kind}:{text}".encode()).hexdigest()
 
 
 class VectorStore:
@@ -90,7 +96,7 @@ class VectorStore:
 
     def _create_tables(self) -> None:
         dimensions = int(self._embedder.dimensions)
-        model = f"{self._embedder.name}:{dimensions}"
+        model = f"{self._embedder.name}:{dimensions}:{_LAYOUT}"
         with self._connect() as conn:
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS mem_vector_meta"
@@ -107,13 +113,13 @@ class VectorStore:
             # DDL takes no parameters; the vector length is formatted in as an int.
             conn.execute(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS mem_vectors USING vec0("
-                f" embedding float[{dimensions}] distance_metric=cosine)"
+                f" embedding float[{dimensions}] distance_metric=cosine, episode integer)"
             )
             conn.execute(
                 "INSERT OR REPLACE INTO mem_vector_meta (key, value) VALUES ('model', ?)", (model,)
             )
 
-    def sync(self, texts: Mapping[str, str]) -> int:
+    def sync(self, texts: Mapping[str, str], episodes: Collection[str] = ()) -> int:
         """Make the stored vectors match ``texts``.
 
         Another session may sync the same file at the same time; a node it has
@@ -121,13 +127,17 @@ class VectorStore:
 
         Args:
             texts: The text to embed for each node id.
+            episodes: The ids in ``texts`` that are session episodes.
 
         Returns:
             How many texts were embedded.
         """
         import sqlite_vec
 
-        wanted = {node_id: _text_hash(text) for node_id, text in texts.items()}
+        wanted = {
+            node_id: _text_hash(text, episode=node_id in episodes)
+            for node_id, text in texts.items()
+        }
         with self._connect() as conn:
             stored = {
                 node_id: (rowid, digest)
@@ -151,17 +161,22 @@ class VectorStore:
                 )
                 if cursor.rowcount:
                     conn.execute(
-                        "INSERT INTO mem_vectors (rowid, embedding) VALUES (?, ?)",
-                        (cursor.lastrowid, sqlite_vec.serialize_float32(vector)),
+                        "INSERT INTO mem_vectors (rowid, embedding, episode) VALUES (?, ?, ?)",
+                        (
+                            cursor.lastrowid,
+                            sqlite_vec.serialize_float32(vector),
+                            int(node_id in episodes),
+                        ),
                     )
         return len(missing)
 
-    def search(self, query: str, top_k: int = 5) -> list[VectorHit]:
+    def search(self, query: str, top_k: int = 5, *, episodes: bool = False) -> list[VectorHit]:
         """Find the nodes nearest to ``query``.
 
         Args:
             query: The text to search for.
             top_k: The most results to return.
+            episodes: Search only the session episodes; otherwise every node but them.
 
         Returns:
             The nearest nodes, closest first.
@@ -175,8 +190,8 @@ class VectorStore:
             rows = conn.execute(
                 "SELECT n.node_id, knn.distance FROM"
                 " (SELECT rowid, distance FROM mem_vectors"
-                " WHERE embedding MATCH ? AND k = ?) AS knn"
+                " WHERE embedding MATCH ? AND k = ? AND episode = ?) AS knn"
                 " JOIN mem_vector_nodes AS n ON n.rowid = knn.rowid ORDER BY knn.distance",
-                (sqlite_vec.serialize_float32(vector), top_k),
+                (sqlite_vec.serialize_float32(vector), top_k, int(episodes)),
             ).fetchall()
         return [VectorHit(node_id=node_id, distance=float(distance)) for node_id, distance in rows]

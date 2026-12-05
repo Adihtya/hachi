@@ -88,6 +88,19 @@ class ChromaMemoryProvider(MemoryProvider):
         """ChromaDB PersistentClient handles its own cleanup."""
         pass
 
+    def save_episode(self, session_id: str, summary: str, started_at: str) -> str:
+        """Save to the vault's ``episodic_memory`` collection."""
+        return str(
+            self._vault.upsert_episode(
+                session_id=session_id, summary=summary, started_at=started_at
+            )
+        )
+
+    def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
+        """Search the vault's ``episodic_memory`` collection."""
+        results: list[dict[str, Any]] = self._vault.search_episodic(query, top_k=top_k)
+        return results
+
     def read_listing(self) -> MemoryListing:
         """List the vault's profile and workspace collections and its quarantine."""
         return vault_listing(self._vault)

@@ -2476,3 +2476,18 @@ The first is `read_memory_snapshot`: `ChromaMemoryProvider` builds it from the v
 
 Why.
 One interface keeps the fallback in one place per feature instead of a branch at every caller, and makes the switch of the default backend a configuration change, as ADR-0009 intends.
+
+## Keep past-session episodes in the memory files, apart from facts (2026-12-05)
+
+Found.
+Past-session episodes were saved and recalled only through the ChromaDB vault's `episodic_memory` collection, so on `sqlite` and `fts5_only` a session knew nothing of earlier ones beyond a short journal node of its last three messages.
+That node was written without the memory guard, and fact search returned it among the facts, where `episodic_top_k = 0` couldn't turn it off.
+
+Decided.
+The memory provider saves and finds episodes (`save_episode`, `search_episodes`), and `src/hachi/core/memory/_episodes.py` digests a session's turns at shutdown and adds the matching episodes to a turn's recall.
+On the file backends, the episode is a node with its own `episode` role in `journal/<session>.og`, written through the memory guard.
+Fact search, by keyword and by vector, leaves episodes out, and episode search finds only them; the vector table marks each vector, so `sqlite` rebuilds its vectors once.
+With a vault, the short journal node is still written, now with the `episode` role, so the vault's fact search no longer returns it either; its episodes come from `episodic_memory` as before.
+
+Why.
+Episodes and facts answer different questions, and recall shows up to `episodic_top_k` episodes after the facts on every backend, as the vault already did.

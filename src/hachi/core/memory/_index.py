@@ -166,7 +166,12 @@ class MemoryIndex:
     # ------------------------------------------------------------------
 
     def search(
-        self, query: str, top_k: int = 5, *, file_name: str | None = None
+        self,
+        query: str,
+        top_k: int = 5,
+        *,
+        file_name: str | None = None,
+        episodes: bool = False,
     ) -> list[dict[str, Any]]:
         """BM25-ranked search over memory nodes.
 
@@ -174,6 +179,7 @@ class MemoryIndex:
             query: The text to search for.
             top_k: The most results to return.
             file_name: Only search one top-level memory file, such as ``profile``.
+            episodes: Search only the session episodes; otherwise every node but them.
 
         Returns:
             Dicts compatible with ``MemoryVault.semantic_search()`` results:
@@ -194,10 +200,11 @@ class MemoryIndex:
                     FROM mem_fts AS f
                     JOIN mem_nodes n ON n.node_id = f.node_id
                     WHERE mem_fts MATCH ? AND (? IS NULL OR n.node_id LIKE ?)
+                    AND (n.node_type = 'episode') = ?
                     ORDER BY bm25(mem_fts)
                     LIMIT ?
                     """,
-                    (safe_query, file_name, f"{file_name}:%", top_k),
+                    (safe_query, file_name, f"{file_name}:%", episodes, top_k),
                 ).fetchall()
         except sqlite3.OperationalError as exc:
             logger.debug("MemoryIndex search error (%s): %s", query, exc)
@@ -258,6 +265,14 @@ class MemoryIndex:
         with self._conn() as conn:
             rows = conn.execute("SELECT node_id, dense, name FROM mem_nodes").fetchall()
         return {row["node_id"]: row["dense"] or row["name"] for row in rows}
+
+    def read_episode_ids(self) -> set[str]:
+        """Return the ids of the session episode nodes."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT node_id FROM mem_nodes WHERE node_type = 'episode'"
+            ).fetchall()
+        return {row["node_id"] for row in rows}
 
     def read_nodes(self, node_ids: Sequence[str]) -> list[dict[str, str]]:
         """Return the nodes with these ids, shaped like search results and in the same order.

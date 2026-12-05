@@ -20,6 +20,7 @@ from hachi.core.memory._snapshot import file_snapshot
 from hachi.core.memory._vectors import (
     VectorStore,
 )
+from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
     from hachi.core.providers import Embedder
@@ -77,14 +78,45 @@ class FTS5MemoryProvider(MemoryProvider):
         return f"core_memory:{name}"
 
     def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
-        """FTS5 similarity search via the attached MemoryIndex."""
+        """FTS5 similarity search via the attached MemoryIndex; episodes are left out."""
+        return self._keyword_results(query, top_k, episodes=False)
+
+    def _keyword_results(self, query: str, top_k: int, *, episodes: bool) -> list[dict[str, Any]]:
         if self._graph_index is None:
             return []
         try:
-            results: list[dict[str, Any]] = self._graph_index.search(query, top_k=top_k)
+            results: list[dict[str, Any]] = self._graph_index.search(
+                query, top_k=top_k, episodes=episodes
+            )
             return results
         except Exception:
+            # Boundary: recall goes on without the memory files when the index fails.
+            logger.warning("Keyword memory search failed for %r", query[:80], exc_info=True)
             return []
+
+    def save_episode(self, session_id: str, summary: str, started_at: str) -> str:  # noqa: ARG002 (the journal node keeps its own write time)
+        """Write the episode to ``journal/<session_id>.og``, through the memory guard.
+
+        Returns:
+            The episode's id in the index, or ``BLOCKED:<threat>``.
+
+        Raises:
+            MemoryUnavailableError: When no MemoryWriter is attached.
+        """
+        if self._memory_writer is None:
+            raise MemoryUnavailableError("no memory writer is attached")
+        is_safe, threat_id = guard_scan(summary)
+        if not is_safe:
+            logger.warning(
+                "MemoryGuard blocked episode write: threat=%s session=%s", threat_id, session_id
+            )
+            return f"BLOCKED:{threat_id}"
+        self._memory_writer.write_episode(session_id, summary)
+        return f"journal/{session_id}:episode-{session_id}"
+
+    def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
+        """Search the episodes in ``journal/`` by keyword."""
+        return self._keyword_results(query, top_k, episodes=True)
 
     def delete(self, fact_id: str) -> bool:
         """Remove a fact, given its id in the index, from its memory file."""
@@ -176,12 +208,19 @@ class SqliteMemoryProvider(FTS5MemoryProvider):
         Returns:
             Ranked facts with id, content, category, timestamp, and raw_content.
         """
-        keyword = super().search(query, top_k)
-        semantic = self._vector_results(query, top_k)
+        return self._merged_results(query, top_k, episodes=False)
+
+    def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
+        """Return the nearest episodes by vector, then the keyword results they missed."""
+        return self._merged_results(query, top_k, episodes=True)
+
+    def _merged_results(self, query: str, top_k: int, *, episodes: bool) -> list[dict[str, Any]]:
+        keyword = self._keyword_results(query, top_k, episodes=episodes)
+        semantic = self._vector_results(query, top_k, episodes=episodes)
         found = {result["id"] for result in semantic}
         return (semantic + [result for result in keyword if result["id"] not in found])[:top_k]
 
-    def _vector_results(self, query: str, top_k: int) -> list[dict[str, str]]:
+    def _vector_results(self, query: str, top_k: int, *, episodes: bool) -> list[dict[str, str]]:
         index = self._graph_index
         if index is None or time.monotonic() < self._paused_until:
             return []
@@ -191,9 +230,9 @@ class SqliteMemoryProvider(FTS5MemoryProvider):
                     self._vectors = VectorStore(index.db_path, self._embedder)
                 refreshed_at = index.read_refresh_time()
                 if refreshed_at != self._synced_at:
-                    self._vectors.sync(index.read_node_texts())
+                    self._vectors.sync(index.read_node_texts(), index.read_episode_ids())
                     self._synced_at = refreshed_at
-                hits = self._vectors.search(query, top_k)
+                hits = self._vectors.search(query, top_k, episodes=episodes)
         except (EmbeddingError, sqlite3.Error):
             self._paused_until = time.monotonic() + self._PAUSE_AFTER_FAILURE_SECONDS
             logger.warning(

@@ -42,7 +42,9 @@ from hachi.core.memory import (
     MemoryManager,
     MemoryProvider,
     MemoryVault,
+    add_episodes,
     resolve_provider,
+    save_session_episode,
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
@@ -1203,21 +1205,7 @@ class AgentSession:
                 )
                 results = []
 
-            # Episodic recall merged in-place; dedup by id.
-            if self.vault and self._episodic_top_k > 0:
-                try:
-                    episodic = self.vault.search_episodic(query, top_k=self._episodic_top_k)
-                    if episodic:
-                        existing_ids = {r.get("id") for r in results}
-                        for ep in episodic:
-                            if ep.get("id") not in existing_ids:
-                                results.append(ep)
-                except Exception:
-                    logger.debug(
-                        "_run_prefetch_job: episodic recall failed for query %r (non-fatal)",
-                        query[:80],
-                        exc_info=True,
-                    )
+            results = add_episodes(results, self._memory_provider, query, self._episodic_top_k)
 
         with self._prefetch_lock:
             # Store under turn_id so _pop_prefetch can validate provenance
@@ -1589,19 +1577,9 @@ class AgentSession:
                     exc_info=True,
                 )
                 recalled = []
-            if self.vault and self._episodic_top_k > 0:
-                try:
-                    episodic = self.vault.search_episodic(user_input, top_k=self._episodic_top_k)
-                    if episodic:
-                        existing_ids = {r.get("id") for r in recalled}
-                        for ep in episodic:
-                            if ep.get("id") not in existing_ids:
-                                recalled.append(ep)
-                except Exception:
-                    logger.debug(
-                        "_chat_impl_inner: turn-1 episodic recall failed (non-fatal)",
-                        exc_info=True,
-                    )
+            recalled = add_episodes(
+                recalled, self._memory_provider, user_input, self._episodic_top_k
+            )
 
         # 3. Build the dynamic recall injection
         recall_block = ""
@@ -1782,8 +1760,9 @@ class AgentSession:
         else:
             self._drain_job_queue()
 
-        # Write an episode node at session close
-        if self._session_id and self.memory:
+        # With a vault, a short episode node also goes to the journal; without one,
+        # the memory provider saves the session's episode there below.
+        if self._session_id and self.memory and self.vault:
             try:
                 _last = self.memory.history[-3:] if self.memory.history else []
                 _summary = (
@@ -1795,36 +1774,10 @@ class AgentSession:
                 # Log episode write failures instead of swallowing them.
                 logger.warning("shutdown: failed to write episode node", exc_info=True)
 
-        # M1: capture rich episodic summary into the ChromaDB episodic_memory collection.
-        #     Uses interaction_log rows so the digest reflects actual tool use and content
-        #     instead of only the last 3 history entries.  Wrapped so it NEVER breaks shutdown.
-        if self._session_id and self.vault:
+        # The memory provider keeps a digest of the session's turns for later sessions.
+        if self._session_id and self._session_store and self._memory_provider is not None:
             try:
-                from hachi.core.memory import build_episode_summary
-
-                _interactions: list[dict[str, Any]] = []
-                if self._session_store:
-                    # get_interactions returns newest-first; reverse for chronological order.
-                    _interactions = list(
-                        reversed(
-                            self._session_store.get_interactions(
-                                session_id=self._session_id, limit=50
-                            )
-                        )
-                    )
-                _ep_summary = build_episode_summary(_interactions)
-                if _ep_summary:
-                    _started_at = getattr(self._session_store, "_current_started_at", "") or ""
-                    self.vault.upsert_episode(
-                        session_id=self._session_id,
-                        summary=_ep_summary,
-                        started_at=_started_at,
-                    )
-                    logger.debug(
-                        "shutdown: episodic summary captured for session %s (%d chars)",
-                        self._session_id,
-                        len(_ep_summary),
-                    )
+                save_session_episode(self._memory_provider, self._session_store, self._session_id)
             except Exception:
                 logger.warning("shutdown: failed to capture episodic summary", exc_info=True)
 
