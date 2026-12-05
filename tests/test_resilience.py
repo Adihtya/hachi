@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+import hachi.core.resilience as resilience
 from hachi.core.llm import BaseLLMClient, LLMResponse, Message, TokenUsage
 from hachi.core.resilience import (
     HealthRecorder,
@@ -221,6 +222,30 @@ class TestResilientCall:
 # ---------------------------------------------------------------------------
 
 
+class _Clock:
+    """Stands in for the ``time`` module in ``hachi.core.resilience``, with a settable now.
+
+    Windows' monotonic clock ticks every 15.6 ms, longer than a short cooldown, so
+    real time made the breaker tests depend on when a tick fell (BB-163).
+    """
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(time, name)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
+    fake = _Clock()
+    monkeypatch.setattr(resilience, "time", fake)
+    return fake
+
+
 class TestHealthRecorder:
     def test_success_closes_breaker(self) -> None:
         policy = RetryPolicy(breaker_threshold=3, backoff_base_s=0.0)
@@ -244,13 +269,12 @@ class TestHealthRecorder:
         assert snap.breaker == "open"
         assert snap.consecutive_failures == 3
 
-    def test_half_open_after_cooldown(self) -> None:
-        policy = RetryPolicy(breaker_threshold=1, backoff_base_s=0.0, breaker_cooldown_s=0.01)
+    def test_half_open_after_cooldown(self, clock: _Clock) -> None:
+        policy = RetryPolicy(breaker_threshold=1, backoff_base_s=0.0, breaker_cooldown_s=30.0)
         recorder = HealthRecorder("p", policy)
         recorder.record_failure()
         assert recorder.snapshot().breaker == "open"
-        # Wait past cooldown.
-        time.sleep(0.05)
+        clock.now += 30.0
         snap = recorder.snapshot()
         assert snap.breaker == "half_open"
 
@@ -271,17 +295,17 @@ class TestHealthRecorder:
         snap = recorder.snapshot()
         assert snap.p50_latency_ms == 200.0  # median of [100, 200, 300]
 
-    def test_half_open_probe_failure_reopens_breaker(self) -> None:
+    def test_half_open_probe_failure_reopens_breaker(self, clock: _Clock) -> None:
         """A failed probe during the half-open trial must reopen the breaker
         immediately. When only closed->open existed, a still-flapping
         provider stuck in half-open let every subsequent probe through instead of
         backing off again.
         """
-        policy = RetryPolicy(breaker_threshold=1, backoff_base_s=0.0, breaker_cooldown_s=0.01)
+        policy = RetryPolicy(breaker_threshold=1, backoff_base_s=0.0, breaker_cooldown_s=30.0)
         recorder = HealthRecorder("p", policy)
         recorder.record_failure()
         assert recorder.snapshot().breaker == "open"
-        time.sleep(0.05)
+        clock.now += 30.0
         assert recorder.snapshot().breaker == "half_open"
 
         recorder.record_failure()  # the half-open probe itself fails
