@@ -240,10 +240,9 @@ def copy_vault_at_start(provider: MemoryProvider, paths: HachiPaths) -> None:
         provider: The memory provider being started; only the file backends copy.
         paths: Hachi's folders.
     """
-    from hachi.core.memory._file_providers import FTS5MemoryProvider
     from hachi.core.memory._records import MemoryRecords
 
-    if not isinstance(provider, FTS5MemoryProvider):
+    if not provider.reads_memory_files:
         return
     try:
         migrate_vault_once(paths, MemoryRecords(paths.memory_records_db))

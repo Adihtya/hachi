@@ -29,6 +29,7 @@ from hachi.core.memory._vectors import (
 from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
+    from hachi.core.memory._index import MemoryIndex
     from hachi.core.memory._records import Delegation, LoggedDelegation, MemoryRecords
     from hachi.core.memory._writer import MemoryWriter
     from hachi.core.providers import Embedder
@@ -49,6 +50,8 @@ class FTS5MemoryProvider(MemoryProvider):
     Wired automatically when ``memory.backend = "fts5_only"`` in config.
     """
 
+    reads_memory_files = True
+
     def __init__(self) -> None:
         self._graph_index: Any = None
         self._memory_writer: Any = None
@@ -66,6 +69,11 @@ class FTS5MemoryProvider(MemoryProvider):
     def attach_memory_writer(self, writer: Any) -> None:
         """Bind the MemoryWriter so upsert() persists facts to .og files."""
         self._memory_writer = writer
+
+    def attach_memory_files(self, index: MemoryIndex, writer: MemoryWriter) -> None:
+        """Bind the keyword index and the writer over the memory files."""
+        self.attach_graph_index(index)
+        self.attach_memory_writer(writer)
 
     def attach_records(self, records: MemoryRecords) -> None:
         """Bind the store that keeps the writes the memory guard blocks."""

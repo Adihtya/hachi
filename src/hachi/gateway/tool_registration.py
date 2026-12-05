@@ -11,7 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from hachi.core.memory import FTS5MemoryProvider
 from hachi.tools.keyword_memory_tools import use_keyword_memory
 from hachi.tools.memory_tools import register_memory_tools
 
@@ -60,7 +59,7 @@ def register_memory_tool_set(deps: BootDeps) -> None:
         deps: The boot dependencies.
     """
     register_memory_tools(deps.tool_registry, deps.vault, job_queue=deps.job_queue)
-    if isinstance(deps.memory_provider, FTS5MemoryProvider):
+    if deps.memory_provider is not None and deps.memory_provider.reads_memory_files:
         use_keyword_memory(deps.tool_registry, deps.memory_provider)
 
 
