@@ -1961,6 +1961,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: test a guard pattern against the phrasings people actually use, and against ordinary sentences it must pass; the pattern now allows up to four qualifiers from a closed list.
 - Locked by: `tests/test_memory_guard.py::test_memory_guard_blocks_overrides_with_several_qualifiers` and `test_memory_guard_allows_facts_about_ordinary_rules_and_instructions`.
 
+### BB-157: Every command failed on a settings file that said `backend = "chroma"`
+
+- Symptom: after the `chroma` backend was removed, `hachi doctor` and every other command stopped with a `ValidationError` on `memory.backend` for a `settings.toml` that still named it, as files written while it was the default do.
+- Root cause: `MemorySettings.backend` in `src/hachi/core/settings.py` accepts only the backends that exist, and nothing read the old value.
+- Avoid: when you remove a value that settings files hold, read it as its replacement, or the settings that worked yesterday stop every command.
+- Locked by: `tests/unit/core/test_memory_settings.py::test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
