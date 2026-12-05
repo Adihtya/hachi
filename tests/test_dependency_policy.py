@@ -141,21 +141,20 @@ def test_no_chromadb_server_entrypoint() -> None:
     assert not hits, "chromadb server entrypoint/routes must not appear:\n  " + "\n  ".join(hits)
 
 
-def test_chromadb_is_imported_lazily_where_used() -> None:
-    """Vault imports stay inside functions so session boot never pays for chroma.
+def test_no_source_file_imports_chromadb() -> None:
+    """Nothing in ``src`` imports chromadb, at any scope."""
 
-    This is a performance contract, but it also keeps the embedded client from
-    being constructed at import time where a future refactor could turn it into
-    a module-level singleton listener.
-    """
-    vault = SRC / "hachi" / "core" / "memory" / "_vault.py"
-    tree = _parse(vault)
-    top_level = [
-        f"{vault.name}:{node.lineno}"
-        for node in tree.body
-        if isinstance(node, (ast.Import, ast.ImportFrom))
-        and any(
-            (alias.name == "chromadb" or alias.name.startswith("chromadb")) for alias in node.names
-        )
+    def _imports_chromadb(node: ast.AST) -> bool:
+        if isinstance(node, ast.Import):
+            return any(alias.name.split(".")[0] == "chromadb" for alias in node.names)
+        if isinstance(node, ast.ImportFrom):
+            return (node.module or "").split(".")[0] == "chromadb"
+        return False
+
+    hits = [
+        f"{path.relative_to(SRC.parent)}:{node.lineno}"
+        for path in _python_sources()
+        for node in ast.walk(_parse(path))
+        if _imports_chromadb(node)
     ]
-    assert not top_level, f"chromadb must not be imported at module scope: {top_level}"
+    assert not hits, "chromadb must not be imported:\n  " + "\n  ".join(hits)

@@ -1,323 +1,194 @@
 """Durable fact-extraction tests.
 
 Verifies:
-1. handle_extract_fact performs REAL extraction given injected fake LLM + vault.
+1. handle_extract_fact writes extracted facts to the memory files.
 2. sync_turn with a job queue enqueues handler_name="extract_fact" (not func=).
 3. The enqueued payload is JSON-serializable.
-4. The no-queue synchronous path still calls in-process extraction (unchanged).
-5. handle_extract_fact degrades gracefully (returns status, does NOT raise) when
-   vault or LLM client can't be resolved.
+4. Without a queue, sync_turn extracts nothing.
+5. handle_extract_fact returns a status and does not raise when the writer or the
+   LLM client can't be resolved, or the model call fails.
+6. A worker runs the queued job through the registry.
 """
 
 from __future__ import annotations
 
 import json
-import os
-from unittest.mock import patch
+from pathlib import Path
 
-from hachi.core.memory import MemoryManager
+import pytest
+
+from hachi.core.llm import LLMResponse, ToolCall
+from hachi.core.memory import MemoryManager, MemoryWriter
 from hachi.core.runtime.job_handlers import handle_extract_fact
-from hachi.jobs import InMemoryJobQueue, JobRegistry, JobWorker  # noqa: F401
+from hachi.jobs import InMemoryJobQueue, JobRegistry, JobWorker
 
-# ---------------------------------------------------------------------------
-# Fakes
-# ---------------------------------------------------------------------------
+TURN = "User: I'm a senior engineer and we use Python 3.11. Assistant: Noted."
 
 
-class _FakeVault:
-    """Records calls to upsert_* so tests can assert what was written."""
+class _ExtractingModel:
+    """Stands in for the model: extracts the facts it was given."""
 
-    def __init__(self) -> None:
-        self.user_facts: list[str] = []
-        self.workspace_facts: list[str] = []
-        self.agent_facts: list[str] = []
+    model = "fake-model"
 
-    def upsert_user_fact(self, content: str, category: str = "preference") -> str:
-        self.user_facts.append(content)
-        return "uf-1"
+    def __init__(self, *facts: str) -> None:
+        self._facts = facts
 
-    def upsert_fact(self, content: str, category: str = "auto_synced") -> str:
-        self.workspace_facts.append(content)
-        return "wf-1"
-
-    def upsert_agent_fact(self, content: str) -> str:
-        self.agent_facts.append(content)
-        return "af-1"
-
-    def semantic_search(self, _query: str, top_k: int = 3):
-        return []
-
-    def delete_fact(self, _fact_id: str) -> bool:
-        return True
-
-    def upsert_user_fact_with_meta(self, content: str, **_kw) -> str:
-        return self.upsert_user_fact(content)
-
-
-class _FakeLLM:
-    """Returns a canned JSON fact-extraction response."""
-
-    def __init__(self, response_json: dict) -> None:
-        self._response_json = response_json
-        self.tool_calls = []
-
-    def generate(self, messages, system_prompt=None, tools=None, **_kw):
-        from hachi.core.llm import LLMResponse, TokenUsage
-
+    def generate(self, **_kwargs: object) -> LLMResponse:
+        nodes = [
+            {"name": f"fact-{n}", "role": "fact", "dense": fact}
+            for n, fact in enumerate(self._facts)
+        ]
         return LLMResponse(
-            content=json.dumps(self._response_json),
-            tool_calls=[],
-            usage=TokenUsage(),
+            tool_calls=[ToolCall(id="1", name="extract_memory_nodes", input={"nodes": nodes})]
         )
 
 
-# ---------------------------------------------------------------------------
-# Test 1: handle_extract_fact performs REAL extraction
-# ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def _api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # extract_facts checks for a key before calling the model, which is stood in for here.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
 
 
-def test_handle_extract_fact_writes_to_vault(monkeypatch) -> None:
-    """Injecting fake vault + LLM client results in real vault writes."""
-    vault = _FakeVault()
-    llm = _FakeLLM(
-        {
-            "user_facts": ["The user's name is Alice"],
-            "workspace_facts": [],
-            "agent_facts": [],
-        }
-    )
+def _written(memory_dir: Path) -> str:
+    return "".join(p.read_text(encoding="utf-8") for p in memory_dir.rglob("*.og"))
 
-    # Patch ANTHROPIC_API_KEY so extract_facts doesn't bail early on the env check.
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key")
 
-    # Use injection factories so no real vault/LLM is needed.
+def _manager(queue: InMemoryJobQueue | None, tmp_path: Path) -> MemoryManager:
+    memory = MemoryManager(job_queue=queue)
+    memory.set_memory_writer(MemoryWriter(memory_dir=tmp_path / "memory"))
+    return memory
+
+
+def test_handle_extract_fact_writes_to_the_memory_files(tmp_path: Path) -> None:
+    memory_dir = tmp_path / "memory"
+
     result = handle_extract_fact(
         session_id="sess-1",
         text="My name is Alice and I'm working on the Hachi project.",
-        typed=False,
-        _vault_factory=lambda: vault,
-        _llm_client_factory=lambda: llm,
+        _llm_client_factory=lambda: _ExtractingModel("The user's name is Alice."),
+        _memory_writer_factory=lambda: MemoryWriter(memory_dir=memory_dir),
     )
 
-    assert result.startswith("extracted:")
-    assert "Alice" in vault.user_facts[0]
+    assert result == "extracted_typed:1"
+    assert "The user's name is Alice." in _written(memory_dir)
 
 
-def test_handle_extract_fact_empty_text_skips() -> None:
-    """Empty text returns a skipped status without touching vault."""
-    vault = _FakeVault()
+def test_handle_extract_fact_empty_text_skips(tmp_path: Path) -> None:
+    memory_dir = tmp_path / "memory"
     result = handle_extract_fact(
         text="",
-        _vault_factory=lambda: vault,
-        _llm_client_factory=lambda: _FakeLLM({}),
+        _llm_client_factory=lambda: _ExtractingModel("Unused."),
+        _memory_writer_factory=lambda: MemoryWriter(memory_dir=memory_dir),
     )
-    assert "skipped" in result
-    assert vault.user_facts == []
-    assert vault.workspace_facts == []
+    assert result == "skipped:empty_text"
+    assert not memory_dir.exists()
 
 
-# ---------------------------------------------------------------------------
-# Test 2: sync_turn enqueues handler_name="extract_fact" (not func=)
-# ---------------------------------------------------------------------------
-
-
-def test_sync_turn_enqueues_durable_handler_job() -> None:
+def test_sync_turn_enqueues_durable_handler_job(tmp_path: Path) -> None:
     """With a job queue, sync_turn must enqueue handler_name='extract_fact'."""
     queue = InMemoryJobQueue()
-    memory = MemoryManager(job_queue=queue)
-    memory.set_vault(_FakeVault())
-
-    memory.sync_turn(
+    _manager(queue, tmp_path).sync_turn(
         user_content="My name is Bob and I prefer Python.",
         assistant_content="Got it, Bob! I'll remember your Python preference.",
     )
 
-    pending = queue.get_pending(limit=10)
-    assert len(pending) == 1
-    job = pending[0]
+    [job] = queue.get_pending(limit=10)
     assert job.handler_name == "extract_fact"
     assert job.func is None, "Durable jobs must NOT have a func= closure"
 
 
-# ---------------------------------------------------------------------------
-# Test 3: Enqueued payload is JSON-serializable
-# ---------------------------------------------------------------------------
-
-
-def test_sync_turn_payload_is_json_serializable() -> None:
-    """The payload for the enqueued extract_fact job must be JSON-serializable."""
+def test_sync_turn_payload_is_json_serializable(tmp_path: Path) -> None:
     queue = InMemoryJobQueue()
-    memory = MemoryManager(job_queue=queue)
-    memory.set_vault(_FakeVault())
-
-    memory.sync_turn(
+    _manager(queue, tmp_path).sync_turn(
         user_content="I work at OpenGigantic and I use uv for packaging.",
         assistant_content="Noted! uv for packaging at OpenGigantic.",
     )
 
-    pending = queue.get_pending(limit=10)
-    assert pending, "Expected one pending job"
-    job = pending[0]
-    # Serialization must not raise
-    serialized = json.dumps(job.payload)
-    data = json.loads(serialized)
-    assert "text" in data
-    assert "typed" in data
-    assert "session_id" in data
+    [job] = queue.get_pending(limit=10)
+    data = json.loads(json.dumps(job.payload))
     assert isinstance(data["text"], str)
-    assert isinstance(data["typed"], bool)
+    assert "session_id" in data
 
 
-# ---------------------------------------------------------------------------
-# Test 4: No-queue synchronous path still calls in-process extraction
-# ---------------------------------------------------------------------------
-
-
-def test_no_queue_sync_path_calls_in_process_extraction() -> None:
-    """Without a job queue, sync_turn just logs a warning (no crash, no extraction)."""
-    # Per the existing design, the no-queue path logs a WARNING and returns.
-    # It does NOT try to call _run_fact_extraction inline (that's the legacy design
-    # and tests confirm it: a queue-less MemoryManager silently skips extraction).
-    memory = MemoryManager(job_queue=None)
-    vault = _FakeVault()
-    memory.set_vault(vault)
-
-    # Should NOT raise; vault should NOT receive any facts (no-queue = disabled)
-    memory.sync_turn(
+def test_no_queue_extracts_nothing(tmp_path: Path) -> None:
+    """Without a job queue, sync_turn logs a warning and writes nothing."""
+    _manager(None, tmp_path).sync_turn(
         user_content="Some user message that is long enough to trigger.",
         assistant_content="Some assistant response that is also long enough.",
     )
 
-    # No facts written (no-queue = disabled)
-    assert vault.user_facts == []
-    assert vault.workspace_facts == []
+    assert _written(tmp_path / "memory") == ""
 
 
-def test_no_queue_run_fact_extraction_delegates_to_extract_facts() -> None:
-    """_run_fact_extraction delegates to extract_facts() when called directly."""
-    vault = _FakeVault()
-    llm = _FakeLLM(
-        {
-            "user_facts": ["User prefers dark mode"],
-            "workspace_facts": [],
-            "agent_facts": [],
-        }
-    )
-    memory = MemoryManager()
-    memory.set_vault(vault)
-    # Inject an LLM client so _resolve_llm_client returns it
-    memory._llm_client = llm
-
-    # Set ANTHROPIC_API_KEY so extract_facts doesn't bail early
-    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "fake-key"}):
-        memory._run_fact_extraction("User: I prefer dark mode. Assistant: Noted!")
-
-    assert any("dark mode" in f.lower() for f in vault.user_facts)
-
-
-# ---------------------------------------------------------------------------
-# Test 5: handle_extract_fact degrades gracefully on missing services
-# ---------------------------------------------------------------------------
-
-
-def test_handle_extract_fact_no_vault_returns_skipped() -> None:
-    """When vault factory returns None, handler returns skipped status, no raise."""
+def test_handle_extract_fact_no_writer_returns_skipped() -> None:
     result = handle_extract_fact(
         session_id="sess-x",
         text="Some meaningful conversation text that is long enough.",
-        _vault_factory=lambda: None,
-        _llm_client_factory=lambda: _FakeLLM({}),
+        _llm_client_factory=lambda: _ExtractingModel("Unused."),
+        _memory_writer_factory=lambda: None,
     )
-    assert "skipped" in result
-    # Must not raise
+    assert result == "skipped:no_writer"
 
 
-def test_handle_extract_fact_no_llm_client_returns_skipped() -> None:
-    """When LLM client is None, handler returns skipped status, no raise."""
+def test_handle_extract_fact_no_llm_client_returns_skipped(tmp_path: Path) -> None:
     result = handle_extract_fact(
         session_id="sess-y",
         text="Some meaningful conversation text that is long enough.",
-        _vault_factory=lambda: _FakeVault(),
         _llm_client_factory=lambda: None,
+        _memory_writer_factory=lambda: MemoryWriter(memory_dir=tmp_path / "memory"),
     )
-    assert "skipped" in result
+    assert result == "skipped:no_llm_client"
 
 
-def test_handle_extract_fact_vault_factory_raises_returns_skipped() -> None:
-    """When vault factory raises, build_job_context guards it; handler returns skipped."""
-
-    def _bad_vault():
-        raise RuntimeError("ChromaDB not installed")
+def test_handle_extract_fact_writer_factory_raises_returns_skipped() -> None:
+    def _broken_writer() -> MemoryWriter:
+        raise OSError("disk unavailable")
 
     result = handle_extract_fact(
         session_id="sess-z",
         text="Some meaningful conversation text that is long enough.",
-        _vault_factory=_bad_vault,
-        _llm_client_factory=lambda: _FakeLLM({}),
+        _llm_client_factory=lambda: _ExtractingModel("Unused."),
+        _memory_writer_factory=_broken_writer,
     )
-    assert "skipped" in result
+    assert result == "skipped:no_writer"
 
 
-def test_handle_extract_fact_llm_exception_returns_error_not_raise() -> None:
-    """When the LLM call itself raises (e.g., network error), handler returns error:... ."""
-
+def test_handle_extract_fact_llm_exception_returns_a_status_not_raise(tmp_path: Path) -> None:
     class _BrokenLLM:
-        def generate(self, **_kw):
+        model = "fake-model"
+
+        def generate(self, **_kwargs: object) -> LLMResponse:
             raise ConnectionError("Network unreachable")
 
-    # Patch os.environ so extract_facts doesn't bail on missing API key
-    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "fake-key"}):
-        result = handle_extract_fact(
-            session_id="sess-w",
-            text="Some meaningful conversation text that is long enough.",
-            _vault_factory=lambda: _FakeVault(),
-            _llm_client_factory=lambda: _BrokenLLM(),
-        )
-
-    assert "error" in result or "skipped" in result
-    # Must not raise
-
-
-# ---------------------------------------------------------------------------
-# End-to-end: worker dispatches job through registry
-# ---------------------------------------------------------------------------
-
-
-def test_worker_dispatches_extract_fact_via_registry() -> None:
-    """Full cycle: sync_turn → queue → worker with registry → handler called."""
-    vault = _FakeVault()
-    llm = _FakeLLM(
-        {
-            "user_facts": ["User is a senior engineer"],
-            "workspace_facts": ["Project uses Python 3.11"],
-            "agent_facts": [],
-        }
+    result = handle_extract_fact(
+        session_id="sess-w",
+        text="Some meaningful conversation text that is long enough.",
+        _llm_client_factory=_BrokenLLM,
+        _memory_writer_factory=lambda: MemoryWriter(memory_dir=tmp_path / "memory"),
     )
+
+    assert result.startswith(("error", "skipped"))
+    assert _written(tmp_path / "memory") == ""
+
+
+def test_worker_dispatches_extract_fact_via_registry(tmp_path: Path) -> None:
+    """Full cycle: sync_turn, then the queue, then a worker with a registry."""
+    memory_dir = tmp_path / "memory"
     queue = InMemoryJobQueue()
-    memory = MemoryManager(job_queue=queue)
-    memory.set_vault(vault)
+    _manager(queue, tmp_path).sync_turn(user_content=TURN, assistant_content="Noted.")
+    model = _ExtractingModel("The user is a senior engineer.", "The project uses Python 3.11.")
 
-    memory.sync_turn(
-        user_content="I'm a senior engineer and we use Python 3.11.",
-        assistant_content="Got it! Python 3.11 and senior engineer role noted.",
-    )
-
-    # Wire up handler with injected fakes
-    def _handler(**kwargs) -> str:
+    def _handler(**kwargs: object) -> str:
         return handle_extract_fact(
-            **kwargs,
-            _vault_factory=lambda: vault,
-            _llm_client_factory=lambda: llm,
+            **kwargs,  # type: ignore[arg-type]
+            _llm_client_factory=lambda: model,
+            _memory_writer_factory=lambda: MemoryWriter(memory_dir=memory_dir),
         )
 
     registry = JobRegistry()
     registry.register("extract_fact", _handler)
 
-    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "fake-key"}):
-        worker = JobWorker(queue, registry=registry)
-        executed = worker.execute_one()
-
-    assert executed
-    # Vault received the extracted facts
-    assert any("senior engineer" in f.lower() for f in vault.user_facts)
-    assert any("python 3.11" in f.lower() for f in vault.workspace_facts)
+    assert JobWorker(queue, registry=registry).execute_one()
+    written = _written(memory_dir)
+    assert "The user is a senior engineer." in written
+    assert "The project uses Python 3.11." in written

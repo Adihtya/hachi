@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from hachi.core.cost import CostTracker, pricing_for
-from hachi.core.llm import LLMResponse, TokenUsage
+from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
+from hachi.core.memory import MemoryWriter
 from hachi.core.runtime_events import USAGE_UPDATED, adapt_event
 
 
@@ -111,7 +112,7 @@ def test_record_background_usage_writes_to_daily_ledger(tmp_path) -> None:
     assert abs(store.get_daily_spend(today) - 0.0015) < 1e-9
 
 
-def test_extract_facts_records_background_spend(monkeypatch) -> None:
+def test_extract_facts_records_background_spend(monkeypatch, tmp_path) -> None:
     # BB-31: extract_facts must report its LLM spend to the ledger via
     # record_background_usage (otherwise the extraction call is invisible spend).
     import hachi.core.memory._session as mem
@@ -130,20 +131,15 @@ def test_extract_facts_records_background_spend(monkeypatch) -> None:
         model = "claude-haiku-4-5"
 
         def generate(self, **_kwargs: object) -> LLMResponse:
+            call = ToolCall(id="1", name="extract_memory_nodes", input={"nodes": []})
             return LLMResponse(
-                content='{"user_facts": [], "workspace_facts": [], "agent_facts": []}',
-                usage=TokenUsage(input_tokens=1234, output_tokens=56),
+                tool_calls=[call], usage=TokenUsage(input_tokens=1234, output_tokens=56)
             )
-
-    class _FakeVault:
-        def upsert_user_fact(self, *_a: object, **_k: object) -> None: ...
-        def upsert_fact(self, *_a: object, **_k: object) -> None: ...
-        def upsert_agent_fact(self, *_a: object, **_k: object) -> None: ...
 
     mem.extract_facts(
         "The user said their name is Aditya and they prefer Python.",
-        vault=_FakeVault(),
         llm_client=_FakeLLM(),
+        memory_writer=MemoryWriter(memory_dir=tmp_path / "memory"),
     )
     assert captured.get("model") == "claude-haiku-4-5"
     assert captured.get("input_tokens") == 1234

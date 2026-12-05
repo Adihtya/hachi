@@ -55,7 +55,7 @@ Update `DATA_GAPS` (drop `"skills-og"`).
 Priority: medium.
 
 The Memory screen (`routes/memory.tsx`) shows grouped facts, blocked items, a proposed change, and recall hits.
-The backing store exists: `MemoryVault` (`src/hachi/core/memory/_vault.py`, collections `core_memory` / `user_profile` / `agent_profile`) and `OrchestrationContext.query_memory_recall()` → `MemoryRecallSnapshot(fact_id, content, category, timestamp)` (`orchestrator.py`).
+The backing store exists: the session's memory provider (`hachi.core.memory`, groups `core_memory` / `user_profile` / `agent_profile`) and `OrchestrationContext.query_memory_recall()` → `MemoryRecallSnapshot(fact_id, content, category, timestamp)` (`orchestrator.py`).
 Only read recall exists today; the rest is unmapped.
 
 Proposed (read):

@@ -158,9 +158,8 @@ All values default to `null` (no cap).
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
 | `enable_session_history` | bool | `true` | Persist transcripts in SQLite |
-| `enable_semantic_memory` | bool | `true` | Index facts into ChromaDB |
-| `backend` | str | `"chroma"` | Memory backend: `"chroma"` \| `"sqlite"` \| `"in_memory"` \| `"fts5_only"`. `"chroma"` and `"sqlite"` need the `memory` extra; without it, Hachi uses `"fts5_only"`. |
-| `graph` | bool | `false` | FTS5 + Chroma RRF fusion (experimental) |
+| `enable_semantic_memory` | bool | `true` | Has no effect on the memory backend |
+| `backend` | str | `"sqlite"` | Memory backend: `"sqlite"` \| `"fts5_only"` \| `"in_memory"`. `"sqlite"` needs the `memory` extra; without it, Hachi uses `"fts5_only"`. |
 
 ### [voice]
 

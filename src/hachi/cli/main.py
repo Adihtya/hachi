@@ -216,7 +216,7 @@ class _InProcessGatewayRuntime:
         self._agents_lock = threading.Lock()
         # Per-session chat serialization.
         # Concurrent chat() calls for the SAME session race on shared agent state
-        # and ChromaDB writes.  A per-session lock serializes them while leaving
+        # and memory writes.  A per-session lock serializes them while leaving
         # DIFFERENT sessions fully concurrent.
         # _chat_locks is guarded by _agents_lock for creation/deletion.
         self._chat_locks: dict[str, threading.Lock] = {}
@@ -366,7 +366,7 @@ class _InProcessGatewayRuntime:
         """Send *prompt* to the session's agent and return the reply.
 
         Concurrent calls for the **same** session are serialized via a per-session
-        lock so agent state and ChromaDB writes are never interleaved.  Calls for
+        lock so agent state and memory writes are never interleaved.  Calls for
         **different** sessions proceed concurrently (each session has its own lock).
         """
         agent = self._get_agent(session_id)
@@ -936,31 +936,27 @@ class _InProcessGatewayRuntime:
     def get_memory_recall(self, query: str, top_k: int = 8) -> list[dict]:
         """Return semantic recall hits (route: GET /memory/recall).
 
-        Calls vault.semantic_search directly to preserve the similarity score, which
-        query_memory_recall (on AgentSession) drops when building its snapshot. Without
-        a vault, AgentSession.search_memory searches the memory files (BB-139).
+        Calls AgentSession.search_memory, which searches the memory files, to keep
+        the rows' scores, which query_memory_recall drops (BB-139).
         """
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
         if agent is None:
             return []
         try:
-            if agent.vault is not None:
-                rows = agent.vault.semantic_search(query, top_k=top_k)
-            else:
-                rows = agent.search_memory(query, top_k=top_k)
+            rows = agent.search_memory(query, top_k=top_k)
         except Exception:
             return []
         results: list[dict] = []
         for row in rows:
             fact = row.get("raw_content") or row.get("content", "")
             # Redact secrets at the API boundary before returning to the
-            # client.  _redact_results() inside semantic_search() already applies the
-            # vault-local patterns; redact_secrets() adds the full secret_scanner pattern
-            # set (GitHub, Stripe, npm, JWT, …) as a second layer of defense.
+            # client.  The memory search already applies its redaction patterns;
+            # redact_secrets() adds the full secret_scanner pattern set (GitHub, Stripe,
+            # npm, JWT, …) as a second layer of defense.
             fact, _ = redact_secrets(str(fact))
             src = row.get("category", "")
-            # The row uses key "score" (from RRF merge) or "distance" (from Chroma).
+            # The row may carry "score" or "distance".
             # Tolerate absence of both keys.
             raw_score = row.get("score") or row.get("distance")
             score = str(round(float(raw_score), 2)) if raw_score is not None else ""
@@ -1602,49 +1598,33 @@ class _InProcessGatewayRuntime:
 
     # ------ Memory CRUD ------
 
-    _VAULT_GROUP_MAP: dict[str, str] = {
-        "core_memory": "upsert_fact",
-        "user_profile": "upsert_user_fact",
-        "agent_profile": "upsert_agent_fact",
-    }
+    _MEMORY_GROUPS: frozenset[str] = frozenset({"core_memory", "user_profile", "agent_profile"})
 
     def add_memory_fact(self, group: str, text: str) -> dict:
-        """Add a fact to the specified vault collection (POST /memory/facts).
+        """Add a fact to a memory group (POST /memory/facts).
 
-        Maps ``group`` to the appropriate upsert method on MemoryVault:
-          - ``core_memory``   → vault.upsert_fact
-          - ``user_profile``  → vault.upsert_user_fact
-          - ``agent_profile`` → vault.upsert_agent_fact
+        A ``core_memory`` fact goes to the workspace facts, and a ``user_profile`` or
+        ``agent_profile`` fact to that profile, through the session's memory provider.
 
         Args:
-            group: Collection name, one of core_memory, user_profile, agent_profile.
+            group: One of core_memory, user_profile, agent_profile.
             text:  Plain-text fact to persist.
 
         Returns:
-            Dict with ``id`` (the content-hash fact id, possibly prefixed with
-            ``BLOCKED:`` or ``LIMIT_REACHED`` when the vault rejects the write).
+            Dict with the fact's ``id``, or an empty id and an ``error`` that says why
+            it wasn't saved.
         """
         if not text.strip():
             raise GatewayProtocolError("text cannot be empty")
-        if group not in self._VAULT_GROUP_MAP:
+        if group not in self._MEMORY_GROUPS:
             raise GatewayProtocolError(
-                f"group must be one of: {', '.join(sorted(self._VAULT_GROUP_MAP))}"
+                f"group must be one of: {', '.join(sorted(self._MEMORY_GROUPS))}"
             )
         with self._agents_lock:
             agent = next(iter(self._agents.values()), None)
         if agent is None:
             return {"id": "", "error": "no active session"}
-        if agent.vault is None:
-            return save_fact(agent.memory_provider, text.strip(), category=group)
-        method_name = self._VAULT_GROUP_MAP[group]
-        upsert_fn = getattr(agent.vault, method_name, None)
-        if not callable(upsert_fn):
-            return {"id": "", "error": "vault method unavailable"}
-        try:
-            fact_id: str = upsert_fn(text.strip())
-        except Exception as exc:
-            return {"id": "", "error": f"vault write failed: {exc}"}
-        return {"id": fact_id}
+        return save_fact(agent.memory_provider, text.strip(), category=group)
 
     # ==========================================
     # Settings handlers: limits, permissions, MCP, skills, secrets, providers, routing
@@ -2266,13 +2246,11 @@ class _InProcessGatewayRuntime:
         return {"ok": True, "kennel_id": kennel_id, "installed": True}
 
     def delete_memory_fact(self, fact_id: str) -> dict:
-        """Delete a fact from the vault by its content-hash id (DELETE /memory/facts/{fact_id}).
-
-        Tries to delete from all three collections; Chroma deletes are idempotent
-        on missing IDs so multi-collection sweep is safe.
+        """Delete a fact by its id (DELETE /memory/facts/{fact_id}).
 
         Args:
-            fact_id: SHA-256 content hash returned by any upsert method.
+            fact_id: The fact's id, which names its memory file, such as
+                ``profile:pref-1a2b3c``.
 
         Returns:
             Dict with ``ok`` boolean.
@@ -2283,21 +2261,9 @@ class _InProcessGatewayRuntime:
             agent = next(iter(self._agents.values()), None)
         if agent is None:
             return {"ok": False, "error": "no active session"}
-        if agent.vault is None:
-            # Without a vault, the fact is a node in the memory files.
-            provider = agent.memory_provider
-            return {"ok": provider is not None and provider.delete(fact_id.strip())}
-        vault = agent.vault
-        # Try all three writable collections; each delete is idempotent on absent ids.
-        results: list[bool] = []
-        for fn_name in ("delete_fact", "delete_user_fact", "delete_agent_fact"):
-            delete_fn = getattr(vault, fn_name, None)
-            if callable(delete_fn):
-                try:
-                    results.append(bool(delete_fn(fact_id.strip())))
-                except Exception:
-                    results.append(False)
-        return {"ok": any(results)}
+        # The fact is a node in the memory files.
+        provider = agent.memory_provider
+        return {"ok": provider is not None and provider.delete(fact_id.strip())}
 
     # ------------------------------------------------------------------ #
     # Credential manager (BB-9 / cred: namespace)

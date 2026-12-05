@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 import hachi.cli.main
 import hachi.core.config_loader
 import hachi.core.memory._backends
-import hachi.core.memory._vault
 import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
@@ -43,7 +42,6 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
         hachi.core.paths,
         hachi.core.config_loader,
         hachi.core.memory._backends,
-        hachi.core.memory._vault,
         hachi.gateway.orchestrator,
         hachi.gateway.workspace,
         hachi.cli.main,

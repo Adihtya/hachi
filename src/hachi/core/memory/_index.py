@@ -1,12 +1,9 @@
 """MemoryIndex: the read side of memory, an FTS5 index over memory/*.og files.
 
 Provides BM25-scored symbolic retrieval over the user's personal memory graph
-(profile.og, agent.og, projects/*.og, people/*.og, journal/*.og). Results are
-merged with existing Chroma semantic recall via Reciprocal Rank Fusion (RRF)
-when ``memory.graph=true`` is set in config.
-
-The index moves no data. Existing Chroma collections are unchanged; the
-MemoryIndex only reads from ``memory/*.og`` files.
+(profile.og, agent.og, projects/*.og, people/*.og, journal/*.og). The index
+moves no data: it only reads from ``memory/*.og`` files, and can always be
+rebuilt from them.
 """
 
 from __future__ import annotations
@@ -59,8 +56,8 @@ class MemoryIndex:
         idx.refresh()                          # scan & index all memory/*.og files
         results = idx.search("database migration", top_k=5)
 
-    Results have the same shape as ``MemoryVault.semantic_search()`` so they can
-    be merged by ``_rrf_merge``.
+    Results are dicts with ``id``, ``content``, ``raw_content``, ``category``, and
+    ``timestamp``, the shape every memory search returns.
     """
 
     def __init__(
@@ -182,8 +179,7 @@ class MemoryIndex:
             episodes: Search only the session episodes; otherwise every node but them.
 
         Returns:
-            Dicts compatible with ``MemoryVault.semantic_search()`` results:
-            ``{id, content, raw_content, category, timestamp}``.
+            Search results: ``{id, content, raw_content, category, timestamp}``.
         """
         if not query.strip():
             return []
@@ -400,7 +396,7 @@ def _node_write_times(text: str) -> dict[str, str]:
 
 
 def _result(row: sqlite3.Row) -> dict[str, str]:
-    """Shape an indexed node like a ``MemoryVault.semantic_search()`` result."""
+    """Shape an indexed node as a search result."""
     return {
         "id": row["node_id"],
         "content": row["dense"] or row["name"],

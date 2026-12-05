@@ -12,6 +12,7 @@ Covers:
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -485,58 +486,36 @@ def test_memory_fact_add_agent_profile_group() -> None:
 
 
 def test_memory_fact_add_runtime_group_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
-    """_InProcessGatewayRuntime._VAULT_GROUP_MAP must contain all three FE groups."""
+    """_InProcessGatewayRuntime._MEMORY_GROUPS must contain all three FE groups."""
     from hachi.cli.main import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
-    expected_groups = {"core_memory", "user_profile", "agent_profile"}
-    assert expected_groups == set(runtime._VAULT_GROUP_MAP.keys()), (
-        f"_VAULT_GROUP_MAP missing groups: {expected_groups - set(runtime._VAULT_GROUP_MAP.keys())}"
-    )
+    assert {"core_memory", "user_profile", "agent_profile"} == set(runtime._MEMORY_GROUPS)
 
 
-def test_memory_fact_add_all_three_groups_via_runtime(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Each of the three FE group names must resolve to a vault upsert method."""
+def test_memory_fact_add_all_three_groups_via_runtime(tmp_path: Path) -> None:
+    """Each of the three FE group names saves its fact to that group."""
     from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryWriter
 
-    runtime = _InProcessGatewayRuntime()
-
-    # Build a fake vault with all three upsert methods.
-    call_log: list[tuple[str, str]] = []
-
-    def _make_upsert(method_name: str):
-        def _upsert(text: str) -> str:
-            call_log.append((method_name, text))
-            return f"id-{method_name}"
-
-        return _upsert
-
-    fake_vault = MagicMock()
-    fake_vault.upsert_fact = _make_upsert("upsert_fact")
-    fake_vault.upsert_user_fact = _make_upsert("upsert_user_fact")
-    fake_vault.upsert_agent_fact = _make_upsert("upsert_agent_fact")
-
+    memory_dir = tmp_path / "memory"
+    index = MemoryIndex(memory_dir=memory_dir, db_path=tmp_path / "index.db")
+    provider = FTS5MemoryProvider()
+    provider.attach_graph_index(index)
+    provider.attach_memory_writer(MemoryWriter(memory_dir=memory_dir, graph_index=index))
     fake_agent = MagicMock()
-    fake_agent.vault = fake_vault
-
+    fake_agent.memory_provider = provider
+    runtime = _InProcessGatewayRuntime()
     with runtime._agents_lock:
         runtime._agents["test-session"] = fake_agent
 
-    for group, _expected_method in [
-        ("core_memory", "upsert_fact"),
-        ("user_profile", "upsert_user_fact"),
-        ("agent_profile", "upsert_agent_fact"),
-    ]:
-        result = runtime.add_memory_fact(group, f"fact for {group}")
-        assert "id" in result, f"No 'id' key for group {group}"
-        assert result["id"] != "", f"Empty id for group {group}"
+    groups = ("core_memory", "user_profile", "agent_profile")
+    for group in groups:
+        result = runtime.add_memory_fact(group, f"The fact saved for {group}.")
+        assert result["id"], f"Empty id for group {group}: {result}"
 
-    called_methods = [m for m, _ in call_log]
-    assert "upsert_fact" in called_methods
-    assert "upsert_user_fact" in called_methods
-    assert "upsert_agent_fact" in called_methods
+    listed = {g.id: [f.text for f in g.facts] for g in provider.read_listing().groups}
+    assert {g: listed[g] for g in groups} == {g: [f"The fact saved for {g}."] for g in groups}
 
 
 # ---------------------------------------------------------------------------

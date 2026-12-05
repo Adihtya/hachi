@@ -475,7 +475,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
      This doubly killed auto-memory for any user on a non-Anthropic backend (Ollama/Groq/OpenRouter) even after fixing bug 1.
   3. The pre-existing test suite (`tests/test_durable_fact_extraction.py`) always injected `_vault_factory=lambda: vault`, so it never exercised the real, no-factory production code path.
      That is why this shipped silently.
-- Fix: added `get_memory_vault()` to `src/hachi/core/memory/_vault.py`, a pure, paths-only constructor (`MemoryVault(brain_dir=str(get_hachi_paths().data_dir))`) with no import of `hachi.gateway` (the import-linter "engine must not import the gateway service" contract has no ignore entry for this module).
+- Fix: added `get_memory_vault()` to `memory/_vault.py`, a pure, paths-only constructor (`MemoryVault(brain_dir=str(get_hachi_paths().data_dir))`) with no import of `hachi.gateway` (the import-linter "engine must not import the gateway service" contract has no ignore entry for this module).
   Moved the process-shared-vault preference (reuse the live session's ChromaDB client instead of opening a second `PersistentClient`) into `build_job_context()`/`job_handlers.py` itself, which already has a frozen, allowed seam to `hachi.gateway.orchestrator`.
   It now tries `orchestrator._shared.vault` first and falls back to `get_memory_vault()`.
   Upgraded the swallowed-import log line from `logger.debug` to `logger.warning(..., exc_info=True)` so a future regression here is visible.
@@ -485,7 +485,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Any test that only ever exercises an injected `_factory=` path is not testing the real production code path.
   Always add at least one test with no factory injected for the handler's actual no-argument resolution branch.
   Feature gates for "is an LLM client available" must check the resolved client object, never a single provider's env var.
-- Locked by: `tests/test_durable_fact_extraction.py::test_build_job_context_resolves_real_vault_with_no_factory`, `::test_handle_extract_fact_no_vault_factory_writes_real_fact`, and `::test_extract_facts_does_not_require_anthropic_api_key_when_client_present`.
+- Locked by: `tests/test_memory_without_vault.py::test_extracted_fact_is_searchable_without_a_restart`, which runs the handler with no writer factory.
 
 ### BB-43: Benchmark headline measured a failed query; the FPR gate was never run against the shipped corpus
 
@@ -729,14 +729,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Every search path (`semantic_search`, `search_user_profile`, `search_delegations`, `search_episodic`) already redacts via `_redact_results()`, so the guard was applied inconsistently: content that reached storage by any route other than `_guarded_write` (for example, written before the guard existed, restored from a backup/import, or written via a path that bypassed `_guarded_write`) would be served unredacted whenever it was read back through one of these three accessors, even though the exact same content would have been screened had it come back through search.
 - Root cause: `get_user_snapshot`/`get_agent_snapshot`/`get_recent_facts` were written purely as ChromaDB `.get()` formatters (an earlier fix's unbiased recency accessor and the two persona/profile snapshot builders) with no awareness that `memory_guard.scan()` exists as a read-time safety net elsewhere in the file.
   The guard was treated as a write-time-only concern.
-- Fix: in `src/hachi/core/memory/_vault.py`, added `_guard_filter_docs()`, a small helper that runs `guard_scan()` over a list of raw documents and drops any that fail, logging a `WARNING` per drop (mirrors the existing `_guarded_write` log format).
+- Fix: in `memory/_vault.py`, added `_guard_filter_docs()`, a small helper that runs `guard_scan()` over a list of raw documents and drops any that fail, logging a `WARNING` per drop (mirrors the existing `_guarded_write` log format).
   Wired into all three read paths: `get_recent_facts` (filters before the `[:limit]` slice so a dropped entry doesn't shrink the returned count below what was actually available), `get_user_snapshot` (inline per-doc check inside the `category` zip loop so doc/category pairing stays aligned, returns `""` if every doc was filtered), and `get_agent_snapshot` (same inline pattern inside its `zip(documents, metadatas, ids)` loop).
   Also toned down `src/hachi/core/memory_guard.py`'s module docstring, which previously read as if the scanner were a complete, obfuscation-resistant classifier.
   It now states that it is a small English-language regex heuristic, not resistant to non-English phrasing or homoglyphs beyond NFKC/base64, and one signal among several (per the audit finding's explicit note not to expand or rewrite the blocklist itself).
 - Avoid: when a security scan or redaction step exists, audit every read path that surfaces the same underlying stored content into a prompt or response, not only the "obvious" one (here: `search_*`).
   A guard applied only at write time is not equivalent to a guard applied at read time: data written before the guard existed, imported, or written through any path that skips the guarded writer will sit in storage unredacted forever unless reads also re-check it.
   When formatting doc+metadata pairs from a `zip()`/`enumerate()` loop, filter inline inside the loop (not by post-filtering just the doc list) so paired fields never drift out of alignment.
-- Locked by: `tests/test_memory_fixes.py::TestSnapshotAndRecentFactsRedaction` (`test_get_user_snapshot_redacts_guard_flagged_content`, `test_get_agent_snapshot_redacts_guard_flagged_content`, `test_get_recent_facts_redacts_guard_flagged_content`: each plants a `guard_scan`-flagged document directly into a fake collection and confirms it is now excluded from the returned snapshot/list; `test_get_user_snapshot_still_returns_safe_content` locks that ordinary safe facts are unaffected).
+- Locked by: `tests/unit/core/test_memory_snapshot.py::test_profile_facts_the_memory_guard_flags_stay_out`, for the memory files; the vault's tests were removed with it (#336).
 
 ### BB-51: JSON state stores self-wiped on a torn write; corrupt reads could cascade into an overwrite of good data
 
@@ -1810,8 +1810,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   The collections are created without `hnsw:space`, so ChromaDB returns squared L2 distance, which is twice the cosine distance for the default model's unit-length vectors.
   The filter was twice as strict as intended; a comment in `memory/_vault.py` said the space was cosine.
 - Avoid: when code compares a distance against a threshold, check the space the index actually uses, and convert in one place.
-  `src/hachi/core/vector_distance.py` converts ChromaDB distances to cosine distance before the threshold and recency decay see them.
-- Locked by: `tests/test_memory_recall_distance.py::test_paraphrased_question_recalls_its_fact_at_the_default_threshold`, and the numbers in `docs/reference/memory-benchmark.md`.
+- Locked by: nothing now; the vault and its tests were removed with ChromaDB (#336).
 
 ### BB-137: Keyword memory search found nothing for natural questions
 
@@ -1886,7 +1885,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `AgentSession.shutdown` read the start time from `_current_started_at`, which `SessionStore` doesn't have, through `getattr` with an empty default.
 - Avoid: read stored values through the store's methods, not `getattr` with a default that hides a missing attribute.
   `save_session_episode` in `src/hachi/core/memory/_episodes.py` reads the start time from `SessionStore.get_session`.
-- Locked by: `tests/unit/core/test_memory_episodes.py::test_a_vault_episode_records_when_its_session_started`.
+- Locked by: nothing now; the vault and its tests were removed with ChromaDB (#336).
 
 ### BB-146: Workspace facts skipped the memory guard without a vault
 
@@ -1952,8 +1951,8 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: on the `chroma` backend, `recall_distance_max`, `core_memory_max_entries`, and `decay_half_life_days` in `settings.toml` had no effect; recall used the vault's defaults.
 - Root cause: `ProcessSharedServices._init` built the shared vault with `initialize(brain_dir=...)` alone, and every session reused that vault, so the branch in `boot_agent` that passed the settings never ran.
-- Avoid: initialize a provider through `initialize_provider` in `src/hachi/core/memory/_backends.py`, which passes the vault its settings, wherever it is built.
-- Locked by: `tests/integration/test_shared_memory_provider.py::test_the_vault_gets_the_recall_settings`.
+- Avoid: when one object is built once and shared, build it with the settings each per-session copy would have had.
+- Locked by: nothing now; the vault and its tests were removed with ChromaDB (#336).
 
 ### BB-155: The memory guard let common instruction overrides through
 

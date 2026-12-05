@@ -89,7 +89,7 @@ class PermissionsSettings(BaseModel):
     ask_before: AskBeforeSettings = Field(default_factory=AskBeforeSettings)
 
 
-MemoryBackend = Literal["chroma", "sqlite", "in_memory", "fts5_only"]
+MemoryBackend = Literal["sqlite", "in_memory", "fts5_only"]
 
 
 class MemorySettings(BaseModel):
@@ -100,24 +100,13 @@ class MemorySettings(BaseModel):
     enable_session_history: bool = True
     enable_semantic_memory: bool = True
     backend: MemoryBackend = "sqlite"
-    # M0: FTS5 index over memory/*.og files, merged via RRF with Chroma.
-    graph: bool = False
-    # Issue 10: retrieval-quality controls, consumed by MemoryVault:
-    #   recall_distance_max: cosine-distance ceiling in [0, 2]; per-turn recall results
-    #     above it are dropped so unrelated facts are never injected into context.
-    #     Set to None to disable the filter (legacy "top-k always" behavior). Default 0.85.
-    #   core_memory_max_entries: soft cap on the core_memory collection; oldest entries
-    #     are pruned once exceeded so the store cannot grow unbounded. Default 1000.
+    # Issue 10: cosine-distance ceiling in [0, 2] for the sqlite backend's vector
+    #   results; ones above it are dropped so unrelated facts are never injected into
+    #   context. Set to None to disable the filter ("top-k always"). Default 0.85.
     recall_distance_max: float | None = 0.85
-    core_memory_max_entries: int = 1000
     # M1: number of past-session episodes to inject into each turn's recall block.
     #     Set to 0 to disable episodic recall entirely.
     episodic_top_k: int = 3
-    # M2: optional recency weighting for recall. Half-life in DAYS: a fact this old
-    #     ranks as if twice as cosine-distant. None disables (pure relevance order).
-    #     Only re-ranks relevance-gated core/episodic recall; NEVER user_profile or
-    #     get_recent_facts. A reasonable starting value if enabled is ~30.0.
-    decay_half_life_days: float | None = None
     # Stage-C graph expansion: when True, each turn appends a concise graph-expanded
     # memory section to the recall block (≤400 tokens, additive, gracefully degrades
     # to empty on any error).  Default True (enabled).  Set False to opt out entirely.

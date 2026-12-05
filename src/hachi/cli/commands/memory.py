@@ -1,7 +1,7 @@
 """Memory command group: inspect and manage the agent's long-term memory.
 
 Each command opens the backend ``[memory]`` configures, as a session does: the
-ChromaDB vault, or the ``.og`` memory files on ``sqlite`` and ``fts5_only``.
+``.og`` memory files on ``sqlite`` and ``fts5_only``.
 """
 
 from __future__ import annotations

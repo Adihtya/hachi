@@ -2,14 +2,13 @@
 
 Covers:
 - InMemoryProvider: upsert / search / delete / shutdown
-- resolve_provider factory: chroma → ChromaMemoryProvider, in_memory → InMemoryProvider
-- memory_tools null-vault guards: all tool callables return the graceful degradation message
+- resolve_provider factory: in_memory → InMemoryProvider, the default → the memory files
+- memory tools on in_memory: each tool returns the not-available message
 """
 
 from __future__ import annotations
 
 from hachi.core.memory import (
-    ChromaMemoryProvider,
     FTS5MemoryProvider,
     InMemoryProvider,
     MemoryProvider,
@@ -101,12 +100,6 @@ def test_inmemory_result_has_expected_keys() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_provider_chroma_returns_chroma_provider() -> None:
-    settings = MemorySettings(backend="chroma")
-    provider = resolve_provider(settings)
-    assert isinstance(provider, ChromaMemoryProvider)
-
-
 def test_resolve_provider_in_memory_returns_inmemory_provider() -> None:
     settings = MemorySettings(backend="in_memory")
     provider = resolve_provider(settings)
@@ -123,12 +116,12 @@ def test_resolve_provider_default_is_sqlite() -> None:
 
 
 # ---------------------------------------------------------------------------
-# memory_tools null-vault guards
+# memory tools on in_memory
 # ---------------------------------------------------------------------------
 
 
-def test_memory_tools_save_degrades_gracefully_when_vault_is_none() -> None:
-    """save_memory returns informational message, not AttributeError, when vault=None."""
+def test_memory_tools_save_degrades_gracefully_on_in_memory() -> None:
+    """save_memory returns an informational message, not AttributeError, on in_memory."""
     from unittest.mock import MagicMock
 
     from hachi.tools.memory_tools import register_memory_tools
@@ -140,14 +133,14 @@ def test_memory_tools_save_degrades_gracefully_when_vault_is_none() -> None:
         registered[schema["name"]] = fn
 
     registry.register.side_effect = _capture
-    register_memory_tools(registry, vault=None)
+    register_memory_tools(registry, InMemoryProvider())
 
     save_fn = registered["core_save_memory"]
     result = save_fn(facts=[{"content": "test fact"}])  # type: ignore[operator]
     assert "not available" in result.lower()
 
 
-def test_memory_tools_search_degrades_gracefully_when_vault_is_none() -> None:
+def test_memory_tools_search_degrades_gracefully_on_in_memory() -> None:
     from unittest.mock import MagicMock
 
     from hachi.tools.memory_tools import register_memory_tools
@@ -159,14 +152,14 @@ def test_memory_tools_search_degrades_gracefully_when_vault_is_none() -> None:
         registered[schema["name"]] = fn
 
     registry.register.side_effect = _capture
-    register_memory_tools(registry, vault=None)
+    register_memory_tools(registry, InMemoryProvider())
 
     search_fn = registered["core_search_memory"]
     result = search_fn(query="anything", top_k=5)  # type: ignore[operator]
     assert "not available" in result.lower()
 
 
-def test_memory_tools_delete_degrades_gracefully_when_vault_is_none() -> None:
+def test_memory_tools_delete_degrades_gracefully_on_in_memory() -> None:
     from unittest.mock import MagicMock
 
     from hachi.tools.memory_tools import register_memory_tools
@@ -178,7 +171,7 @@ def test_memory_tools_delete_degrades_gracefully_when_vault_is_none() -> None:
         registered[schema["name"]] = fn
 
     registry.register.side_effect = _capture
-    register_memory_tools(registry, vault=None)
+    register_memory_tools(registry, InMemoryProvider())
 
     delete_fn = registered["core_delete_memory"]
     result = delete_fn(fact_id="abc123")  # type: ignore[operator]

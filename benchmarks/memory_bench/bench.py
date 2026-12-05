@@ -3,8 +3,7 @@
 Each backend is built in a throwaway folder and loaded through the memory provider
 protocol, the same `upsert` and `search` calls the agent uses. A query scores the
 rank of the first expected fact in the top results. A result matches a fact when it
-contains the fact's text, since backends decorate what they return (the Chroma vault
-prefixes the category and the time it was recorded).
+contains the fact's text, since a backend may decorate what it returns.
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from typing import Any
 
 from hachi.core.memory import (
     MINILM_NAME,
-    ChromaMemoryProvider,
     FTS5MemoryProvider,
     MemoryProvider,
     MiniLMEmbedder,
@@ -104,42 +102,9 @@ def _on_memory_files(
     return provider
 
 
-@contextmanager
-def chroma_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
-    """Semantic search on ChromaDB, the default with the memory extra."""
-    provider = ChromaMemoryProvider()
-    provider.initialize(brain_dir=str(root))
-    for fact in corpus.facts.values():
-        provider.upsert(fact)
-    stored = provider.vault.get_recent_facts(limit=len(corpus.facts) + 1)
-    _require(len(stored), len(corpus.facts), "chroma")
-    try:
-        yield provider
-    finally:
-        provider.vault.close()
-
-
-@contextmanager
-def hybrid_backend(root: Path, corpus: Corpus) -> Iterator[MemoryProvider]:
-    """ChromaDB and the FTS5 index merged with reciprocal rank fusion (`memory.graph`)."""
-    from hachi.core.memory import MemoryIndex, MemoryWriter
-
-    index = MemoryIndex(memory_dir=root / "memory", db_path=root / "memory_index.db")
-    writer = MemoryWriter(memory_dir=root / "memory", graph_index=index)
-    with chroma_backend(root, corpus) as provider:
-        for fact in corpus.facts.values():
-            writer.write_fact(fact)
-        index.refresh()
-        _require(index.node_count, len(corpus.facts), "hybrid")
-        provider.vault.attach_graph_index(index)
-        yield provider
-
-
 Backend = Callable[[Path, Corpus], Any]
 BACKENDS: dict[str, Backend] = {
     "fts5_only": fts5_backend,
-    "chroma": chroma_backend,
-    "hybrid": hybrid_backend,
     "sqlite": sqlite_backend,
 }
 
@@ -169,7 +134,7 @@ def _normalize(text: str) -> str:
 def run(backend: str, corpus: Corpus | None = None) -> list[QueryResult]:
     """Load the corpus into a fresh backend and run every query."""
     corpus = corpus or load_corpus()
-    # Chroma keeps its SQLite file open on Windows, so the folder may outlive the run.
+    # A backend may keep its SQLite file open on Windows, so the folder may outlive the run.
     with (
         tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp,
         BACKENDS[backend](Path(tmp), corpus) as provider,

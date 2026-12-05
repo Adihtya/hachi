@@ -1,13 +1,10 @@
-"""The delegation log, in the memory records and in the ChromaDB vault."""
+"""The delegation log in the memory records."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from hachi.core.memory import (
-    ChromaMemoryProvider,
     Delegation,
     FTS5MemoryProvider,
     MemoryIndex,
@@ -62,22 +59,3 @@ def test_without_records_the_log_keeps_nothing(tmp_path: Path) -> None:
 
     assert provider.log_delegation(FIX) == ""
     assert provider.search_delegations("recent delegation", 10) == []
-
-
-def test_the_vault_keeps_and_finds_delegations(tmp_path: Path) -> None:
-    pytest.importorskip("chromadb")
-    from hachi.core.memory import MemoryVault
-
-    vault = MemoryVault(brain_dir=str(tmp_path))
-    try:
-        provider = ChromaMemoryProvider(vault=vault)
-        entry_id = provider.log_delegation(FIX)
-
-        [logged] = provider.search_delegations("login bug", 5)
-
-        assert logged.id == entry_id
-        assert (logged.role, logged.status) == ("coder", "success")
-        assert logged.text.startswith("[coder] [success] Fix the login bug in auth.py.")
-        assert (logged.duration_seconds, logged.iterations) == (12.5, 4)
-    finally:
-        vault.close()

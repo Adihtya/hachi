@@ -34,9 +34,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Sentinel returned by MemoryVault when the user_profile cap is hit.
-_LIMIT_REACHED = "LIMIT_REACHED"
-
 # Max characters of a conversation we feed to the summary fact.
 _SUMMARY_SNIPPET_CHARS = 600
 

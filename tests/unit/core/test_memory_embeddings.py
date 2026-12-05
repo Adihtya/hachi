@@ -37,9 +37,7 @@ class _Response:
 def test_download_rejects_a_file_that_does_not_match_its_hash(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        _embeddings.httpx, "stream", lambda *a, **k: _Response(b"not the model")
-    )
+    monkeypatch.setattr(_embeddings.httpx, "stream", lambda *a, **k: _Response(b"not the model"))
     with pytest.raises(EmbeddingError, match="SHA-256"):
         download_minilm(tmp_path)
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == []

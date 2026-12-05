@@ -23,9 +23,9 @@ class TestMemoryRecallRedaction:
     _FAKE_SK_ANT = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     _FAKE_AWS = "AKIAIOSFODNN7EXAMPLE"
 
-    def _make_runtime(self, vault_rows: list[dict]) -> object:
-        """Return a minimal _InProcessGatewayRuntime-like object with a mocked vault."""
-        # Import here so the module is available; we patch the vault only.
+    def _make_runtime(self, rows: list[dict]) -> object:
+        """Return a minimal runtime whose session's memory search returns *rows*."""
+        # Import here so the module is available; we stub the session only.
         from hachi.cli.main import _InProcessGatewayRuntime  # type: ignore[attr-defined]
 
         runtime = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
@@ -34,11 +34,8 @@ class TestMemoryRecallRedaction:
 
         runtime._agents_lock = threading.Lock()
 
-        vault = MagicMock()
-        vault.semantic_search.return_value = vault_rows
-
         agent = MagicMock()
-        agent.vault = vault
+        agent.search_memory.return_value = rows
 
         runtime._agents = {"session-1": agent}
         return runtime
@@ -97,7 +94,7 @@ class TestMemoryRecallRedaction:
 
         assert results[0]["fact"] == safe_text
 
-    def test_empty_vault_returns_empty_list(self) -> None:
+    def test_no_session_returns_empty_list(self) -> None:
         """When there is no active agent, recall returns an empty list."""
         import threading
 

@@ -834,7 +834,7 @@ No onboarding-wizard changes were in scope.
 
 Changed.
 
-- `src/hachi/core/memory/_user_profile.py`: new module; zero additions to existing files:
+- `memory/_user_profile.py`: new module; zero additions to existing files:
   - `PROFILE_CATEGORIES = frozenset({"identity","preferences","routines","knowledge"})`: the four profile schema buckets.
   - `_resolve_read_category(vault_category)`: maps old vault categories (name→identity, preference→preferences, habit→routines, relationship→knowledge, …) so existing entries surface correctly under the new schema without a migration.
   - `CorrectionLog`: durable, append-only SQLite store backed by a `profile_corrections` table in the existing `sessions.db` file.
@@ -854,7 +854,7 @@ Changed.
   - `save_user_profile_structured(category, value) -> str`: new tool handler that calls `UserProfileStore.set` and returns a human-readable result string.
   - `core_save_user_profile_structured` registered with the LLM tool schema (category enum: identity|preferences|routines|knowledge, value string).
 
-- `tests/test_user_profile_store.py`: new test file, 18 tests.
+- `test_user_profile_store.py`: new test file, 18 tests.
 
 CorrectionLog backing choice: SQLite table in sessions.db.
 Rationale: (1) SQLite is the existing house pattern for append-heavy audit data (`interaction_log`, `idempotency_keys`: same file, same approach). (2) Corrections are a structured log, not a semantic search target, so a relational table is a better fit than ChromaDB. (3) The file already exists on every install; no new dependency or DB file is introduced. (4) Append-only is enforced by having no UPDATE/DELETE code path, only INSERT.
@@ -892,7 +892,7 @@ Changed (action a only: documentation + comment seams; NO behavioral change).
 - `README.md`: Added a prominent "Security model / single-tenant" subsection (before the Configuration section) stating that Hachi is a single-operator product, that ChromaDB collections are shared per-install, that `account_id` namespacing exists but is unplumbed, and explicitly warning against adding a second principal without wiring `account_id` first.
 - `SECURITY.md`: Added a "Trust model" section (before "Security Architecture Notes") with the same constraint, the explicit do-not-add-second-user warning, the two required wiring steps (`MemoryVault` constructor + `ProcessSharedServices` fingerprint), and a reference to the vault `account_id` seam (account namespacing).
 - `src/hachi/gateway/orchestrator.py`: Extended the `principal="session"` comment with a SINGLE-TENANT block explaining the unplumbed state and what must be done before a second principal is added, so a future developer wiring multi-tenant sees the warning at the code.
-- `src/hachi/core/memory/_vault.py` (`__init__`): Added a SINGLE-TENANT comment block before the `resolved_account` assignment (the exact construction site where `account_id` would be wired), with the same warning and cross-references.
+- `memory/_vault.py` (`__init__`): Added a SINGLE-TENANT comment block before the `resolved_account` assignment (the exact construction site where `account_id` would be wired), with the same warning and cross-references.
 
 Why.
 The guard rails for the account_id seam exist in the vault but are invisible to a developer who only reads the boot path.
@@ -1750,7 +1750,7 @@ Invariants preserved.
 Files changed.
 | File | Change |
 |------|--------|
-| `src/hachi/core/memory/_vault.py` | Add `episodic_memory` to `_COLLECTION_SPECS`; add `episodic_collection` lazy property; add `upsert_episode()` + `search_episodic()`; fix `search_delegations` to call `_redact_results()` |
+| `memory/_vault.py` | Add `episodic_memory` to `_COLLECTION_SPECS`; add `episodic_collection` lazy property; add `upsert_episode()` + `search_episodic()`; fix `search_delegations` to call `_redact_results()` |
 | `src/hachi/core/memory/_session.py` | Add `build_episode_summary()` pure function (module level) |
 | `src/hachi/core/settings.py` | Add `episodic_top_k: int = 3` to `MemorySettings` |
 | `src/hachi/gateway/orchestrator.py` | Add `self._episodic_top_k = 3` in `__init__`; wire episodic recall in turn start; wire episodic capture in `shutdown()`; set `session._episodic_top_k = _memory_settings.episodic_top_k` in `boot_agent` |
@@ -1829,11 +1829,11 @@ Both remain at 0 errors after this change.
 
 | File | Change |
 |------|--------|
-| `src/hachi/core/memory/_vault.py` | Add `_DECAY_OVERFETCH`, `_DECAY_OVERFETCH_CAP` constants; add `_decay_score()` module-level pure function; add `decay_half_life_days` param to `__init__`; add `apply_decay` param to `_query_collection` with over-fetch and try/except-wrapped re-rank; add `apply_decay=False` to `search_user_profile` call |
+| `memory/_vault.py` | Add `_DECAY_OVERFETCH`, `_DECAY_OVERFETCH_CAP` constants; add `_decay_score()` module-level pure function; add `decay_half_life_days` param to `__init__`; add `apply_decay` param to `_query_collection` with over-fetch and try/except-wrapped re-rank; add `apply_decay=False` to `search_user_profile` call |
 | `src/hachi/core/settings.py` | Add `decay_half_life_days: float | None = None` to `MemorySettings` |
 | `src/hachi/core/memory/_provider.py` | Add `decay_half_life_days: float | None = None` kwarg to `ChromaMemoryProvider.initialize()`; thread it into `_kwargs` |
 | `src/hachi/gateway/orchestrator.py` | Pass `decay_half_life_days=_memory_settings.decay_half_life_days` in the `ChromaMemoryProvider.initialize()` call in `boot_agent` |
-| `tests/test_memory_decay.py` | New: 20 tests covering `_decay_score` unit (age-0, half-life, unparseable, empty, Unknown-Date, distance-0, extreme-age, monotonicity, naive-ts, future-ts, half-life-0-guard), re-rank order flip via `_query_collection` and `semantic_search`, over-fetch+truncate, user_profile not-decayed, distance-gate-precedes-decay, default-off parity, recent-facts contract |
+| `test_memory_decay.py` | New: 20 tests covering `_decay_score` unit (age-0, half-life, unparseable, empty, Unknown-Date, distance-0, extreme-age, monotonicity, naive-ts, future-ts, half-life-0-guard), re-rank order flip via `_query_collection` and `semantic_search`, over-fetch+truncate, user_profile not-decayed, distance-gate-precedes-decay, default-off parity, recent-facts contract |
 
 Config key to enable: `memory.decay_half_life_days = 30.0` in `settings.toml`.
 A value of 30 days means a one-month-old fact competes as if 2× more distant; a three-month-old fact competes as if 8× more distant.

@@ -1,15 +1,15 @@
 """Process-level service singletons shared by every gateway session.
 
 Rationale:
-  The MCP subprocess servers, the Chroma client, and the full .og skill index
+  The MCP subprocess servers, the memory provider, and the full .og skill index
   are read-mostly and fully shareable. Booting them per session would mean up
   to 100 MCP server sets per process at the 100-session cap.
 
 Shared across all sessions (one per process):
   - SkillEngine: indexes all .og files; read-mostly, thread-safe counters.
   - MCPManager: manages MCP subprocess servers; sessions share the pool.
-  - MemoryVault: Chroma PersistentClient; handles concurrent access natively.
-  - MemoryIndex: FTS5 index over memory/*.og files (when memory.graph=true).
+  - The memory provider over the memory/*.og files, with its embedding model.
+  - MemoryIndex: FTS5 index over memory/*.og files.
 
 Per-session only:
   - ExecutionLoop, MemoryManager, ConversationMemory, CostTracker, session state.
@@ -29,7 +29,6 @@ Usage::
 
 from __future__ import annotations
 
-import atexit
 import hashlib
 import logging
 import threading
@@ -39,7 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryVault, MemoryWriter
+    from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryWriter
     from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
@@ -47,16 +46,13 @@ logger = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 # Keyed by config fingerprint so distinct configs get distinct instances.
 _INSTANCES: dict[str, ProcessSharedServices] = {}
-# Registered once (lazily, under _LOCK) so the shared vault's Chroma WAL is flushed
-# at process exit without any individual session closing the shared vault.
-_ATEXIT_REGISTERED = False
 
 
 def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     """Return a stable cache key for a (config, brain_dir) pair.
 
     Only the fields that affect *shared* service construction are included:
-    ``memory.backend``, ``memory.graph``, and ``brain_dir``.  All other
+    ``memory.backend`` and ``brain_dir``.  All other
     per-session config keys are irrelevant to the singleton.
     """
     from hachi.core.settings import MemorySettings
@@ -65,29 +61,20 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     # The backend a config gets, so a config that names the default matches one that
     # leaves it out, and one that names another backend doesn't.
     backend = MemorySettings.model_validate(memory).backend
-    graph = str(bool(memory.get("graph", False)))
-    raw = f"{brain_dir}|{backend}|{graph}"
+    raw = f"{brain_dir}|{backend}"
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
 def _wire_memory_files(
-    provider: MemoryProvider,
-    vault: MemoryVault | None,
-    graph_index: MemoryIndex | None,
-    memory_writer: MemoryWriter | None,
+    provider: MemoryProvider, graph_index: MemoryIndex | None, memory_writer: MemoryWriter | None
 ) -> MemoryProvider | None:
-    """Wire the keyword index and writer over the memory files to whatever uses them.
-
-    The vault, with ``memory.graph`` on, merges the index into its recall; a provider
-    that reads the memory files gets both and is shared by every session.
+    """Give a provider that reads the memory files the shared index and writer.
 
     Returns:
         The provider sessions share, or None when they don't share one.
     """
     if graph_index is None or memory_writer is None:
         return None
-    if vault is not None:
-        vault.attach_graph_index(graph_index)
     if not provider.reads_memory_files:
         return None
     provider.attach_memory_files(graph_index, memory_writer)
@@ -117,12 +104,11 @@ class ProcessSharedServices:
 
     skill_engine: Any  # SkillEngine
     mcp_manager: Any  # MCPManager
-    vault: Any  # MemoryVault | None
     graph_index: Any  # MemoryIndex | None
     memory_writer: Any  # MemoryWriter | None
     brain_dir: str
-    # The provider over the memory files, which every session shares; None for the
-    # vault, which sessions share as ``vault``, and for in_memory, which they don't.
+    # The provider over the memory files, which every session shares; None for
+    # in_memory, which they don't.
     memory_provider: Any = field(default=None)  # FTS5MemoryProvider | None
     _fingerprint: str = field(default="", repr=False)
     initialized_at: float = field(default_factory=time.monotonic)
@@ -169,8 +155,8 @@ class ProcessSharedServices:
         """Return the singleton for this (config, brain_dir) combination.
 
         Config fingerprint check:
-          Instances are keyed by a fingerprint of ``(brain_dir, memory.backend,
-          memory.graph)``.  A caller requesting a different memory backend gets a
+          Instances are keyed by a fingerprint of ``(brain_dir, memory.backend)``.
+          A caller requesting a different memory backend gets a
           distinct instance; it never silently inherits the first session's client.
 
         MCP health check:
@@ -185,7 +171,7 @@ class ProcessSharedServices:
                           and create a fresh one.  Pass this in tests that need a
                           clean slate.
         """
-        global _INSTANCES, _ATEXIT_REGISTERED
+        global _INSTANCES
         fp = _config_fingerprint(config, brain_dir)
 
         # Fast-path: check without the lock first (double-checked locking).
@@ -218,11 +204,6 @@ class ProcessSharedServices:
 
             new_instance = cls._init(config, brain_dir, fingerprint=fp)
             _INSTANCES[fp] = new_instance
-            if not _ATEXIT_REGISTERED:
-                # Flush the shared Chroma WAL on process exit without letting
-                # any single AgentSession.shutdown() close the shared vault.
-                atexit.register(cls.shutdown_all)
-                _ATEXIT_REGISTERED = True
 
         return new_instance
 
@@ -264,31 +245,10 @@ class ProcessSharedServices:
 
     @classmethod
     def shutdown_all(cls) -> None:
-        """Close shared resources for every cached singleton (process exit).
-
-        Closes each instance's MemoryVault exactly once so the Chroma WAL is
-        flushed, then clears the instance cache. Registered as an
-        ``atexit`` handler the first time a singleton is created, so the shared
-        vault is flushed on process exit without any individual AgentSession
-        closing it (which would break sibling sessions; see ``is_shared``).
-        Idempotent and exception-safe.
-        """
+        """Clear every cached singleton, as the test suite does when it ends."""
         global _INSTANCES
         with _LOCK:
-            instances = list(_INSTANCES.values())
             _INSTANCES.clear()
-        for inst in instances:
-            vault = getattr(inst, "vault", None)
-            close = getattr(vault, "close", None)
-            if callable(close):
-                try:
-                    close()
-                except Exception:
-                    logger.warning(
-                        "ProcessSharedServices.shutdown_all: vault close failed "
-                        "(WAL may not be flushed)",
-                        exc_info=True,
-                    )
 
     def uptime_seconds(self) -> float:
         """How long (seconds) since this singleton was first created."""
@@ -304,11 +264,7 @@ class ProcessSharedServices:
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
         from hachi.core.mcp_client import MCPManager
-        from hachi.core.memory import (
-            ChromaMemoryProvider,
-            initialize_provider,
-            resolve_provider,
-        )
+        from hachi.core.memory import resolve_provider
         from hachi.core.paths import get_hachi_paths
         from hachi.core.settings import MemorySettings
         from hachi.og_engine.engine import SkillEngine
@@ -331,25 +287,17 @@ class ProcessSharedServices:
         # --- MCPManager (shared MCP subprocess pool) ---
         mcp_manager = MCPManager()
 
-        # --- MemoryVault (shared Chroma client) ---
-        vault: Any = None
+        # --- The memory provider (shared by every session) ---
         _raw_memory = config.get("memory", {})
         _memory_settings = MemorySettings.model_validate(_raw_memory)
         _provider = resolve_provider(_memory_settings)
-        # The vault gets the [memory] recall settings, as each session's would (BB-154).
-        initialize_provider(_provider, _memory_settings, brain_dir)
-        if isinstance(_provider, ChromaMemoryProvider):
-            vault = _provider.vault
-            # Mark as the process-shared vault so an individual AgentSession never
-            # closes it on shutdown; only shutdown_all() (atexit) closes it once.
-            if vault is not None:
-                vault.is_shared = True
+        _provider.initialize(brain_dir=brain_dir)
 
-        # --- MemoryIndex / MemoryWriter (when memory.graph=true) ---
+        # --- MemoryIndex / MemoryWriter over the memory files ---
         graph_index: Any = None
         memory_writer: Any = None
         # The keyword-only and sqlite backends search the memory files, so they need it.
-        if _memory_settings.graph or _provider.reads_memory_files:
+        if _provider.reads_memory_files:
             try:
                 from hachi.core.memory import MemoryIndex, MemoryWriter
 
@@ -370,31 +318,28 @@ class ProcessSharedServices:
                 logger.debug("ProcessSharedServices: graph index init failed", exc_info=True)
 
         logger.info(
-            "ProcessSharedServices[%s]: initialized (skills=%d, mcp=%s, vault=%s, graph=%s)",
+            "ProcessSharedServices[%s]: initialized (skills=%d, mcp=%s, graph=%s)",
             fingerprint or "default",
             len(skill_engine.get_all_nodes()),
             "ok",
-            "ok" if vault else "none",
             "ok" if graph_index else "none",
         )
 
         return cls(
             skill_engine=skill_engine,
             mcp_manager=mcp_manager,
-            vault=vault,
             graph_index=graph_index,
             memory_writer=memory_writer,
             brain_dir=brain_dir,
-            memory_provider=_wire_memory_files(_provider, vault, graph_index, memory_writer),
+            memory_provider=_wire_memory_files(_provider, graph_index, memory_writer),
             _fingerprint=fingerprint,
         )
 
     def session_memory(self, memory_settings: MemorySettings) -> MemoryProvider:
         """Return the memory provider a new session uses.
 
-        Sessions share this process's vault, or its provider over the memory files, so
-        they share one ChromaDB client or one embedding model. An ``in_memory``
-        store is each session's own.
+        Sessions share this process's provider over the memory files, so they share
+        one embedding model. An ``in_memory`` store is each session's own.
 
         Args:
             memory_settings: The ``memory`` section of the session's config.
@@ -402,13 +347,11 @@ class ProcessSharedServices:
         Returns:
             The provider, initialized.
         """
-        from hachi.core.memory import ChromaMemoryProvider, initialize_provider, resolve_provider
+        from hachi.core.memory import resolve_provider
 
-        if self.vault is not None:
-            return ChromaMemoryProvider(vault=self.vault)
         if self.memory_provider is not None:
             provider: MemoryProvider = self.memory_provider
             return provider
         provider = resolve_provider(memory_settings)
-        initialize_provider(provider, memory_settings, self.brain_dir)
+        provider.initialize(brain_dir=self.brain_dir)
         return provider

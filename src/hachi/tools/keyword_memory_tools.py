@@ -1,9 +1,9 @@
-"""Memory tools for the keyword-only backend, which has no ChromaDB vault (BB-138).
+"""Memory tools that work through the memory provider, over the ``.og`` memory files (BB-138).
 
-Without the ``memory`` extra, Hachi saves facts to the ``.og`` memory files and
-searches them with the keyword index (ADR-0009). ``register_memory_tools`` builds the
-memory tools for the vault; :func:`use_keyword_memory` points the save and search tools
-at the memory provider instead.
+Hachi saves facts to the ``.og`` memory files and searches them with the keyword
+index, and on ``sqlite`` by vector too (ADR-0009). ``register_memory_tools``
+registers the tool schemas; :func:`use_keyword_memory` points them at the memory
+provider.
 """
 
 from __future__ import annotations

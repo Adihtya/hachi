@@ -20,8 +20,8 @@ import pytest
 # ---------------------------------------------------------------------------
 
 
-def _make_config(backend: str = "chroma", graph: bool = False) -> dict[str, Any]:
-    return {"memory": {"backend": backend, "graph": graph}}
+def _make_config(backend: str = "sqlite") -> dict[str, Any]:
+    return {"memory": {"backend": backend}}
 
 
 # ---------------------------------------------------------------------------
@@ -30,14 +30,14 @@ def _make_config(backend: str = "chroma", graph: bool = False) -> dict[str, Any]
 
 
 class TestConfigFingerprint:
-    """get_or_create must key instances by (brain_dir, memory.backend, memory.graph)."""
+    """get_or_create must key instances by (brain_dir, memory.backend)."""
 
     def test_same_config_returns_cached_instance(self, tmp_path) -> None:
         """Two identical calls → same object, no re-init."""
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         brain_dir = str(tmp_path)
 
         stub = MagicMock(spec=ProcessSharedServices)
@@ -52,17 +52,17 @@ class TestConfigFingerprint:
         assert mock_init.call_count == 1, "_init must only be called once for identical configs"
 
     def test_different_backend_returns_distinct_instance(self, tmp_path) -> None:
-        """A caller with a different memory.backend must NOT get the chroma instance."""
+        """A caller with a different memory.backend must NOT get the sqlite instance."""
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
         brain_dir = str(tmp_path)
-        config_chroma = _make_config("chroma")
+        config_sqlite = _make_config("sqlite")
         config_fts5 = _make_config("fts5_only")
 
-        stub_chroma = MagicMock(spec=ProcessSharedServices)
-        stub_chroma.mcp_manager = MagicMock()
-        stub_chroma.mcp_manager._servers = {}
+        stub_sqlite = MagicMock(spec=ProcessSharedServices)
+        stub_sqlite.mcp_manager = MagicMock()
+        stub_sqlite.mcp_manager._servers = {}
         stub_fts5 = MagicMock(spec=ProcessSharedServices)
         stub_fts5.mcp_manager = MagicMock()
         stub_fts5.mcp_manager._servers = {}
@@ -70,10 +70,10 @@ class TestConfigFingerprint:
         def _fake_init(config, bd, *, fingerprint=""):
             if config.get("memory", {}).get("backend") == "fts5_only":
                 return stub_fts5
-            return stub_chroma
+            return stub_sqlite
 
         with patch.object(ProcessSharedServices, "_init", side_effect=_fake_init) as mock_init:
-            first = ProcessSharedServices.get_or_create(config_chroma, brain_dir)
+            first = ProcessSharedServices.get_or_create(config_sqlite, brain_dir)
             second = ProcessSharedServices.get_or_create(config_fts5, brain_dir)
 
         assert first is not second, (
@@ -82,36 +82,12 @@ class TestConfigFingerprint:
         )
         assert mock_init.call_count == 2
 
-    def test_different_graph_flag_returns_distinct_instance(self, tmp_path) -> None:
-        """memory.graph=True vs False must also produce distinct instances."""
-        from hachi.gateway.shared_services import ProcessSharedServices
-
-        ProcessSharedServices.clear()
-        brain_dir = str(tmp_path)
-        config_no_graph = _make_config("chroma", graph=False)
-        config_graph = _make_config("chroma", graph=True)
-
-        stubs: list[MagicMock] = []
-
-        def _fake_init(config, bd, *, fingerprint=""):
-            stub = MagicMock(spec=ProcessSharedServices)
-            stub.mcp_manager = MagicMock()
-            stub.mcp_manager._servers = {}
-            stubs.append(stub)
-            return stub
-
-        with patch.object(ProcessSharedServices, "_init", side_effect=_fake_init):
-            a = ProcessSharedServices.get_or_create(config_no_graph, brain_dir)
-            b = ProcessSharedServices.get_or_create(config_graph, brain_dir)
-
-        assert a is not b
-
     def test_different_brain_dir_returns_distinct_instance(self, tmp_path) -> None:
         """Different brain_dir paths must produce distinct instances."""
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         dir_a = str(tmp_path / "a")
         dir_b = str(tmp_path / "b")
 
@@ -133,7 +109,7 @@ class TestConfigFingerprint:
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         brain_dir = str(tmp_path)
 
         def _fake_init(config, bd, *, fingerprint=""):
@@ -187,7 +163,7 @@ class TestMCPHealthCheck:
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         brain_dir = str(tmp_path)
 
         dead_stub = self._stub_with_dead_server()
@@ -215,7 +191,7 @@ class TestMCPHealthCheck:
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         brain_dir = str(tmp_path)
 
         healthy_stub = self._stub_with_healthy_pool()
@@ -232,7 +208,7 @@ class TestMCPHealthCheck:
         from hachi.gateway.shared_services import ProcessSharedServices
 
         ProcessSharedServices.clear()
-        config = _make_config("chroma")
+        config = _make_config("sqlite")
         brain_dir = str(tmp_path)
 
         stub = MagicMock()
