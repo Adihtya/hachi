@@ -1,7 +1,8 @@
 """Tests for core.memory_importer: parsers, auto-detect, and ingestion.
 
-All tests are offline: no ChromaDB, no SQLite, no network.
-MemoryVault and SessionStore are replaced with lightweight fakes.
+All tests are offline: no ChromaDB and no network.
+SessionStore is replaced with a lightweight fake, and summary facts are saved to
+memory files in a temporary folder.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryWriter
 from hachi.core.memory._importer import (
     Conversation,
     Turn,
@@ -53,15 +55,6 @@ class FakeSessionStore:
 
     def shutdown(self) -> None:
         pass
-
-
-class FakeMemoryVault:
-    def __init__(self) -> None:
-        self.facts: list[dict[str, str]] = []
-
-    def upsert_fact(self, content: str, category: str = "workspace_state") -> str:
-        self.facts.append({"content": content, "category": category})
-        return "fake-id"
 
 
 # ---------------------------------------------------------------------------
@@ -287,7 +280,7 @@ def _make_convo(title: str = "Test", n_turns: int = 2) -> Conversation:
 
 def test_ingest_creates_sessions() -> None:
     store = FakeSessionStore()
-    result = ingest([_make_convo("A"), _make_convo("B")], store, memory_vault=None)
+    result = ingest([_make_convo("A"), _make_convo("B")], store, memory=None)
     assert result.sessions_created == 2
     assert len(store.sessions) == 2
 
@@ -304,12 +297,19 @@ def test_ingest_logs_turns() -> None:
     assert len(store.messages) == 4
 
 
-def test_ingest_adds_memory_facts() -> None:
+def test_ingest_adds_memory_facts(tmp_path: Path) -> None:
     store = FakeSessionStore()
-    vault = FakeMemoryVault()
-    result = ingest([_make_convo()], store, memory_vault=vault)
+    index = MemoryIndex(memory_dir=tmp_path / "memory", db_path=tmp_path / "index.db")
+    memory = FTS5MemoryProvider()
+    memory.attach_graph_index(index)
+    memory.attach_memory_writer(MemoryWriter(tmp_path / "memory", graph_index=index))
+    result = ingest([_make_convo()], store, memory=memory)
     assert result.memory_facts_added == 1
-    assert vault.facts[0]["category"] == "imported_conversation"
+    [fact] = index.read_recent_facts(10)
+    assert fact["content"].startswith("[imported:chatgpt]")
+    assert "imported_conversation" in (tmp_path / "memory" / "core_memory.og").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_ingest_skips_empty_conversations() -> None:
@@ -322,5 +322,5 @@ def test_ingest_skips_empty_conversations() -> None:
 
 def test_ingest_without_vault_skips_facts() -> None:
     store = FakeSessionStore()
-    result = ingest([_make_convo()], store, memory_vault=None)
+    result = ingest([_make_convo()], store, memory=None)
     assert result.memory_facts_added == 0

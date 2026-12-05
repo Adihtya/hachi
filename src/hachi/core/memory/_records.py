@@ -189,6 +189,20 @@ class MemoryRecords:
             ).fetchall()
         return [QuarantinedWrite(*row) for row in rows]
 
+    def count_quarantine(self) -> int:
+        """Return how many blocked writes are kept."""
+        return self._count("quarantine")
+
+    def count_delegations(self) -> int:
+        """Return how many delegations are logged."""
+        return self._count("delegations")
+
+    def _count(self, table: str) -> int:
+        with self._connect() as conn:
+            # The table name is one of this module's own, never input.
+            row = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()  # noqa: S608
+        return int(row[0])
+
     def log_delegation(self, delegation: Delegation) -> str:
         """Log a delegated task that ended.
 

@@ -19,11 +19,13 @@ from hachi.core.memory._chroma_provider import ChromaMemoryProvider
 from hachi.core.memory._embeddings import MINILM_NAME, MiniLMEmbedder
 from hachi.core.memory._file_providers import FTS5MemoryProvider, SqliteMemoryProvider
 from hachi.core.memory._in_memory_provider import InMemoryProvider
+from hachi.core.memory._index import MemoryIndex
 from hachi.core.memory._records import MemoryRecords
 from hachi.core.memory._vectors import (
     vector_packages_installed,
     vector_search_supported,
 )
+from hachi.core.memory._writer import MemoryWriter
 from hachi.core.paths import get_hachi_paths
 
 if TYPE_CHECKING:
@@ -132,6 +134,37 @@ def resolve_provider(memory_settings: MemorySettings) -> MemoryProvider:
         )
     # Default: ChromaDB-backed vault.
     return ChromaMemoryProvider()
+
+
+def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
+    """Open the configured memory backend outside a session, ready to read and write.
+
+    The vault gets the ``[memory]`` settings that tune its recall, and a backend over
+    the memory files gets a freshly built keyword index and a writer, as at boot.
+
+    Args:
+        memory_settings: The ``memory`` section of the resolved config.
+
+    Returns:
+        The initialized provider.
+    """
+    provider = resolve_provider(memory_settings)
+    paths = get_hachi_paths()
+    if isinstance(provider, ChromaMemoryProvider):
+        provider.initialize(
+            brain_dir=str(paths.data_dir),
+            recall_distance_max=memory_settings.recall_distance_max,
+            core_memory_max_entries=memory_settings.core_memory_max_entries,
+            decay_half_life_days=memory_settings.decay_half_life_days,
+        )
+        return provider
+    provider.initialize(brain_dir=str(paths.data_dir))
+    if isinstance(provider, FTS5MemoryProvider):
+        index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
+        index.refresh()
+        provider.attach_graph_index(index)
+        provider.attach_memory_writer(MemoryWriter(paths.memory_dir, graph_index=index))
+    return provider
 
 
 def _with_records(provider: FTS5MemoryProvider) -> FTS5MemoryProvider:

@@ -12,6 +12,7 @@ from hachi.core.memory._backends import (
     SEMANTIC_MEMORY_INSTALL,
     describe_backend,
     effective_backend,
+    open_memory,
     resolve_provider,
 )
 from hachi.core.memory._chroma_provider import ChromaMemoryProvider
@@ -43,7 +44,7 @@ from hachi.core.memory._importer import ImportResult, ingest, parse_file
 from hachi.core.memory._in_memory_provider import InMemoryProvider
 from hachi.core.memory._index import MemoryIndex, rrf_merge
 from hachi.core.memory._profiles import LIMIT_REACHED, PROFILE_LIMIT, Profile
-from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
+from hachi.core.memory._provider import MemoryCounts, MemoryProvider, MemoryUnavailableError
 from hachi.core.memory._records import (
     Delegation,
     LoggedDelegation,
@@ -76,6 +77,7 @@ __all__ = [
     "InMemoryProvider",
     "IterationState",
     "LoggedDelegation",
+    "MemoryCounts",
     "MemoryGardener",
     "MemoryIndex",
     "MemoryManager",
@@ -105,6 +107,7 @@ __all__ = [
     "file_snapshot",
     "get_memory_vault",
     "ingest",
+    "open_memory",
     "parse_file",
     "parse_memory_file",
     "resolve_provider",

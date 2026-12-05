@@ -1934,6 +1934,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a memory write keeps the text it was given; a limit on length belongs in the caller that asks for it, as typed extraction does.
 - Locked by: `tests/unit/core/test_memory_writer.py::test_a_long_fact_is_saved_whole`.
 
+### BB-152: The `hachi memory` commands ignored the configured backend
+
+- Symptom: with `memory.backend` set to `sqlite` or `fts5_only`, `hachi memory search`, `stats`, `add`, `forget`, and `import` read and wrote a ChromaDB vault that the sessions never use, or failed without chromadb.
+- Root cause: each command in `src/hachi/cli/commands/memory.py` built a `MemoryVault` directly.
+- Avoid: code outside a session opens memory with `open_memory`, which follows `[memory]` as boot does, and uses the provider interface.
+- Locked by: `tests/integration/test_memory_cli_without_vault.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

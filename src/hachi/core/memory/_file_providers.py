@@ -16,7 +16,11 @@ from typing import TYPE_CHECKING, Any
 from hachi.core.memory._embeddings import EmbeddingError
 from hachi.core.memory._listing import MemoryListing, file_listing
 from hachi.core.memory._profiles import Profile, count_profile, profile_file, save_profile_fact
-from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
+from hachi.core.memory._provider import (
+    MemoryCounts,
+    MemoryProvider,
+    MemoryUnavailableError,
+)
 from hachi.core.memory._snapshot import file_snapshot
 from hachi.core.memory._vault import _redact_results, _redact_text
 from hachi.core.memory._vectors import (
@@ -188,6 +192,24 @@ class FTS5MemoryProvider(MemoryProvider):
             query, top_k, file_name=profile_file("user")
         )
         return _redact_results(results)
+
+    def delete_profile_fact(self, profile: Profile, fact_id: str) -> bool:
+        """Remove a fact from ``profile.og`` or ``agent.og``; an id from another file is refused."""
+        if not fact_id.startswith(f"{profile_file(profile)}:"):
+            return False
+        return self.delete(fact_id)
+
+    def count_memory(self) -> MemoryCounts:
+        """Count the facts in the memory files and the records kept beside them."""
+        index = self._graph_index
+        records = self._records
+        return MemoryCounts(
+            core_memory=index.count_facts() if index is not None else 0,
+            user_profile=self.count_profile("user"),
+            agent_profile=self.count_profile("agent"),
+            delegation_log=records.count_delegations() if records is not None else 0,
+            quarantine=records.count_quarantine() if records is not None else 0,
+        )
 
     def count_profile(self, profile: Profile) -> int:
         """Count the facts in ``profile.og`` or ``agent.og``."""
