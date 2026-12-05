@@ -1,4 +1,4 @@
-"""The long-term memory block built from the .og memory files (#292)."""
+"""The long-term memory block built from the .og memory files."""
 
 from __future__ import annotations
 

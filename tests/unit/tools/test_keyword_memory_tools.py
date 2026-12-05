@@ -1,4 +1,4 @@
-"""The memory and user profile tools on the keyword-only backend (#292)."""
+"""The memory and user profile tools on the keyword-only backend."""
 
 from __future__ import annotations
 

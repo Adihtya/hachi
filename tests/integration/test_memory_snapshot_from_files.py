@@ -1,4 +1,4 @@
-"""Each turn's prompt carries the profile from the memory files, without a vault (#292).
+"""Each turn's prompt carries the profile from the memory files, without a vault.
 
 The session runs with the keyword-only provider over real memory files, and a loop
 stand-in that records each turn's system prompt in place of the model.

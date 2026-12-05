@@ -2284,7 +2284,7 @@ class _InProcessGatewayRuntime:
         if agent is None:
             return {"ok": False, "error": "no active session"}
         if agent.vault is None:
-            # Without a vault, the fact is a node in the memory files (#292).
+            # Without a vault, the fact is a node in the memory files.
             provider = agent.memory_provider
             return {"ok": provider is not None and provider.delete(fact_id.strip())}
         vault = agent.vault
