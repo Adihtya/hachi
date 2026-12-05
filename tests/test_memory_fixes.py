@@ -5,6 +5,12 @@ Trivial strings and short turns never reach fact extraction.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
+from hachi.core.llm import LLMResponse, ToolCall
+
 
 class TestWriteQualityGate:
     """_is_substantive_fact and the turn gate keep trivial text out of memory."""
@@ -58,3 +64,36 @@ class TestWriteQualityGate:
         )
 
         assert [job.handler_name for job in queue.get_pending(limit=10)] == ["extract_fact"]
+
+
+def test_extraction_keeps_trivial_nodes_out_of_the_memory_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-159: typed extraction wrote whatever the model returned, "ok" included."""
+    from hachi.core.memory import MemoryWriter, extract_facts
+
+    class _Model:
+        model = "fake-model"
+
+        def generate(self, **_kwargs: object) -> LLMResponse:
+            nodes = [
+                {"name": "ack", "role": "fact", "dense": "ok"},
+                {"name": "editor", "role": "preference", "dense": "The user prefers Neovim."},
+            ]
+            call = ToolCall(id="1", name="extract_memory_nodes", input={"nodes": nodes})
+            return LLMResponse(tool_calls=[call])
+
+    # extract_facts checks for a key before calling the model, which is stood in for here.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    memory_dir = tmp_path / "memory"
+
+    result = extract_facts(
+        "User: I use Neovim now. Assistant: ok, noted.",
+        llm_client=_Model(),
+        memory_writer=MemoryWriter(memory_dir=memory_dir),
+    )
+
+    written = "".join(p.read_text(encoding="utf-8") for p in memory_dir.rglob("*.og"))
+    assert result == "extracted_typed:1"
+    assert "The user prefers Neovim." in written
+    assert "ack" not in written
