@@ -13,6 +13,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.memory._embeddings import EmbeddingError
+from hachi.core.memory._listing import MemoryListing, file_listing
 from hachi.core.memory._profiles import Profile, count_profile, profile_file, save_profile_fact
 from hachi.core.memory._provider import MemoryProvider, MemoryUnavailableError
 from hachi.core.memory._snapshot import file_snapshot
@@ -111,6 +112,12 @@ class FTS5MemoryProvider(MemoryProvider):
         if self._graph_index is None:
             return 0
         return count_profile(self._graph_index, profile)
+
+    def read_listing(self) -> MemoryListing:
+        """List the facts in ``profile.og``, ``agent.og``, and the other memory files."""
+        if self._graph_index is None:
+            return MemoryListing()
+        return file_listing(self._graph_index)
 
     def read_memory_snapshot(self) -> str:
         """Return the memory block from ``profile.og``, ``agent.og``, and the newest facts."""

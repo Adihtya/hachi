@@ -1107,69 +1107,26 @@ class AgentSession:
     def snapshot_memory_facts(self) -> dict:
         """Return grouped memory facts, blocked items, and proposed changes for the web UI.
 
-        Enumerates the three vault collections (user_profile, agent_profile, core_memory)
-        and the quarantine collection, building a structured payload for the Memory screen.
+        The session's memory provider lists the facts about the user, about Hachi,
+        and about the workspace, and the writes the memory guard blocked, from the
+        vault or from the memory files.
 
         Returns:
             Dict with keys ``groups`` (list of fact groups), ``blocked`` (list of quarantined
             items), and ``proposed`` (always None; there is no moderation pipeline yet).
         """
-        if self.vault is None:
+        if self._memory_provider is None:
             return {"groups": [], "blocked": [], "proposed": None}
-
-        groups: list[dict] = []
-
-        collection_defs = [
-            (self.vault.user_collection, "user_profile", "About you"),
-            (self.vault.agent_profile, "agent_profile", "About Hachi"),
-            (self.vault.collection, "core_memory", "Workspace"),
+        listing = self._memory_provider.read_listing()
+        groups = [
+            {
+                "id": group.id,
+                "title": group.title,
+                "facts": [{"id": f.id, "text": f.text, "source": f.source} for f in group.facts],
+            }
+            for group in listing.groups
         ]
-
-        for coll, group_id, title in collection_defs:
-            facts: list[dict] = []
-            try:
-                rows = coll.get()
-                ids = rows.get("ids", [])
-                docs = rows.get("documents", [])
-                metas = rows.get("metadatas", []) or []
-                for i, fact_id in enumerate(ids):
-                    doc = docs[i] if i < len(docs) else ""
-                    meta = (metas[i] if i < len(metas) else None) or {}
-                    facts.append(
-                        {
-                            "id": fact_id,
-                            "text": doc,
-                            "source": meta.get("category", ""),
-                        }
-                    )
-            except Exception:
-                # One bad collection must not kill the whole response,
-                # but log so ChromaDB/persistence failures are visible.
-                logger.warning(
-                    "snapshot_memory_facts: failed to enumerate collection %r",
-                    group_id,
-                    exc_info=True,
-                )
-            groups.append({"id": group_id, "title": title, "facts": facts})
-
-        blocked: list[dict] = []
-        try:
-            quarantine_rows = self.vault.get_quarantine_entries()
-            for row in quarantine_rows:
-                blocked.append(
-                    {
-                        "id": row.get("id", ""),
-                        "text": row.get("content", ""),
-                        # Reason sourced from threat metadata fields; tolerate absence.
-                        "reason": row.get("threat_id") or row.get("status") or "quarantined",
-                    }
-                )
-        except Exception:
-            # Quarantine enumeration errors must not kill the response; log them.
-            logger.warning(
-                "snapshot_memory_facts: failed to enumerate quarantine entries", exc_info=True
-            )
-
+        blocked = [{"id": b.id, "text": b.text, "reason": b.reason} for b in listing.blocked]
         # proposed: no moderation pipeline yet, so always null.
         return {"groups": groups, "blocked": blocked, "proposed": None}
 

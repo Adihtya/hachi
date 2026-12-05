@@ -19,6 +19,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
 from hachi.core.errors import HachiError
+from hachi.core.memory._listing import MemoryListing
 
 if TYPE_CHECKING:
     from hachi.core.memory._profiles import Profile
@@ -120,6 +121,14 @@ class MemoryProvider(ABC):
     def count_profile(self, profile: Profile) -> int:
         """Return how many facts a profile holds; a backend without profiles holds none."""
         return 0
+
+    def read_listing(self) -> MemoryListing:
+        """Return every stored fact, grouped, and the blocked writes, for the Memory screen.
+
+        Returns:
+            The listing, or an empty one for a backend that keeps nothing to list.
+        """
+        return MemoryListing()
 
     def read_memory_snapshot(self) -> str:
         """Return the long-term memory block for the start of a turn.
