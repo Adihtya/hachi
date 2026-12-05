@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ConfigVersion = Literal[1]
 ProviderKind = Literal[
@@ -111,6 +111,12 @@ class MemorySettings(BaseModel):
     # memory section to the recall block (≤400 tokens, additive, gracefully degrades
     # to empty on any error).  Default True (enabled).  Set False to opt out entirely.
     graph_recall: bool = True
+
+    @field_validator("backend", mode="before")
+    @classmethod
+    def _read_chroma_as_sqlite(cls, value: object) -> object:
+        """Read the removed ``chroma`` backend as ``sqlite``, which replaced it (BB-157)."""
+        return "sqlite" if value == "chroma" else value
 
 
 class LimitsSettings(BaseModel):

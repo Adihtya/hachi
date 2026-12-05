@@ -159,7 +159,7 @@ All values default to `null` (no cap).
 |-----|------|---------|--------|
 | `enable_session_history` | bool | `true` | Persist transcripts in SQLite |
 | `enable_semantic_memory` | bool | `true` | Has no effect on the memory backend |
-| `backend` | str | `"sqlite"` | Memory backend: `"sqlite"` \| `"fts5_only"` \| `"in_memory"`. `"sqlite"` needs the `memory` extra; without it, Hachi uses `"fts5_only"`. |
+| `backend` | str | `"sqlite"` | Memory backend: `"sqlite"` \| `"fts5_only"` \| `"in_memory"`. `"sqlite"` needs the `memory` extra; without it, Hachi uses `"fts5_only"`. The removed `"chroma"` reads as `"sqlite"`. |
 
 ### [voice]
 
