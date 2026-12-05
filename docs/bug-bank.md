@@ -1927,6 +1927,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a migration copies text whole; `MemoryWriter` keeps multi-line text inside its node (BB-142).
 - Locked by: `tests/unit/core/test_memory_migration.py::test_the_vault_moves_to_the_memory_files_whole`.
 
+### BB-151: The memory files kept only the first 200 characters of a fact
+
+- Symptom: on the `sqlite` and `fts5_only` backends, a workspace fact saved through `core_save_memory` or `POST /memory/facts` lost everything after its 200th character, while the vault kept it whole.
+- Root cause: `MemoryWriter.write_fact` in `src/hachi/core/memory/_writer.py` cut the text to 200 characters.
+- Avoid: a memory write keeps the text it was given; a limit on length belongs in the caller that asks for it, as typed extraction does.
+- Locked by: `tests/unit/core/test_memory_writer.py::test_a_long_fact_is_saved_whole`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
