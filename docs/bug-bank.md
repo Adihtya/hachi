@@ -1903,6 +1903,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: the vault passes every search result through `_redact_results`, but the file providers in `src/hachi/core/memory/_file_providers.py` returned the index's rows and the logged delegations as stored.
 - Avoid: a memory search returns text through the vault's redaction, whatever the backend; the file providers apply `_redact_results` to keyword, vector, and profile results and `_redact_text` to logged delegations.
 - Locked by: `tests/unit/core/test_memory_redaction.py`.
+### BB-148: Fact extraction wrote to the memory files without the memory guard
+
+- Symptom: typed fact extraction saved whatever the model extracted from a conversation to the `.og` memory files, so an instruction in the exchange, such as one the assistant quoted from a web page, could become a rule in `agent.og` or a fact that recall returns.
+  With a vault and the memory graph on, the vault refused its own copy, but the memory files kept theirs; without a vault, nothing screened it.
+- Root cause: `extract_facts` in `src/hachi/core/memory/_session.py` passes the nodes to `MemoryWriter.write_nodes`, which wrote every node it was given.
+- Avoid: `MemoryWriter.write_nodes`, the one place Hachi writes memory nodes, drops a node the memory guard flags, and keeps it in `MemoryRecords` when it has one; background extraction gives it one without a vault.
+- Locked by: `tests/unit/core/runtime/test_job_handlers.py::test_extraction_keeps_flagged_nodes_out_of_the_memory_files`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
