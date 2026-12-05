@@ -1967,6 +1967,12 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `back_up_memory` in `src/hachi/core/memory/_backup.py` copies the memory folder and backs up the records with SQLite's online backup; the index is rebuilt from the files.
 - Locked by: `tests/test_backup_restore.py::test_backup_and_restore_keep_the_memory_files_and_records`.
 
+### BB-157: Every command failed on a settings file that said `backend = "chroma"`
+
+- Symptom: after the `chroma` backend was removed, `hachi doctor` and every other command stopped with a `ValidationError` on `memory.backend` for a `settings.toml` that still named it, as files written while it was the default do.
+- Root cause: `MemorySettings.backend` in `src/hachi/core/settings.py` accepts only the backends that exist, and nothing read the old value.
+- Avoid: when you remove a value that settings files hold, read it as its replacement, or the settings that worked yesterday stop every command.
+- Locked by: `tests/unit/core/test_memory_settings.py::test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite`.
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
