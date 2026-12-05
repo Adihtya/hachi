@@ -152,15 +152,14 @@ def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
     provider = resolve_provider(memory_settings)
     paths = get_hachi_paths()
     initialize_provider(provider, memory_settings, str(paths.data_dir))
-    if isinstance(provider, FTS5MemoryProvider):
+    if provider.reads_memory_files:
         from hachi.core.memory._exporter import copy_vault_at_start
 
         # Before the index is built from the memory files.
         copy_vault_at_start(provider, paths)
         index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
         index.refresh()
-        provider.attach_graph_index(index)
-        provider.attach_memory_writer(MemoryWriter(paths.memory_dir, graph_index=index))
+        provider.attach_memory_files(index, MemoryWriter(paths.memory_dir, graph_index=index))
     return provider
 
 

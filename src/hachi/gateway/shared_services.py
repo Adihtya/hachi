@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryWriter
+    from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryVault, MemoryWriter
     from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
@@ -70,16 +70,27 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def _shared_file_provider(
-    provider: MemoryProvider, graph_index: MemoryIndex | None, memory_writer: MemoryWriter | None
+def _wire_memory_files(
+    provider: MemoryProvider,
+    vault: MemoryVault | None,
+    graph_index: MemoryIndex | None,
+    memory_writer: MemoryWriter | None,
 ) -> MemoryProvider | None:
-    """Return the provider over the memory files, wired to the shared index and writer."""
-    from hachi.core.memory import FTS5MemoryProvider
+    """Wire the keyword index and writer over the memory files to whatever uses them.
 
-    if not isinstance(provider, FTS5MemoryProvider) or graph_index is None:
+    The vault, with ``memory.graph`` on, merges the index into its recall; a provider
+    that reads the memory files gets both and is shared by every session.
+
+    Returns:
+        The provider sessions share, or None when they don't share one.
+    """
+    if graph_index is None or memory_writer is None:
         return None
-    provider.attach_graph_index(graph_index)
-    provider.attach_memory_writer(memory_writer)
+    if vault is not None:
+        vault.attach_graph_index(graph_index)
+    if not provider.reads_memory_files:
+        return None
+    provider.attach_memory_files(graph_index, memory_writer)
     return provider
 
 
@@ -295,7 +306,6 @@ class ProcessSharedServices:
         from hachi.core.mcp_client import MCPManager
         from hachi.core.memory import (
             ChromaMemoryProvider,
-            FTS5MemoryProvider,
             copy_vault_at_start,
             initialize_provider,
             resolve_provider,
@@ -343,7 +353,7 @@ class ProcessSharedServices:
         graph_index: Any = None
         memory_writer: Any = None
         # The keyword-only and sqlite backends search the memory files, so they need it.
-        if _memory_settings.graph or isinstance(_provider, FTS5MemoryProvider):
+        if _memory_settings.graph or _provider.reads_memory_files:
             try:
                 from hachi.core.memory import MemoryIndex, MemoryWriter
 
@@ -379,7 +389,7 @@ class ProcessSharedServices:
             graph_index=graph_index,
             memory_writer=memory_writer,
             brain_dir=brain_dir,
-            memory_provider=_shared_file_provider(_provider, graph_index, memory_writer),
+            memory_provider=_wire_memory_files(_provider, vault, graph_index, memory_writer),
             _fingerprint=fingerprint,
         )
 

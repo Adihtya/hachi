@@ -86,3 +86,20 @@ def test_the_vault_gets_the_recall_settings(
         assert (vault._recall_distance_max, vault._core_memory_max_entries) == (0.2, 7)
     finally:
         session.shutdown()
+
+
+def test_the_vault_with_the_graph_on_finds_facts_in_the_memory_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("chromadb")
+    from hachi.core.memory import MemoryWriter
+
+    paths = _configure(tmp_path, monkeypatch, 'backend = "chroma"\ngraph = true')
+    MemoryWriter(memory_dir=paths.memory_dir).write_fact("Deploys go out on Thursdays.")
+    session = boot_agent()
+    try:
+        recalled = [s.content for s in session.query_memory_recall("deploys Thursdays")]
+    finally:
+        session.shutdown()
+
+    assert recalled == ["Deploys go out on Thursdays."]

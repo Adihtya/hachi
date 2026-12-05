@@ -17,14 +17,16 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from hachi.core.errors import HachiError
 from hachi.core.memory._listing import MemoryListing
 
 if TYPE_CHECKING:
+    from hachi.core.memory._index import MemoryIndex
     from hachi.core.memory._profiles import Profile
     from hachi.core.memory._records import Delegation, LoggedDelegation
+    from hachi.core.memory._writer import MemoryWriter
 
 
 class MemoryUnavailableError(HachiError):
@@ -64,7 +66,22 @@ class MemoryProvider(ABC):
     Subclass this to create custom memory backends. Only upsert, search,
     delete, and initialize are required. All lifecycle hooks have no-op
     defaults so backends only implement what they need.
+
+    Attributes:
+        reads_memory_files: True for a backend that keeps its memory in the ``.og``
+            memory files and needs the keyword index and writer over them, which
+            :meth:`attach_memory_files` gives it.
     """
+
+    reads_memory_files: ClassVar[bool] = False
+
+    def attach_memory_files(self, index: MemoryIndex, writer: MemoryWriter) -> None:  # noqa: B027 (a backend that reads the memory files overrides it)
+        """Give the backend the keyword index and writer over the memory files.
+
+        Args:
+            index: The keyword index over the memory files.
+            writer: The writer for the memory files.
+        """
 
     @abstractmethod
     def initialize(self, brain_dir: str) -> None:

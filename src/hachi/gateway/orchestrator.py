@@ -2981,67 +2981,10 @@ def boot_agent(
     )
     memory.set_vault(vault)
 
-    # The fts5_only backend forces graph=True (files are canonical; no Chroma needed)
-    from hachi.core.memory import FTS5MemoryProvider
-
-    _is_fts5_only = isinstance(_provider, FTS5MemoryProvider)
-    _use_graph = _memory_settings.graph or _is_fts5_only
-
-    # Attach the FTS5 graph index when memory.graph=true (or fts5_only backend).
-    # Reuse the shared graph_index when the process singleton already has one.
-    _graph_index = None
-    if _use_graph and (vault is not None or _is_fts5_only):
-        if _shared.graph_index is not None:
-            _graph_index = _shared.graph_index
-            # Attach to vault if not already attached (idempotent guard).
-            if vault is not None and getattr(vault, "_graph_index", None) is None:
-                vault.attach_graph_index(_graph_index)
-            if _is_fts5_only:
-                _provider.attach_graph_index(_graph_index)
-        else:
-            try:
-                from hachi.core.memory import MemoryIndex
-
-                _paths = get_hachi_paths()
-                _graph_index = MemoryIndex(
-                    memory_dir=_paths.memory_dir,
-                    db_path=_paths.memory_index_db,
-                )
-                _graph_index.refresh()
-                if vault is not None:
-                    vault.attach_graph_index(_graph_index)
-                if _is_fts5_only:
-                    _provider.attach_graph_index(_graph_index)
-                logger.info(
-                    "MemoryIndex: %d nodes indexed from %s",
-                    _graph_index.node_count,
-                    _paths.memory_dir,
-                )
-            except Exception:
-                logger.debug("MemoryIndex init failed; graph recall disabled", exc_info=True)
-
-    # MemoryWriter for the typed-node write path (always on when graph flag set).
-    # Reuse the shared memory_writer when available.
-    if _use_graph:
-        if _shared.memory_writer is not None:
-            memory.set_memory_writer(_shared.memory_writer)
-            if _is_fts5_only:
-                _provider.attach_memory_writer(_shared.memory_writer)
-        else:
-            try:
-                from hachi.core.memory import MemoryWriter
-
-                _paths = get_hachi_paths()
-                _memory_writer = MemoryWriter(
-                    memory_dir=_paths.memory_dir,
-                    graph_index=_graph_index,
-                )
-                memory.set_memory_writer(_memory_writer)
-                if _is_fts5_only:
-                    _provider.attach_memory_writer(_memory_writer)
-                logger.info("MemoryWriter: M1 write path active (memory_dir=%s)", _paths.memory_dir)
-            except Exception:
-                logger.debug("MemoryWriter init failed; falling back to Chroma-only", exc_info=True)
+    # ProcessSharedServices built the keyword index and writer over the memory files
+    # and wired them to the vault or the provider; the session writes through them too.
+    if _shared.memory_writer is not None:
+        memory.set_memory_writer(_shared.memory_writer)
 
     # Universal REST adapter for .og-defined APIs; built here so the rest_apis spec
     # can close over it without a circular BootDeps reference.
