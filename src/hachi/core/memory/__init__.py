@@ -25,12 +25,6 @@ from hachi.core.memory._embeddings import (
     download_minilm,
 )
 from hachi.core.memory._episodes import add_episodes, save_session_episode
-from hachi.core.memory._exporter import (
-    ExportResult,
-    chroma_to_files,
-    copy_vault_at_start,
-    migrate_vault_once,
-)
 from hachi.core.memory._file_providers import FTS5MemoryProvider, SqliteMemoryProvider
 from hachi.core.memory._gardener import (
     GardeningProposal,
@@ -79,7 +73,6 @@ __all__ = [
     "CorrectionLog",
     "Delegation",
     "EmbeddingError",
-    "ExportResult",
     "FTS5MemoryProvider",
     "GardeningProposal",
     "GardeningResult",
@@ -108,9 +101,7 @@ __all__ = [
     "add_episodes",
     "build_episode_summary",
     "build_graph_recall_section",
-    "chroma_to_files",
     "compose_resume_pack",
-    "copy_vault_at_start",
     "describe_backend",
     "download_minilm",
     "effective_backend",
@@ -120,7 +111,6 @@ __all__ = [
     "get_memory_vault",
     "ingest",
     "initialize_provider",
-    "migrate_vault_once",
     "open_memory",
     "parse_file",
     "parse_memory_file",

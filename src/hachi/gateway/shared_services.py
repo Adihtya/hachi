@@ -306,7 +306,6 @@ class ProcessSharedServices:
         from hachi.core.mcp_client import MCPManager
         from hachi.core.memory import (
             ChromaMemoryProvider,
-            copy_vault_at_start,
             initialize_provider,
             resolve_provider,
         )
@@ -345,9 +344,6 @@ class ProcessSharedServices:
             # closes it on shutdown; only shutdown_all() (atexit) closes it once.
             if vault is not None:
                 vault.is_shared = True
-
-        # Before the index below is built from the memory files (ADR-0009).
-        copy_vault_at_start(_provider, paths)
 
         # --- MemoryIndex / MemoryWriter (when memory.graph=true) ---
         graph_index: Any = None

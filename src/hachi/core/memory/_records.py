@@ -9,7 +9,6 @@ and the records survive a rebuild of the index (ADR-0009).
 from __future__ import annotations
 
 import sqlite3
-import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -39,11 +38,6 @@ CREATE TABLE IF NOT EXISTS delegations (
     iterations        INTEGER NOT NULL,
     tokens            INTEGER NOT NULL,
     created_at        TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS meta (
-    key    TEXT PRIMARY KEY,
-    value  TEXT NOT NULL
 );
 """
 
@@ -156,27 +150,13 @@ class MemoryRecords:
         """
         record_id = f"quarantine-{uuid.uuid4().hex[:16]}"
         created_at = datetime.now(UTC).isoformat()
-        self.import_quarantined(
-            QuarantinedWrite(record_id, content, category, threat_id, created_at)
-        )
-        return record_id
-
-    def import_quarantined(self, write: QuarantinedWrite) -> bool:
-        """Keep a blocked write from another store, such as the vault, under its own id.
-
-        Args:
-            write: The blocked write, with its id and the time it was refused.
-
-        Returns:
-            True when it was added; False when a record with its id is already kept.
-        """
         with self._connect() as conn:
-            cursor = conn.execute(
-                "INSERT OR IGNORE INTO quarantine (id, content, category, threat_id, created_at)"
+            conn.execute(
+                "INSERT INTO quarantine (id, content, category, threat_id, created_at)"
                 " VALUES (?, ?, ?, ?, ?)",
-                (write.id, write.content, write.category, write.threat_id, write.created_at),
+                (record_id, content, category, threat_id, created_at),
             )
-        return cursor.rowcount == 1
+        return record_id
 
     def read_quarantine(self, limit: int) -> list[QuarantinedWrite]:
         """Return the blocked writes, newest first.
@@ -194,43 +174,6 @@ class MemoryRecords:
                 (limit,),
             ).fetchall()
         return [QuarantinedWrite(*row) for row in rows]
-
-    def read_meta(self, key: str) -> str | None:
-        """Return a value the store keeps about itself, such as when a vault was copied."""
-        with self._connect() as conn:
-            row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
-        return str(row[0]) if row else None
-
-    def write_meta(self, key: str, value: str) -> None:
-        """Keep a value about the store, replacing the one under ``key``."""
-        with self._connect() as conn:
-            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
-
-    def claim(self, key: str, stale_after_seconds: float) -> bool:
-        """Take a claim that only one process holds, such as the right to copy the vault.
-
-        Args:
-            key: The claim's name.
-            stale_after_seconds: How long another process's claim holds before it's
-                taken as abandoned.
-
-        Returns:
-            True when this process now holds the claim.
-        """
-        now = time.time()
-        with self._connect() as conn:
-            # Taking the write lock first makes the read and the write one step.
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
-            if row is not None and now - float(row[0]) < stale_after_seconds:
-                return False
-            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, str(now)))
-        return True
-
-    def release(self, key: str) -> None:
-        """Give up a claim, so another process can take it."""
-        with self._connect() as conn:
-            conn.execute("DELETE FROM meta WHERE key = ?", (key,))
 
     def count_quarantine(self) -> int:
         """Return how many blocked writes are kept."""
@@ -256,23 +199,10 @@ class MemoryRecords:
             The log entry's id.
         """
         entry_id = f"delegation-{uuid.uuid4().hex[:16]}"
-        self.import_delegation(entry_id, delegation, datetime.now(UTC).isoformat())
-        return entry_id
-
-    def import_delegation(self, entry_id: str, delegation: Delegation, created_at: str) -> bool:
-        """Log a delegation from another store, such as the vault, under its own id.
-
-        Args:
-            entry_id: The entry's id.
-            delegation: The task and how it ended.
-            created_at: When it was logged, as an ISO 8601 time.
-
-        Returns:
-            True when it was added; False when an entry with its id is already kept.
-        """
+        created_at = datetime.now(UTC).isoformat()
         with self._connect() as conn:
-            cursor = conn.execute(
-                "INSERT OR IGNORE INTO delegations (id, role, task, status, summary,"
+            conn.execute(
+                "INSERT INTO delegations (id, role, task, status, summary,"
                 " duration_seconds, iterations, tokens, created_at)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
@@ -287,7 +217,7 @@ class MemoryRecords:
                     created_at,
                 ),
             )
-        return cursor.rowcount == 1
+        return entry_id
 
     def read_delegations(self, limit: int) -> list[LoggedDelegation]:
         """Return the logged delegations, newest first.
