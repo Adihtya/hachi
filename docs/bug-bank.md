@@ -1888,6 +1888,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `save_session_episode` in `src/hachi/core/memory/_episodes.py` reads the start time from `SessionStore.get_session`.
 - Locked by: `tests/unit/core/test_memory_episodes.py::test_a_vault_episode_records_when_its_session_started`.
 
+### BB-146: Workspace facts skipped the memory guard without a vault
+
+- Symptom: on the `sqlite` and `fts5_only` backends, `core_save_memory` and `POST /memory/facts` saved a fact the memory guard flags, such as an instruction override, and recall could then return it.
+- Root cause: `FTS5MemoryProvider.upsert` in `src/hachi/core/memory/_file_providers.py` wrote straight to the memory files, while the vault's `upsert_fact` scans each fact and quarantines a flagged one.
+  `save_facts` and `save_fact` in `src/hachi/tools/keyword_memory_tools.py` also counted any result as saved.
+- Avoid: every write through a memory provider goes through the memory guard; on the file backends, `_blocked` scans it and keeps a flagged write in `MemoryRecords`.
+  A caller of `upsert` checks for `BLOCKED:`.
+- Locked by: `tests/unit/core/test_memory_quarantine.py::test_a_blocked_fact_is_quarantined_and_never_recalled`, `tests/unit/tools/test_keyword_memory_tools.py::test_save_memory_says_when_the_guard_rejects_a_fact`, and `tests/integration/test_memory_api_without_vault.py::test_the_memory_screen_lists_a_fact_the_guard_blocked`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

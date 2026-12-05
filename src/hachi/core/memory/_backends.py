@@ -19,6 +19,7 @@ from hachi.core.memory._chroma_provider import ChromaMemoryProvider
 from hachi.core.memory._embeddings import MINILM_NAME, MiniLMEmbedder
 from hachi.core.memory._file_providers import FTS5MemoryProvider, SqliteMemoryProvider
 from hachi.core.memory._in_memory_provider import InMemoryProvider
+from hachi.core.memory._records import MemoryRecords
 from hachi.core.memory._vectors import (
     vector_packages_installed,
     vector_search_supported,
@@ -120,12 +121,20 @@ def resolve_provider(memory_settings: MemorySettings) -> MemoryProvider:
     if backend == "in_memory":
         return InMemoryProvider()
     if backend == "fts5_only":
-        return FTS5MemoryProvider()
+        return _with_records(FTS5MemoryProvider())
     if backend == "sqlite":
         model_dir = get_hachi_paths().cache_dir / "models" / MINILM_NAME
-        return SqliteMemoryProvider(
-            embedder=MiniLMEmbedder(model_dir),
-            recall_distance_max=memory_settings.recall_distance_max,
+        return _with_records(
+            SqliteMemoryProvider(
+                embedder=MiniLMEmbedder(model_dir),
+                recall_distance_max=memory_settings.recall_distance_max,
+            )
         )
     # Default: ChromaDB-backed vault.
     return ChromaMemoryProvider()
+
+
+def _with_records(provider: FTS5MemoryProvider) -> FTS5MemoryProvider:
+    """Attach the store in the state folder that keeps the writes the memory guard blocks."""
+    provider.attach_records(MemoryRecords(get_hachi_paths().memory_records_db))
+    return provider

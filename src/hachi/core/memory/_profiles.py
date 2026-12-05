@@ -1,4 +1,4 @@
-"""The user and agent profiles kept in the ``.og`` memory files (#292).
+"""The user and agent profiles kept in the ``.og`` memory files.
 
 The user profile lives in ``profile.og`` as ``preference`` nodes and the agent's
 directives in ``agent.og`` as ``rule`` nodes, the files MemoryWriter routes those
@@ -13,7 +13,6 @@ import hashlib
 from typing import TYPE_CHECKING, Literal
 
 from hachi.core.memory._writer import MemoryNode
-from hachi.core.memory_guard import scan as guard_scan
 
 if TYPE_CHECKING:
     from hachi.core.memory._index import MemoryIndex
@@ -38,7 +37,9 @@ def profile_file(profile: Profile) -> str:
 def save_profile_fact(
     writer: MemoryWriter, index: MemoryIndex, profile: Profile, content: str, category: str
 ) -> str:
-    """Write a fact to a profile, unless the memory guard flags it or the profile is full.
+    """Write a fact to a profile, unless the profile is full.
+
+    The caller screens the fact with the memory guard first.
 
     Saving a fact the profile already holds updates it and doesn't count against the
     limit, because the node is named after a hash of its text.
@@ -51,12 +52,8 @@ def save_profile_fact(
         category: Stored with the fact as a keyword, such as ``preference``.
 
     Returns:
-        The fact's id, ``BLOCKED:<threat>`` when the memory guard flags it, or
-        ``LIMIT_REACHED`` when the profile already holds 25 other facts.
+        The fact's id, or ``LIMIT_REACHED`` when the profile already holds 25 other facts.
     """
-    is_safe, threat_id = guard_scan(content)
-    if not is_safe:
-        return f"BLOCKED:{threat_id}"
     name = f"{_PREFIXES[profile]}-{hashlib.sha256(content.encode('utf-8')).hexdigest()[:12]}"
     fact_id = f"{_FILES[profile]}:{name}"
     held = {row["id"] for row in index.read_file_nodes(_FILES[profile], PROFILE_LIMIT + 1)}

@@ -88,7 +88,9 @@ Recall is query-driven, not bulk-injected, for the workspace store:
 - On those backends the profiles are edited in the same files: `core_save_user_profile`, `/remember`, and `POST /memory/facts` write to `profile.og` (and the `agent_profile` group to `agent.og`) through `memory/_profiles.py`, with the vault's limit of 25 facts per profile and the memory guard.
   Deleting a fact, with `core_delete_memory`, `core_delete_user_profile`, or `DELETE /memory/facts/{id}`, removes its node from its file; ids look like `profile:pref-1a2b3c` or `core_memory:fact-1a2b3c`.
 - The Memory screen (`GET /memory`) lists the same three groups on every backend, through `memory/_listing.py`: about you, about Hachi, and the workspace.
-  The memory files keep no quarantine yet, so their listing shows no blocked writes.
+  On the file backends, the blocked writes come from `memory_records.db` in the state folder.
+- On those backends the memory provider screens each write with the memory guard first: workspace facts, profile facts, and episodes.
+  A blocked write is kept in `memory_records.db` through `memory/_records.py`, never in the memory files or their index, so recall can't find it.
 
 ### Retrieval-quality controls (issue 10)
 

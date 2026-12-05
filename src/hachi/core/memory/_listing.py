@@ -1,7 +1,7 @@
 """What the Memory screen lists: every stored fact, grouped, and the blocked writes.
 
 The ChromaDB vault and the ``.og`` memory files each produce the same listing here,
-so the screen shows the same groups on every backend (#292).
+so the screen shows the same groups on every backend.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from hachi.core.memory._index import MemoryIndex
+    from hachi.core.memory._records import MemoryRecords
     from hachi.core.memory._vault import MemoryVault
 
 logger = logging.getLogger(__name__)
@@ -131,15 +132,16 @@ def vault_listing(vault: MemoryVault) -> MemoryListing:
     return MemoryListing(groups=tuple(groups), blocked=tuple(blocked))
 
 
-def file_listing(index: MemoryIndex) -> MemoryListing:
-    """List the facts in the ``.og`` memory files.
+def file_listing(index: MemoryIndex, records: MemoryRecords | None) -> MemoryListing:
+    """List the facts in the ``.og`` memory files and the writes the memory guard blocked.
 
     The user profile comes from ``profile.og``, Hachi's from ``agent.og``, and the
-    workspace group holds the fact and task nodes elsewhere, newest first. Nothing
-    is blocked yet: the memory files keep no quarantine (#292).
+    workspace group holds the fact and task nodes elsewhere, newest first. The
+    blocked writes come from ``records``, newest first.
 
     Args:
         index: The keyword index over the memory files.
+        records: The store of blocked writes, if the backend keeps one.
 
     Returns:
         The listing.
@@ -160,4 +162,9 @@ def file_listing(index: MemoryIndex) -> MemoryListing:
         )
         for group_id, title in _GROUPS
     )
-    return MemoryListing(groups=groups)
+    quarantined = records.read_quarantine(_MOST_LISTED) if records is not None else []
+    blocked = tuple(
+        BlockedFact(id=write.id, text=write.content, reason=write.threat_id)
+        for write in quarantined
+    )
+    return MemoryListing(groups=groups, blocked=blocked)
