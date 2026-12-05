@@ -158,7 +158,8 @@ max_turn_tokens = null             # e.g. 8192
 enable_session_history = true
 
 # type: bool, default: true
-# effect: none on the memory backend; `backend` chooses semantic or keyword recall.
+# effect: false gives keyword-only memory: "sqlite" then searches like "fts5_only"
+#   and never downloads the embedding model.
 enable_semantic_memory = true
 
 # type: str, default: "sqlite"

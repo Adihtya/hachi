@@ -36,7 +36,11 @@ SEMANTIC_MEMORY_INSTALL = "pip install 'hachi-og[memory]'"
 
 
 def _requested_backend(memory_settings: MemorySettings) -> str:
-    return (memory_settings.backend or "sqlite").strip().lower()
+    backend = (memory_settings.backend or "sqlite").strip().lower()
+    # Turning semantic memory off asks for keyword-only memory (BB-160).
+    if backend == "sqlite" and not memory_settings.enable_semantic_memory:
+        return "fts5_only"
+    return backend
 
 
 def effective_backend(memory_settings: MemorySettings) -> str:

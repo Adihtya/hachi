@@ -45,7 +45,7 @@ _SECTIONS = [
 ]
 
 
-class SettingsView(CockpitView):  # type: ignore[misc]
+class SettingsView(CockpitView):
     """Settings view with left-rail section nav.
 
     Left rail: Provider / Memory / Sub-agents / Appearance / Setup wizard.
@@ -200,8 +200,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
         # List allowed models from API
         if model_list:
             labels = " · ".join(
-                (m.label or m.id) + (" *" if m.recommended else "")
-                for m in model_list[:6]
+                (m.label or m.id) + (" *" if m.recommended else "") for m in model_list[:6]
             )
             t.append("allowed   ", style=_DIM)
             t.append(f"{labels}\n", style=MUTED)
@@ -238,8 +237,7 @@ class SettingsView(CockpitView):  # type: ignore[misc]
 
         t.append("\n")
         t.append(
-            "vault layers: core_memory · user_profile · agent_profile"
-            " · delegation_log\n",
+            "long-term memory: workspace facts · profile · directives · delegation log\n",
             style=_DIM,
         )
         t.append("compaction: deferred / async (never inline per turn)\n", style=_DIM)
