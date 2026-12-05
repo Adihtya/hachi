@@ -46,22 +46,6 @@ To keep using ChromaDB, set it in `settings.toml`:
 backend = "chroma"
 ```
 
-### Moving from ChromaDB
-
-The first time Hachi starts on `sqlite` or `fts5_only` with a ChromaDB vault on disk, it copies the vault to the memory files, once.
-It copies facts, both profiles, and past-session episodes whole into the `.og` files, through the memory guard, and the blocked writes and the delegation log into `memory_records.db`, never into the memory files.
-`memory_records.db` notes when the copy finished, so later starts skip it, and a process copying holds a claim there, so two that start together copy once.
-The vault copied is the one `HACHI_ACCOUNT` selects, and `hachi memory` commands copy it too if they run before any session.
-The copy only adds: the vault stays as it was, so setting `backend = "chroma"` again finds everything there.
-Without chromadb installed, Hachi can't read the vault; it logs how to install the `memory` extra and copies the vault at the next start after that.
-
-`hachi memory migrate-files` runs the same copy by hand (add `--dry-run` to see the counts first), and skips whatever an earlier run copied.
-A profile can end up with more than its 25 facts, none lost; Hachi then asks for room before it saves another.
-
-Before this version, `migrate-files` wrote everything, the blocked writes included, as nodes in `journal/quarantine.og`, `journal/delegations.og`, `journal/chroma_export.og`, `profile.og`, and `agent.og`, where recall found them.
-A copy now moves those three journal files into `memory-export-backup/<time>/`, next to the memory folder, where nothing reads them.
-The `chroma-` nodes the old run added to the two profile files stay; remove them by hand, since the copy adds the same facts whole.
-
 [ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md) moves semantic memory to SQLite, with the `.og` files as the source of truth, so that semantic recall no longer needs ChromaDB.
 
 ## Writing

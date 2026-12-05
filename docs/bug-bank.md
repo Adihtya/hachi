@@ -1918,14 +1918,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `chroma_to_files` in `src/hachi/core/memory/_exporter.py` wrote every vault collection, the quarantine included, as nodes in the memory files, which the index searches.
 - Avoid: content the guard blocked never goes to the memory files; the migration copies the quarantine and the delegation log to `MemoryRecords`, screens each node again, and keeps a flagged one there under its vault id.
   Files an earlier run wrote stay where recall finds them, so `migrate-files` lists them for the user to delete.
-- Locked by: `tests/unit/core/test_memory_migration.py::test_blocked_writes_and_delegations_go_to_the_records`, `test_without_records_blocked_writes_and_delegations_stay_behind`, `test_a_fact_the_guard_now_flags_is_recorded_once`, and `test_files_an_earlier_export_left_are_reported`.
+- Locked by: nothing now; the migration and its tests were removed with ChromaDB (#336).
 
 ### BB-150: Migrating a vault cut every fact to 100 characters
 
 - Symptom: `hachi memory migrate-files` kept only the first 100 characters of each fact, on one line, and skipped past-session episodes.
 - Root cause: `_build_node_block` in `src/hachi/core/memory/_exporter.py` truncated and flattened the text to keep nodes short.
 - Avoid: a migration copies text whole; `MemoryWriter` keeps multi-line text inside its node (BB-142).
-- Locked by: `tests/unit/core/test_memory_migration.py::test_the_vault_moves_to_the_memory_files_whole`.
+- Locked by: nothing now; the migration and its tests were removed with ChromaDB (#336).
 
 ### BB-151: The memory files kept only the first 200 characters of a fact
 
