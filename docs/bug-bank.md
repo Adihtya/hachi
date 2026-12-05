@@ -1967,6 +1967,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `MemorySettings.backend` in `src/hachi/core/settings.py` accepts only the backends that exist, and nothing read the old value.
 - Avoid: when you remove a value that settings files hold, read it as its replacement, or the settings that worked yesterday stop every command.
 - Locked by: `tests/unit/core/test_memory_settings.py::test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite`.
+### BB-156: `hachi backup` left out the memory files
+
+- Symptom: a backup held `sessions.db`, the config files, and an empty or missing `chroma_vault/`, so `hachi restore` brought back no long-term memory on the default `sqlite` backend.
+- Root cause: `backup` and `restore` in `src/hachi/cli/main.py` still copied only the ChromaDB folder after the memory moved to the `.og` memory files and `memory_records.db`.
+- Avoid: when data moves to a new store, update every path that copies, exports, or deletes it, and test the round-trip with real data in the new store.
+  `back_up_memory` in `src/hachi/core/memory/_backup.py` copies the memory folder and backs up the records with SQLite's online backup; the index is rebuilt from the files.
+- Locked by: `tests/test_backup_restore.py::test_backup_and_restore_keep_the_memory_files_and_records`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
