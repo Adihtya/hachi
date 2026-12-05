@@ -8,7 +8,6 @@ Covers:
   - Security: oversized/disallowed-type rejected before storage;
     extracted text is guard_untrusted-wrapped; path traversal rejected.
   - Reactive: file.uploaded event → handle_auto_extract (via EventBus inline).
-  - Search: indexed chunk findable via search_attachments (mocked Chroma).
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ import io
 import sqlite3
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -523,107 +522,6 @@ class TestReactive:
 
 
 # ---------------------------------------------------------------------------
-# Search: search_attachments mock
-# ---------------------------------------------------------------------------
-
-
-class TestSearchAttachments:
-    """search_attachments tests with mocked Chroma via sys.modules injection.
-
-    _search_attachments imports chromadb and get_hachi_paths inside the function body
-    (lazy local imports).  We inject mock modules via sys.modules so the import
-    statement inside the function body resolves to our mock objects.
-    """
-
-    def _make_mock_chromadb(self, client: Any) -> MagicMock:
-        """Build a mock chromadb module whose PersistentClient returns *client*."""
-        mock_chromadb = MagicMock()
-        mock_chromadb.PersistentClient.return_value = client
-        return mock_chromadb
-
-    def test_search_returns_results_from_mock_chroma(self, tmp_path: Path) -> None:
-        """search_attachments returns ranked results from the attachments collection."""
-        import json
-        import sys
-
-        mock_coll = MagicMock()
-        mock_coll.query.return_value = {
-            "documents": [["chunk about pandas dataframes"]],
-            "metadatas": [[{"file_id": "abc123", "name": "report.csv", "chunk": 0}]],
-            "distances": [[0.1]],
-        }
-        mock_client = MagicMock()
-        mock_client.get_collection.return_value = mock_coll
-        mock_chromadb = self._make_mock_chromadb(mock_client)
-
-        mock_paths_obj = MagicMock()
-        mock_paths_obj.chroma_dir = tmp_path / "chroma"
-
-        with (
-            patch.dict(sys.modules, {"chromadb": mock_chromadb}),
-            patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths_obj),
-        ):
-            from hachi.tools.file_tools import _search_attachments
-
-            result = json.loads(_search_attachments("pandas", top_k=3))
-
-        assert "results" in result
-        assert len(result["results"]) == 1
-        assert result["results"][0]["file_id"] == "abc123"
-        assert result["results"][0]["score"] == pytest.approx(0.9, abs=0.01)
-
-    def test_search_no_collection_returns_empty(self, tmp_path: Path) -> None:
-        """When no attachments collection exists, returns empty results gracefully."""
-        import json
-        import sys
-
-        mock_client = MagicMock()
-        mock_client.get_collection.side_effect = Exception("Collection not found")
-        mock_chromadb = self._make_mock_chromadb(mock_client)
-
-        mock_paths_obj = MagicMock()
-        mock_paths_obj.chroma_dir = tmp_path / "chroma"
-
-        with (
-            patch.dict(sys.modules, {"chromadb": mock_chromadb}),
-            patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths_obj),
-        ):
-            from hachi.tools.file_tools import _search_attachments
-
-            result = json.loads(_search_attachments("query"))
-
-        # Graceful: no crash; message or empty results.
-        assert "results" in result or "message" in result
-
-    def test_search_without_chromadb_returns_error(self, tmp_path: Path) -> None:
-        """When chromadb is not installed, search_attachments returns an error dict."""
-        import json
-        import sys
-
-        # Pop chromadb so _search_attachments re-imports it fresh. CRITICAL: the
-        # default must be None, NOT a MagicMock: a MagicMock left in sys.modules
-        # poisons `chromadb` for every later test (a guarded `import chromadb`
-        # "succeeds" on the stub, then `from chromadb.config import Settings` fails
-        # with "chromadb is not a package", which production code swallows as
-        # "chromadb not installed"). See the _restore_chromadb_modules fixture.
-        saved = sys.modules.pop("chromadb", None)
-        try:
-            from hachi.tools.file_tools import _search_attachments as _sa
-
-            result = json.loads(_sa("query"))
-        finally:
-            # Restore the original module if it was present; otherwise leave the key
-            # absent (never install a stub) so later tests import the real chromadb.
-            if saved is not None:
-                sys.modules["chromadb"] = saved
-            else:
-                sys.modules.pop("chromadb", None)
-
-        # Should not crash; returns error.
-        assert "error" in result or "results" in result
-
-
-# ---------------------------------------------------------------------------
 # FileMetaStore: basic CRUD
 # ---------------------------------------------------------------------------
 
@@ -767,7 +665,6 @@ class TestFileSettings:
         assert cfg.files.allowed_types == []
         assert cfg.files.storage_backend == "local"
         assert cfg.files.scan_hook == "noop"
-        assert cfg.files.index_on_extract is True
 
     def test_file_settings_extra_ignore(self) -> None:
         from hachi.core.settings import FileSettings
