@@ -191,7 +191,8 @@ class MemoryWriter:
         node = MemoryNode(
             name=node_name,
             role="fact",
-            dense=content[:200],
+            # The whole fact, as the vault keeps it (BB-151).
+            dense=content,
             keywords=[category],
         )
         self.write_nodes([node])

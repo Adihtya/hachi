@@ -45,3 +45,14 @@ def test_rewriting_a_node_replaces_all_of_its_text(tmp_path: Path) -> None:
         "New line.\nNew second line.",
         "Rewritten.\nAt the end.",
     ]
+
+
+def test_a_long_fact_is_saved_whole(tmp_path: Path) -> None:
+    """BB-151: the memory files kept only a fact's first 200 characters."""
+    writer, index = _memory(tmp_path)
+    fact = "The billing service " + "keeps nightly backups and a read replica. " * 8
+
+    writer.write_fact(fact)
+
+    [saved] = index.read_recent_facts(10)
+    assert saved["content"] == fact.strip()
