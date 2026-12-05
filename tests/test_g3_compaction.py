@@ -238,28 +238,28 @@ def test_resolve_llm_client_prefers_injected():
     assert resolved is injected, "_resolve_llm_client() did not return the injected client"
 
 
-def test_resolve_llm_client_falls_back_to_vault_singleton():
-    """Without an injected client, _resolve_llm_client() falls back to _get_llm_client()."""
+def test_resolve_llm_client_falls_back_to_the_shared_client():
+    """Without an injected client, _resolve_llm_client() falls back to get_llm_client()."""
     mm = MemoryManager()  # no llm_client
     sentinel = object()
-    with patch("hachi.core.memory._vault._get_llm_client", return_value=sentinel):
+    with patch("hachi.core.memory._llm_client.get_llm_client", return_value=sentinel):
         resolved = mm._resolve_llm_client()
-    assert resolved is sentinel, "_resolve_llm_client() did not fall back to vault singleton"
+    assert resolved is sentinel, "_resolve_llm_client() did not fall back to the shared client"
 
 
-def test_background_ops_use_injected_client_not_vault_singleton():
-    """Background ops must call the injected client, not memory_vault._get_llm_client()."""
+def test_background_ops_use_injected_client_not_the_shared_client():
+    """Background ops must call the injected client, not get_llm_client()."""
     injected = _FastLLMClient()
     queue = InMemoryJobQueue()
     mm = MemoryManager(max_active_messages=8, job_queue=queue, llm_client=injected)
 
     with patch.dict("os.environ", {"ANTHROPIC_API_KEY": "test-key"}):
-        # Patch _get_llm_client to a sentinel that must NOT be called
+        # Patch get_llm_client to a sentinel that must NOT be called
         sentinel_client = MagicMock()
         sentinel_client.generate.side_effect = AssertionError(
-            "_get_llm_client() was called, so the shared client was NOT used"
+            "get_llm_client() was called, so the injected client was NOT used"
         )
-        with patch("hachi.core.memory._vault._get_llm_client", return_value=sentinel_client):
+        with patch("hachi.core.memory._llm_client.get_llm_client", return_value=sentinel_client):
             msgs = _make_messages(12)
             for m in msgs:
                 mm._history.append(m)

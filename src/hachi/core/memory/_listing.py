@@ -1,7 +1,6 @@
 """What the Memory screen lists: every stored fact, grouped, and the blocked writes.
 
-The ChromaDB vault and the ``.og`` memory files each produce the same listing here,
-so the screen shows the same groups on every backend.
+The ``.og`` memory files and the memory records produce the listing here.
 """
 
 from __future__ import annotations
@@ -13,11 +12,10 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from hachi.core.memory._index import MemoryIndex
     from hachi.core.memory._records import MemoryRecords
-    from hachi.core.memory._vault import MemoryVault
 
 logger = logging.getLogger(__name__)
 
-# Enough for a hand-edited profile past its 25-fact limit and the vault's 1,000-fact cap.
+# Enough for a hand-edited profile past its 25-fact limit and a large workspace.
 _MOST_LISTED = 1000
 
 
@@ -84,52 +82,6 @@ _GROUPS = (
     ("agent_profile", "About Hachi"),
     ("core_memory", "Workspace"),
 )
-
-
-def vault_listing(vault: MemoryVault) -> MemoryListing:
-    """List the vault's three fact collections and its quarantine.
-
-    Args:
-        vault: The vault, or any object with the same collections.
-
-    Returns:
-        The listing; a collection that can't be read is listed empty.
-    """
-    collections = {
-        "user_profile": vault.user_collection,
-        "agent_profile": vault.agent_profile,
-        "core_memory": vault.collection,
-    }
-    groups = []
-    for group_id, title in _GROUPS:
-        facts: list[ListedFact] = []
-        try:
-            rows = collections[group_id].get()
-            ids = rows.get("ids", [])
-            docs = rows.get("documents", [])
-            metas = rows.get("metadatas", []) or []
-            for i, fact_id in enumerate(ids):
-                doc = docs[i] if i < len(docs) else ""
-                meta = (metas[i] if i < len(metas) else None) or {}
-                facts.append(ListedFact(id=fact_id, text=doc, source=meta.get("category", "")))
-        except Exception:
-            # Boundary: one bad collection must not empty the whole screen, but
-            # ChromaDB and persistence failures are logged so they stay visible.
-            logger.warning(
-                "vault_listing: failed to enumerate collection %r", group_id, exc_info=True
-            )
-        groups.append(FactGroup(id=group_id, title=title, facts=tuple(facts)))
-    blocked: list[BlockedFact] = []
-    try:
-        for row in vault.get_quarantine_entries():
-            reason = row.get("threat_id") or row.get("status") or "quarantined"
-            blocked.append(
-                BlockedFact(id=row.get("id", ""), text=row.get("content", ""), reason=reason)
-            )
-    except Exception:
-        # Boundary: as above, for the quarantine.
-        logger.warning("vault_listing: failed to enumerate quarantine entries", exc_info=True)
-    return MemoryListing(groups=tuple(groups), blocked=tuple(blocked))
 
 
 def file_listing(index: MemoryIndex, records: MemoryRecords | None) -> MemoryListing:

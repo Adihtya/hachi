@@ -151,7 +151,7 @@ def build_graph_recall_section(
     **Seeding approach**: we use ``retrieve_and_compose``'s own token-overlap
     seeder (by calling it with the cached index via *expand_graph* + *compose*)
     rather than trying to map semantic-hit content strings back to ``.og`` node
-    names.  The semantic hits are raw content blobs from ChromaDB. They don't
+    names.  The semantic hits are raw content blobs. They don't
     carry node names, so mapping them to node names would require a fuzzy
     reverse-lookup with uncertain correctness.  Token-overlap seeding over the
     node index is fast (O(n_nodes × n_query_tokens)) and already proven in the

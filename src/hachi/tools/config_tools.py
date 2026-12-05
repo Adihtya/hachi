@@ -447,7 +447,7 @@ def _safe_config_snapshot(config: Any) -> dict[str, Any]:
     # memory
     memory = raw.get("memory", {})
     out["memory"] = {
-        "backend": memory.get("backend", "chroma"),
+        "backend": memory.get("backend", "sqlite"),
         "enable_session_history": memory.get("enable_session_history", True),
         "enable_semantic_memory": memory.get("enable_semantic_memory", True),
     }
@@ -548,7 +548,7 @@ def _make_set_agent_config(get_config_fn: Any, write_config_fn: Any) -> Any:
             agent.persona         : brief personality description
             provider.model        : active model (validated against allowed_models if set)
             provider.allowed_models : comma-separated model allowlist
-            memory.backend        : "chroma" or "in_memory"
+            memory.backend        : "sqlite", "fts5_only", or "in_memory"
             memory.enable_session_history : true/false
             memory.enable_semantic_memory : true/false
 

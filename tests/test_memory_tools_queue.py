@@ -1,62 +1,28 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.memory import MemoryManager
+from hachi.core.memory import InMemoryProvider, MemoryManager, MemoryWriter
 from hachi.gateway.orchestrator import AgentSession
 from hachi.jobs import InMemoryJobQueue, JobRegistry, JobWorker
-from hachi.tools.memory_tools import register_memory_tools
 
 
-class _FakeQueue:
-    def __init__(self) -> None:
-        self.jobs = []
-
-    def enqueue(self, job):
-        self.jobs.append(job)
-        return "job-1"
-
-
-class _FakeVault:
-    def semantic_search(self, _query: str, top_k: int = 3):
-        return []
-
-    def upsert_fact(self, _content: str, _category: str = "workspace_state") -> str:
-        return "fact-1"
-
-    def delete_fact(self, _fact_id: str) -> bool:
-        return True
-
-    def upsert_user_fact(self, _content: str, _category: str = "preference") -> str:
-        return "user-fact-1"
-
-    def get_profile_stats(self):
-        return {"entries": 0, "max_entries": 25}
-
-    def search_user_profile(self, _query: str, top_k: int = 10):
-        return []
-
-    def delete_user_fact(self, _fact_id: str) -> bool:
-        return True
-
-
-class _PrefetchVault(_FakeVault):
-    def semantic_search(self, query: str, top_k: int = 3):
+class _PrefetchProvider(InMemoryProvider):
+    def search(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
         return [{"content": f"prefetch:{query}", "raw_content": f"prefetch:{query}"}]
 
 
-class _SnapshotVault(_FakeVault):
+class _SnapshotProvider(InMemoryProvider):
     def __init__(self) -> None:
+        super().__init__()
         self.user_snapshot = ""
 
-    def get_user_snapshot(self) -> str:
+    def read_memory_snapshot(self) -> str:
         if not self.user_snapshot:
             return ""
         return "## User Profile\n- [name] " + self.user_snapshot
-
-    def get_agent_snapshot(self) -> str:
-        return ""
 
 
 class _LoopStub:
@@ -72,33 +38,18 @@ class _LoopStub:
         return "ok"
 
 
-def test_core_save_memory_enqueues_job_when_queue_available() -> None:
-    registry = ToolRegistry()
-    queue = _FakeQueue()
-    register_memory_tools(registry, _FakeVault(), job_queue=queue)
-
-    tool = registry._tools["core_save_memory"]
-    result = tool(facts=[{"content": "Project uses uv for dependency management."}])
-
-    assert "queued" in result.lower()
-    assert len(queue.jobs) == 1
-    assert queue.jobs[0].name == "memory_smart_upsert"
-    assert queue.jobs[0].job_type == "persist"
-
-
-def test_sync_turn_rapid_enqueues_are_processed_once_each() -> None:
+def test_sync_turn_rapid_enqueues_are_processed_once_each(tmp_path: Path) -> None:
     # sync_turn enqueues handler_name="extract_fact" (durable path).
     # The worker needs a registry; we inject a fake handler to track invocations.
     queue = InMemoryJobQueue()
     memory = MemoryManager(job_queue=queue)
-    memory.set_vault(_FakeVault())
+    memory.set_memory_writer(MemoryWriter(memory_dir=tmp_path / "memory"))
 
     processed: list[str] = []
 
     def _fake_handler(
         session_id: str = "",
         text: str = "",
-        typed: bool = False,
         **_kwargs,
     ) -> str:
         processed.append(text)
@@ -134,7 +85,7 @@ def test_prefetch_queue_mid_drain_continues_without_duplicates() -> None:
         model_name="test-model",
         job_queue=queue,
     )
-    session.set_vault(_PrefetchVault())
+    session.set_memory_provider(_PrefetchProvider())
 
     for idx in range(8):
         session._enqueue_prefetch_job(f"q{idx}", turn_id=f"turn-{idx}")
@@ -155,7 +106,7 @@ def test_prefetch_queue_mid_drain_continues_without_duplicates() -> None:
 def test_chat_refreshes_memory_snapshot_each_turn() -> None:
     loop = _LoopStub()
     memory = MemoryManager()
-    vault = _SnapshotVault()
+    provider = _SnapshotProvider()
 
     session = AgentSession(
         loop=loop,
@@ -166,12 +117,12 @@ def test_chat_refreshes_memory_snapshot_each_turn() -> None:
         permission_gate=SimpleNamespace(),
         model_name="test-model",
     )
-    session.set_vault(vault)
+    session.set_memory_provider(provider)
 
-    vault.user_snapshot = "User's name is Chuck"
+    provider.user_snapshot = "User's name is Chuck"
     session.chat("hello")
 
-    vault.user_snapshot = "User's name is Charlie"
+    provider.user_snapshot = "User's name is Charlie"
     session.chat("hello again")
 
     assert len(loop.turn_prompts) == 2

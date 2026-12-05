@@ -134,8 +134,8 @@ def build_core_registry():  # noqa: ANN201 (avoids circular import in type hint)
     # use_tools meta-tool: explicit group="core" (not in _CORE_TOOL_NAMES dict).
     registry.register(USE_TOOLS_SCHEMA, _make_use_tools(registry), group="core")
 
-    # Memory and session tools: vault=None is documented as supported for in-memory mode.
-    register_memory_tools(registry, vault=None, job_queue=None)
+    # Memory and session tools: with no provider the memory tools say memory isn't available.
+    register_memory_tools(registry, None)
     register_session_tools(registry, _StubSessionStore())
 
     # Browser tools: browse_web is a core tool; the controller is lazy (no browser launched).

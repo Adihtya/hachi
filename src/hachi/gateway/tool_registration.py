@@ -11,7 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from hachi.tools.keyword_memory_tools import use_keyword_memory
 from hachi.tools.memory_tools import register_memory_tools
 
 logger = logging.getLogger(__name__)
@@ -27,7 +26,6 @@ class BootDeps:
     gate: Any
     skill_engine: Any
     checkpoint_manager: Any
-    vault: Any  # MemoryVault | None
     job_queue: Any
     session_store: Any
     integrations: Any
@@ -47,8 +45,8 @@ class BootDeps:
     provider_registry: Any = None
     # Session LLM client (raw, pre-routing); used to check supports_vision for vision tools.
     session_llm: Any = None
-    # The session's memory provider on every backend; the memory tools use it when
-    # vault is None (BB-138), and the delegation tools log through it.
+    # The session's memory provider; the memory tools work through it (BB-138), and
+    # the delegation tools log through it.
     memory_provider: Any = None
 
 
@@ -58,9 +56,7 @@ def register_memory_tool_set(deps: BootDeps) -> None:
     Args:
         deps: The boot dependencies.
     """
-    register_memory_tools(deps.tool_registry, deps.vault, job_queue=deps.job_queue)
-    if deps.memory_provider is not None and deps.memory_provider.reads_memory_files:
-        use_keyword_memory(deps.tool_registry, deps.memory_provider)
+    register_memory_tools(deps.tool_registry, deps.memory_provider)
 
 
 @dataclass

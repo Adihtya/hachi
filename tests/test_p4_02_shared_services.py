@@ -4,7 +4,7 @@ Tests:
   1. ProcessSharedServices.get_or_create() returns the same instance on repeat calls.
   2. ProcessSharedServices.clear() destroys the singleton.
   3. After clear(), get_or_create() returns a fresh instance.
-  4. Singleton has expected fields: skill_engine, mcp_manager, vault, graph_index, memory_writer.
+  4. Singleton has expected fields: skill_engine, mcp_manager, graph_index, memory_writer.
   5. skill_engine field is non-None when init succeeds.
   6. uptime_seconds() increases monotonically.
   7. force_reinit=True creates a new instance even without clear().
@@ -27,7 +27,6 @@ def _make_fake_instance():
     return ProcessSharedServices(
         skill_engine=MagicMock(),
         mcp_manager=MagicMock(),
-        vault=None,
         graph_index=None,
         memory_writer=None,
         brain_dir="/tmp/fake_brain",
@@ -102,7 +101,6 @@ def test_singleton_has_expected_fields() -> None:
         inst = _patched_shared()
         assert hasattr(inst, "skill_engine")
         assert hasattr(inst, "mcp_manager")
-        assert hasattr(inst, "vault")
         assert hasattr(inst, "graph_index")
         assert hasattr(inst, "memory_writer")
         assert hasattr(inst, "brain_dir")
@@ -262,7 +260,7 @@ def test_get_og_graph_runtime_populated_without_session() -> None:
 
 
 def test_a_config_that_names_the_default_backend_shares_its_instance() -> None:
-    """With sqlite the default, naming it matches leaving it out, and chroma differs."""
+    """With sqlite the default, naming it matches leaving it out, and in_memory differs."""
     from hachi.gateway.shared_services import ProcessSharedServices
 
     ProcessSharedServices.clear()
@@ -274,10 +272,10 @@ def test_a_config_that_names_the_default_backend_shares_its_instance() -> None:
             named = ProcessSharedServices.get_or_create(
                 config={"memory": {"backend": "sqlite"}}, brain_dir="/tmp/fake_brain"
             )
-            chroma = ProcessSharedServices.get_or_create(
-                config={"memory": {"backend": "chroma"}}, brain_dir="/tmp/fake_brain"
+            in_memory = ProcessSharedServices.get_or_create(
+                config={"memory": {"backend": "in_memory"}}, brain_dir="/tmp/fake_brain"
             )
         assert unset is named
-        assert chroma is not unset
+        assert in_memory is not unset
     finally:
         ProcessSharedServices.clear()

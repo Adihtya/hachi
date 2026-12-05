@@ -22,12 +22,16 @@ import logging
 import threading
 import time
 import uuid
+from typing import TYPE_CHECKING
 
 import httpx
 
 from hachi.core.loop import ToolRegistry
 from hachi.integrations.google.service import GoogleService
 from hachi.jobs.queue import InMemoryJobQueue, Job, JobWorker
+
+if TYPE_CHECKING:
+    from hachi.integrations.google.client import GoogleHTTPClient
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +43,7 @@ _TRANSCRIPT_TIMEOUT_SECONDS = 5 * 60  # 5 minutes
 _POLL_INTERVAL_SECONDS = 30
 
 
-def _poll_for_transcript(space_id: str, headers: dict) -> str:
+def _poll_for_transcript(space_id: str, headers: dict[str, str]) -> str:
     """Background job: poll Google Meet APIs until the transcript is available.
 
     This function runs inside a ``Job`` so its return value and any exception are
@@ -165,18 +169,19 @@ def _poll_for_transcript(space_id: str, headers: dict) -> str:
             "inside the Meet UI before the meeting ended, the transcript will never appear."
         )
 
-    # --- Phase 4: persist to Memory Vault ---
-    from hachi.core.memory import MemoryVault
+    # --- Phase 4: persist to long-term memory ---
+    from hachi.core.config_loader import load_effective_config
+    from hachi.core.memory import open_memory
 
-    vault = MemoryVault()
-    vault.upsert_fact(f"Transcript for meeting {space_id}:\n{transcript_text}", "workspace_state")
-    logger.info("[MeetMonitor] Transcript for %s saved to Memory Vault.", space_id)
-    return f"Transcript for meeting {space_id} captured and saved to Memory Vault."
+    memory = open_memory(load_effective_config().memory)
+    memory.upsert(f"Transcript for meeting {space_id}:\n{transcript_text}", "workspace_state")
+    logger.info("[MeetMonitor] Transcript for %s saved to long-term memory.", space_id)
+    return f"Transcript for meeting {space_id} captured and saved to long-term memory."
 
 
 class MeetService(GoogleService):
-    """
-    Google Meet Agent (Native API Tier)
+    """Google Meet agent (native API tier).
+
     Uses Google Workspace's native transcription API to process meeting notes.
     """
 
@@ -185,7 +190,7 @@ class MeetService(GoogleService):
         # Required to read meeting artifacts
         return ["https://www.googleapis.com/auth/meetings.space.readonly"]
 
-    def __init__(self, client):
+    def __init__(self, client: GoogleHTTPClient) -> None:
         super().__init__(client)
 
     def register_tools(self, registry: ToolRegistry) -> None:
@@ -245,7 +250,7 @@ class MeetService(GoogleService):
             def _run_job() -> str:
                 return _poll_for_transcript(space_id=space_id, headers=captured_headers)
 
-            queue = InMemoryJobQueue()
+            queue = InMemoryJobQueue()  # type: ignore[no-untyped-call]  # its __init__ is unannotated
             job = Job(
                 job_id=job_id,
                 name=f"meet_transcript:{space_id}",
@@ -254,7 +259,7 @@ class MeetService(GoogleService):
             )
             queue.enqueue(job)
 
-            def _on_job_event(event_name: str, payload: dict) -> None:
+            def _on_job_event(event_name: str, payload: dict[str, object]) -> None:
                 logger.debug("[MeetMonitor] job event %s: %s", event_name, payload)
                 if event_name == "job.failed":
                     logger.error(

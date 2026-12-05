@@ -2,11 +2,11 @@
 
 Usage:
     uv run python -m benchmarks.memory_bench                      # every backend
-    uv run python -m benchmarks.memory_bench fts5_only chroma     # some backends
+    uv run python -m benchmarks.memory_bench fts5_only            # some backends
     uv run python -m benchmarks.memory_bench --output results.json
 
-The chroma and hybrid backends need the memory extra. ChromaDB downloads its
-embedding model the first time it runs, so that run needs a network connection.
+The sqlite backend downloads its embedding model the first time it runs, so that run
+needs a network connection.
 """
 
 from __future__ import annotations

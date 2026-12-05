@@ -21,14 +21,13 @@ Performance:
       prepare_for_turn(). prepare_for_turn() inserts a lightweight placeholder
       checkpoint immediately and enqueues a background job on the durable queue
       that generates the structured summary.
-    - _run_fact_extraction() and _flush_facts_to_vault() reuse the shared
-      AnthropicClient from memory_vault._get_llm_client() instead of
+    - Fact extraction and summaries reuse the shared AnthropicClient from
+      get_llm_client() instead of
       constructing a new instance on every call (the shared LLM client fix).
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from typing import TYPE_CHECKING, Any
@@ -49,8 +48,8 @@ logger = logging.getLogger(__name__)
 def build_episode_summary(interactions: list[dict[str, Any]], *, max_chars: int = 1500) -> str:
     """Build a rich, deterministic episode summary from interaction_log rows.
 
-    Produces a plain-text digest suitable for storage in the ``episodic_memory``
-    ChromaDB collection.  NO LLM call is made: the output is deterministic and
+    Produces a plain-text digest the memory provider saves as the session's episode.
+    NO LLM call is made: the output is deterministic and
     zero-cost so it can always run at session close.
 
     The summary format is:
@@ -103,7 +102,7 @@ def build_episode_summary(interactions: list[dict[str, Any]], *, max_chars: int 
 # Write-quality gate helpers for auto-sync fact extraction.
 #
 # Trivial acknowledgements and extremely short strings carry no persistent
-# value and should not be written to the vault.  The filter is intentionally
+# value and should not be written to memory.  The filter is intentionally
 # permissive: it drops only facts that are clearly too short (< 12 chars) or
 # that match a small set of obvious one-word/two-word acknowledgements.
 #
@@ -138,7 +137,7 @@ _TRIVIAL_FACT_PATTERNS: frozenset[str] = frozenset(
 
 
 def _is_substantive_fact(fact: str) -> bool:
-    """Return True when ``fact`` is worth persisting to the memory vault.
+    """Return True when ``fact`` is worth persisting to long-term memory.
 
     Rejects facts that are:
     - Shorter than ``_MIN_FACT_LENGTH`` characters (after stripping whitespace).
@@ -182,38 +181,28 @@ def _record_extraction_spend(llm_client: Any, response: Any) -> None:
 def extract_facts(
     text: str,
     *,
-    vault: Any,
     llm_client: Any,
     memory_writer: Any = None,
     session_id: str = "",
 ) -> str:
-    """Extract permanent facts from a conversation exchange and write them to the vault.
+    """Extract permanent facts from a conversation exchange and write them to the memory files.
 
-    This is the shared extraction core called by both:
-      - ``MemoryManager._run_fact_extraction`` / ``_run_typed_extraction`` (in-process,
-        legacy synchronous path when no job queue is configured)
-      - ``handle_extract_fact`` in ``job_handlers.py`` (durable path; reconstructs
-        services from config so the job survives a process restart)
+    ``handle_extract_fact`` in ``job_handlers.py`` calls it from a durable job, which
+    rebuilds its services from config so the job survives a process restart.
 
-    When ``memory_writer`` is provided, uses the M1 schema-constrained tool-call path
-    (``_run_typed_extraction`` equivalent) that writes typed OG nodes.  Otherwise falls
-    back to the flat JSON bucket extraction that writes directly to Chroma.
-
-    The function is intentionally crash-safe: individual vault writes are guarded with
-    try/except so a partial failure does not abort the rest of the extraction.
+    Uses a schema-constrained tool call that returns typed nodes, which the
+    ``memory_writer`` writes to the ``.og`` memory files through the memory guard.
 
     Args:
         text:          Combined user+assistant exchange text (already truncated at call site).
-        vault:         A MemoryVault instance with ``upsert_user_fact`` / ``upsert_fact``
-                       / ``upsert_agent_fact`` methods.
         llm_client:    A BaseLLMClient with a ``.generate()`` method.
-        memory_writer: Optional MemoryWriter for the M1 typed-node path.  When None the
-                       flat JSON bucket path is used.
+        memory_writer: The MemoryWriter for the memory files; without one, nothing is
+                       extracted.
         session_id:    Session identifier forwarded to typed MemoryNodes (for journal routing).
 
     Returns:
         A short status string suitable for use as a job output, e.g.
-        ``"extracted:3"`` or ``"extracted_typed:2"``.
+        ``"extracted_typed:2"`` or ``"skipped:no_writer"``.
     """
     import os
 
@@ -228,209 +217,134 @@ def extract_facts(
 
     snippet = text[:3000]
 
-    if memory_writer is not None:
-        # ---- M1 typed path (mirrors _run_typed_extraction) ----
-        from hachi.core.memory._writer import MemoryNode, _slugify
+    if memory_writer is None:
+        return "skipped:no_writer"
 
-        # prose: off
-        _EXTRACT_TOOL: dict[str, Any] = {
-            "name": "extract_memory_nodes",
-            "description": (
-                "Extract durable memory nodes from a conversation exchange. "
-                "Only extract facts that should persist across sessions. "
-                "Omit transient commands, status, and single-use instructions."
-            ),
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "nodes": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "name": {
-                                    "type": "string",
-                                    "description": "Unique slug for this node (kebab-case)",
-                                },
-                                "role": {
-                                    "type": "string",
-                                    "enum": [
-                                        "fact",
-                                        "preference",
-                                        "event",
-                                        "rule",
-                                        "task",
-                                        "person",
-                                    ],
-                                    "description": (
-                                        "fact=technical/workspace; preference=user identity/style; "
-                                        "event=something that happened; "
-                                        "rule=agent behavior correction; "
-                                        "task=work item; person=info about a person"
-                                    ),
-                                },
-                                "dense": {
-                                    "type": "string",
-                                    "description": "One concise sentence (≤20 words) for the fact.",
-                                },
-                                "keywords": {
-                                    "type": "array",
-                                    "items": {"type": "string"},
-                                    "description": "2-5 search keywords",
-                                },
-                                "project_slug": {
-                                    "type": "string",
-                                    "description": (
-                                        "For fact/task nodes: kebab-case project name. "
-                                        "Omit for personal facts."
-                                    ),
-                                },
-                                "status": {
-                                    "type": "string",
-                                    "enum": ["open", "done", "blocked", ""],
-                                    "description": "For task nodes: current status.",
-                                },
-                                "edges": {
-                                    "type": "array",
-                                    "items": {"type": "string"},
-                                    "description": (
-                                        "Typed relationship edges in ->[:key=value] format. "
-                                        "Examples: ->[:about=billing-db-migration], "
-                                        "->[:involves=alice]. Omit if no relationships apply."
-                                    ),
-                                },
+    # ---- M1 typed path ----
+    from hachi.core.memory._writer import MemoryNode, _slugify
+
+    # prose: off
+    _EXTRACT_TOOL: dict[str, Any] = {
+        "name": "extract_memory_nodes",
+        "description": (
+            "Extract durable memory nodes from a conversation exchange. "
+            "Only extract facts that should persist across sessions. "
+            "Omit transient commands, status, and single-use instructions."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Unique slug for this node (kebab-case)",
                             },
-                            "required": ["name", "role", "dense"],
+                            "role": {
+                                "type": "string",
+                                "enum": [
+                                    "fact",
+                                    "preference",
+                                    "event",
+                                    "rule",
+                                    "task",
+                                    "person",
+                                ],
+                                "description": (
+                                    "fact=technical/workspace; preference=user identity/style; "
+                                    "event=something that happened; "
+                                    "rule=agent behavior correction; "
+                                    "task=work item; person=info about a person"
+                                ),
+                            },
+                            "dense": {
+                                "type": "string",
+                                "description": "One concise sentence (≤20 words) for the fact.",
+                            },
+                            "keywords": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "2-5 search keywords",
+                            },
+                            "project_slug": {
+                                "type": "string",
+                                "description": (
+                                    "For fact/task nodes: kebab-case project name. "
+                                    "Omit for personal facts."
+                                ),
+                            },
+                            "status": {
+                                "type": "string",
+                                "enum": ["open", "done", "blocked", ""],
+                                "description": "For task nodes: current status.",
+                            },
+                            "edges": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": (
+                                    "Typed relationship edges in ->[:key=value] format. "
+                                    "Examples: ->[:about=billing-db-migration], "
+                                    "->[:involves=alice]. Omit if no relationships apply."
+                                ),
+                            },
                         },
-                    }
-                },
-                "required": ["nodes"],
+                        "required": ["name", "role", "dense"],
+                    },
+                }
             },
-        }
+            "required": ["nodes"],
+        },
+    }
 
-        response = llm_client.generate(
-            messages=[_LLMMessage(role="user", content=f"Extract memory from:\n\n{snippet}")],
-            system_prompt=(
-                "You are a precision memory extraction engine. "
-                "Extract ONLY durable facts worth keeping across sessions. "
-                "Use the extract_memory_nodes tool. "
-                "Return an empty nodes list if nothing is worth extracting."
-            ),
-            tools=[_EXTRACT_TOOL],
-        )
-        # prose: on
-        _record_extraction_spend(llm_client, response)
+    response = llm_client.generate(
+        messages=[_LLMMessage(role="user", content=f"Extract memory from:\n\n{snippet}")],
+        system_prompt=(
+            "You are a precision memory extraction engine. "
+            "Extract ONLY durable facts worth keeping across sessions. "
+            "Use the extract_memory_nodes tool. "
+            "Return an empty nodes list if nothing is worth extracting."
+        ),
+        tools=[_EXTRACT_TOOL],
+    )
+    # prose: on
+    _record_extraction_spend(llm_client, response)
 
-        raw_nodes: list[dict[str, Any]] = []
-        for tc in response.tool_calls or []:
-            if tc.name == "extract_memory_nodes":
-                raw_nodes = (tc.input or {}).get("nodes", [])
-                break
+    raw_nodes: list[dict[str, Any]] = []
+    for tc in response.tool_calls or []:
+        if tc.name == "extract_memory_nodes":
+            raw_nodes = (tc.input or {}).get("nodes", [])
+            break
 
-        if not raw_nodes:
-            logger.debug("extract_facts (typed): no nodes extracted")
-            return "extracted_typed:0"
+    if not raw_nodes:
+        logger.debug("extract_facts (typed): no nodes extracted")
+        return "extracted_typed:0"
 
-        nodes: list[MemoryNode] = []
-        for raw in raw_nodes:
-            role = raw.get("role", "fact")
-            if role not in ("fact", "preference", "event", "rule", "task", "person"):
-                role = "fact"
-            name = _slugify(raw.get("name", "") or raw.get("dense", "node")[:40])
-            nodes.append(
-                MemoryNode(
-                    name=name,
-                    role=role,
-                    dense=str(raw.get("dense", ""))[:200],
-                    keywords=list(raw.get("keywords", [])),
-                    session_id=session_id,
-                    project_slug=_slugify(raw.get("project_slug", "")),
-                    status=str(raw.get("status", "")),
-                    edges=[str(e) for e in raw.get("edges", []) if e],
-                )
+    nodes: list[MemoryNode] = []
+    for raw in raw_nodes:
+        role = raw.get("role", "fact")
+        if role not in ("fact", "preference", "event", "rule", "task", "person"):
+            role = "fact"
+        name = _slugify(raw.get("name", "") or raw.get("dense", "node")[:40])
+        nodes.append(
+            MemoryNode(
+                name=name,
+                role=role,
+                dense=str(raw.get("dense", ""))[:200],
+                keywords=list(raw.get("keywords", [])),
+                session_id=session_id,
+                project_slug=_slugify(raw.get("project_slug", "")),
+                status=str(raw.get("status", "")),
+                edges=[str(e) for e in raw.get("edges", []) if e],
             )
-
-        written = memory_writer.write_nodes(nodes, session_id=session_id)
-        logger.debug("extract_facts (typed): wrote %d nodes", written)
-
-        # Parallel write to Chroma so existing semantic search continues to work
-        for node in nodes if vault is not None else []:
-            try:
-                if node.role == "preference":
-                    vault.upsert_user_fact(node.dense)
-                elif node.role == "rule":
-                    vault.upsert_agent_fact(node.dense)
-                else:
-                    vault.upsert_fact(node.dense, category=node.role)
-            except Exception:
-                logger.debug("extract_facts (typed): Chroma parallel-write failed", exc_info=True)
-
-        return f"extracted_typed:{written}"
-
-    else:
-        # ---- Flat JSON bucket path (mirrors _run_fact_extraction) ----
-        # prose: off
-        prompt = (
-            "Extract ONLY permanent facts from this exchange into three buckets.\n\n"
-            "user_facts: Things about the USER's identity — name, role, timezone, "
-            "preferences, habits, relationships, communication style.\n"
-            "workspace_facts: Technical/environment facts — architecture decisions, "
-            "project structure, API endpoints, tool configurations.\n"
-            "agent_facts: BEHAVIORAL CORRECTIONS. Did the user tell YOU (the agent) to change your "
-            "behavior? (e.g., 'stop apologizing', 'make it shorter', 'don't use emojis'). "
-            "Extract these as clear rules (e.g. 'I do not use emojis').\n\n"
-            "Rules:\n"
-            "- Each fact must be a single atomic sentence.\n"
-            "- Do NOT extract tasks, commands, or transient status.\n"
-            "- If nothing is worth extracting, return empty arrays.\n\n"
-            'Return ONLY valid JSON: {"user_facts": [...], "workspace_facts": [...], '
-            '"agent_facts": [...]}\n\n'
-            f"Exchange:\n{snippet}"
         )
 
-        response = llm_client.generate(
-            messages=[_LLMMessage(role="user", content=prompt)],
-            system_prompt="You are a fact extraction engine. Output pure JSON only.",
-        )
-        # prose: on
-        _record_extraction_spend(llm_client, response)
+    written = memory_writer.write_nodes(nodes, session_id=session_id)
+    logger.debug("extract_facts (typed): wrote %d nodes", written)
 
-        text_out = response.content.strip()
-        if text_out.startswith("```json"):
-            text_out = text_out.split("```json", 1)[1].split("```", 1)[0].strip()
-        elif text_out.startswith("```"):
-            text_out = text_out.split("```", 1)[1].split("```", 1)[0].strip()
-
-        data = json.loads(text_out)
-
-        count = 0
-        for fact in data.get("user_facts", []):
-            if isinstance(fact, str) and _is_substantive_fact(fact):
-                try:
-                    vault.upsert_user_fact(fact)
-                    count += 1
-                except Exception:
-                    logger.debug("extract_facts: upsert_user_fact failed", exc_info=True)
-
-        for fact in data.get("workspace_facts", []):
-            if isinstance(fact, str) and _is_substantive_fact(fact):
-                try:
-                    vault.upsert_fact(fact, category="auto_synced")
-                    count += 1
-                except Exception:
-                    logger.debug("extract_facts: upsert_fact failed", exc_info=True)
-
-        for fact in data.get("agent_facts", []):
-            if isinstance(fact, str) and _is_substantive_fact(fact):
-                try:
-                    vault.upsert_agent_fact(fact)
-                    count += 1
-                except Exception:
-                    logger.debug("extract_facts: upsert_agent_fact failed", exc_info=True)
-
-        if count:
-            logger.debug("extract_facts: extracted %d facts", count)
-        return f"extracted:{count}"
+    return f"extracted_typed:{written}"
 
 
 # Estimated-token threshold above which prepare_for_turn() losslessly clears large,
@@ -521,7 +435,7 @@ class MemoryManager:
                         constructing a new AnthropicClient.  The client is used as-is
                         for background ops; callers that need a distinct model (e.g. a
                         cheaper haiku model) may pass a pre-configured client here.
-                        Falls back to memory_vault._get_llm_client() when None.
+                        Falls back to get_llm_client() when None.
             strict_errors: When True (default), memory write errors are surfaced loudly
                            via the job queue failure pipeline instead of being swallowed.
                            Set to False only in tests or debugging scenarios.
@@ -543,12 +457,11 @@ class MemoryManager:
             env_val = os.environ.get("HACHI_MAX_ACTIVE_TOKENS")
             self._max_active_tokens = int(env_val) if env_val else _MAX_ACTIVE_TOKENS
         self._last_user_query: str = ""
-        self.vault = None
         self.job_queue = job_queue
         self.strict_errors: bool = True
         self._memory_writer: Any = None  # MemoryWriter; set by orchestrator for M1 write path
         # Optional shared LLM client.  When set, _resolve_llm_client() returns it
-        # instead of constructing a new instance via memory_vault._get_llm_client().
+        # instead of constructing a new instance via get_llm_client().
         self._llm_client: Any | None = llm_client
         # Guard against double-enqueuing a sliding-window compaction job.
         # Set to True when a generate_structured_summary job is in flight.
@@ -564,10 +477,6 @@ class MemoryManager:
         # there is no re-entrancy and therefore no deadlock risk.  Critical sections
         # are intentionally tiny (single list assignment or a short sentinel scan).
         self._history_lock: threading.Lock = threading.Lock()
-
-    def set_vault(self, vault) -> None:
-        """Bind the Long-Term Memory Vault to the manager for auto-flushing."""
-        self.vault = vault
 
     def set_memory_writer(self, writer: Any) -> None:
         """Bind a MemoryWriter for the M1 typed-node write path."""
@@ -590,9 +499,8 @@ class MemoryManager:
             user_content: The user's message text for this turn.
             assistant_content: The assistant's final response text.
         """
-        # Without a vault (the keyword-only backend), typed extraction still writes
-        # the .og memory files through the MemoryWriter (BB-138).
-        if not self.vault and not self._memory_writer:
+        # Typed extraction writes the .og memory files through the MemoryWriter (BB-138).
+        if not self._memory_writer:
             return
 
         # Skip trivially short exchanges
@@ -606,7 +514,7 @@ class MemoryManager:
             #
             # Use the durable handler_name="extract_fact" path so the job
             # survives a process restart.  Payload contains only JSON-serializable
-            # primitives (str / bool): no live closures, no vault/client references.
+            # primitives (str / bool): no live closures, no client references.
             # The handler rebuilds services from config via build_job_context.
             from hachi.jobs.queue import Job, JobStatus
 
@@ -618,7 +526,6 @@ class MemoryManager:
                 payload={
                     "session_id": session_id_val,
                     "text": combined,
-                    "typed": bool(self._memory_writer),
                 },
                 status=JobStatus.PENDING,
                 job_type="sync",
@@ -639,55 +546,6 @@ class MemoryManager:
                 "memory write failures cannot be surfaced. Configure a job queue "
                 "to enable the full memory pipeline."
             )
-
-    def _run_fact_extraction(self, combined: str) -> None:
-        """LLM-powered fact extraction from a user/assistant exchange.
-
-        Legacy synchronous path, called directly (without a job queue) when the
-        no-queue fallback branch runs.  The durable path (job queue present) uses
-        ``handle_extract_fact`` in ``job_handlers.py``, which calls the shared
-        ``extract_facts()`` module-level function.
-
-        Delegates to ``extract_facts()`` so extraction logic lives in exactly one place.
-        Reuses the shared LLM client via _resolve_llm_client().
-        """
-        client = self._resolve_llm_client()
-        if client is None:
-            logger.debug("Skipping fact extraction: no LLM client available")
-            return
-        if not self.vault:
-            return
-        extract_facts(
-            combined,
-            vault=self.vault,
-            llm_client=client,
-            memory_writer=None,  # flat path for legacy in-process call
-        )
-
-    def _run_typed_extraction(self, combined: str, session_id: str = "") -> None:
-        """M1 write-side: schema-constrained tool-call extraction → typed OG nodes.
-
-        Legacy synchronous path, called directly when no job queue is configured
-        AND a memory_writer is attached.  The durable path (job queue present) uses
-        ``handle_extract_fact`` in ``job_handlers.py``, which calls the shared
-        ``extract_facts()`` module-level function.
-
-        Delegates to ``extract_facts()`` so extraction logic lives in exactly one place.
-        """
-        if not self._memory_writer:
-            return
-        client = self._resolve_llm_client()
-        if client is None:
-            return
-        if not self.vault:
-            return
-        extract_facts(
-            combined,
-            vault=self.vault,
-            llm_client=client,
-            memory_writer=self._memory_writer,
-            session_id=session_id,
-        )
 
     def write_episode(
         self, session_id: str, summary: str, keywords: list[str] | None = None
@@ -1101,12 +959,9 @@ class MemoryManager:
           forever; after the last pass it logs a warning and returns even if still
           over budget (the caller will retry on the next turn).
 
-        With a job queue, the dropped middle segment is processed in background jobs:
-          1. Fact extraction → flush permanent facts to the vault
-          2. Structured summary → replace the dropped messages with an LLM-generated
-             checkpoint containing Active Task, Completed Actions, Key Decisions, etc.
-        Without a job queue, fact flushing is skipped and the summary is generated
-        synchronously.
+        With a job queue, a background job replaces the dropped middle segment with an
+        LLM-generated checkpoint containing Active Task, Completed Actions, Key
+        Decisions, etc.  Without a job queue, the summary is generated synchronously.
         """
         _MAX_COMPACT_PASSES = 3  # Bound the post-compaction tightening loop.
 
@@ -1173,21 +1028,6 @@ class MemoryManager:
             if self.job_queue:
                 from hachi.jobs.queue import Job, JobStatus
 
-                # Flush permanent facts to vault (background, durable).
-                if self.vault:
-                    flush_job = Job(
-                        job_id="",
-                        name="flush_facts",
-                        status=JobStatus.PENDING,
-                        func=self._flush_facts_to_vault,
-                        args=(dropped_messages,),
-                        job_type="sync",
-                    )
-                    try:
-                        self.job_queue.enqueue(flush_job)
-                    except Exception as enqueue_err:
-                        logger.error("Failed to enqueue flush_facts job: %s", enqueue_err)
-
                 # Enqueue the structured summary LLM call as a background job
                 # instead of blocking prepare_for_turn().  A lightweight placeholder
                 # checkpoint is inserted immediately so the history stays valid and the
@@ -1226,13 +1066,8 @@ class MemoryManager:
                     "Permanent facts are being flushed to Long-Term Memory in the background.]"
                 )
             else:
-                # No job queue: flush facts is skipped; generate summary synchronously
-                # as a best-effort fallback (legacy / test path).
-                if self.vault:
-                    logger.warning(
-                        "flush_facts skipped: no job queue configured. "
-                        "Dropped context will not be persisted to long-term memory."
-                    )
+                # No job queue: generate the summary synchronously as a best-effort
+                # fallback (legacy / test path).
                 summary = self._generate_structured_summary(dropped_messages)
 
             # prose: off
@@ -1361,7 +1196,7 @@ class MemoryManager:
         Prefer the injected shared client (set at construction time
         by the orchestrator) so all memory ops reuse the same connection pool as the
         main execution loop.  Falls back to the module-level singleton from
-        memory_vault._get_llm_client() when no client was injected (e.g. in tests or
+        get_llm_client() when no client was injected (e.g. in tests or
         legacy callers).
 
         Returns:
@@ -1369,9 +1204,9 @@ class MemoryManager:
         """
         if self._llm_client is not None:
             return self._llm_client
-        from hachi.core.memory._vault import _get_llm_client
+        from hachi.core.memory._llm_client import get_llm_client
 
-        return _get_llm_client()
+        return get_llm_client()
 
     # Sentinel substring embedded in the placeholder checkpoint content.
     # There is at most one placeholder in flight at a time (enforced by
@@ -1441,54 +1276,6 @@ class MemoryManager:
             "Compaction summary job completed but placeholder checkpoint was no longer "
             "present in history (re-compacted). Summary discarded."
         )
-
-    def _flush_facts_to_vault(self, messages: list) -> None:
-        """Extract permanent facts from dropped messages and save to vault.
-
-        Runs as a background job via the durable queue. Exceptions propagate to
-        the JobWorker so failures are routed to jobs/failed, never swallowed.
-        """
-        user_texts = [
-            m.content for m in messages if m.role == "user" and isinstance(m.content, str)
-        ]
-        if not user_texts:
-            return
-
-        snippet = "\n".join(user_texts)
-        if len(snippet.strip()) < 10:
-            return
-
-        from hachi.core.llm import Message as LLMMessage
-
-        client = self._resolve_llm_client()
-        if client is None:
-            return
-        # prose: off
-        prompt = (
-            "Extract any permanent, atomic facts from this conversation snippet into a "
-            "JSON list. "
-            "If the user states a preference, a relationship, an architecture decision, "
-            "or an environment detail, extract it. "
-            "Do NOT extract tasks, commands, or transient status "
-            "(e.g. 'I am coding', 'fix this bug'). "
-            'Return ONLY a valid JSON array of strings, e.g. ["User\'s boss is Premraj", '
-            '"User prefers Python"]. If none, return [].'
-        )
-
-        response = client.generate(
-            messages=[LLMMessage(role="user", content=f"{prompt}\n\nSnippet:\n{snippet}")],
-            system_prompt="You are an elite data extraction agent. Output pure JSON only.",
-        )
-        # prose: on
-
-        text = response.content.strip()
-        if text.startswith("```json"):
-            text = text.split("```json", 1)[1].split("```", 1)[0].strip()
-
-        facts = json.loads(text)
-        for fact in facts:
-            if isinstance(fact, str) and _is_substantive_fact(fact):
-                self.vault.upsert_fact(fact, category="auto_flushed_context")
 
     def _generate_structured_summary(self, messages: list) -> str:
         """Produce a structured checkpoint from dropped conversation messages.

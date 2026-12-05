@@ -23,14 +23,14 @@ from hachi.gateway.orchestrator import AgentSession
 # ---------------------------------------------------------------------------
 
 
-def _make_prefetch_session(*, episodic_top_k: int = 3, vault: Any = None) -> AgentSession:
+def _make_prefetch_session(*, episodic_top_k: int = 3, provider: Any = None) -> AgentSession:
     """Return an AgentSession with only the attributes _run_prefetch_job needs."""
     sess = AgentSession.__new__(AgentSession)
     sess._prefetch_results = {}
     sess._prefetch_lock = threading.Lock()
     sess._last_prefetch_turn_id = None
     sess._episodic_top_k = episodic_top_k
-    sess.set_vault(vault)
+    sess._memory_provider = provider
     sess._job_queue = None  # force inline (no queue)
     return sess
 
@@ -40,13 +40,13 @@ def _fact(id_: str, content: str = "") -> dict:
 
 
 # ---------------------------------------------------------------------------
-# _run_prefetch_job: semantic-only (no vault)
+# _run_prefetch_job: no memory provider
 # ---------------------------------------------------------------------------
 
 
-def test_prefetch_no_vault_returns_empty_list() -> None:
-    """Without a vault, _run_prefetch_job returns [] (no crash)."""
-    sess = _make_prefetch_session(vault=None)
+def test_prefetch_no_provider_returns_empty_list() -> None:
+    """Without a memory provider, _run_prefetch_job returns [] (no crash)."""
+    sess = _make_prefetch_session(provider=None)
     result = sess._run_prefetch_job("hello", "t1")
     assert result == []
 
@@ -58,11 +58,11 @@ def test_prefetch_no_vault_returns_empty_list() -> None:
 
 def test_prefetch_merges_semantic_and_episodic_results() -> None:
     """Episodic results are appended to semantic results when ids differ."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = [_fact("sem-1"), _fact("sem-2")]
-    vault.search_episodic.return_value = [_fact("ep-1"), _fact("ep-2")]
+    provider = MagicMock()
+    provider.search.return_value = [_fact("sem-1"), _fact("sem-2")]
+    provider.search_episodes.return_value = [_fact("ep-1"), _fact("ep-2")]
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=2)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=2)
     result = sess._run_prefetch_job("test query", "t1")
 
     ids = [r["id"] for r in result]
@@ -76,12 +76,12 @@ def test_prefetch_merges_semantic_and_episodic_results() -> None:
 
 def test_prefetch_deduplicates_episodic_id_overlap() -> None:
     """Episodic item whose id matches a semantic result is dropped (dedup)."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = [_fact("shared-id"), _fact("sem-only")]
+    provider = MagicMock()
+    provider.search.return_value = [_fact("shared-id"), _fact("sem-only")]
     # episodic returns one overlap + one unique
-    vault.search_episodic.return_value = [_fact("shared-id"), _fact("ep-only")]
+    provider.search_episodes.return_value = [_fact("shared-id"), _fact("ep-only")]
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=2)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=2)
     result = sess._run_prefetch_job("query", "t1")
 
     ids = [r["id"] for r in result]
@@ -92,15 +92,15 @@ def test_prefetch_deduplicates_episodic_id_overlap() -> None:
 
 
 def test_prefetch_episodic_call_respects_top_k() -> None:
-    """search_episodic is called with _episodic_top_k (not a hard-coded constant)."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = []
-    vault.search_episodic.return_value = []
+    """search_episodes is called with _episodic_top_k (not a hard-coded constant)."""
+    provider = MagicMock()
+    provider.search.return_value = []
+    provider.search_episodes.return_value = []
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=7)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=7)
     sess._run_prefetch_job("q", "t1")
 
-    vault.search_episodic.assert_called_once_with("q", top_k=7)
+    provider.search_episodes.assert_called_once_with("q", 7)
 
 
 # ---------------------------------------------------------------------------
@@ -109,14 +109,14 @@ def test_prefetch_episodic_call_respects_top_k() -> None:
 
 
 def test_prefetch_skips_episodic_when_top_k_zero() -> None:
-    """When _episodic_top_k == 0, search_episodic is never called (disabled path)."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = [_fact("sem-1")]
+    """When _episodic_top_k == 0, search_episodes is never called (disabled path)."""
+    provider = MagicMock()
+    provider.search.return_value = [_fact("sem-1")]
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=0)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=0)
     result = sess._run_prefetch_job("q", "t1")
 
-    vault.search_episodic.assert_not_called()
+    provider.search_episodes.assert_not_called()
     assert result == [_fact("sem-1")]
 
 
@@ -126,12 +126,12 @@ def test_prefetch_skips_episodic_when_top_k_zero() -> None:
 
 
 def test_prefetch_episodic_exception_is_nonfatal() -> None:
-    """An exception from search_episodic must not propagate; semantic results survive."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = [_fact("sem-1"), _fact("sem-2")]
-    vault.search_episodic.side_effect = RuntimeError("chroma down")
+    """An exception from search_episodes must not propagate; semantic results survive."""
+    provider = MagicMock()
+    provider.search.return_value = [_fact("sem-1"), _fact("sem-2")]
+    provider.search_episodes.side_effect = RuntimeError("index unavailable")
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=3)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=3)
     result = sess._run_prefetch_job("q", "t1")
 
     # semantic results survive despite episodic failure
@@ -140,20 +140,20 @@ def test_prefetch_episodic_exception_is_nonfatal() -> None:
 
 
 def test_prefetch_semantic_exception_still_attempts_episodic() -> None:
-    """When semantic_search raises, episodic is still attempted and its results returned.
+    """When search raises, episodic is still attempted and its results returned.
 
-    The except block wraps only semantic_search. The episodic block runs regardless,
-    so episodic facts still reach the caller even on a partial vault failure.
+    The except block wraps only search. The episodic block runs regardless,
+    so episodic facts still reach the caller even when the fact search fails.
     """
-    vault = MagicMock()
-    vault.semantic_search.side_effect = RuntimeError("vault unavailable")
-    vault.search_episodic.return_value = [_fact("ep-1")]
+    provider = MagicMock()
+    provider.search.side_effect = RuntimeError("index unavailable")
+    provider.search_episodes.return_value = [_fact("ep-1")]
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=3)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=3)
     result = sess._run_prefetch_job("q", "t1")
 
     # semantic failed → no semantic results, but episodic survived
-    vault.search_episodic.assert_called_once()
+    provider.search_episodes.assert_called_once()
     assert [r["id"] for r in result] == ["ep-1"]
 
 
@@ -164,11 +164,11 @@ def test_prefetch_semantic_exception_still_attempts_episodic() -> None:
 
 def test_prefetch_result_stored_and_popped_by_turn_id() -> None:
     """_run_prefetch_job stores under turn_id; _pop_prefetch returns it exactly once."""
-    vault = MagicMock()
-    vault.semantic_search.return_value = [_fact("s1")]
-    vault.search_episodic.return_value = [_fact("e1")]
+    provider = MagicMock()
+    provider.search.return_value = [_fact("s1")]
+    provider.search_episodes.return_value = [_fact("e1")]
 
-    sess = _make_prefetch_session(vault=vault, episodic_top_k=1)
+    sess = _make_prefetch_session(provider=provider, episodic_top_k=1)
     # Simulate _enqueue_prefetch_job setting _last_prefetch_turn_id
     with sess._prefetch_lock:
         sess._last_prefetch_turn_id = "turn-42"

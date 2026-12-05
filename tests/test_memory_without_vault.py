@@ -19,7 +19,6 @@ from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryManager, Me
 from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import handle_extract_fact
 from hachi.jobs import InMemoryJobQueue
-from hachi.tools.keyword_memory_tools import use_keyword_memory
 from hachi.tools.memory_tools import register_memory_tools
 
 _FACT = "The user prefers Neovim as their code editor."
@@ -84,7 +83,6 @@ def test_keyword_backend_session_recalls_a_saved_fact(
     MemoryWriter(memory_dir=paths.memory_dir).write_fact(_FACT)
     session = _booted_keyword_session(monkeypatch)
     try:
-        assert session.vault is None
         recalled = [snapshot.content for snapshot in session.query_memory_recall(_QUESTION)]
         assert any("Neovim" in content for content in recalled)
         prefetched = session._run_prefetch_job(_QUESTION, "turn-1")
@@ -96,8 +94,7 @@ def test_keyword_backend_session_recalls_a_saved_fact(
 def test_memory_tools_save_and_search_without_a_vault(tmp_path: Path) -> None:
     provider = _keyword_provider(tmp_path / "memory", tmp_path / "index.db")
     registry = ToolRegistry()
-    register_memory_tools(registry, None)
-    use_keyword_memory(registry, provider)
+    register_memory_tools(registry, provider)
 
     saved = registry.execute(
         ToolCall(id="1", name="core_save_memory", input={"facts": [{"content": _FACT}]})
@@ -119,7 +116,7 @@ def test_turn_sync_without_a_vault_queues_typed_extraction() -> None:
     )
     pending = queue.get_pending(limit=10)
     assert [job.handler_name for job in pending] == ["extract_fact"]
-    assert json.loads(json.dumps(pending[0].payload))["typed"] is True
+    assert json.loads(json.dumps(pending[0].payload))["text"]
 
 
 def test_typed_extraction_without_a_vault_writes_memory_files(
@@ -130,8 +127,6 @@ def test_typed_extraction_without_a_vault_writes_memory_files(
     result = handle_extract_fact(
         session_id="session-1",
         text="I switched to Neovim last week and I like it a lot.",
-        typed=True,
-        _vault_factory=lambda: None,
         _llm_client_factory=_NodeExtractingLLM,
         _memory_writer_factory=lambda: MemoryWriter(memory_dir=memory_dir),
     )
@@ -150,8 +145,6 @@ def test_extracted_fact_is_searchable_without_a_restart(
     result = handle_extract_fact(
         session_id="session-1",
         text="I switched to Neovim last week and I like it a lot.",
-        typed=True,
-        _vault_factory=lambda: None,
         _llm_client_factory=_NodeExtractingLLM,
     )
     assert result == "extracted_typed:1"

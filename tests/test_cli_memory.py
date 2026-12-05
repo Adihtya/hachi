@@ -1,108 +1,70 @@
-"""Tests for the `hachi memory` CLI: search/stats over the ChromaDB backend.
+"""Tests for `hachi memory search` and `hachi memory stats`.
 
-The vault is faked (ChromaDB + an embedding model are heavy and not needed to
-test the command's plumbing/formatting). The command opens memory through
-`open_memory` in the hachi.core.memory package, so the tests patch it to return a
-ChromaMemoryProvider over the fake vault.
+Each test runs the command against a real keyword provider over memory files in a
+folder of its own.
 """
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core.memory import ChromaMemoryProvider
+from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryWriter
 
 runner = CliRunner()
 
 
-class _FakeCol:
-    def __init__(self, n: int) -> None:
-        self._n = n
-
-    def count(self) -> int:
-        return self._n
-
-
-class _FakeVault:
-    def __init__(self) -> None:
-        self.collection = _FakeCol(3)
-        self.user_collection = _FakeCol(2)
-        self.agent_profile = _FakeCol(1)
-        self.delegation_collection = _FakeCol(0)
-        self.quarantine_collection = _FakeCol(0)
-
-    def semantic_search(self, query: str, top_k: int = 5) -> list[dict]:
-        return [
-            {
-                "id": "c1",
-                "raw_content": "Project uses FastAPI",
-                "category": "workspace_state",
-                "timestamp": "2026-06-07",
-            }
-        ]
-
-    def search_user_profile(self, query: str, top_k: int = 10) -> list[dict]:
-        return [
-            {
-                "id": "u1",
-                "raw_content": "Prefers dark mode",
-                "category": "preference",
-                "timestamp": "2026-06-07",
-            }
-        ]
+@pytest.fixture
+def memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FTS5MemoryProvider:
+    """The provider the commands open, holding one workspace fact and one profile fact."""
+    memory_dir = tmp_path / "memory"
+    index = MemoryIndex(memory_dir=memory_dir, db_path=tmp_path / "index.db")
+    provider = FTS5MemoryProvider()
+    provider.attach_graph_index(index)
+    provider.attach_memory_writer(MemoryWriter(memory_dir=memory_dir, graph_index=index))
+    provider.upsert("Project uses FastAPI.")
+    provider.save_profile_fact("user", "Prefers dark mode.", "preference")
+    monkeypatch.setattr("hachi.core.memory.open_memory", lambda _settings: provider)
+    return provider
 
 
-def _patch(monkeypatch, vault: type[_FakeVault] = _FakeVault) -> None:
-    monkeypatch.setattr(
-        "hachi.core.memory.open_memory", lambda _settings: ChromaMemoryProvider(vault=vault())
-    )
-
-
-def test_memory_search_core_json(monkeypatch) -> None:
-    _patch(monkeypatch)
-    result = runner.invoke(app, ["memory", "search", "framework", "--json"])
+def test_memory_search_core_json(memory: FTS5MemoryProvider) -> None:
+    result = runner.invoke(app, ["memory", "search", "FastAPI", "--json"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["scope"] == "core memory"
-    assert payload["results"][0]["raw_content"] == "Project uses FastAPI"
+    assert [r["raw_content"] for r in payload["results"]] == ["Project uses FastAPI."]
 
 
-def test_memory_search_profile_flag(monkeypatch) -> None:
-    _patch(monkeypatch)
-    result = runner.invoke(app, ["memory", "search", "mode", "--profile", "--json"])
+def test_memory_search_profile_flag(memory: FTS5MemoryProvider) -> None:
+    result = runner.invoke(app, ["memory", "search", "dark mode", "--profile", "--json"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["scope"] == "user profile"
-    assert "dark mode" in payload["results"][0]["raw_content"]
+    assert [r["raw_content"] for r in payload["results"]] == ["Prefers dark mode."]
 
 
-def test_memory_search_human_readable(monkeypatch) -> None:
-    _patch(monkeypatch)
-    result = runner.invoke(app, ["memory", "search", "framework"])
+def test_memory_search_human_readable(memory: FTS5MemoryProvider) -> None:
+    result = runner.invoke(app, ["memory", "search", "FastAPI"])
     assert result.exit_code == 0, result.output
-    assert "Project uses FastAPI" in result.output
+    assert "Project uses FastAPI." in result.output
     assert "match(es)" in result.output
 
 
-def test_memory_search_no_results(monkeypatch) -> None:
-    class _EmptyVault(_FakeVault):
-        def semantic_search(self, query: str, top_k: int = 5) -> list[dict]:
-            return []
-
-    _patch(monkeypatch, _EmptyVault)
-    result = runner.invoke(app, ["memory", "search", "nothing"])
-    assert result.exit_code == 0
+def test_memory_search_no_results(memory: FTS5MemoryProvider) -> None:
+    result = runner.invoke(app, ["memory", "search", "kubernetes"])
+    assert result.exit_code == 0, result.output
     assert "No core memory facts matched" in result.output
 
 
-def test_memory_stats(monkeypatch) -> None:
-    _patch(monkeypatch)
+def test_memory_stats(memory: FTS5MemoryProvider) -> None:
     result = runner.invoke(app, ["memory", "stats", "--json"])
     assert result.exit_code == 0, result.output
     stats = json.loads(result.stdout)
-    assert stats["core_memory"] == 3
-    assert stats["user_profile"] == 2
+    assert stats["core_memory"] == 1
+    assert stats["user_profile"] == 1
     assert stats["delegation_log"] == 0
