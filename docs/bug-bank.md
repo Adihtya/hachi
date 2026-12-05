@@ -1987,6 +1987,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when you remove one of two paths, move the checks it ran onto the path that stays, and search for functions the removal leaves without callers.
 - Locked by: `tests/test_memory_fixes.py::test_extraction_keeps_trivial_nodes_out_of_the_memory_files`.
 
+### BB-161: The real-browser test failed when example.com changed its text
+
+- Symptom: `test_real_controller_live_navigation_when_available` failed wherever the `browser` extra was installed, because example.com's page no longer read "Example Domain" the way the test expected.
+- Root cause: the test asserted the copy of a third-party page it doesn't control, over the network.
+- Avoid: a test asserts content it controls; to exercise a real browser, serve the page from a loopback server and navigate with `allow_private=True`.
+- Locked by: `tests/test_browser_tools.py::test_real_controller_reads_a_page_when_available`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
