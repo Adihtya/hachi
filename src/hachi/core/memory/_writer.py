@@ -9,6 +9,7 @@ File routing by node role:
   rule        → agent.og         (behavioral corrections the user gave the agent)
   fact        → projects/<slug>.og  (workspace/technical facts, or core_memory.og fallback)
   event       → journal/<session-id>.og
+  episode     → journal/<session-id>.og   (a digest of the whole session)
   task        → projects/<slug>.og  (tasks are project-scoped)
   person      → people/<name-slug>.og
 """
@@ -36,7 +37,7 @@ class MemoryNode:
     """A typed memory node ready to be written to an .og file."""
 
     name: str
-    role: str  # fact | preference | event | rule | task | person
+    role: str  # fact | preference | event | episode | rule | task | person
     dense: str
     keywords: list[str] = field(default_factory=list)
     session_id: str = ""
@@ -127,7 +128,7 @@ def _route(node: MemoryNode, memory_dir: Path) -> Path:
     if role == "person":
         slug = node.person_slug or _slugify(node.dense.split()[0] if node.dense else "person")
         return memory_dir / "people" / f"{slug}.og"
-    if role == "event":
+    if role in ("event", "episode"):
         session = node.session_id or "unknown"
         return memory_dir / "journal" / f"{session}.og"
     # fact / task → projects/<slug> or core fallback
@@ -280,7 +281,7 @@ class MemoryWriter:
         """Write a session-close episode node to journal/<session_id>.og."""
         node = MemoryNode(
             name=f"episode-{session_id}",
-            role="event",
+            role="episode",
             dense=summary,
             keywords=keywords if keywords else ["session", "episode"],
             session_id=session_id,

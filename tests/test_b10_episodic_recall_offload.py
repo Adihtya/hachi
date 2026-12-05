@@ -30,7 +30,7 @@ def _make_prefetch_session(*, episodic_top_k: int = 3, vault: Any = None) -> Age
     sess._prefetch_lock = threading.Lock()
     sess._last_prefetch_turn_id = None
     sess._episodic_top_k = episodic_top_k
-    sess.vault = vault
+    sess.set_vault(vault)
     sess._job_queue = None  # force inline (no queue)
     return sess
 

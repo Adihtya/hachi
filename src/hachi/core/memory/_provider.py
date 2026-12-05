@@ -122,6 +122,24 @@ class MemoryProvider(ABC):
         """Return how many facts a profile holds; a backend without profiles holds none."""
         return 0
 
+    def save_episode(self, session_id: str, summary: str, started_at: str) -> str:  # noqa: ARG002 (a default; backends with episodes override it)
+        """Save a digest of what a session did, replacing the session's earlier one.
+
+        Args:
+            session_id: The session.
+            summary: The digest of its turns.
+            started_at: When the session started, as an ISO 8601 time.
+
+        Returns:
+            The episode's id, ``BLOCKED:<threat>`` when the memory guard refused it, or
+            an empty string for a backend that keeps no episodes.
+        """
+        return ""
+
+    def search_episodes(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:  # noqa: ARG002
+        """Find the past-session episodes nearest to a query; a backend without them finds none."""
+        return []
+
     def read_listing(self) -> MemoryListing:
         """Return every stored fact, grouped, and the blocked writes, for the Memory screen.
 

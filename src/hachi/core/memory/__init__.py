@@ -22,6 +22,7 @@ from hachi.core.memory._embeddings import (
     MiniLMEmbedder,
     download_minilm,
 )
+from hachi.core.memory._episodes import add_episodes, save_session_episode
 from hachi.core.memory._exporter import ExportResult, chroma_to_files
 from hachi.core.memory._file_providers import FTS5MemoryProvider, SqliteMemoryProvider
 from hachi.core.memory._gardener import (
@@ -81,6 +82,7 @@ __all__ = [
     "SqliteMemoryProvider",
     "UserProfileStore",
     "VectorStore",
+    "add_episodes",
     "build_episode_summary",
     "build_graph_recall_section",
     "chroma_to_files",
@@ -98,5 +100,6 @@ __all__ = [
     "resolve_provider",
     "retrieve_and_compose",
     "rrf_merge",
+    "save_session_episode",
     "vector_search_supported",
 ]

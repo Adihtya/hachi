@@ -78,7 +78,7 @@ def test_fts5_provider_search_delegates() -> None:
     provider.attach_graph_index(mock_index)
     results = provider.search("billing")
 
-    mock_index.search.assert_called_once_with("billing", top_k=5)
+    mock_index.search.assert_called_once_with("billing", top_k=5, episodes=False)
     assert len(results) == 1
     assert results[0]["id"] == "abc"
 

@@ -1880,6 +1880,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a memory id is built with `as_posix()`, and a route that takes one uses the `path` converter.
 - Locked by: `tests/integration/test_memory_api_without_vault.py::test_the_api_deletes_a_listed_project_fact`.
 
+### BB-145: Every episode in the vault had an empty start time
+
+- Symptom: the vault's `episodic_memory` collection stored `started_at` as an empty string for every session.
+- Root cause: `AgentSession.shutdown` read the start time from `_current_started_at`, which `SessionStore` doesn't have, through `getattr` with an empty default.
+- Avoid: read stored values through the store's methods, not `getattr` with a default that hides a missing attribute.
+  `save_session_episode` in `src/hachi/core/memory/_episodes.py` reads the start time from `SessionStore.get_session`.
+- Locked by: `tests/unit/core/test_memory_episodes.py::test_a_vault_episode_records_when_its_session_started`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
