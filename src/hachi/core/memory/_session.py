@@ -324,6 +324,9 @@ def extract_facts(
 
     nodes: list[MemoryNode] = []
     for raw in raw_nodes:
+        dense = str(raw.get("dense", ""))[:200]
+        if not _is_substantive_fact(dense):  # BB-159
+            continue
         role = raw.get("role", "fact")
         if role not in ("fact", "preference", "event", "rule", "task", "person"):
             role = "fact"
@@ -332,7 +335,7 @@ def extract_facts(
             MemoryNode(
                 name=name,
                 role=role,
-                dense=str(raw.get("dense", ""))[:200],
+                dense=dense,
                 keywords=list(raw.get("keywords", [])),
                 session_id=session_id,
                 project_slug=_slugify(raw.get("project_slug", "")),

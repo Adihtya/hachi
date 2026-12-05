@@ -1987,6 +1987,19 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a setting that the UI shows has a test that it changes behavior; if nothing should read it, remove it.
   `_requested_backend` in `src/hachi/core/memory/_backends.py` turns `sqlite` into `fts5_only` when it is off.
 - Locked by: `tests/unit/core/test_memory_settings.py::test_turning_semantic_memory_off_gives_keyword_only_memory`.
+### BB-159: Fact extraction saved trivial facts such as "ok"
+
+- Symptom: when the model returned a node such as "ok" or "thanks", fact extraction wrote it to the memory files, where recall could return it.
+- Root cause: `extract_facts` in `src/hachi/core/memory/_session.py` checked facts with `_is_substantive_fact` only on the vault's path; the typed path that writes the memory files never called it, and once the vault was removed nothing did.
+- Avoid: when you remove one of two paths, move the checks it ran onto the path that stays, and search for functions the removal leaves without callers.
+- Locked by: `tests/test_memory_fixes.py::test_extraction_keeps_trivial_nodes_out_of_the_memory_files`.
+
+### BB-161: The real-browser test failed when example.com changed its text
+
+- Symptom: `test_real_controller_live_navigation_when_available` failed wherever the `browser` extra was installed, because example.com's page no longer read "Example Domain" the way the test expected.
+- Root cause: the test asserted the copy of a third-party page it doesn't control, over the network.
+- Avoid: a test asserts content it controls; to exercise a real browser, serve the page from a loopback server and navigate with `allow_private=True`.
+- Locked by: `tests/test_browser_tools.py::test_real_controller_reads_a_page_when_available`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.

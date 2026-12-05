@@ -8,6 +8,8 @@ Playwright is not installed. That covers the thread/queue/error-propagation path
 
 from __future__ import annotations
 
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
@@ -161,30 +163,56 @@ def test_real_controller_without_playwright_raises_unavailable():
         controller.close()
 
 
-def test_real_controller_live_navigation_when_available():
-    """Launch a real browser and read a live page; runs only where the browser is installed.
+def _serve(html: str) -> ThreadingHTTPServer:
+    """Serve *html* at every path on a free loopback port, in a background thread."""
+    body = html.encode("utf-8")
 
-    CI installs without the `browser` extra, so this skips there. It also skips (never fails)
-    on launch/network errors, so it can't flake the suite for environmental reasons.
+    class _Page(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def test_real_controller_reads_a_page_when_available() -> None:
+    """Launch a real browser and read a page the test serves; runs where the browser is installed.
+
+    CI installs without the `browser` extra, so this skips there, and it skips when the
+    browser binary can't launch. The page is served on loopback, so the test needs no
+    network and reads text it controls (BB-161).
     """
     import importlib.util
 
     if importlib.util.find_spec("playwright") is None:
         pytest.skip("Playwright not installed (base install).")
 
+    server = _serve(
+        "<html><head><title>Hachi test page</title></head>"
+        "<body><h1>Deploys go out on Thursdays.</h1></body></html>"
+    )
     controller = BrowserController(nav_timeout_ms=20000)
     try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/"
         try:
-            nav = controller.navigate("https://example.com")
-            page = controller.read()
+            nav = controller.navigate(url, allow_private=True)
         except BrowserUnavailable as exc:
             pytest.skip(f"Browser binary not installed/launchable: {exc}")
-        except Exception as exc:  # network down, DNS, etc.: environmental, not a code defect
-            pytest.skip(f"Live navigation unavailable in this environment: {exc}")
-        assert nav["title"]  # got a real page title
-        assert "Example Domain" in page["text"]
+        page = controller.read()
+        assert nav["title"] == "Hachi test page"
+        assert "Deploys go out on Thursdays." in page["text"]
     finally:
         controller.close()
+        server.shutdown()
+        server.server_close()
 
 
 # -- registration -----------------------------------------------------------
