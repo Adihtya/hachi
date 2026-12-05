@@ -1948,6 +1948,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a backend gains a feature, rebind every tool that uses it; `use_keyword_memory` in `src/hachi/tools/keyword_memory_tools.py` now covers `core_save_user_profile_structured` with `save_structured_profile`.
 - Locked by: `tests/unit/tools/test_keyword_memory_tools.py::test_the_structured_profile_tool_saves_to_the_profile`.
 
+### BB-154: The vault ignored the `[memory]` recall settings
+
+- Symptom: on the `chroma` backend, `recall_distance_max`, `core_memory_max_entries`, and `decay_half_life_days` in `settings.toml` had no effect; recall used the vault's defaults.
+- Root cause: `ProcessSharedServices._init` built the shared vault with `initialize(brain_dir=...)` alone, and every session reused that vault, so the branch in `boot_agent` that passed the settings never ran.
+- Avoid: initialize a provider through `initialize_provider` in `src/hachi/core/memory/_backends.py`, which passes the vault its settings, wherever it is built.
+- Locked by: `tests/integration/test_shared_memory_provider.py::test_the_vault_gets_the_recall_settings`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

@@ -36,7 +36,11 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryWriter
+    from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +70,19 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
+def _shared_file_provider(
+    provider: MemoryProvider, graph_index: MemoryIndex | None, memory_writer: MemoryWriter | None
+) -> MemoryProvider | None:
+    """Return the provider over the memory files, wired to the shared index and writer."""
+    from hachi.core.memory import FTS5MemoryProvider
+
+    if not isinstance(provider, FTS5MemoryProvider) or graph_index is None:
+        return None
+    provider.attach_graph_index(graph_index)
+    provider.attach_memory_writer(memory_writer)
+    return provider
+
+
 @dataclass
 class ProcessSharedServices:
     """Container for process-level singleton services.
@@ -93,6 +110,9 @@ class ProcessSharedServices:
     graph_index: Any  # MemoryIndex | None
     memory_writer: Any  # MemoryWriter | None
     brain_dir: str
+    # The provider over the memory files, which every session shares; None for the
+    # vault, which sessions share as ``vault``, and for in_memory, which they don't.
+    memory_provider: Any = field(default=None)  # FTS5MemoryProvider | None
     _fingerprint: str = field(default="", repr=False)
     initialized_at: float = field(default_factory=time.monotonic)
     # Process-level EventBus (None when bus_funnel flag is off).
@@ -277,6 +297,7 @@ class ProcessSharedServices:
             ChromaMemoryProvider,
             FTS5MemoryProvider,
             copy_vault_at_start,
+            initialize_provider,
             resolve_provider,
         )
         from hachi.core.paths import get_hachi_paths
@@ -306,7 +327,8 @@ class ProcessSharedServices:
         _raw_memory = config.get("memory", {})
         _memory_settings = MemorySettings.model_validate(_raw_memory)
         _provider = resolve_provider(_memory_settings)
-        _provider.initialize(brain_dir=brain_dir)
+        # The vault gets the [memory] recall settings, as each session's would (BB-154).
+        initialize_provider(_provider, _memory_settings, brain_dir)
         if isinstance(_provider, ChromaMemoryProvider):
             vault = _provider.vault
             # Mark as the process-shared vault so an individual AgentSession never
@@ -357,5 +379,30 @@ class ProcessSharedServices:
             graph_index=graph_index,
             memory_writer=memory_writer,
             brain_dir=brain_dir,
+            memory_provider=_shared_file_provider(_provider, graph_index, memory_writer),
             _fingerprint=fingerprint,
         )
+
+    def session_memory(self, memory_settings: MemorySettings) -> MemoryProvider:
+        """Return the memory provider a new session uses.
+
+        Sessions share this process's vault, or its provider over the memory files, so
+        they share one ChromaDB client or one embedding model. An ``in_memory``
+        store is each session's own.
+
+        Args:
+            memory_settings: The ``memory`` section of the session's config.
+
+        Returns:
+            The provider, initialized.
+        """
+        from hachi.core.memory import ChromaMemoryProvider, initialize_provider, resolve_provider
+
+        if self.vault is not None:
+            return ChromaMemoryProvider(vault=self.vault)
+        if self.memory_provider is not None:
+            provider: MemoryProvider = self.memory_provider
+            return provider
+        provider = resolve_provider(memory_settings)
+        initialize_provider(provider, memory_settings, self.brain_dir)
+        return provider
