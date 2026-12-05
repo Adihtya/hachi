@@ -121,7 +121,8 @@ class MemoryIndex:
                 continue
 
             for node in parsed.nodes:
-                node_id = f"{rel.with_suffix('')}:{node.name}"
+                # The same id on every OS, so it reads as a URL path (BB-144).
+                node_id = f"{rel.with_suffix('').as_posix()}:{node.name}"
                 kw_text = " ".join(node.keywords)
                 searchable = f"{node.name} {kw_text} {node.dense}".strip()
                 nodes.append(

@@ -1872,6 +1872,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: replace a block's text up to the next `::` marker or the end of the file.
 - Locked by: `tests/unit/core/test_memory_writer.py::test_rewriting_a_node_replaces_all_of_its_text`.
 
+### BB-144: A fact in a memory file in a subfolder couldn't be deleted
+
+- Symptom: on the `sqlite` and `fts5_only` backends, deleting or editing a project fact on the Memory screen failed with a 404.
+- Root cause: the fact's id names its file, such as `projects/hachi:fact-1a2b3c`, and `DELETE /memory/facts/{fact_id}` in `src/hachi/gateway/fastapi_app.py` didn't match a path with a slash.
+  On Windows, `MemoryIndex.refresh` also built the id with a backslash, so the same fact had a different id on each OS.
+- Avoid: a memory id is built with `as_posix()`, and a route that takes one uses the `path` converter.
+- Locked by: `tests/integration/test_memory_api_without_vault.py::test_the_api_deletes_a_listed_project_fact`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

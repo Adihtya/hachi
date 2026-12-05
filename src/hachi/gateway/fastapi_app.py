@@ -2083,7 +2083,7 @@ def create_gateway_app(
         """
         return control_plane.add_memory_fact(group=payload.group, text=payload.text)
 
-    @memory_router.delete("/facts/{fact_id}")
+    @memory_router.delete("/facts/{fact_id:path}")
     async def delete_memory_fact(fact_id: str) -> Any:
         """Delete a fact from the vault by its content-hash id.
 
