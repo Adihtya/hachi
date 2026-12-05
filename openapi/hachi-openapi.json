@@ -3579,7 +3579,7 @@
           "memory"
         ],
         "summary": "Post Memory Fact",
-        "description": "Add a fact to a vault collection.\n\nBody: ``{\"group\": \"user_profile\", \"text\": \"...\"}``\nReturns: ``{\"id\": \"<fact_id>\"}``",
+        "description": "Add a fact to a memory group.\n\nBody: ``{\"group\": \"user_profile\", \"text\": \"...\"}``\nReturns: ``{\"id\": \"<fact_id>\"}``",
         "operationId": "post_memory_fact_memory_facts_post",
         "requestBody": {
           "content": {
@@ -3629,7 +3629,7 @@
           "memory"
         ],
         "summary": "Delete Memory Fact",
-        "description": "Delete a fact from the vault by its content-hash id.\n\nReturns: ``{\"ok\": true}``",
+        "description": "Delete a fact from long-term memory by its id.\n\nReturns: ``{\"ok\": true}``",
         "operationId": "delete_memory_fact_memory_facts__fact_id__delete",
         "parameters": [
           {

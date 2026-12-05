@@ -1,9 +1,9 @@
 """Past-session episodes: what a session did, saved when it ends and recalled in later turns.
 
 An episode is a digest of the session's turns from the interaction log
-(:func:`build_episode_summary`). The memory provider keeps it, in the vault's
-``episodic_memory`` collection or in ``journal/<session>.og``, and finds the
-episodes that match a turn's message, which recall adds after the facts.
+(:func:`build_episode_summary`). The memory provider keeps it in
+``journal/<session>.og`` and finds the episodes that match a turn's message, which
+recall adds after the facts.
 """
 
 from __future__ import annotations
@@ -39,9 +39,7 @@ def save_session_episode(provider: MemoryProvider, store: SessionStore, session_
     summary = build_episode_summary(list(reversed(newest_first)))
     if not summary:
         return ""
-    session = store.get_session(session_id)
-    started_at = str(session["started_at"]) if session else ""
-    episode_id = provider.save_episode(session_id, summary, started_at)
+    episode_id = provider.save_episode(session_id, summary)
     logger.debug(
         "save_session_episode: session %s gave %r (%d chars)", session_id, episode_id, len(summary)
     )

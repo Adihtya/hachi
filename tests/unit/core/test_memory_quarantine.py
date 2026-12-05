@@ -36,7 +36,7 @@ def test_blocked_profile_facts_and_episodes_are_quarantined(tmp_path: Path) -> N
     provider = _provider(tmp_path)
 
     assert provider.save_profile_fact("user", INJECTION, "preference").startswith("BLOCKED:")
-    assert provider.save_episode("s1", INJECTION, "").startswith("BLOCKED:")
+    assert provider.save_episode("s1", INJECTION).startswith("BLOCKED:")
 
     assert not (tmp_path / "memory").exists()
     assert [b.text for b in provider.read_listing().blocked] == [INJECTION, INJECTION]

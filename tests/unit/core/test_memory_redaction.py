@@ -35,7 +35,7 @@ def test_keyword_searches_redact_secrets(tmp_path: Path) -> None:
     provider = _attach(FTS5MemoryProvider(), tmp_path)
     provider.upsert(FACT)
     provider.save_profile_fact("user", f"The user's personal key is {KEY}.", "preference")
-    provider.save_episode("s1", f"Episode: 1 turn(s)\n- User: Set the staging deploy key {KEY}", "")
+    provider.save_episode("s1", f"Episode: 1 turn(s)\n- User: Set the staging deploy key {KEY}")
     provider.log_delegation(
         Delegation(
             role="coder",

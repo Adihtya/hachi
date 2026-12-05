@@ -1420,7 +1420,7 @@ export interface paths {
         put?: never;
         /**
          * Post Memory Fact
-         * @description Add a fact to a vault collection.
+         * @description Add a fact to a memory group.
          *
          *     Body: ``{"group": "user_profile", "text": "..."}``
          *     Returns: ``{"id": "<fact_id>"}``
@@ -1444,7 +1444,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Memory Fact
-         * @description Delete a fact from the vault by its content-hash id.
+         * @description Delete a fact from long-term memory by its id.
          *
          *     Returns: ``{"ok": true}``
          */
