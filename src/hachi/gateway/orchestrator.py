@@ -2966,7 +2966,7 @@ def boot_agent(
     session_store = SessionStore()
 
     # Initialize and register the Long-Term Memory Vault (backend-selectable).
-    # backend="chroma" (default): ChromaDB persistent vault, full semantic tools.
+    # backend="sqlite" (default) or "fts5_only": the .og memory files; "chroma": the vault.
     # backend="in_memory": lightweight in-process store, no ChromaDB required;
     #   semantic memory tools degrade gracefully (return an informational message).
     from hachi.core.settings import MemorySettings

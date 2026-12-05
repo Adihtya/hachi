@@ -28,34 +28,41 @@ Semantic memory comes with the optional `memory` extra, which installs both sema
 pip install 'hachi-og[memory]'   # or, from a clone: uv sync --extra memory
 ```
 
-- `chroma`, the default: the MemoryVault on ChromaDB.
-- `sqlite`: keyword and vector search over the `.og` memory files, in the SQLite index next to them.
+- `sqlite`, the default: keyword and vector search over the `.og` memory files, in the SQLite index next to them.
   Vectors come from `sqlite-vec`, and text is embedded with `all-MiniLM-L6-v2` on ONNX Runtime, the model ChromaDB uses, so both backends give the same vectors.
   The model files, about 90 MB, are downloaded from Hugging Face at a pinned revision the first time Hachi embeds text, checked against their SHA-256 hashes, and kept in Hachi's cache folder.
   The vector index rebuilds from the `.og` files, so deleting it loses nothing.
+- `chroma`: the MemoryVault on ChromaDB.
 
 Without the extra, both fall back to `fts5_only`: keyword search over the `.og` memory files.
 `sqlite` also falls back when Python's `sqlite3` module can't load extensions, as with the python.org installer for macOS.
 A Python that uv installs (`uv python install 3.11`) can load them on Linux, macOS, and Windows.
 Hachi logs a warning at startup, and `hachi doctor` shows the backend in use as `memory_backend`.
-Facts already stored in ChromaDB stay on disk, and Hachi uses them again once the extra is installed.
 
-To try the SQLite backend, set it in `settings.toml`:
+To keep using ChromaDB, set it in `settings.toml`:
 
 ```toml
 [memory]
-backend = "sqlite"
+backend = "chroma"
 ```
 
-To bring what an existing vault holds to the memory files first, run `hachi memory migrate-files` (add `--dry-run` to see the counts first).
+### Moving from ChromaDB
+
+The first time Hachi starts on `sqlite` or `fts5_only` with a ChromaDB vault on disk, it copies the vault to the memory files, once.
 It copies facts, both profiles, and past-session episodes whole into the `.og` files, through the memory guard, and the blocked writes and the delegation log into `memory_records.db`, never into the memory files.
-It skips whatever an earlier run copied, so it can run again.
+`memory_records.db` notes when the copy finished, so later starts skip it, and a process copying holds a claim there, so two that start together copy once.
+The vault copied is the one `HACHI_ACCOUNT` selects, and `hachi memory` commands copy it too if they run before any session.
+The copy only adds: the vault stays as it was, so setting `backend = "chroma"` again finds everything there.
+Without chromadb installed, Hachi can't read the vault; it logs how to install the `memory` extra and copies the vault at the next start after that.
+
+`hachi memory migrate-files` runs the same copy by hand (add `--dry-run` to see the counts first), and skips whatever an earlier run copied.
 A profile can end up with more than its 25 facts, none lost; Hachi then asks for room before it saves another.
-Before this version, the command wrote everything, the blocked writes included, as nodes in `journal/quarantine.og`, `journal/delegations.og`, `journal/chroma_export.og`, `profile.og`, and `agent.og`, where recall still finds them.
-It lists the three journal files if they exist; review them, delete them, and remove the `chroma-` nodes the old run added to the two profile files.
+
+Before this version, `migrate-files` wrote everything, the blocked writes included, as nodes in `journal/quarantine.og`, `journal/delegations.og`, `journal/chroma_export.og`, `profile.og`, and `agent.og`, where recall found them.
+A copy now moves those three journal files into `memory-export-backup/<time>/`, next to the memory folder, where nothing reads them.
+The `chroma-` nodes the old run added to the two profile files stay; remove them by hand, since the copy adds the same facts whole.
 
 [ADR-0009](../architecture/adr/0009-store-memory-in-sqlite.md) moves semantic memory to SQLite, with the `.og` files as the source of truth, so that semantic recall no longer needs ChromaDB.
-The `sqlite` backend is its third step, and `migrate-files` brings existing vaults to it; making it the default is the next.
 
 ## Writing
 

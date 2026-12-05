@@ -140,7 +140,8 @@ def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
     """Open the configured memory backend outside a session, ready to read and write.
 
     The vault gets the ``[memory]`` settings that tune its recall, and a backend over
-    the memory files gets a freshly built keyword index and a writer, as at boot.
+    the memory files gets a freshly built keyword index and a writer, as at boot,
+    after a ChromaDB vault on disk is copied to the files the first time.
 
     Args:
         memory_settings: The ``memory`` section of the resolved config.
@@ -160,6 +161,10 @@ def open_memory(memory_settings: MemorySettings) -> MemoryProvider:
         return provider
     provider.initialize(brain_dir=str(paths.data_dir))
     if isinstance(provider, FTS5MemoryProvider):
+        from hachi.core.memory._exporter import copy_vault_at_start
+
+        # Before the index is built from the memory files.
+        copy_vault_at_start(provider, paths)
         index = MemoryIndex(memory_dir=paths.memory_dir, db_path=paths.memory_index_db)
         index.refresh()
         provider.attach_graph_index(index)

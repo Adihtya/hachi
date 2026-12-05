@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from hachi.core.memory import (
     ChromaMemoryProvider,
+    FTS5MemoryProvider,
     InMemoryProvider,
     MemoryProvider,
     resolve_provider,
@@ -112,11 +113,13 @@ def test_resolve_provider_in_memory_returns_inmemory_provider() -> None:
     assert isinstance(provider, InMemoryProvider)
 
 
-def test_resolve_provider_default_is_chroma() -> None:
+def test_resolve_provider_default_is_sqlite() -> None:
+    """The default is the sqlite backend over the memory files (ADR-0009)."""
     settings = MemorySettings()
-    assert settings.backend == "chroma"
+    assert settings.backend == "sqlite"
     provider = resolve_provider(settings)
-    assert isinstance(provider, ChromaMemoryProvider)
+    # Keyword-only where SQLite can't load extensions; the memory files either way.
+    assert isinstance(provider, FTS5MemoryProvider)
 
 
 # ---------------------------------------------------------------------------
