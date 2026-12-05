@@ -2509,3 +2509,18 @@ The maintainer chose both: copying at start over asking users to run the command
 
 Why.
 Every user gets semantic recall without ChromaDB's 54 packages and open advisories, and nobody loses what the vault holds or has to know a command to keep it.
+
+## Remove ChromaDB, without migrating vaults (2026-12-06) (ADR)
+
+Found.
+The `sqlite` backend was the default and matched ChromaDB on the memory recall benchmark, and Hachi copied a vault into the memory files at first start (the entry above).
+Hachi has no users yet, so that copy served no install, and ChromaDB still cost 33 packages and four open advisories.
+
+Decided.
+[ADR-0010](architecture/adr/0010-remove-chromadb.md): ChromaDB is removed without migrating vaults.
+Skills are ranked by keyword search, `search_attachments` is gone, the `chroma` backend and the vault are gone with the settings only they read, and `chromadb` leaves the `memory` extra.
+A settings file that names `chroma` reads as `sqlite`, and backups cover the memory files and the memory records.
+The maintainer chose this on 2026-12-05, along with keyword-only skill ranking and removing the attachment search tool.
+
+Why.
+One memory store and one code path for every memory feature, with no dependency or advisories kept for installs that don't exist.

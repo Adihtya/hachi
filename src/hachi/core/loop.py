@@ -1,5 +1,4 @@
-"""
-Autonomous Execution Loop (ReAct / Tool-Calling)
+"""Autonomous Execution Loop (ReAct / Tool-Calling).
 
 This module implements the core reasoning engine for Hachi. It manages the continuous
 cycle of observing the environment, reasoning via the LLM, and executing tools until the
@@ -11,11 +10,9 @@ Each execution takes an immutable TurnContext instead of mutating base_system_pr
 so concurrent sessions and turns don't share mutable state.
 
 Concurrency and caching:
-    Tool thread pool: ChromaDB writes made by tool callables inside the thread pool can
-        race on the embedded SQLite WAL. The vault serializes its own writes with
-        _vault_lock in memory_vault.py, so the tool pool needs no extra coordination.
-        The pool uses max_workers=4. The chat lock from the gateway/orchestrator layer is
-        NOT held across tool dispatch, so the anyio thread pool is not exhausted.
+    Tool thread pool: The pool uses max_workers=4. The chat lock from the
+        gateway/orchestrator layer is NOT held across tool dispatch, so the anyio
+        thread pool is not exhausted.
     Prompt caching: cache breakpoints are anchored on the stable brain/.og prefix through
         the TurnContext cacheable_system / dynamic_system split (see _system_blocks()).
         With a TurnContext the cacheable prefix never changes between turns (only the
@@ -162,8 +159,8 @@ class _StreamTimedOut(Exception):
 
 
 class ToolRegistry:
-    """
-    Manages the registration and execution of agentic tools.
+    """Manages the registration and execution of agentic tools.
+
     Separates the tool schemas (for the LLM) from the actual Python implementations.
     """
 
@@ -176,8 +173,7 @@ class ToolRegistry:
         self._groups: dict[str, str] = {}
 
     def register(self, schema: dict[str, Any], func: Callable[..., Any], group: str = "core"):
-        """
-        Register a new tool.
+        """Register a new tool.
 
         Args:
             schema: The JSON Schema definition of the tool (Anthropic/OpenAI format).
@@ -341,8 +337,7 @@ class ToolRegistry:
         return result
 
     def execute(self, tool_call: ToolCall) -> Any:
-        """
-        Execute a tool requested by the LLM.
+        """Execute a tool requested by the LLM.
 
         Args:
             tool_call: The ToolCall object containing the name and arguments.
@@ -416,6 +411,7 @@ class ExecutionLoop:
                       Event types: "thinking", "tool_call", "tool_result", "text_chunk",
                       "compaction"
             skill_engine: Optional SkillEngine for usage tracking on load_skill calls.
+            cost_tracker: Optional CostTracker whose totals the cost and token caps check.
             max_cost_usd: Per-session cost cap in USD (0 = unlimited).
             max_tokens: Per-session token cap (0 = unlimited).
             max_cost_per_turn: Per-turn cost cap in USD (0 = unlimited). Stops the
@@ -544,9 +540,7 @@ class ExecutionLoop:
         self.memory.add_message(Message(role="user", content=text))
 
     def _build_system_prompt(self) -> str:
-        """
-        Construct the full system prompt by combining the base prompt
-        with the task ledger context header.
+        """Construct the full system prompt from the base prompt and the task ledger header.
 
         If a TurnContext is active, uses the composed system_prompt from it.
         Otherwise, falls back to base_system_prompt + context_header.
@@ -843,8 +837,7 @@ class ExecutionLoop:
         return getattr(self, "_last_suspend", None)
 
     def run(self, max_iterations: int = 15, turn_context: TurnContext | None = None) -> str:
-        """
-        Execute the autonomous loop until the model stops calling tools or hits the limit.
+        """Execute the autonomous loop until the model stops calling tools or hits the limit.
 
         Args:
             max_iterations: Safety threshold to prevent infinite tool-calling loops.

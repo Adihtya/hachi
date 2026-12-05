@@ -35,7 +35,7 @@ Python (`src/hachi`):
 | CLI | Typer, with Rich for output |
 | Terminal UI | Textual |
 | Relational storage | `sqlite3` from the standard library |
-| Vector memory | `chromadb`, in the optional `memory` extra; SQLite with `sqlite-vec` replaces it (ADR-0009) |
+| Vector memory | SQLite with `sqlite-vec`, in the optional `memory` extra (ADR-0009, ADR-0010) |
 | Secrets | `keyring`, with `cryptography` for the encrypted fallback |
 | Reading and writing TOML | `tomllib` to read, `tomlkit` to write while keeping comments |
 | Time zones | `zoneinfo`, with `tzdata` for Windows |

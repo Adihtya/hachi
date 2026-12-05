@@ -1,7 +1,7 @@
 """The ``hachi memory`` commands use the configured backend, here the memory files.
 
 Each test runs the commands on ``fts5_only`` from a real ``settings.toml`` in Hachi
-folders of its own, so they run whether or not chromadb is installed.
+folders of its own.
 """
 
 from __future__ import annotations

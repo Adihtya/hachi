@@ -113,7 +113,7 @@ class _StubSessionStore:
 def build_core_registry():  # noqa: ANN201 (avoids circular import in type hint)
     """Build a ToolRegistry populated with all core tool *schemas*.
 
-    Uses stub backends so no ChromaDB, SkillEngine index, or API keys are needed.
+    Uses stub backends so no memory store, SkillEngine index, or API keys are needed.
     The schemas are identical to what the real boot sequence registers, so token
     counts are accurate.
     """

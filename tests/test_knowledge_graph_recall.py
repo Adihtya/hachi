@@ -13,7 +13,7 @@ Covers:
      (assert via a monkeypatched parse counter).
   6. graph_recall setting: default True; setting False disables section.
 
-All tests are pure unit tests: no LLM calls, no API keys, no ChromaDB.
+All tests are pure unit tests: no LLM calls and no API keys.
 Test suite is hermetic via HACHI_DISABLE_DOTENV_AUTOLOAD=1 in conftest.
 """
 

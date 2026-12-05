@@ -1,4 +1,4 @@
-"""The Memory screen's listing, from the memory files and from the ChromaDB vault."""
+"""The Memory screen's listing, from the memory files."""
 
 from __future__ import annotations
 

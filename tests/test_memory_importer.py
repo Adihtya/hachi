@@ -1,6 +1,6 @@
 """Tests for core.memory_importer: parsers, auto-detect, and ingestion.
 
-All tests are offline: no ChromaDB and no network.
+All tests are offline.
 SessionStore is replaced with a lightweight fake, and summary facts are saved to
 memory files in a temporary folder.
 """

@@ -9,9 +9,9 @@ Until 1.0, a minor version can include breaking changes.
 ### Added
 
 - On the `sqlite` and `fts5_only` memory backends, the Memory screen lists the user profile, Hachi's directives, and the workspace facts from the memory files.
-- On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with the same 25-fact limit per profile as ChromaDB.
-- On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files, as it does with ChromaDB.
-- A `sqlite` memory backend (`memory.backend = "sqlite"`, with the `memory` extra) that keeps vectors with `sqlite-vec` next to the keyword index over the `.og` memory files and matches ChromaDB on the memory recall benchmark.
+- On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with a limit of 25 facts per profile.
+- On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files.
+- A `sqlite` memory backend, the default, that keeps vectors with `sqlite-vec` next to the keyword index over the `.og` memory files.
 - A memory recall benchmark (`uv run python -m benchmarks.memory_bench`) that scores each memory backend on 60 facts and 45 queries.
 - A writing style guide in `docs/style-guide.md`, checked on every commit and in CI, where a finding now blocks the change.
 - `pre-commit` hooks for writing style, commit messages, and ruff.
@@ -27,10 +27,10 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Changed
 
-- chromadb is optional: install it with `pip install 'hachi-og[memory]'` (or `uv sync --extra memory`) for semantic memory.
-  Without it, the default `chroma` memory backend falls back to keyword search over the `.og` memory files, and `hachi doctor` says so.
-  Existing semantic memories stay on disk and come back when the extra is installed.
-  A default install has about half as many dependencies and none of chromadb's open advisories.
+- Semantic memory runs on SQLite: `memory.backend` defaults to `sqlite`, which needs the `memory` extra (`pip install 'hachi-og[memory]'`, or `uv sync --extra memory`).
+  Without it, Hachi uses keyword search over the `.og` memory files, and `hachi doctor` says so.
+  A settings file that still names `chroma` reads as `sqlite`.
+- Skills are ranked by keyword search only.
 - `CODEOWNERS` lists owners by area (core, the `.og` engine, the gateway, the web UI, CI and tooling, and the standard), so assigning an area is a one-line change.
 - The session start hook reminds coding agents of the code standard and the command that checks it.
 - `AGENTS.md` is now the main rules file for coding agents, and `CLAUDE.md` imports it.
@@ -41,10 +41,9 @@ Until 1.0, a minor version can include breaking changes.
 ### Fixed
 
 - Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.
-- On the `sqlite` and `fts5_only` backends, fact extraction no longer also writes to a ChromaDB vault.
+- `hachi backup` and `hachi restore` cover the memory files and the memory records; before, a backup held no long-term memory on the default backend.
 - Without the `memory` extra, Hachi saves facts from conversations to the `.og` memory files and recalls them in later turns; before, it did neither.
 - Without the `memory` extra, keyword memory search finds facts for natural questions; recall at 1 on the memory benchmark rose from 0.29 to 0.71.
-- With the `memory` extra, recall returns every relevant fact under the distance threshold instead of at most one; recall at 1 on the memory benchmark rose from 0.64 to 0.91.
 - Validating a routing change (`POST /config/routing/validate`) reports when a capability is routed to a much pricier model than the default.
 - Waking a durable run no longer logs a job queue failure on every call.
 - The strict mypy gate checks types across Hachi's own modules; before, it read every `hachi` import as untyped.
@@ -59,6 +58,9 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Removed
 
+- ChromaDB (ADR-0010): the `chroma` memory backend and its vault, the `memory.graph`, `memory.core_memory_max_entries`, and `memory.decay_half_life_days` settings, and the `chromadb` package.
+  Facts in a ChromaDB vault aren't copied to the memory files.
+- The `search_attachments` tool and its index.
 - Internal audit, strategy, and planning documents.
 - The old `TOKOBOROS_*` environment variables are no longer read.
   Rename any you still set to their `HACHI_*` names, such as `HACHI_SMTP_USER`.

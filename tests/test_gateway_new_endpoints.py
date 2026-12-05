@@ -66,8 +66,7 @@ class _FakeResolvedConfig:
         self.memory = SimpleNamespace(
             enable_session_history=True,
             enable_semantic_memory=True,
-            backend="chroma",
-            graph=False,
+            backend="sqlite",
         )
         self.capabilities: dict = {}
 

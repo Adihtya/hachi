@@ -25,6 +25,7 @@ Promote it to a numbered ADR only when the decision is large enough that people 
 | [0007](0007-keep-the-engine-synchronous.md) | Keep the engine synchronous and use asyncio only at the edges | Accepted |
 | [0008](0008-version-the-gateway-api.md) | Version the gateway API under /api/v1 | Accepted |
 | [0009](0009-store-memory-in-sqlite.md) | Store memory in SQLite, with the .og files as the source of truth | Accepted |
+| [0010](0010-remove-chromadb.md) | Remove ChromaDB without migrating its vaults | Accepted |
 
 > Statuses are point-in-time and may lag implementation.
 > Several of these designs have since shipped; the outcome of record for a shipped decision is its `DECISIONS.md` entry, not the ADR's `Status:` line.

@@ -1,5 +1,4 @@
-"""
-Hachi Cockpit placeholder / gap data.
+"""Hachi Cockpit placeholder / gap data.
 
 Provides representative placeholder values for every model type so the cockpit
 is always demonstrable even when the gateway is unreachable or an endpoint
@@ -264,14 +263,14 @@ def placeholder_failed_jobs() -> list[TaskRow]:
     return [
         TaskRow(
             id="job-002",
-            title="ChromaDB embed",
+            title="Memory embed",
             status="blocked",
             progress=0.0,
             spent=0.0,
             budget=1.0,
             meta="memory_write",
             when="09:42:10",
-            error="ChromaDB unavailable",
+            error="Embedding model unavailable",
         ),
     ]
 

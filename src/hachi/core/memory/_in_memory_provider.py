@@ -15,7 +15,7 @@ class InMemoryProvider(MemoryProvider):
     scoring. Data is NOT persisted across process restarts.
 
     Useful for:
-    - Unit tests / CI (no ChromaDB process required)
+    - Unit tests / CI
     - Minimal deployments that don't need durable semantic memory
     - Rapid prototyping
     """
