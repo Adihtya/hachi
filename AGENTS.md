@@ -53,7 +53,7 @@ Run the gate yourself and report what it actually printed, including test pass a
    - Search for existing code before writing new logic, and reuse it.
    - Don't add a dependency without asking.
 4. Check library APIs instead of guessing.
-   Read the installed package source or the official docs, especially for `anthropic`, `chromadb`, `textual`, and `fastapi`, and respect the version pins in `pyproject.toml`.
+   Read the installed package source or the official docs, especially for `anthropic`, `textual`, and `fastapi`, and respect the version pins in `pyproject.toml`.
 5. Report the real state.
    If you're stuck, blocked, or unsure, say so.
    Never claim a success you haven't seen, especially on Windows.

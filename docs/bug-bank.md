@@ -54,10 +54,8 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Symptom: a test that patches `sys.modules["chromadb"]` passes, then a later test dies with `cannot load module more than once` (PyO3 native extension).
 - Root cause: `patch.dict(sys.modules)` wipes chromadb's compiled PyO3 extension; it cannot be re-imported in the same process.
   A "restore" fixture made it worse by forcing re-import.
-- Avoid: never `patch.dict(sys.modules)` over `chromadb`.
-  `conftest` warms chromadb at import so the native module loads exactly once.
-  Leave that warm-up in.
-- Locked by: `tests/conftest.py` chromadb warm-up (deterministic suite, ~8× faster).
+- Avoid: never `patch.dict(sys.modules)` over a package with a compiled extension, such as `tokenizers`; import it before the patch so the restore keeps it.
+- Locked by: nothing now; chromadb and the `conftest` warm-up were removed (#336).
 
 ### BB-4: OpenAPI ↔ frontend contract drift fails CI
 

@@ -3,31 +3,13 @@
 Autouse fixtures here reset process-level singletons between tests so that
 tests that boot an in-process gateway (test_cockpit_gaps.py,
 test_cockpit_live_refresh.py, test_cockpit_chat_live.py, etc.) do not leave
-a stale ProcessSharedServices instance (and an open ChromaDB PersistentClient)
-that corrupts later vault/ChromaDB tests.
+a stale ProcessSharedServices instance behind for later tests.
 
-Root cause of the shared-state leak
--------------------------------------
-``ProcessSharedServices._INSTANCES`` is a module-level dict.  Every call to
-``ProcessSharedServices.get_or_create()`` stores the new singleton there.
-Tests that call ``_start_gateway_server()`` boot a real vault-backed shared
-service. After the test's ``runtime.shutdown()`` + ``server.stop()`` the
-``ProcessSharedServices`` instance (and its embedded ChromaDB PersistentClient)
-remain in ``_INSTANCES``. When enough such tests run before the vault tests, the
-accumulation of open PersistentClient handles on Windows (ChromaDB 1.5.x /
-SQLite WAL mode) causes later vault tests to see "vault unavailable" errors or
-incorrect state.
-
-Fix
----
-An autouse session-scoped fixture drains the ``_INSTANCES`` dict via
-``shutdown_all()`` once after the entire test session to flush Chroma WAL files.
-A second autouse function-scoped fixture calls ``ProcessSharedServices.clear()``
-(without closing vaults, which avoids a double close on vaults that tests manage themselves)
-**before each test** so every test that calls ``get_or_create()`` or
-``instance()`` starts with a clean slate. The vault tests are unaffected because
-they construct ``MemoryVault`` directly with ``tmp_path`` and never go through
-``ProcessSharedServices``.
+``ProcessSharedServices._INSTANCES`` is a module-level dict, and every call to
+``ProcessSharedServices.get_or_create()`` stores its singleton there. A
+function-scoped fixture calls ``ProcessSharedServices.clear()`` before each test,
+so every test that calls ``get_or_create()`` or ``instance()`` starts with a clean
+slate, and a session-scoped fixture drains the dict once after the whole run.
 """
 
 from __future__ import annotations
@@ -87,49 +69,18 @@ if os.environ.get("HACHI_PYTEST_REAL_HOME") != "1":
             os.makedirs(_target, exist_ok=True)
             os.environ[_var] = _target
     # Keep the real home reachable for the regression guard below. atexit runs
-    # after pytest's own shutdown, so open vault handles are already closed.
+    # after pytest's own shutdown, so open file handles are already closed.
     os.environ["HACHI_PYTEST_REAL_HOME"] = _REAL_HOME
     atexit.register(shutil.rmtree, _HERMETIC_HOME, True)
 
 # Cockpit/live-gateway tests boot a real in-process uvicorn + orchestrator and POST
-# /sessions, which does heavy synchronous skill-engine + ChromaDB vault init. On a
-# cold Windows process (uncached imports) or under full-suite load (the Nth
-# PersistentClient in one process), that can exceed GatewayClient's 15s default and
-# raise a transport timeout: the deterministic-looking "cockpit flakiness". Grant a
-# generous client timeout for the test process so session creation reliably
-# completes. Production keeps the 15s default (this only sets the env override).
+# /sessions, which does heavy synchronous skill-engine and memory init. On a cold
+# Windows process (uncached imports) or under full-suite load, that can exceed
+# GatewayClient's 15s default and raise a transport timeout: the deterministic-looking
+# "cockpit flakiness". Grant a generous client timeout for the test process so session
+# creation reliably completes. Production keeps the 15s default (this only sets the
+# env override).
 os.environ.setdefault("HACHI_GATEWAY_CLIENT_TIMEOUT", "90")
-
-# Warm the chromadb native (Rust/PyO3) extension once at session start. chromadb's
-# native module CANNOT be re-initialized once unloaded; CPython raises
-# "cannot load module more than once per process". Several tests use
-# patch.dict(sys.modules, {...}) to simulate a missing dependency; patch.dict
-# snapshots sys.modules on enter and restores it on exit, DROPPING any module that
-# was first-imported INSIDE the block. When chromadb is first-imported lazily inside
-# such a block (e.g. via the file-extractor chain in test_file_platform), the exit
-# wipes its native submodules and every later `import chromadb` in the process fails,
-# silently degrading vault/embedding tests to "chromadb not installed". Importing
-# it here guarantees chromadb is in every patch.dict enter-snapshot, so it survives
-# the restore. No-op if chromadb is not installed in this environment.
-try:
-    import chromadb  # noqa: F401
-    import chromadb.config  # noqa: F401
-except Exception:  # pragma: no cover - chromadb is optional in some CI envs
-    pass
-
-# chromadb caches its embedding model (about 80 MB) under Path.home(), which the
-# redirect above points at the throwaway home, so every run would download it again.
-# The model cache isn't Hachi state, so read it from the real home when it is there.
-try:
-    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
-
-    _real_model_dir = (
-        Path(_REAL_HOME) / ".cache" / "chroma" / "onnx_models" / ONNXMiniLM_L6_V2.MODEL_NAME
-    )
-    if _REAL_HOME and _real_model_dir.is_dir():
-        ONNXMiniLM_L6_V2.DOWNLOAD_PATH = _real_model_dir
-except Exception:  # pragma: no cover - chromadb is optional in some CI envs
-    pass
 
 
 @pytest.fixture()
@@ -152,9 +103,8 @@ def anthropic_test_key(monkeypatch) -> str:
 def _reset_process_shared_services() -> None:  # type: ignore[return]
     """Clear the ProcessSharedServices singleton cache before each test.
 
-    Runs before the test body (setup phase). Does NOT close open vaults; that
-    is left to the individual test's teardown (runtime.shutdown() + server.stop())
-    or to the session-level atexit handler registered by shared_services.py.
+    Runs before the test body (setup phase). Each test that boots a runtime shuts
+    it down in its own teardown (runtime.shutdown() + server.stop()).
     """
     try:
         from hachi.gateway.shared_services import ProcessSharedServices
@@ -192,14 +142,7 @@ def _restore_os_environ():  # type: ignore[no-untyped-def]
 
 @pytest.fixture(autouse=True, scope="session")
 def _flush_shared_services_at_session_end() -> None:  # type: ignore[return]
-    """Flush ChromaDB WAL files once after all tests complete.
-
-    shutdown_all() closes every MemoryVault in _INSTANCES and then clears the
-    dict, the same action the atexit handler would take at process exit. Running
-    it explicitly at session end ensures the WAL is flushed before pytest exits,
-    which prevents SQLite "database disk image is malformed" errors on the next
-    run.
-    """
+    """Drop every ProcessSharedServices singleton once after all tests complete."""
     yield  # run all tests first
     try:
         from hachi.gateway.shared_services import ProcessSharedServices

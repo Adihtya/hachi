@@ -158,29 +158,20 @@ max_turn_tokens = null             # e.g. 8192
 enable_session_history = true
 
 # type: bool, default: true
-# effect: index facts for semantic recall (needs the `memory` extra).
+# effect: none on the memory backend; `backend` chooses semantic or keyword recall.
 enable_semantic_memory = true
 
-# type: str, default: "chroma"
-# effect: memory backend. "chroma" needs the `memory` extra
+# type: str, default: "sqlite"
+# effect: memory backend. "sqlite" needs the `memory` extra
 #   (pip install 'hachi-og[memory]'); without it, Hachi uses "fts5_only"
 #   (keyword search over the .og memory files) and says so in `hachi doctor`.
-# choices: "chroma" | "in_memory" | "fts5_only"
-backend = "chroma"
-
-# type: bool, default: false
-# effect: enable FTS5 index merged via RRF with Chroma results (experimental).
-graph = false
+# choices: "sqlite" | "fts5_only" | "in_memory"
+backend = "sqlite"
 
 # type: float | null, default: 0.85
 # effect: cosine-distance ceiling [0,2] for per-turn recall; results above it are
 # dropped so unrelated facts are not injected. Set to null to disable the filter.
 recall_distance_max = 0.85
-
-# type: int, default: 1000
-# effect: soft cap on the core_memory collection; oldest entries are pruned past this
-# so long-lived installs do not accumulate unbounded noise.
-core_memory_max_entries = 1000
 
 # ---------------------------------------------------------------------------
 # [voice]: speech-to-text and text-to-speech
@@ -280,10 +271,6 @@ storage_backend = "local"
 # type: str, default: "noop"
 # effect: virus-scan hook. "clamav" / "cloudmersive" are future seams.
 scan_hook = "noop"
-
-# type: bool, default: true
-# effect: index extracted text into the "attachments" Chroma collection for RAG.
-index_on_extract = true
 
 # ---------------------------------------------------------------------------
 # [routing]: multi-model capability routing

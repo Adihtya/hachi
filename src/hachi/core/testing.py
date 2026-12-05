@@ -9,7 +9,7 @@ from hachi.core.memory import ConversationMemory, IterationState
 
 
 class InMemoryConversationMemory:
-    """Minimal ConversationMemory for unit tests: no ChromaDB, no threads, no queues."""
+    """Minimal ConversationMemory for unit tests: no threads, no queues."""
 
     def __init__(self) -> None:
         self._history: list[Message] = []

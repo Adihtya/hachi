@@ -91,7 +91,7 @@ Three-layer split:
 |-------|----------|---------|
 | Active context | In-memory message history | Managed per-turn by `MemoryManager`; compacted asynchronously via the jobs queue |
 | SessionStore | `state_dir/sessions.db` (SQLite) | Per-session transcript; every turn appended |
-| MemoryVault | `state_dir/chroma_vault/` (ChromaDB) | Long-lived semantic facts, split into `core_memory`, `user_profile`, `agent_profile`, `delegation_log` |
+| Long-term memory | `.og` files in `data_dir/memory/`, indexed in `state_dir/memory_index.db` | Long-lived facts: the user's profile, the agent's directives, workspace facts, and past-session episodes ([memory guide](../guides/memory.md)) |
 
 Memory writes go through the jobs queue (`src/hachi/jobs/queue.py`), never inline during the turn.
 `MemoryGuard` quarantines writes from untrusted content.

@@ -3,7 +3,6 @@
 Verifies:
 - MemoryIndex.refresh() indexes .og files from the memory/ dir
 - MemoryIndex.search() returns BM25-ranked results
-- Flag-off: semantic_search returns Chroma-only results (byte-identical behavior)
 - Flag-on: results are RRF-merged with graph index results
 - rrf_merge correctly combines two ranked lists
 - _sanitize_fts5 strips characters that break FTS5 MATCH syntax
@@ -14,7 +13,6 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -209,54 +207,6 @@ def test_search_respects_top_k(tmp_path: Path) -> None:
 
     results = idx.search("user billing migration", top_k=1)
     assert len(results) <= 1
-
-
-# ---------------------------------------------------------------------------
-# Flag-off: search is byte-identical to Chroma-only
-# ---------------------------------------------------------------------------
-
-
-def test_flag_off_search_identical_to_chroma(tmp_path: Path) -> None:
-    """When no graph index is attached, semantic_search must return Chroma-only results.
-
-    We simulate this without real ChromaDB by using mock return values.
-    """
-    chroma_results: list[dict[str, Any]] = [
-        {
-            "id": "c1",
-            "content": "fact a",
-            "raw_content": "fact a",
-            "category": "workspace",
-            "timestamp": "t1",
-        },
-        {
-            "id": "c2",
-            "content": "fact b",
-            "raw_content": "fact b",
-            "category": "workspace",
-            "timestamp": "t2",
-        },
-    ]
-
-    # Patch _query_collection to avoid real Chroma
-    class _FakeVault:
-        _graph_index = None
-
-        def _query_collection(self, collection: Any, query: str, top_k: int) -> list[dict]:
-            return chroma_results
-
-        def semantic_search(self, query: str, top_k: int = 5) -> list[dict]:
-            chroma = self._query_collection(None, query, top_k)
-            if self._graph_index is None:
-                return chroma
-            from hachi.core.memory import rrf_merge
-
-            graph = self._graph_index.search(query, top_k=top_k)
-            return rrf_merge(chroma, graph, top_k=top_k)
-
-    vault = _FakeVault()
-    results = vault.semantic_search("anything", top_k=2)
-    assert results == chroma_results
 
 
 # ---------------------------------------------------------------------------

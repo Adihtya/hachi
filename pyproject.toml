@@ -81,19 +81,13 @@ dev = [
     "vulture>=2.11",
     "pre-commit>=4.0",
     "pytest-cov>=6.0",
-    # The tests cover the chroma memory backend, so development installs include it.
+    # The tests cover the sqlite memory backend, so development installs include it.
     "hachi-og[memory]",
 ]
-# Semantic memory (ADR-0009): the chroma backend, and the sqlite backend, which stores
-# vectors with sqlite-vec and embeds text with all-MiniLM-L6-v2 on ONNX Runtime.
-# Without this extra, both backends fall back to keyword search over the .og memory files.
-# chromadb 1.5.9 is the newest release and carries four unpatched advisories:
-# CVE-2026-45829 (critical), CVE-2026-45833 (critical), CVE-2026-45830 (high), and
-# CVE-2026-45831 (high), all in its HTTP server, which Hachi doesn't run (SECURITY.md).
-# aiohttp comes in through chromadb -> kubernetes and is held at >=3.14.5 by uv.lock;
-# Hachi never imports it.
+# Semantic memory (ADR-0009): the sqlite backend, which stores vectors with sqlite-vec
+# and embeds text with all-MiniLM-L6-v2 on ONNX Runtime. Without this extra, it falls
+# back to keyword search over the .og memory files.
 memory = [
-    "chromadb>=1.5.9",
     "numpy>=1.26",
     "onnxruntime>=1.20",
     "sqlite-vec>=0.1.6",

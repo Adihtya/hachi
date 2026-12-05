@@ -1,9 +1,8 @@
-"""The memory API works on the keyword-only backend, which has no ChromaDB vault.
+"""The memory API works on the keyword-only backend.
 
 Installs without the ``memory`` extra use ``fts5_only`` (ADR-0009). These tests boot
 a real session through the gateway API, from a real ``settings.toml`` in Hachi
-folders of their own, and use ``fts5_only`` directly, so they run whether or not
-chromadb is installed.
+folders of their own, and use ``fts5_only`` directly.
 """
 
 from __future__ import annotations
