@@ -50,10 +50,6 @@ class HachiPaths:
         return self.state_dir / "sessions.db"
 
     @property
-    def chroma_dir(self) -> Path:
-        return self.data_dir / "chroma_vault"
-
-    @property
     def tui_state_db(self) -> Path:
         return self.state_dir / "tui_state.db"
 
