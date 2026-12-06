@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from hachi.core import og_history
+from hachi.core import skills as og_history
 from hachi.core.config import get_hachi_paths
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 from hachi.og_engine.parser import (

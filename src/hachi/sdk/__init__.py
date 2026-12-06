@@ -57,19 +57,19 @@ from hachi.core.loop import ToolRegistry as ToolRegistry
 # ---------------------------------------------------------------------------
 # Pack authoring
 # ---------------------------------------------------------------------------
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     OgPackManifest as OgPackManifest,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     PackScope as PackScope,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     ScheduleBudget as ScheduleBudget,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     parse_pack_toml as parse_pack_toml,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     render_consent_sheet as render_consent_sheet,
 )
 from hachi.gateway.tool_registration import ToolSpec as ToolSpec

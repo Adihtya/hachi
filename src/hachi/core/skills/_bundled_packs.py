@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib.resources
 from pathlib import Path
 
-from hachi.core.og_pack import (
+from hachi.core.skills._og_pack import (
     OgPackManifest,
     install_ogpack_from_dir,
     parse_pack_toml,

@@ -19,7 +19,7 @@ import pytest
 # ---------------------------------------------------------------------------
 # og_history tests
 # ---------------------------------------------------------------------------
-from hachi.core.og_history import get_version, list_versions, record_version
+from hachi.core.skills import get_version, list_versions, record_version
 
 
 def test_record_three_versions_ascending(tmp_path: Path) -> None:

@@ -5426,7 +5426,7 @@ def og_history_cmd(
     """
     from rich.table import Table
 
-    from hachi.core.og_history import list_versions
+    from hachi.core.skills import list_versions
 
     skills_dir = get_hachi_paths().skills_dir
     versions = list_versions(name, skills_dir=skills_dir)
@@ -5465,7 +5465,7 @@ def og_rollback_cmd(
     directory (overwriting the current file), and records the rollback as
     a new history entry so the audit trail is preserved.
     """
-    from hachi.core.og_history import get_version, record_version
+    from hachi.core.skills import get_version, record_version
 
     skills_dir = get_hachi_paths().skills_dir
 
