@@ -83,7 +83,7 @@ A crash (power loss, OOM kill, `KeyboardInterrupt`) mid-write would leave a part
 
 ## Append-only version history
 
-`src/hachi/core/og_history.py` implements a Tier-1 append-only sidecar store.
+`src/hachi/core/skills/_og_history.py` implements a Tier-1 append-only sidecar store.
 
 Storage: `<skills_dir>/.og-history/<slug>.jsonl`, one JSON line per version.
 
@@ -108,7 +108,7 @@ Guarantees:
 
 CLI integration (`hachi og rollback`):
 ```python
-from hachi.core.og_history import record_version, list_versions, get_version
+from hachi.core.skills import record_version, list_versions, get_version
 
 # Record a human-authored rollback
 record_version(name, content, author="human", summary="rollback to v2", skills_dir=skills_dir)

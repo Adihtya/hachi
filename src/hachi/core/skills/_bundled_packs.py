@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib.resources
 from pathlib import Path
 
-from hachi.core.og_pack import (
+from hachi.core.skills._og_pack import (
     OgPackManifest,
     install_ogpack_from_dir,
     parse_pack_toml,
@@ -24,7 +24,7 @@ def _bundled_packs_root() -> Path:
         ref = importlib.resources.files("hachi") / "packs"
         return Path(str(ref))
     except Exception:
-        return Path(__file__).parent.parent / "packs"
+        return Path(__file__).parents[2] / "packs"
 
 
 def list_bundled_pack_dirs() -> list[Path]:

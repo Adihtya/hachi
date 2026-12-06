@@ -158,7 +158,7 @@ Decided/Changed.
 - 8b model: documented tiered trust in `docs/reference/og-security.md`: Tier 1 engine-enforced, never-agent-writable (`device-permissions.og`, `brain.og`); Tier 2 advisory bundled skills; Tier 3 agent-writable (`learned/*.og`, `mcp-*.og`, guard-scanned + linted on write).
   Recommendation: engine should refuse `upsert_skill` targeting core/system names.
 - 8a/8b fix: `upsert_skill` write made atomic (temp + `os.replace`).
-- 8c versioning: new `core/og_history.py`: append-only `<skills_dir>/.og-history/<name>.jsonl` (`{version, utc-timestamp, author: human|agent, summary, sha256, content}`), wired into `upsert_skill` (author=`agent`).
+- 8c versioning: new `core/skills/_og_history.py`: append-only `<skills_dir>/.og-history/<name>.jsonl` (`{version, utc-timestamp, author: human|agent, summary, sha256, content}`), wired into `upsert_skill` (author=`agent`).
   CLI `hachi og rollback <name> --version N` (wave 2, records author=`human`).
   UI history view (wave 2 / tracked TODO).
 

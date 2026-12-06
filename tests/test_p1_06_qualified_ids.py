@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from hachi.core.skill_packs import _default_skills_root
+from hachi.core.skills._skill_packs import _default_skills_root
 from hachi.og_engine.engine import SkillEngine
 from hachi.og_engine.parser import OGNode
 

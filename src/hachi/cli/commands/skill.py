@@ -31,7 +31,7 @@ def pack_list(
     as_json: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """List all installed community skill packs."""
-    from hachi.core.community_packs import list_packs
+    from hachi.core.skills import list_packs
     from hachi.gateway.workspace import get_skills_dir
 
     skills_dir = get_skills_dir()
@@ -97,7 +97,7 @@ def pack_install(
         hachi skill pack install https://github.com/alice/skills/archive/main.tar.gz
         hachi skill pack install /path/to/local/skills-dir
     """
-    from hachi.core.community_packs import install_pack
+    from hachi.core.skills import install_pack
     from hachi.gateway.workspace import get_skills_dir
 
     skills_dir = get_skills_dir()
@@ -138,7 +138,7 @@ def pack_remove(
     name: str = typer.Argument(..., help="The pack name to remove."),
 ) -> None:
     """Remove an installed community skill pack."""
-    from hachi.core.community_packs import remove_pack
+    from hachi.core.skills import remove_pack
     from hachi.gateway.workspace import get_skills_dir
 
     skills_dir = get_skills_dir()
@@ -509,7 +509,7 @@ def skill_assert(
     supply, with no shell or LLM. Exits non-zero if any assertion fails or needs a value, so it
     works as a CI gate. Supply inputs with --param k=v (repeatable).
     """
-    from hachi.core.assertion_eval import evaluate_assertions
+    from hachi.core.skills import evaluate_assertions
     from hachi.gateway.workspace import get_skills_dir
     from hachi.og_engine.engine import SkillEngine
 

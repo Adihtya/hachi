@@ -16,7 +16,7 @@ from hachi.core.config import (
     write_global_config,
 )
 from hachi.core.security import generate_permissions_og, permissions_hint
-from hachi.core.skill_packs import install_core_skill_packs, install_skill_pack
+from hachi.core.skills import install_core_skill_packs, install_skill_pack
 
 logger = logging.getLogger(__name__)
 

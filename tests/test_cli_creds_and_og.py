@@ -301,7 +301,7 @@ class TestOgHistoryRollback:
 
     def test_og_history_shows_versions(self, tmp_path: Path) -> None:
         """After recording versions, history command lists them."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -333,7 +333,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_restores_content(self, tmp_path: Path) -> None:
         """Rollback rewrites the skill file with the historical snapshot."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -361,7 +361,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_records_new_version(self, tmp_path: Path) -> None:
         """After rollback, a new human-authored version is recorded in history."""
-        from hachi.core.og_history import list_versions, record_version
+        from hachi.core.skills import list_versions, record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -387,7 +387,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_nonexistent_version_errors(self, tmp_path: Path) -> None:
         """Rollback to a version that doesn't exist must exit non-zero."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -403,7 +403,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_creates_learned_subdirectory_target(self, tmp_path: Path) -> None:
         """Rollback targets an existing learned/<name>.og file when it's the current location."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
