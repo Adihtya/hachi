@@ -25,7 +25,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.og_engine.parser import OGNode
 
 

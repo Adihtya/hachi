@@ -17,7 +17,7 @@ import ast
 import logging
 import os
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.security import PermissionGate
 
 logger = logging.getLogger(__name__)

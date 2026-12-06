@@ -47,7 +47,7 @@ def _write(root: Path, rel: str, text: str) -> str:
 
 
 def test_only_python_files_under_src_are_in_scope() -> None:
-    assert cd.in_scope("src/hachi/core/loop.py")
+    assert cd.in_scope("src/hachi/core/agent/_loop.py")
     assert cd.in_scope("src\\hachi\\core\\loop.py")
     assert not cd.in_scope("tests/test_loop.py")
     assert not cd.in_scope("scripts/preflight.py")

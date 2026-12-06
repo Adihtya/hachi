@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import datetime
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.service import GoogleService
 
 

@@ -686,7 +686,7 @@ class TestRegisteredFileToolsPermissionGate:
         return PermissionGate(pf), allowed
 
     def test_registered_tools_do_not_crash_on_call(self, tmp_path: Path) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.tools.file_tools import register_file_tools
 
         gate, allowed = self._make_gate(tmp_path)
@@ -699,7 +699,7 @@ class TestRegisteredFileToolsPermissionGate:
         assert isinstance(result, str)
 
     def test_registered_tools_honor_a_denied_permission(self, tmp_path: Path) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.tools.file_tools import register_file_tools
 
         gate, _allowed = self._make_gate(tmp_path)

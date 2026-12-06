@@ -19,8 +19,7 @@ from typing import Any
 from hachi.channels.discord import DiscordError, DiscordSender
 from hachi.channels.slack import SlackError, SlackSender
 from hachi.channels.whatsapp import WhatsAppError, WhatsAppSender
-from hachi.core.idempotency import IdempotencyGuard, make_idempotency_key
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import IdempotencyGuard, ToolRegistry, make_idempotency_key
 from hachi.core.security import redact_outbound
 
 # ---------------------------------------------------------------------------
@@ -311,7 +310,7 @@ def register_messaging_tools(
     call time, so the tools register cleanly even before any token is configured (they return
     a friendly "not configured" message until then). Tests inject fake senders.
 
-    ``guard`` is a shared :class:`~hachi.core.idempotency.IdempotencyGuard` that suppresses
+    ``guard`` is a shared :class:`~hachi.core.agent.IdempotencyGuard` that suppresses
     duplicate *successful* sends inside a short window, defending against an LLM retry,
     tool-pool re-dispatch, or turn-resume re-sending the same message. One guard is created
     per call by default, so it is scoped to the session whose tool registry this is (every

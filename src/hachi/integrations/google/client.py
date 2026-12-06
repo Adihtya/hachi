@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from hachi.core.idempotency import IdempotencyGuard
+from hachi.core.agent import IdempotencyGuard
 from hachi.core.oauth import OAuthManager
 
 if TYPE_CHECKING:

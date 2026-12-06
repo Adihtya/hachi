@@ -9,7 +9,7 @@ side effects break the user's trust that Hachi acts safely for them.
 ``IdempotencyGuard`` is a tiny in-process, thread-safe, TTL-bounded table that records
 the **successful** result of an operation keyed by its identity, and replays that result
 (without re-executing the side effect) if the same key is seen again inside the window.
-It mirrors the house style of :class:`hachi.core.lease_manager.LeaseManager` (a
+It mirrors the house style of :class:`hachi.core.agent.LeaseManager` (a
 ``threading.Lock`` + ``time.monotonic`` + ``_expire_stale`` purge) but with
 result-caching semantics instead of mutual-exclusion semantics.
 

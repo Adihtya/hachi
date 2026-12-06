@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.security import (
     CredentialVault,
     ValidationResult,

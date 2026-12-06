@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 _HOME_ALIAS_NAMES = {"desktop", "downloads", "documents"}
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.og_engine.engine import SkillEngine
 from hachi.og_engine.parser import OGNode
 from hachi.tools.og_tools import _make_skill_dependencies, register_og_tools

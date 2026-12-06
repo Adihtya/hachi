@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+from hachi.core.agent import ExecutionLoop
 from hachi.core.events import SESSION_ITERATION_LIMIT
 from hachi.core.llm import LLMResponse, ToolCall
-from hachi.core.loop import ExecutionLoop
 from hachi.core.memory import MemoryManager
 
 

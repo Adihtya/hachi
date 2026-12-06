@@ -131,7 +131,7 @@ Don't use emoji.
 Images belong in the README banner and in diagrams that explain something.
 
 Link to files with relative links, and check that they exist.
-Refer to code by file and symbol, such as `core/loop.py` `ExecutionLoop.run`, never by line number.
+Refer to code by file and symbol, such as `core/agent/_loop.py` `ExecutionLoop.run`, never by line number.
 
 ## Docstrings and comments
 

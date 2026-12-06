@@ -38,8 +38,7 @@ from hachi.channels.whatsapp import (
     build_meta_request,
     build_twilio_request,
 )
-from hachi.core.idempotency import IdempotencyGuard
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import IdempotencyGuard, ToolRegistry
 from hachi.tools.messaging_tools import register_messaging_tools
 
 

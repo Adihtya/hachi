@@ -288,7 +288,7 @@ class TestExecutionLoopSnapshotAdoption:
     """Verify the loop pulls a new snapshot at _resolve_turn_client, not mid-turn."""
 
     def _make_loop(self, routing_store: RoutingConfigStore | None = None) -> Any:
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
+        from hachi.core.agent import ExecutionLoop, ToolRegistry
 
         # Use plain MagicMock (no spec): these tests exercise routing_store wiring
         # only; they never run a full loop turn so the memory interface is irrelevant.

@@ -5,7 +5,7 @@ Google Drive Service Plugin
 import mimetypes
 from pathlib import Path
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.validators import validate_email
 from hachi.integrations.google.service import GoogleService
 

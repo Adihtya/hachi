@@ -1,7 +1,7 @@
 """Thin metrics facade: counters and histograms for Hachi's key signals.
 
 ``setup_from_config(kind, endpoint)`` mirrors
-the tracing API; call sites in ``loop.py`` / ``cost.py`` / ``boot_agent``
+the tracing API; call sites in ``agent/_loop.py`` / ``llm/_cost.py`` / ``boot_agent``
 record real data.  All calls are no-ops when OTel metrics is not configured
 so there is zero overhead in the default deployment.
 

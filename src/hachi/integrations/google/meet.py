@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 
 import httpx
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.service import GoogleService
 from hachi.jobs.queue import InMemoryJobQueue, Job, JobWorker
 

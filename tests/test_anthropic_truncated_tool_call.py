@@ -5,9 +5,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.llm import AnthropicClient, BaseLLMClient, LLMResponse, Message
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 
 def _tool_use(id_: str, name: str, inp: dict[str, Any]) -> SimpleNamespace:

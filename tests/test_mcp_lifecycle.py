@@ -42,7 +42,7 @@ def _fake_server(tool_names: list[str]) -> MagicMock:
 
 class TestToolRegistryUnregister:
     def test_unregister_removes_tool_schema_and_group(self) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
 
         reg = ToolRegistry()
         reg.register({"name": "gmail_send"}, lambda: "x", group="mcp")
@@ -60,7 +60,7 @@ class TestToolRegistryUnregister:
         assert "gmail_send" not in reg._groups
 
     def test_unregister_unknown_is_noop(self) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
 
         reg = ToolRegistry()
         reg.register({"name": "keep_me"}, lambda: "z")
@@ -76,7 +76,7 @@ class TestToolRegistryUnregister:
 
 class TestMCPManagerLifecycle:
     def test_remove_server_stops_and_unregisters(self) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.core.mcp_client import MCPManager
 
         mgr = MCPManager()
@@ -102,7 +102,7 @@ class TestMCPManagerLifecycle:
         assert MCPManager().remove_server("ghost") is False
 
     def test_unregister_then_reregister_no_duplicate_schemas(self) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.core.mcp_client import MCPManager
 
         mgr = MCPManager()
@@ -126,7 +126,7 @@ class TestMCPManagerLifecycle:
 
 
 def _agent_with(mgr) -> object:
-    from hachi.core.loop import ToolRegistry
+    from hachi.core.agent import ToolRegistry
     from hachi.gateway.orchestrator import AgentSession
 
     agent = AgentSession.__new__(AgentSession)

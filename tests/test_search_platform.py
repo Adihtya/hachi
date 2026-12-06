@@ -759,9 +759,9 @@ class TestTavilyLiveReload:
 def test_search_tools_use_the_search_settings_from_the_settings_file() -> None:
     # BB-165: boot and reload passed no config, and the fallback read a settings
     # attribute that never existed, so [search] limits were always the defaults.
+    from hachi.core.agent import ToolRegistry
     from hachi.core.config import get_hachi_paths
     from hachi.core.llm import ToolCall
-    from hachi.core.loop import ToolRegistry
     from hachi.gateway.orchestrator import _register_search_tools_for
 
     settings_file = get_hachi_paths().global_config_toml

@@ -19,7 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.providers.speech import OpenAICompatibleSpeechProvider
 from hachi.core.voice import SpeechToText, TextToSpeech, VoiceError
 from hachi.tools.voice_tools import (

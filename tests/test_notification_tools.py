@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.notifier import (
     _WIN_NOTIFY_BODY_ENV,
     _WIN_NOTIFY_TITLE_ENV,

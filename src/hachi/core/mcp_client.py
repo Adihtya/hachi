@@ -34,8 +34,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
+from hachi.core.agent import ToolRegistry
 from hachi.core.errors import MCPError
-from hachi.core.loop import ToolRegistry
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
 from hachi.core.security import guard_untrusted
 

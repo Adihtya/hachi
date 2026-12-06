@@ -47,12 +47,12 @@ __all__ = [
 # ``from hachi.sdk import events; events.SESSION_CHAT_COMPLETED``
 # ---------------------------------------------------------------------------
 from hachi.core import events as events
+from hachi.core.agent import ToolRegistry as ToolRegistry
 
 # ---------------------------------------------------------------------------
 # Provider seam
 # ---------------------------------------------------------------------------
 from hachi.core.llm import BaseLLMClient as BaseLLMClient
-from hachi.core.loop import ToolRegistry as ToolRegistry
 
 # ---------------------------------------------------------------------------
 # Pack authoring

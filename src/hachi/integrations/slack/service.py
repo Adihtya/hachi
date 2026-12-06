@@ -12,7 +12,7 @@ TUI boot; each call site calls the appropriate ``_ensure_*`` helper before makin
 
 import httpx
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 
 class SlackService:

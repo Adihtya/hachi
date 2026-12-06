@@ -29,15 +29,15 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.memory import Delegation, MemoryProvider
-from hachi.core.security import PermissionGate
-from hachi.core.sub_agent import (
+from hachi.core.agent import (
     RoleResolver,
     SubAgentReport,
     SubAgentRuntime,
     SubAgentStatus,
+    ToolRegistry,
 )
+from hachi.core.memory import Delegation, MemoryProvider
+from hachi.core.security import PermissionGate
 from hachi.jobs import Job, JobStatus
 from hachi.og_engine.parser import parse_og_file
 

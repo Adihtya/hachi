@@ -14,8 +14,8 @@ import os
 from collections.abc import Callable
 from typing import Any
 
+from hachi.core.agent import ToolRegistry
 from hachi.core.browser import BrowserController, BrowserUnavailable
-from hachi.core.loop import ToolRegistry
 from hachi.core.security import guard_untrusted, validate_outbound_url
 
 # Browsing performs live web actions (form fills, clicks); keep it out of the

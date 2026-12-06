@@ -2,7 +2,7 @@
 Google Docs Service Plugin
 """
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.security import guard_untrusted
 from hachi.integrations.google.service import GoogleService
 

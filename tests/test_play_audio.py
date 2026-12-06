@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.voice import AudioPlayer
 from hachi.tools.voice_tools import (
     PLAY_AUDIO_SCHEMA,

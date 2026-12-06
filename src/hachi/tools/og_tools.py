@@ -26,7 +26,7 @@ future sessions. Calling save_skill again for the same skill refines it (self-im
 
 import json
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.skills import evaluate_assertions
 from hachi.og_engine.engine import SkillEngine
 

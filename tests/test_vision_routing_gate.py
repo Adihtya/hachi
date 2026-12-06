@@ -16,9 +16,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+from hachi.core.agent import ToolRegistry, ToolResultBlocks
 from hachi.core.llm import LLMResponse
-from hachi.core.loop import ToolRegistry
-from hachi.core.tool_results import ToolResultBlocks
 from hachi.tools.vision_tools import _make_view_image, register_vision_tools
 
 # ---------------------------------------------------------------------------

@@ -89,7 +89,7 @@ class TurnResult:
   Don't write a dataclass that copies it field for field.
 - Use tuples or `frozenset` for collections inside frozen dataclasses.
 - Return a new value instead of changing an argument.
-  State for one turn goes in `TurnContext` (`src/hachi/core/turn_context.py`), which is frozen.
+  State for one turn goes in `TurnContext` (`src/hachi/core/agent/_turn_context.py`), which is frozen.
 
 ## Errors
 

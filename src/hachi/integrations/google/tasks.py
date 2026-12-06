@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.validators import validate_date
 from hachi.integrations.google.service import GoogleService
 

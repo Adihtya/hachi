@@ -30,6 +30,8 @@ import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from hachi.core.agent._tool_results import ToolResultBlocks
+from hachi.core.agent._turn_context import TurnContext
 from hachi.core.events import (
     BUDGET_EXCEEDED,
     LLM_RETRY,
@@ -44,9 +46,7 @@ from hachi.core.obs.trace import (
     copy_otel_context,
     detach_otel_context,
 )
-from hachi.core.tool_results import ToolResultBlocks
 from hachi.core.tracing import span
-from hachi.core.turn_context import TurnContext
 
 logger = logging.getLogger(__name__)
 

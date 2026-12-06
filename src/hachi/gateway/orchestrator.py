@@ -23,6 +23,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from hachi.core.agent import (
+    DEFAULT_SUB_AGENT_MODEL,
+    ExecutionLoop,
+    ToolRegistry,
+    TurnContext,
+    build_stable_base,
+)
 from hachi.core.config import get_hachi_paths
 from hachi.core.events import (
     BOOT_COMPLETE,
@@ -65,7 +72,6 @@ from hachi.core.llm import (
     create_llm_client,
     today_utc_str,
 )
-from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.mcp_client import MCPManager, MCPServerConfig
 from hachi.core.memory import (
     MemoryManager,
@@ -75,7 +81,6 @@ from hachi.core.memory import (
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
-from hachi.core.prompt_composer import build_stable_base
 from hachi.core.rest_adapter import UniversalRestAdapter
 from hachi.core.security import (
     ActionApprover,
@@ -93,9 +98,7 @@ from hachi.core.security import (
 )
 from hachi.core.sessions import SessionStore, generate_title
 from hachi.core.storage import CheckpointManager
-from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
 from hachi.core.tracing import configure_from_env, span
-from hachi.core.turn_context import TurnContext
 from hachi.gateway.tool_registration import (
     BootDeps,
     ToolRegistrar,
@@ -407,12 +410,12 @@ def _register_search_tools_for(
     """Register ``web_search`` and ``extract_url`` for *provider* onto *tool_registry*.
 
     Idempotent: if ``web_search`` is already registered the handlers are updated
-    in-place (via :meth:`~hachi.core.loop.ToolRegistry.update_handler`) so schemas
+    in-place (via :meth:`~hachi.core.agent.ToolRegistry.update_handler`) so schemas
     are never duplicated.  This is safe to call on a live reload path.
 
     Args:
         provider:      A :class:`~hachi.core.providers.search.SearchProvider`.
-        tool_registry: The session's :class:`~hachi.core.loop.ToolRegistry`.
+        tool_registry: The session's :class:`~hachi.core.agent.ToolRegistry`.
         gate:          The session's permission gate (passed to register_search_tools).
         config:        The resolved config whose ``search`` section sets the cache and
                        rate limits; read from the settings files when omitted.
@@ -2933,7 +2936,7 @@ def boot_agent(
     # 8b. Declarative tool registration: ordering constraints are explicit in the
     # table below, not buried in prose comments.
     # Per-session write-target lease manager (prevents concurrent delegation conflicts).
-    from hachi.core.lease_manager import LeaseManager
+    from hachi.core.agent import LeaseManager
 
     _lease_manager = LeaseManager()
 

@@ -3,7 +3,7 @@ env opt-out for power users)."""
 
 from __future__ import annotations
 
-from hachi.core.idempotency import IdempotencyGuard
+from hachi.core.agent import IdempotencyGuard
 from hachi.tools.messaging_tools import _make_send_discord, _make_send_slack
 
 _KEY = "sk-ant-" + "a" * 40
