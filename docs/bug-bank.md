@@ -2017,6 +2017,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a test of a timeout or cooldown controls the clock instead of sleeping; real-time durations shorter than about 20 ms aren't measurable on Windows.
 - Locked by: `tests/test_resilience.py::TestHealthRecorder::test_half_open_probe_failure_reopens_breaker` and `test_half_open_after_cooldown`, which use a fake clock.
 
+### BB-164: The ratchet reported an existing typing-only import as new after a module move
+
+- Symptom: moving `runtime_events.py` into `hachi.core.events` made `scripts/check_standard.py` report a new TC001 finding in files whose only change was the import path, though `main` had the same finding.
+- Root cause: ruff files an import used only for typing as TC001 when its module resolves to the repo and as TC002 when it doesn't.
+  The ratchet counts the old version of a file after the move, when the old module no longer exists, so the same finding went from TC002 to TC001 and counted as new.
+- Avoid: a ratchet that compares rule counts before and after a change must not count a finding whose rule code depends on what exists on disk under different codes; count such rules together.
+- Locked by: `tests/test_check_standard.py::test_a_moved_module_does_not_turn_an_import_used_for_typing_into_a_new_finding`, with `test_a_new_import_used_only_for_typing_is_still_a_new_finding` keeping real findings.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
