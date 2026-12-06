@@ -2040,6 +2040,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a rule's code depends on where the code sits (module visibility, whether an import resolves), list the codes together in `SAME_FINDING_GROUPS` so they count as one finding.
 - Locked by: `tests/test_check_standard.py::test_moving_a_module_to_a_private_name_does_not_make_its_findings_new`, with `test_a_new_function_without_a_return_annotation_is_still_a_new_finding` keeping real findings.
 
+### BB-167: The ratchet reported a method moved to another class as new complexity
+
+- Symptom: splitting `_InProcessGatewayRuntime` into mixins made `scripts/check_standard.py` report 16 new complexity findings, all in methods that moved verbatim.
+- Root cause: the ratchet matches a function that left its file by its qualified name, and moving a method into a mixin changes that name (`_InProcessGatewayRuntime.get_spend` becomes `_ProvidersMixin.get_spend`).
+- Avoid: a move check that keys on a qualified name also needs a fallback for the same function under a new owner; match by the bare name only when exactly one function of that name left, so a new function can't borrow another's finding.
+- Locked by: `tests/test_check_standard.py::test_method_moved_to_another_class_in_a_new_file_keeps_its_finding`, with `test_a_method_name_that_left_twice_does_not_hide_a_new_finding` keeping ambiguous moves strict.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

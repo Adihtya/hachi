@@ -290,10 +290,13 @@ def complexity_findings(versions: list[Version]) -> list[Finding]:
     """Check that no function gets a new or worse size or complexity finding.
 
     A function is compared with its own version in the same file. Only a function
-    that left its old file can match a finding from another changed file.
+    that left its old file can match a finding from another changed file. A method
+    that moved to another class (a class split into mixins) matches by its own name,
+    when exactly one function of that name left (BB-167).
     """
     per_file: dict[int, dict[tuple[str, str], int]] = {}
     moved: dict[tuple[str, str], int] = {}
+    left_by_name: dict[str, set[str]] = {}
     for i, v in enumerate(versions):
         old_path = v.change.old_path
         if v.before is None or not old_path or not is_python(old_path):
@@ -301,6 +304,8 @@ def complexity_findings(versions: list[Version]) -> list[Finding]:
         found = {key: value for key, (value, _) in complexity(v.before, old_path).items()}
         per_file[i] = found
         remaining = set(qualnames(v.after).values()) if v.after is not None else set()
+        for qualname in set(qualnames(v.before).values()) - remaining:
+            left_by_name.setdefault(qualname.rsplit(".", 1)[-1], set()).add(qualname)
         for key, value in found.items():
             if key[1] not in remaining:
                 moved[key] = max(moved.get(key, 0), value)
@@ -311,6 +316,9 @@ def complexity_findings(versions: list[Version]) -> list[Finding]:
         own = per_file.get(i, {})
         for (rule, name), (value, limit) in complexity(v.after, v.change.path).items():
             old = own.get((rule, name), moved.get((rule, name)))
+            sources = left_by_name.get(name.rsplit(".", 1)[-1], set())
+            if old is None and len(sources) == 1:
+                old = moved.get((rule, next(iter(sources))))
             allowance = SIZE_ALLOWANCE if rule == STATEMENTS_RULE else 0
             if old is not None and value <= old + allowance:
                 continue

@@ -115,6 +115,38 @@ def test_function_moved_to_a_new_file_keeps_its_finding() -> None:
     assert complexity_findings(versions) == []
 
 
+def _in_class(name: str, source: str) -> str:
+    return f"class {name}:\n" + "".join(f"    {line}\n" for line in source.splitlines())
+
+
+WIDE_METHOD = "def wide(self, a, b, c, d, e, f):\n    return a\n"
+
+
+def test_method_moved_to_another_class_in_a_new_file_keeps_its_finding() -> None:
+    # BB-167: splitting a class into mixins changes each method's qualified name
+    # (Runtime.wide becomes Mixin.wide), so the ratchet read the move as a new finding.
+    versions = [
+        _modified("src/hachi/a.py", _in_class("Runtime", WIDE_METHOD), "X = 1\n"),
+        _added("src/hachi/b.py", _in_class("Mixin", WIDE_METHOD)),
+    ]
+
+    assert complexity_findings(versions) == []
+
+
+def test_a_method_name_that_left_twice_does_not_hide_a_new_finding() -> None:
+    plain = "def wide(self, a):\n    return a\n"
+    before = _in_class("One", WIDE_METHOD) + "\n\n" + _in_class("Two", plain)
+    versions = [
+        _modified("src/hachi/a.py", before, "X = 1\n"),
+        _added("src/hachi/b.py", _in_class("Three", WIDE_METHOD)),
+    ]
+
+    findings = complexity_findings(versions)
+
+    assert len(findings) == 1
+    assert "Three.wide" in str(findings[0])
+
+
 def test_over_limit_function_may_gain_statements_within_the_allowance() -> None:
     within = "def long() -> None:\n" + "".join(f"    v{i} = {i}\n" for i in range(65))
     assert complexity_findings([_modified("src/hachi/a.py", LONG, within)]) == []
