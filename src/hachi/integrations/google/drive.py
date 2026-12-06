@@ -6,8 +6,8 @@ import mimetypes
 from pathlib import Path
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.validators import validate_email
 from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import validate_email
 
 # Maximum upload size: 100 MiB. Uploads larger than this are rejected to prevent
 # unbounded memory use during multipart buffering.

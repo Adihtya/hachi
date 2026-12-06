@@ -11,8 +11,8 @@ from typing import Any
 
 from hachi.core.agent import ToolRegistry, make_idempotency_key
 from hachi.core.security import guard_untrusted
-from hachi.core.validators import validate_email, validate_emails
 from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import validate_email, validate_emails
 
 logger = logging.getLogger(__name__)
 

@@ -472,7 +472,7 @@ Verification: consolidated workstream run 155 passed / 0 failed; `ruff` + `mypy`
   Gap: the running container has not been hit with a real browser request locally; the proxy/token/SSE wiring is asserted structurally + mirrors the proven dev proxy.
 
 ### Google Workspace config resolution (2026-06-24, user-reported: "configured in .env but does it work?")
-- Found (proven by reproduction): `core/oauth.py` captured the OAuth client id/secret as module-level globals at import time: `GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")`.
+- Found (proven by reproduction): `integrations/oauth.py` captured the OAuth client id/secret as module-level globals at import time: `GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")`.
   So a value present in `.env` but merged into the environment *after* this module was first imported (a different import order, a non-CLI entrypoint, or a `.env` in a directory the loader didn't read) was never seen: every Google tool failed "Missing GOOGLE_CLIENT_ID" despite being configured.
   Two compounding gaps: (a) `register_google_tools` gated the real-vs-stub decision on bare `os.environ`, and (b) `hachi setup` persists keys to `config_dir/.env`, but the startup loader only read `cwd/.env`, so a wizard-configured credential was written to disk and never loaded next run.
 - Changed (three layers, so "configure → it works" is reliably true):

@@ -83,7 +83,16 @@ These modules stay at the top of `hachi.core`:
 - `testing.py`, the shared fakes for core protocols.
 - `_lazy_exports.py`, which loads each subpackage's public names when they're first used.
 
-The cleanup issues place the remaining modules (`mcp_client.py`, `oauth.py`, `rest_adapter.py`, `integrations.py`, `validators.py`, `browser.py`, `voice.py`, `notifier.py`, `search_cache.py`, `tracing.py`).
+#262 places the remaining modules:
+
+| Module | Home |
+|:--|:--|
+| `oauth.py`, `validators.py`, `rest_adapter.py` | `hachi.integrations`, under the same names (done) |
+| `integrations.py` | `hachi.integrations.runtime` (done) |
+| `mcp_client.py` | a new `core.mcp` subpackage |
+| `tracing.py` | `core.obs` |
+| `search_cache.py` | `core.providers` |
+| `browser.py`, `voice.py`, `notifier.py` | a new `core.devices` subpackage |
 The existing `eval`, `obs`, and `runtime` subpackages keep their names.
 
 A move:

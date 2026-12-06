@@ -7,13 +7,13 @@ import zoneinfo
 
 from hachi.core.agent import ToolRegistry, make_idempotency_key
 from hachi.core.config import DEFAULT_TIMEZONE, resolve_timezone_name, resolve_tzinfo
-from hachi.core.validators import (
+from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import (
     validate_emails,
     validate_iso_datetime,
     validate_rrule,
     validate_time_range,
 )
-from hachi.integrations.google.service import GoogleService
 
 # Last resort when nothing on the host resolves (see hachi.core.config).
 _DEFAULT_TZ = DEFAULT_TIMEZONE
