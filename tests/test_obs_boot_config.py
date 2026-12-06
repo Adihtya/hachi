@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("opentelemetry")
 
-import hachi.core.tracing as _tracing  # noqa: E402
+import hachi.core.obs.tracing as _tracing  # noqa: E402
 from hachi.core.config import EventsSettings, ObservabilitySettings  # noqa: E402
 from hachi.core.obs import metrics as _metrics  # noqa: E402
 
@@ -78,7 +78,7 @@ def test_obs_sdk_absent_returns_gracefully(monkeypatch):
 
 def test_obs_unknown_exporter_warns_and_continues(caplog):
     """An unknown exporter kind logs a warning and leaves tracing off; boot never crashes."""
-    with caplog.at_level(logging.WARNING, logger="hachi.core.tracing"):
+    with caplog.at_level(logging.WARNING, logger="hachi.core.obs.tracing"):
         _apply(ObservabilitySettings(enabled=True, exporter="prometheus"))
     assert not _tracing.is_active()
     assert "prometheus" in caplog.text.lower() or "unknown" in caplog.text.lower()

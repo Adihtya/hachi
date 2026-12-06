@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.mcp_client import MCPServerConnection
+from hachi.core.mcp._client import MCPServerConnection
 from hachi.core.security._sandbox import SandboxExecutor
 from hachi.integrations.google.client import GoogleHTTPClient
 from hachi.integrations.notion.databases import NotionDatabases
@@ -139,7 +139,7 @@ class _StartupFailProcess:
 
 def test_mcp_start_fails_when_executable_missing(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.mcp_client.subprocess.Popen",
+        "hachi.core.mcp._client.subprocess.Popen",
         lambda *_a, **_k: (_ for _ in ()).throw(FileNotFoundError()),
     )
 
@@ -149,10 +149,10 @@ def test_mcp_start_fails_when_executable_missing(monkeypatch) -> None:
 
 def test_mcp_start_fails_closed_on_stderr_only_startup_failure(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.mcp_client.subprocess.Popen",
+        "hachi.core.mcp._client.subprocess.Popen",
         lambda *_a, **_k: _StartupFailProcess(b"fatal startup error"),
     )
-    monkeypatch.setattr("hachi.core.mcp_client.time.sleep", lambda *_a, **_k: None)
+    monkeypatch.setattr("hachi.core.mcp._client.time.sleep", lambda *_a, **_k: None)
 
     conn = MCPServerConnection("stderr-only", "fake")
     assert conn.start() is False

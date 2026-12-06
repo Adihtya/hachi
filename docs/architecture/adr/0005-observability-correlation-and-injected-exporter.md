@@ -21,7 +21,7 @@ Five additional gaps were found and corrected.
 2. Injection pattern: spans are created where work happens (`with span(...)` wrappers at choke points); the `ObservabilitySink` stamps attributes and span-events onto the active span (attribute stamper, not span emitter).
    This removes double-accounting.
 
-3. Exporter: `setup_from_config(kind, endpoint)` in `core/tracing.py` selects the exporter (`console` / `otlp` / `langfuse`).
+3. Exporter: `setup_from_config(kind, endpoint)` in `core/obs/tracing.py` selects the exporter (`console` / `otlp` / `langfuse`).
    All non-test exporters go through `BatchSpanProcessor` (async, non-blocking, per a design-review amendment).
    Vendor choice = collector config, no app code.
 

@@ -24,7 +24,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.search_cache import SearchCache
+from hachi.core.providers.search_cache import SearchCache
 from hachi.core.security import OutboundRateLimiter, guard_untrusted, validate_outbound_url
 
 logger = logging.getLogger(__name__)
@@ -211,7 +211,7 @@ def register_search_tools(
         registry: A :class:`~hachi.core.agent.ToolRegistry` instance.
         provider: A :class:`~hachi.core.providers.search.SearchProvider`
                   implementation (e.g. ``TavilySearchProvider``).
-        cache:    A :class:`~hachi.core.search_cache.SearchCache` instance.
+        cache:    A :class:`~hachi.core.providers.search_cache.SearchCache` instance.
                   Defaults to a 300-second TTL in-memory cache.
         limiter:  An :class:`~hachi.core.security.OutboundRateLimiter` instance.
                   Defaults to a 60-call-per-hour / 10-calls-per-turn limiter.

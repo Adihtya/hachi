@@ -13,7 +13,7 @@ import pytest
 
 pytest.importorskip("opentelemetry")
 
-import hachi.core.tracing as _tracing  # noqa: E402
+import hachi.core.obs.tracing as _tracing  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

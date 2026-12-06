@@ -1892,7 +1892,7 @@ class _InProcessGatewayRuntime:
         import tomlkit as _tomlkit
 
         from hachi.core.config import get_hachi_paths as _get_paths
-        from hachi.core.mcp_client import MCPServerConfig as _MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig as _MCPServerConfig
 
         env_vars = env_vars or {}
         headers = headers or {}

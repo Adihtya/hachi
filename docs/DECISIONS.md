@@ -625,7 +625,7 @@ The `resilient_call` / `HealthRecorder` / `RetryPolicy` machinery in `core/resil
 When an MCP transport error occurred, `call_tool` returned an English string (`"Error: No response from MCP server '...'"`) that the loop treated as a successful tool result (`is_error=False`), hiding failures from the LLM and the operator view.
 
 Decided/Changed.
-1. Added to `src/hachi/core/mcp_client.py`:
+1. Added to `src/hachi/core/mcp/_client.py`:
    - Three new imports at top: `MCPError`, `HealthRecorder + RetryPolicy + resilient_call`.
    - `_MCPTimeoutError(TimeoutError)`: private exception for transport-dead/no-response cases; `TimeoutError` base ensures `resilience._is_transient` recognizes it as retryable without coupling `MCPError` (which can be non-retryable protocol errors) into the transient-detection path.
    - Three new attributes in `MCPServerConnection.__init__`: `_retry_policy`, `_health_recorder`, `_reconnect_lock`, all scoped per connection so one dead server's breaker is invisible to peers.
@@ -652,9 +652,9 @@ The successful path is byte-for-byte identical to the old `call_tool` (same retu
 Verify.
 ```
 PYTHONPATH=src uv run --with pytest --no-project pytest tests/test_mcp_resilience.py tests/test_mcp_transport_and_config.py tests/test_mcp_client_timeout.py tests/test_mcp_injection_guard.py -q
-uv run ruff check src/hachi/core/mcp_client.py tests/test_mcp_resilience.py
-uv run ruff format --check src/hachi/core/mcp_client.py tests/test_mcp_resilience.py
-uv run mypy src/hachi/core/mcp_client.py src/hachi/core/resilience.py src/hachi/core/errors.py --ignore-missing-imports   # 0 errors across all three
+uv run ruff check src/hachi/core/mcp/_client.py tests/test_mcp_resilience.py
+uv run ruff format --check src/hachi/core/mcp/_client.py tests/test_mcp_resilience.py
+uv run mypy src/hachi/core/mcp/_client.py src/hachi/core/resilience.py src/hachi/core/errors.py --ignore-missing-imports   # 0 errors across all three
 ```
 
 ### Apply the compaction summary back into history

@@ -269,7 +269,7 @@ class TestMCPBootTimeout:
 
     def test_hanging_start_fails_within_timeout(self) -> None:
         """A server that hangs in start() must return False and not block."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection("slow-server", "python", boot_timeout_seconds=0.3)
 
@@ -296,7 +296,7 @@ class TestMCPBootTimeout:
 
     def test_start_succeeds_when_inner_returns_quickly(self) -> None:
         """start() passes through the True result from a fast _start_inner."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection("fast-server", "python", boot_timeout_seconds=5.0)
         conn._start_inner = lambda: True  # type: ignore[method-assign]
@@ -306,7 +306,7 @@ class TestMCPBootTimeout:
 
     def test_start_propagates_false_from_inner(self) -> None:
         """A _start_inner that returns False (e.g. exe missing) propagates to caller."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection("failing-server", "nope", boot_timeout_seconds=5.0)
         conn._start_inner = lambda: False  # type: ignore[method-assign]
@@ -316,20 +316,20 @@ class TestMCPBootTimeout:
 
     def test_boot_timeout_default_is_positive(self) -> None:
         """Sanity: the class-level default must be a positive float."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         assert MCPServerConnection.DEFAULT_BOOT_TIMEOUT_SECONDS > 0
 
     def test_boot_timeout_kwarg_is_stored(self) -> None:
         """Explicitly supplied boot_timeout_seconds is stored on the instance."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection("test", "python", boot_timeout_seconds=42.0)
         assert conn._boot_timeout_seconds == pytest.approx(42.0)
 
     def test_hanging_boot_kills_subprocess(self, monkeypatch) -> None:
         """When boot times out the subprocess (if spawned) must be killed."""
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection("slow-kill", "python", boot_timeout_seconds=0.2)
 

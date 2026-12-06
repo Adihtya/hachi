@@ -22,8 +22,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from hachi.core.providers.search import ExtractResult, SearchProvider, SearchResult
+from hachi.core.providers.search_cache import SearchCache
 from hachi.core.providers.tavily_provider import TavilySearchProvider
-from hachi.core.search_cache import SearchCache
 from hachi.core.security import OutboundRateLimiter, guard_untrusted
 from hachi.tools.search_tools import register_search_tools
 

@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from hachi.core.errors import MCPError
-from hachi.core.mcp_client import MCPServerConnection, _MCPTimeoutError
+from hachi.core.mcp._client import MCPServerConnection, _MCPTimeoutError
 from hachi.core.resilience import HealthRecorder, RetryPolicy
 
 # ---------------------------------------------------------------------------
@@ -482,7 +482,7 @@ class TestCallToolOnceUnit:
         assert result == "first\nsecond"
 
     def test_response_truncated_at_limit(self) -> None:
-        from hachi.core.mcp_client import _MCP_RESPONSE_MAX_CHARS, _MCP_TRUNCATION_MARKER
+        from hachi.core.mcp._client import _MCP_RESPONSE_MAX_CHARS, _MCP_TRUNCATION_MARKER
 
         fake = FakeTransport(alive=True)
         conn = self._conn_with_transport(fake)
