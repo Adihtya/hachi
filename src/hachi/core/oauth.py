@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 
-from hachi.core.secret_store import SecretStore, create_default_secret_store
+from hachi.core.security import SecretStore, create_default_secret_store
 
 
 def _read_dotenv_value(path: Path, key: str) -> str | None:

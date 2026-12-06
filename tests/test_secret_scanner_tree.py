@@ -19,7 +19,7 @@ import pytest
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core.secret_scanner import (
+from hachi.core.security._secret_scanner import (
     ALLOWLIST_FILENAME,
     AllowlistError,
     find_secrets,

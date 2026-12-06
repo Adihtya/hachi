@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from hachi.core.events._taxonomy import RuntimeEvent
-from hachi.core.secret_scanner import redact_secrets
+from hachi.core.security import redact_secrets
 
 
 def _looks_like_error(text: str) -> bool:

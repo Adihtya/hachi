@@ -22,11 +22,10 @@ from hachi.core.config import (
     load_effective_config,
     write_global_config,
 )
-from hachi.core.credential_vault import CredentialVault
 from hachi.core.routing.capability import Capability
 from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS
 from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.secret_store import create_default_secret_store
+from hachi.core.security import CredentialVault, create_default_secret_store
 
 logger = logging.getLogger(__name__)
 

@@ -53,7 +53,7 @@ def ogpack_install(
             import tarfile
             import tempfile
 
-            from hachi.core.archive_safety import ArchiveSecurityError, safe_extract
+            from hachi.core.security import ArchiveSecurityError, safe_extract
 
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)
@@ -184,7 +184,7 @@ def ogpack_update(
             import tarfile
             import tempfile
 
-            from hachi.core.archive_safety import ArchiveSecurityError, safe_extract
+            from hachi.core.security import ArchiveSecurityError, safe_extract
 
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)

@@ -11,7 +11,7 @@ import datetime
 from dataclasses import dataclass
 from typing import Any
 
-from hachi.core.secret_scanner import redact_secrets, redact_structure
+from hachi.core.security import redact_secrets, redact_structure
 
 # Boot lifecycle
 BOOT_PROGRESS = "boot.progress"

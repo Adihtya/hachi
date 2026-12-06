@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from hachi.core.loop import ToolRegistry
 
 if TYPE_CHECKING:
-    from hachi.core.approvals import ActionApprover
+    from hachi.core.security import ActionApprover
 
 # The full set of tool names the hub registers, used to populate
 # _GROUP_BY_TOOL_NAME in the orchestrator without hard-coding them twice.
@@ -94,7 +94,7 @@ def register_google_tools(registry: ToolRegistry, approver: ActionApprover | Non
 
     Args:
         registry: The agent's :class:`~hachi.core.loop.ToolRegistry`.
-        approver: Optional :class:`~hachi.core.approvals.ActionApprover` to wire
+        approver: Optional :class:`~hachi.core.security.ActionApprover` to wire
                   into the hub so leaf tools can gate destructive actions.  With
                   ``None``, the client fails safe (denies) when a destructive action
                   is requested without an approver.

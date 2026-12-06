@@ -44,7 +44,7 @@ def _make_slack_workspace(
     vault = _FakeVault(tokens)
 
     # Pre-import so monkeypatch can find the attribute
-    import hachi.core.credential_vault as _cv_mod
+    import hachi.core.security._credential_vault as _cv_mod
 
     monkeypatch.setattr(_cv_mod, "CredentialVault", lambda: vault)
 
@@ -60,7 +60,7 @@ def _make_notion_databases(api_key: str = "secret-test-key", monkeypatch: Any = 
     """Construct a NotionDatabases with a mocked CredentialVault."""
     vault = _FakeVault({"notion_api_key": api_key})
 
-    import hachi.core.credential_vault as _cv_mod
+    import hachi.core.security._credential_vault as _cv_mod
 
     monkeypatch.setattr(_cv_mod, "CredentialVault", lambda: vault)
 

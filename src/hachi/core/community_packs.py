@@ -44,8 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from hachi.core.archive_safety import ArchiveSecurityError
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import ArchiveSecurityError, validate_outbound_url
 
 # ---------------------------------------------------------------------------
 # Public data types
@@ -178,7 +177,7 @@ def _extract_tar(data: bytes, dest: Path) -> list[Path]:
     Strips the common single top-level prefix that GitHub archives include
     (e.g. ``{repo}-{ref}/``) and copies only ``.og`` and ``pack.json`` files.
 
-    Security: uses :func:`~hachi.core.archive_safety.safe_extract` for
+    Security: uses :func:`~hachi.core.security.safe_extract` for
     all actual writes so path-traversal and tar-bomb attacks are blocked.
     """
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
@@ -194,7 +193,7 @@ def _extract_tar(data: bytes, dest: Path) -> list[Path]:
         # renaming them so the prefix is stripped, and validating that the
         # stripped name does not itself escape *dest*.
         dest_resolved = dest.resolve()
-        subset: list[tarfile.TarInfo] = []
+        subset: list[tuple[tarfile.TarInfo, tarfile.TarInfo]] = []
         for member in members:
             if member.isdir():
                 continue
@@ -231,12 +230,12 @@ def _extract_tar(data: bytes, dest: Path) -> list[Path]:
             copy.gid = 0
             copy.uname = ""
             copy.gname = ""
-            subset.append((copy, member))  # type: ignore[arg-type]
+            subset.append((copy, member))
 
         # Now extract each validated, renamed member individually.
         dest.mkdir(parents=True, exist_ok=True)
         written: list[Path] = []
-        for copy, original in subset:  # type: ignore[misc]
+        for copy, original in subset:
             target = dest / copy.name
             target.parent.mkdir(parents=True, exist_ok=True)
             src = tf.extractfile(original)
@@ -253,7 +252,7 @@ def _extract_zip(data: bytes, dest: Path) -> list[Path]:
     Security: every member is validated against path traversal (absolute
     paths, ``..`` components, and resolved-destination escape) and zip-bomb
     resource caps are enforced, mirroring the tar path's
-    :func:`~hachi.core.archive_safety.safe_extract`.
+    :func:`~hachi.core.security.safe_extract`.
     """
     written: list[Path] = []
     dest_resolved = dest.resolve()
@@ -348,7 +347,8 @@ def _read_pack_meta(pack_dir: Path) -> dict[str, Any]:
     if not pj.exists():
         return {}
     try:
-        return json.loads(pj.read_text(encoding="utf-8"))
+        meta: dict[str, Any] = json.loads(pj.read_text(encoding="utf-8"))
+        return meta
     except (json.JSONDecodeError, OSError):
         return {}
 

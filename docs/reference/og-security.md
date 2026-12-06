@@ -57,7 +57,7 @@ The engine should formally refuse `upsert_skill` calls targeting names that shad
 - Store secrets in the secret store (`hachi secrets --set <name>`) and reference by key name.
 - Correction (2026-11-16): an earlier revision of this section claimed the CI `security` job "scans all tracked files including `.og` files for secret patterns".
   At the time that was false for the audit itself: `hachi security-audit` inspects the process environment and resolved config; its own checks never open a file, and its `oauth.google_client_secret_embedded` check fires on a `GOOGLE_CLIENT_SECRET` exported into the environment, not on a key committed to a `.og` file or any other source file.
-- Update (closed product-audit item): the CI `security` job now also passes `--scan-tree`, which runs `core/secret_scanner.py` over every git-tracked file (including `.og` files) and fails the strict gate on check id `tree.committed_secret`.
+- Update (closed product-audit item): the CI `security` job now also passes `--scan-tree`, which runs `core/security/_secret_scanner.py` over every git-tracked file (including `.og` files) and fails the strict gate on check id `tree.committed_secret`.
   The rule above is now enforced by CI for the current tree, not by review alone.
 - Allowlist discipline: deliberate test fixtures are allowlisted in `.secret-scan-allowlist` at the repo root in exactly one form, `path:kind:fingerprint`, where the fingerprint is the first 12 hex chars of the SHA-256 of the fixture value.
   An entry suppresses that one occurrence only: a different credential of the same kind in the same file still trips the gate.

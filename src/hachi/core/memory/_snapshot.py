@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from hachi.core.memory_guard import scan as guard_scan
+from hachi.core.security import scan as guard_scan
 
 if TYPE_CHECKING:
     from hachi.core.memory._index import MemoryIndex

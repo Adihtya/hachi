@@ -31,8 +31,8 @@ import pytest
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core import secret_scanner
-from hachi.core.secret_scanner import (
+from hachi.core.security import _secret_scanner as secret_scanner
+from hachi.core.security._secret_scanner import (
     TreeScanError,
     scan_tree,
     secret_fingerprint,

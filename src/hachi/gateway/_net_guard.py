@@ -5,7 +5,7 @@ that needs to validate a user-supplied URL before making an outbound request
 (provider test-connection, voice STT/TTS ``base_url`` config, etc.).
 
 The "is this address public?" decision is **delegated** to
-:func:`hachi.core.net_guard.ip_is_public`, so the gateway guard can't drift from
+:func:`hachi.core.security.ip_is_public`, so the gateway guard can't drift from
 the core guard. A duplicated predicate here would miss core changes, such as
 rejecting CGNAT addresses. Only loopback policy is local.
 
@@ -25,7 +25,7 @@ import os
 import socket
 from urllib.parse import urlparse
 
-from hachi.core.net_guard import ip_is_public
+from hachi.core.security import ip_is_public
 
 _ALLOWED_SCHEMES = {"http", "https"}
 
@@ -47,7 +47,7 @@ def is_safe_outbound_url(
     - Scheme must be ``http`` or ``https``.
     - Host must be present.
     - Host resolves via DNS and every resolved address passes
-      :func:`hachi.core.net_guard.ip_is_public`, except that loopback is
+      :func:`hachi.core.security.ip_is_public`, except that loopback is
       permitted when *allow_loopback* is set and every IP check is skipped when
       *allow_private* is set.
 

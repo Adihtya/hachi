@@ -32,7 +32,7 @@ We credit researchers by name or alias in the release notes, unless you'd rather
 
 In scope:
 
-- Permission gate bypass: any way to run an OS command or write to the filesystem outside the roots declared in `device-permissions.og` (`src/hachi/core/permissions.py`).
+- Permission gate bypass: any way to run an OS command or write to the filesystem outside the roots declared in `device-permissions.og` (`src/hachi/core/security/_permissions.py`).
 - Credential exposure: secrets leaking through logs, API responses, error messages, or the session transcript (`src/hachi/core/sessions/_store.py`).
 - Gateway authentication bypass: any condition that skips the bearer-token check in `src/hachi/gateway/fastapi_app.py`.
 - Session isolation failures: one session's data readable from another session or from the gateway's event stream.
@@ -70,10 +70,10 @@ Multi-tenant isolation is a long-term roadmap item.
 
 - Installing a skill never runs code.
   `.og` files are data, read by a pure-Python parser.
-- The permission gate (`src/hachi/core/permissions.py`) checks filesystem roots and shell allowlists when each call happens, not in the prompt.
+- The permission gate (`src/hachi/core/security/_permissions.py`) checks filesystem roots and shell allowlists when each call happens, not in the prompt.
 - Credentials live in the system keyring through `keyring`.
   Reading a key from a project `.env` file is a fallback for development only (`src/hachi/core/llm.py`).
-- Writes to memory from untrusted content are scanned by `src/hachi/core/memory_guard.py` and quarantined until the user approves them.
+- Writes to memory from untrusted content are scanned by `src/hachi/core/security/_memory_guard.py` and quarantined until the user approves them.
 - The container image runs as an unprivileged `hachi` user (UID 10001, no extra groups), and the gateway never needs root.
 
 ## Security checks in CI

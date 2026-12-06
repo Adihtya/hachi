@@ -21,7 +21,11 @@ from hachi.core.notifier import (
     _WIN_NOTIFY_TITLE_ENV,
     DesktopNotifier,
 )
-from hachi.core.permissions import _DEFAULT_BLOCKED, PermissionGate, generate_permissions_og
+from hachi.core.security._permissions import (
+    _DEFAULT_BLOCKED,
+    PermissionGate,
+    generate_permissions_og,
+)
 from hachi.tools.os_tools import RUN_SHELL_SCRIPT_SCHEMA, register_os_tools
 
 # ---------------------------------------------------------------------------
@@ -180,7 +184,7 @@ def test_ren_and_rename_are_recognized_as_exfil_stems() -> None:
     cat/copy/move. They were absent from _EXFIL_STEMS before the fix,
     so a rename in/out of a blocked path was never checked at all.
     """
-    from hachi.core.permissions import _EXFIL_STEMS
+    from hachi.core.security._permissions import _EXFIL_STEMS
 
     assert "ren" in _EXFIL_STEMS
     assert "rename" in _EXFIL_STEMS
@@ -235,7 +239,7 @@ def test_move_allowed_within_allowed_paths_when_delete_enabled(tmp_path: Path) -
     source. Enable it here to isolate the path-scope check under
     test from the (correctly, separately enforced) delete-permission check.
     """
-    from hachi.core.permissions import PermissionGate
+    from hachi.core.security import PermissionGate
 
     _gate, allowed_dir, _blocked_dir = _make_gate(tmp_path)
     pf = tmp_path / "device-permissions.og"

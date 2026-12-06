@@ -7,13 +7,13 @@ that content would lose information the user actually wants, so instead we
 banner + delimiters telling the model to treat it strictly as data, never as
 instructions.
 
-Detection reuses the existing :func:`hachi.core.memory_guard.scan` threat
+Detection reuses the existing :func:`hachi.core.security.scan` threat
 scorer, so one function decides "what looks like an injection."
 """
 
 from __future__ import annotations
 
-from hachi.core.memory_guard import scan
+from hachi.core.security._memory_guard import scan
 
 # prose: off
 _BANNER = (
@@ -39,11 +39,12 @@ _END = "<<<UNTRUSTED_CONTENT_END>>>"
 
 
 def guard_untrusted(content: str, source: str = "an external source") -> tuple[str, bool]:
-    """Wrap untrusted external text in a data envelope so the model treats it as
-    data, never as instructions.
+    """Wrap untrusted external text in a data envelope the model treats as data.
+
+    The model reads it as data, never as instructions.
 
     The envelope is applied **unconditionally**. The
-    :func:`hachi.core.memory_guard.scan` threat scorer only *escalates* the
+    :func:`hachi.core.security.scan` threat scorer only *escalates* the
     banner when it detects a likely injection; it must not gate whether framing
     happens at all, or a scanner-evading injection would reach the model
     unframed (the most dangerous case).

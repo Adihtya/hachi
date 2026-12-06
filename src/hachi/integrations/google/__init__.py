@@ -25,7 +25,7 @@ from hachi.integrations.google.sheets import SheetsService
 from hachi.integrations.google.tasks import TasksService
 
 if TYPE_CHECKING:
-    from hachi.core.approvals import ActionApprover
+    from hachi.core.security import ActionApprover
 
 
 class GoogleIntegrationHub:

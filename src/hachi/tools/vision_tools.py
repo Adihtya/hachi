@@ -32,7 +32,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import validate_outbound_url
 from hachi.core.tool_results import ToolResultBlocks
 from hachi.tools.os_tools import _normalize_user_path
 

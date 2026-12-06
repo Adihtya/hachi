@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 from hachi.core import community_packs
-from hachi.core.archive_safety import ArchiveSecurityError
 from hachi.core.community_packs import _extract_zip
-from hachi.core.permissions import MCPRules, PermissionGate
+from hachi.core.security import ArchiveSecurityError
+from hachi.core.security._permissions import MCPRules, PermissionGate
 from hachi.gateway.orchestrator import _node_is_community_pack
 from hachi.og_engine.parser import OGNode
 

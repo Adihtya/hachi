@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.memory_guard import scan
+from hachi.core.security import scan
 
 
 def test_memory_guard_allows_normal_notes() -> None:

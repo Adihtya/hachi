@@ -225,14 +225,14 @@ def _deliver_schedule_result(schedule, reply: str) -> None:
     if schedule.deliver_to == "webhook" and schedule.webhook_url:
         import urllib.request
 
-        from hachi.core.net_guard import validate_outbound_url
+        from hachi.core.security import validate_outbound_url
 
         ok, reason = validate_outbound_url(schedule.webhook_url)
         if not ok:
             console.print(f"[red]Webhook blocked[/red] ({reason}): {schedule.webhook_url}")
             return
 
-        from hachi.core.secret_scanner import redact_outbound
+        from hachi.core.security import redact_outbound
 
         safe_reply, _redacted = redact_outbound(reply)
         payload = json.dumps({"schedule": schedule.name, "result": safe_reply}).encode("utf-8")

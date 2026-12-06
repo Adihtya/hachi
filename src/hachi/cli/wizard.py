@@ -186,7 +186,7 @@ def _configured_provider_for_quickstart(svc: OnboardingService, paths: HachiPath
     # Some configs keep only api_key_ref; honor that too.
     if provider.api_key_ref:
         try:
-            from hachi.core.secret_store import create_default_secret_store
+            from hachi.core.security import create_default_secret_store
 
             if create_default_secret_store(paths=paths).get(provider.api_key_ref):
                 return provider

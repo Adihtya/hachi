@@ -13,7 +13,7 @@ import pytest
 
 
 def _make_file_store(tmp_path: Path):
-    from hachi.core.secret_store import EncryptedFileSecretStore, _MetadataStore
+    from hachi.core.security._secret_store import EncryptedFileSecretStore, _MetadataStore
 
     meta = _MetadataStore(tmp_path / "meta.json")
     return EncryptedFileSecretStore(

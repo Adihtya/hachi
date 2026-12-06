@@ -363,7 +363,7 @@ class TestSecurity:
 
         with (
             patch("hachi.core.config._paths.get_hachi_paths") as mock_paths,
-            patch("hachi.core.untrusted_content.guard_untrusted") as mock_guard,
+            patch("hachi.core.security._untrusted_content.guard_untrusted") as mock_guard,
         ):
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
@@ -676,7 +676,7 @@ class TestRegisteredFileToolsPermissionGate:
     """
 
     def _make_gate(self, tmp_path: Path) -> Any:
-        from hachi.core.permissions import PermissionGate, generate_permissions_og
+        from hachi.core.security import PermissionGate, generate_permissions_og
 
         allowed = tmp_path / "allowed"
         allowed.mkdir(parents=True, exist_ok=True)

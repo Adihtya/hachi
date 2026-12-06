@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import validate_outbound_url
 
 DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/hachi-community/hachi-packs/main/index.toml"
 INDEX_CACHE_FILENAME = "pack_index.toml"

@@ -97,7 +97,7 @@ Memory writes go through the jobs queue (`src/hachi/jobs/queue.py`), never inlin
 `MemoryGuard` quarantines writes from untrusted content.
 Failed writes surface in the `jobs/failed` read-model (visible in the TUI badge).
 
-## Permission gating (`src/hachi/core/permissions.py`)
+## Permission gating (`src/hachi/core/security/_permissions.py`)
 
 `device-permissions.og` (in the platformdirs config dir) declares:
 

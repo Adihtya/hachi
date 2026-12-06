@@ -136,7 +136,7 @@ class ProviderRegistry:
 
         Args:
             config: A :class:`~hachi.core.config.ResolvedConfig` instance.
-            secret_store: Optional :class:`~hachi.core.secret_store.SecretStore`.
+            secret_store: Optional :class:`~hachi.core.security.SecretStore`.
 
         Returns:
             A populated :class:`ProviderRegistry`.

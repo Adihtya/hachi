@@ -18,7 +18,7 @@ import logging
 import os
 
 from hachi.core.loop import ToolRegistry
-from hachi.core.permissions import PermissionGate
+from hachi.core.security import PermissionGate
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
 
     # Backend is constructed lazily on first call so a missing binary (uv / docker)
     # does not raise during tool registration and block the rest of the registry.
-    from hachi.core.sandbox import SandboxBackend, create_sandbox_backend
+    from hachi.core.security import SandboxBackend, create_sandbox_backend
 
     _executor: list[SandboxBackend] = []
 

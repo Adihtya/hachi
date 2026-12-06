@@ -17,7 +17,7 @@ import os
 from collections.abc import Mapping
 
 from hachi.core.config import HachiPaths, load_effective_config, write_global_config
-from hachi.core.credential_vault import CredentialVault
+from hachi.core.security import CredentialVault
 
 #: Logical key the bot token is stored under in the credential vault. Matches the
 #: ``<service>_<kind>`` convention used by ``slack_bot_token`` / ``notion_api_key``.

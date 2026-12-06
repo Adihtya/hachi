@@ -282,13 +282,13 @@ def handle_auto_extract(
 
     try:
         from hachi.core.config import get_hachi_paths
+        from hachi.core.security import guard_untrusted
         from hachi.core.storage import (
             FileMetaStore,
             LocalStorageProvider,
             _build_extractor_chain,
             find_extractor,
         )
-        from hachi.core.untrusted_content import guard_untrusted
 
         paths = get_hachi_paths()
         meta_store = FileMetaStore(paths.files_db)

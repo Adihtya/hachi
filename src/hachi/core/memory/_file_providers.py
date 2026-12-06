@@ -26,7 +26,7 @@ from hachi.core.memory._snapshot import file_snapshot
 from hachi.core.memory._vectors import (
     VectorStore,
 )
-from hachi.core.memory_guard import scan as guard_scan
+from hachi.core.security import scan as guard_scan
 
 if TYPE_CHECKING:
     from hachi.core.memory._index import MemoryIndex

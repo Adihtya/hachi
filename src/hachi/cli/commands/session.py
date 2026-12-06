@@ -492,7 +492,7 @@ def session_retitle(
     """
     from hachi.core.config import load_effective_config
     from hachi.core.llm import create_llm_client
-    from hachi.core.secret_store import create_default_secret_store
+    from hachi.core.security import create_default_secret_store
     from hachi.core.sessions import SessionStore, generate_title
 
     store = SessionStore()

@@ -1,5 +1,4 @@
-"""
-Action Approval Gate
+"""Action approval gate.
 
 Tier-gated approval system for destructive actions.  Provides a stable
 Protocol/ABC for approvers and three concrete implementations:
@@ -44,11 +43,11 @@ from __future__ import annotations
 import threading
 import uuid
 from collections.abc import Callable
-from typing import Any, Protocol, cast, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import anyio
 
-from hachi.core.permissions import (
+from hachi.core.security._permissions import (
     PermissionDecision,
     PermissionRequest,
     permissions_hint,
@@ -134,7 +133,7 @@ class PendingApprovalRegistry:
         entry = _PendingEntry(request)
         with self._lock:
             self._entries[request.request_id] = entry
-        return cast(str, request.request_id)
+        return request.request_id
 
     def list_pending(self) -> list[dict[str, Any]]:
         """Return all unresolved pending requests as serialisable dicts.
@@ -191,7 +190,7 @@ class PendingApprovalRegistry:
             timeout:    Maximum seconds to wait.
 
         Returns:
-            The :class:`~hachi.core.permissions.PermissionDecision` recorded by
+            The :class:`~hachi.core.security.PermissionDecision` recorded by
             :meth:`resolve`, or a synthetic deny on timeout / unknown ID.
         """
         with self._lock:
@@ -222,7 +221,7 @@ class PendingApprovalRegistry:
             timeout:    Maximum seconds to wait.
 
         Returns:
-            The :class:`~hachi.core.permissions.PermissionDecision` recorded by
+            The :class:`~hachi.core.security.PermissionDecision` recorded by
             :meth:`resolve`, or a synthetic deny on timeout / unknown ID.
         """
         return await anyio.to_thread.run_sync(
@@ -269,7 +268,8 @@ class PolicyApprover:
     """
 
     def __init__(self, tier: str) -> None:
-        """
+        """Create an approver that decides by the permission tier alone.
+
         Args:
             tier: The active permission tier (``"unrestricted"``, ``"guided"``,
                   ``"sandbox"``).
@@ -296,7 +296,7 @@ class PolicyApprover:
 class HandlerApprover:
     """TUI-path approver: delegates to an in-process callable.
 
-    Builds a :class:`~hachi.core.permissions.PermissionRequest`, emits
+    Builds a :class:`~hachi.core.security.PermissionRequest`, emits
     ``permission.requested`` / ``permission.decided`` events, then calls
     *handler* and maps the decision to a ``(bool, str)`` pair.
     """
@@ -306,10 +306,11 @@ class HandlerApprover:
         handler: Callable[[PermissionRequest], PermissionDecision],
         emit: Callable[[str, dict[str, Any]], None],
     ) -> None:
-        """
+        """Create an approver that asks the user through an in-process handler.
+
         Args:
             handler: Callable that presents the request to the user (e.g. TUI modal)
-                     and returns a :class:`~hachi.core.permissions.PermissionDecision`.
+                     and returns a :class:`~hachi.core.security.PermissionDecision`.
             emit:    Event emitter accepting ``(event_name, payload_dict)``.
         """
         self._handler = handler
@@ -369,7 +370,7 @@ class HandlerApprover:
 class RegistryApprover:
     """Gateway/channel-path approver: parks the request in the registry and blocks.
 
-    Creates a :class:`~hachi.core.permissions.PermissionRequest`, stores it
+    Creates a :class:`~hachi.core.security.PermissionRequest`, stores it
     in the :class:`PendingApprovalRegistry`, emits ``permission.requested``, then
     blocks on :meth:`~PendingApprovalRegistry.wait` until the gateway endpoint calls
     :meth:`~PendingApprovalRegistry.resolve` or the timeout expires.
@@ -396,7 +397,8 @@ class RegistryApprover:
         emit: Callable[[str, dict[str, Any]], None],
         timeout: float = 180.0,
     ) -> None:
-        """
+        """Create an approver that parks requests in the registry until answered.
+
         Args:
             registry: The process-wide :class:`PendingApprovalRegistry`.
             emit:     Event emitter accepting ``(event_name, payload_dict)``.

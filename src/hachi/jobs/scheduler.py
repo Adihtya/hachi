@@ -71,8 +71,7 @@ from typing import Any
 import httpx
 
 from hachi.core.config import resolve_tzinfo
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.secret_scanner import redact_outbound
+from hachi.core.security import redact_outbound, validate_outbound_url
 from hachi.core.storage import file_lock
 
 logger = logging.getLogger(__name__)
@@ -433,7 +432,7 @@ def deliver_result(schedule: Schedule, result: str) -> None:
       history via ``session.chat()``.
     - ``deliver_to == "webhook"``: POST a JSON body to ``schedule.webhook_url``
       with ``{"schedule_id": ..., "name": ..., "result": <redacted>}``.  Secrets
-      in the result are redacted via :func:`hachi.core.secret_scanner.redact_outbound`
+      in the result are redacted via :func:`hachi.core.security.redact_outbound`
       before transmission.  Uses :mod:`httpx` (already a project dependency) with a
       10 s timeout; errors are logged but not re-raised so one bad webhook does not
       kill other schedules.

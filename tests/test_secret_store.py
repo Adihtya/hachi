@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from hachi.core.secret_store import (
+from hachi.core.security._secret_store import (
     _CHUNK_KEY_INFIX,
     _MAX_KEYRING_BLOB_BYTES,
     CompositeSecretStore,
@@ -54,7 +54,7 @@ def test_composite_get_falls_back_when_keyring_get_is_unavailable(
 
     fallback_store.set("provider.api_key", "fallback-secret")
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.get_password",
+        "hachi.core.security._secret_store.keyring.get_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("keyring unavailable")),
     )
 
@@ -74,15 +74,15 @@ def test_missing_passphrase_blocks_fallback_set_when_keyring_unavailable(
     composite = CompositeSecretStore(primary=keyring_store, fallback=fallback_store)
 
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.set_password",
+        "hachi.core.security._secret_store.keyring.set_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("keyring unavailable")),
     )
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.get_password",
+        "hachi.core.security._secret_store.keyring.get_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("keyring unavailable")),
     )
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.delete_password",
+        "hachi.core.security._secret_store.keyring.delete_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("keyring unavailable")),
     )
 
@@ -110,10 +110,10 @@ def test_keyring_delete_metadata_desync_is_self_healed(tmp_path: Path, monkeypat
     metadata.upsert("slack.bot_token", {"name": "slack.bot_token", "backend": "keyring"})
     # Stub the read too: the real keyring is missing on CI and personal on a laptop (BB-132).
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.get_password", lambda *_args, **_kwargs: None
+        "hachi.core.security._secret_store.keyring.get_password", lambda *_args, **_kwargs: None
     )
     monkeypatch.setattr(
-        "hachi.core.secret_store.keyring.delete_password",
+        "hachi.core.security._secret_store.keyring.delete_password",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("missing in keyring")),
     )
 
@@ -161,9 +161,9 @@ def _make_store_with_simulated_windows(
 ) -> KeyringSecretStore:
     """Patch the keyring module with the simulated Windows backend and return a store."""
     _set, _get, _del = _make_simulated_windows_keyring(backing)
-    monkeypatch.setattr("hachi.core.secret_store.keyring.set_password", _set)
-    monkeypatch.setattr("hachi.core.secret_store.keyring.get_password", _get)
-    monkeypatch.setattr("hachi.core.secret_store.keyring.delete_password", _del)
+    monkeypatch.setattr("hachi.core.security._secret_store.keyring.set_password", _set)
+    monkeypatch.setattr("hachi.core.security._secret_store.keyring.get_password", _get)
+    monkeypatch.setattr("hachi.core.security._secret_store.keyring.delete_password", _del)
     return KeyringSecretStore(service_name="hachi-test")
 
 
@@ -441,9 +441,9 @@ class TestKeyringChunkingNulFreeKeys:
         collapse onto the base key and this would fail."""
         backing: dict[str, str] = {}
         _set, _get, _del = _make_truncating_windows_keyring(backing)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.set_password", _set)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.get_password", _get)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.delete_password", _del)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.set_password", _set)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.get_password", _get)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.delete_password", _del)
         store = KeyringSecretStore(service_name="hachi-test")
 
         big = "T" * 4000  # ~8000 bytes UTF-16-LE → multiple chunks
@@ -456,9 +456,9 @@ class TestKeyringChunkingNulFreeKeys:
     def test_chunked_delete_clean_under_truncation(self, monkeypatch: pytest.MonkeyPatch) -> None:
         backing: dict[str, str] = {}
         _set, _get, _del = _make_truncating_windows_keyring(backing)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.set_password", _set)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.get_password", _get)
-        monkeypatch.setattr("hachi.core.secret_store.keyring.delete_password", _del)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.set_password", _set)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.get_password", _get)
+        monkeypatch.setattr("hachi.core.security._secret_store.keyring.delete_password", _del)
         store = KeyringSecretStore(service_name="hachi-test")
 
         store.set("oauth2:google", "T" * 4000)
@@ -482,7 +482,8 @@ def _make_file_store(tmp_path: Path) -> EncryptedFileSecretStore:
 
 
 def _patch_store(monkeypatch, store):
-    monkeypatch.setattr("hachi.core.secret_store.create_default_secret_store", lambda: store)
+    target = "hachi.core.security._secret_store.create_default_secret_store"
+    monkeypatch.setattr(target, lambda: store)
 
 
 class TestSecretStoreGatewayAPI:

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from hachi.core.memory_guard import scan as guard_scan
+from hachi.core.security import scan as guard_scan
 from hachi.core.storage import atomic_write_text
 
 if TYPE_CHECKING:

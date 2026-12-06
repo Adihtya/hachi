@@ -20,7 +20,7 @@ from hachi.core.config._paths import (
     get_hachi_paths,
 )
 from hachi.core.config._settings import PermissionTier, ProviderKind
-from hachi.core.permissions import generate_permissions_og
+from hachi.core.security import generate_permissions_og
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 from hachi.gateway.workspace import install_optional_skill_pack
 
@@ -216,7 +216,7 @@ def persist_provider_api_key_with_fallback(
     try:
         store = secret_store
         if store is None:
-            from hachi.core.secret_store import create_default_secret_store
+            from hachi.core.security import create_default_secret_store
 
             store = create_default_secret_store(paths=resolved_paths)
         store.set(env_name, key)
@@ -301,7 +301,7 @@ def forget_provider_api_key(
     try:
         store = secret_store
         if store is None:
-            from hachi.core.secret_store import create_default_secret_store
+            from hachi.core.security import create_default_secret_store
 
             store = create_default_secret_store(paths=resolved_paths)
         # Only report the keyring when a key was actually there and is now gone;
@@ -471,7 +471,7 @@ def probe_provider_connection(
     resolved_key = (api_key or "").strip() or env_val
     if not resolved_key and env_name:
         try:
-            from hachi.core.secret_store import create_default_secret_store
+            from hachi.core.security import create_default_secret_store
 
             stored = create_default_secret_store().get(env_name)
             if stored:
@@ -735,7 +735,7 @@ class OnboardingService:
         # restart, but the LLM client can still use it.
         if not resolved and env_name:
             try:
-                from hachi.core.secret_store import create_default_secret_store
+                from hachi.core.security import create_default_secret_store
 
                 resolved = create_default_secret_store().get(env_name)
             except Exception:
@@ -812,7 +812,7 @@ class OnboardingService:
                 lookup = api_key_ref or env_name
                 if lookup:
                     try:
-                        from hachi.core.secret_store import create_default_secret_store
+                        from hachi.core.security import create_default_secret_store
 
                         resolved = create_default_secret_store().get(lookup)
                     except Exception:

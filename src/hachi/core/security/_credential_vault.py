@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import time
 
-from hachi.core.secret_store import SecretStore, create_default_secret_store
+from hachi.core.security._secret_store import SecretStore, create_default_secret_store
 
 # Default TTL for in-memory credential cache (seconds).
 # Rotated credentials in the backing store become visible within this window.

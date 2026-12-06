@@ -19,7 +19,7 @@ class NotionService:
     NOTION_VERSION = "2022-06-28"
 
     def __init__(self):
-        from hachi.core.credential_vault import CredentialVault
+        from hachi.core.security import CredentialVault
 
         self._vault = CredentialVault()
         # Avoid interactive stdin prompts during TUI boot. We resolve lazily per call.
