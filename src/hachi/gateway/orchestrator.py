@@ -1627,7 +1627,7 @@ class AgentSession:
 
         return response  # guaranteed str by the `or ""` normalization above
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         """Gracefully close all persistent connections, MCP servers, and session store."""
         runner = getattr(self, "_schedule_runner", None)
         if runner is not None:

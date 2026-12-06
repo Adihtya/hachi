@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.cli.main import _InProcessGatewayRuntime
+from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 from hachi.core.events import RuntimeEvent, RuntimeReadModelStore
 from hachi.gateway.control_plane import GatewayProtocolError
 
@@ -30,8 +30,10 @@ def test_update_memory_rejects_non_boolean_values(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="must be a boolean"):
         runtime.update_memory({"memory": {"enable_session_history": "false"}})
@@ -41,8 +43,10 @@ def test_update_memory_accepts_boolean_values(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     result = runtime.update_memory(
         {"memory": {"enable_session_history": False, "enable_semantic_memory": False}}
@@ -80,7 +84,7 @@ def _fake_boot_agent(on_event=None, on_permission_request=None, resume_session_i
 
 
 def test_runtime_events_are_scoped_per_session(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
 
     runtime = _InProcessGatewayRuntime()
     runtime.register_connection("session-a", None)  # type: ignore[arg-type]
@@ -97,7 +101,7 @@ def test_runtime_events_are_scoped_per_session(monkeypatch) -> None:
 
 
 def test_runtime_events_remain_isolated_under_parallel_sessions(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
 
     runtime = _InProcessGatewayRuntime()
     runtime.register_connection("session-a", None)  # type: ignore[arg-type]
@@ -130,7 +134,7 @@ def test_runtime_events_remain_isolated_under_parallel_sessions(monkeypatch) -> 
 
 
 def test_runtime_event_buffer_caps_at_2000_and_handles_sparse_cursors(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
 
     runtime = _InProcessGatewayRuntime()
     runtime.register_connection("session-a", None)  # type: ignore[arg-type]

@@ -202,7 +202,7 @@ class TestMcpRegisterPreservesEntryFields:
         ``MCPServerConfig`` (which has no ``enabled`` field) so only ``transport`` +
         ``url`` survive.
         """
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         rt = _InProcessGatewayRuntime()
@@ -220,7 +220,7 @@ class TestMcpRegisterPreservesEntryFields:
         self, tmp_path: Path
     ) -> None:
         """Switching transport on re-register drops stale managed keys but keeps ``enabled``."""
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         rt = _InProcessGatewayRuntime()
@@ -240,7 +240,7 @@ class TestMcpRegisterPreservesEntryFields:
         """Registering+deleting one server must not mutate a pre-existing sibling entry."""
         import tomlkit
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         config_toml.write_text(

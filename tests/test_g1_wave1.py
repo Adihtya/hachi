@@ -296,7 +296,7 @@ def test_skill_add_missing_kennel_id_returns_422() -> None:
 
 def test_pending_resume_session_id_consumed_on_first_connect() -> None:
     """The pending resume id is consumed on the first register_connection call."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
     from hachi.gateway.control_plane import ConnectRequest
 
     runtime = _InProcessGatewayRuntime()
@@ -327,7 +327,7 @@ def test_pending_resume_session_id_consumed_on_first_connect() -> None:
 
 def test_pending_resume_not_consumed_when_agents_already_exist() -> None:
     """The pending resume id is only consumed for the very first session."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
     from hachi.gateway.control_plane import ConnectRequest
 
     runtime = _InProcessGatewayRuntime()
@@ -360,7 +360,7 @@ def test_update_limits_runtime_writes_config(
     """update_limits writes max_turn_cost_usd (per-task) and max_daily_cost_usd (daily)."""
     from types import SimpleNamespace
 
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     class _FakeLimits:
         max_turn_cost_usd: float | None = None
@@ -388,8 +388,10 @@ def test_update_limits_runtime_writes_config(
 
     cfg = _FakeConfig()
     written: list[Any] = []
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda c: written.append(c))
+    monkeypatch.setattr("hachi.cli.gateway_runtime._permissions.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._permissions.write_global_config", lambda c: written.append(c)
+    )
 
     runtime = _InProcessGatewayRuntime()
     runtime.update_limits({"per_task_cap_usd": 2.0, "daily_cap_usd": 10.0})

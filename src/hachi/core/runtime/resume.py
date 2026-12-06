@@ -110,8 +110,9 @@ def _do_resume(session_id: str, context: dict[str, Any], cursor: int) -> str:
 
     Hot path: the session is live in the active runtime → chat() directly.
     Cold path: the session is GONE (gateway restarted) → rehydrate from the
-    SQLite transcript via :meth:`~hachi.cli.main._InProcessGatewayRuntime.rehydrate_session`,
-    then inject the wait result and run a new turn.  The rehydration reuses
+    SQLite transcript via the runtime's ``rehydrate_session`` (see
+    :class:`~hachi.cli.gateway_runtime._InProcessGatewayRuntime`), then inject the
+    wait result and run a new turn.  The rehydration reuses
     the same ``boot_agent(resume_session_id=…)`` machinery as a normal session
     resume so the transcript replay is REAL, not faked.
 

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.cli.main import _InProcessGatewayRuntime
+from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 from hachi.core.config import (
     HachiPaths,
     ResolvedConfig,
@@ -77,8 +77,10 @@ def test_update_provider_accepts_supported_kinds(monkeypatch) -> None:
     cfg.provider.kind = "openai-compatible"
     cfg.provider.model = "gpt-4.1-mini"
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     anthropic = runtime.update_provider(
         {"provider": {"kind": "anthropic", "model": "gpt-4.1-mini"}}
@@ -109,9 +111,13 @@ def test_update_provider_persists_raw_api_key_securely(monkeypatch) -> None:
     cfg = _FakeConfig()
     store = _FakeStore()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: store)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: store
+    )
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")  # register for auto-cleanup
 
     result = runtime.update_provider(
@@ -132,9 +138,13 @@ def test_update_provider_treats_raw_key_in_api_key_ref_as_secret(monkeypatch) ->
     cfg = _FakeConfig()
     store = _FakeStore()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: store)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: store
+    )
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
 
     result = runtime.update_provider(
@@ -150,9 +160,13 @@ def test_update_provider_preserves_env_name_api_key_ref(monkeypatch) -> None:
     cfg = _FakeConfig()
     store = _FakeStore()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: store)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: store
+    )
 
     result = runtime.update_provider(
         {"provider": {"kind": "anthropic", "api_key_ref": "ANTHROPIC_API_KEY"}}
@@ -194,8 +208,10 @@ def test_update_provider_rejects_invalid_kind_and_blank_model(monkeypatch) -> No
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="provider.kind must be"):
         runtime.update_provider({"provider": {"kind": "not-real"}})
@@ -208,8 +224,10 @@ def test_update_provider_currently_accepts_malformed_base_url(monkeypatch) -> No
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     result = runtime.update_provider(
         {
@@ -250,8 +268,10 @@ def test_update_permissions_rejects_invalid_tier(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="permissions.tier must be"):
         runtime.update_permissions({"permissions": {"tier": "root"}})
@@ -261,8 +281,10 @@ def test_update_permissions_accepts_supported_tiers(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     for tier in ("sandbox", "guided", "unrestricted"):
         result = runtime.update_permissions({"permissions": {"tier": tier}})
@@ -273,8 +295,10 @@ def test_update_memory_is_idempotent_for_noop_payload(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     baseline = runtime.update_memory({"memory": {}})
     repeated = runtime.update_memory({"memory": {}})
@@ -288,8 +312,10 @@ def test_update_memory_partial_write_preserves_other_fields(monkeypatch) -> None
     runtime = _InProcessGatewayRuntime()
     cfg = _FakeConfig()
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     result = runtime.update_memory({"memory": {"enable_session_history": False}})
 
@@ -309,8 +335,8 @@ def test_update_permissions_persists_ask_before_rule(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _real_cfg()
     captured: list[ResolvedConfig] = []
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", captured.append)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.write_global_config", captured.append)
 
     result = runtime.update_permissions({"permissions": {"ask_before": {"delete_files": False}}})
 
@@ -325,8 +351,10 @@ def test_update_permissions_persists_ask_before_rule(monkeypatch) -> None:
 def test_update_permissions_tier_and_ask_before_together(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _real_cfg()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     result = runtime.update_permissions(
         {"permissions": {"tier": "sandbox", "ask_before": {"network_egress": False}}}
@@ -339,8 +367,10 @@ def test_update_permissions_tier_and_ask_before_together(monkeypatch) -> None:
 def test_update_permissions_rejects_unknown_ask_before_key(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _real_cfg()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="not a recognized rule"):
         runtime.update_permissions({"permissions": {"ask_before": {"format_disk": True}}})
@@ -349,8 +379,10 @@ def test_update_permissions_rejects_unknown_ask_before_key(monkeypatch) -> None:
 def test_update_permissions_rejects_non_bool_ask_before_value(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _real_cfg()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="must be a boolean"):
         runtime.update_permissions({"permissions": {"ask_before": {"delete_files": "yes"}}})
@@ -359,8 +391,10 @@ def test_update_permissions_rejects_non_bool_ask_before_value(monkeypatch) -> No
 def test_update_permissions_rejects_non_object_ask_before(monkeypatch) -> None:
     runtime = _InProcessGatewayRuntime()
     cfg = _real_cfg()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda _config: None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.write_global_config", lambda _config: None
+    )
 
     with pytest.raises(GatewayProtocolError, match="ask_before must be an object"):
         runtime.update_permissions({"permissions": {"ask_before": ["delete_files"]}})

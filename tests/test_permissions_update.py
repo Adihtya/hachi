@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, patch
 
 def _build_runtime(tmp_path: Path):
     """Return a minimal _InProcessGatewayRuntime wired to tmp_path."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     config_toml = tmp_path / "settings.toml"
     config_toml.write_text("[permissions]\ntier = 'guided'\n", encoding="utf-8")
@@ -49,7 +49,10 @@ class TestUpdatePermissionsRegeneratesOg:
         with (
             patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
-            patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
+            patch(
+                "hachi.cli.gateway_runtime._config.get_permissions_file",
+                return_value=permissions_og,
+            ),
         ):
             rt.update_permissions({"tier": "unrestricted"})
 
@@ -73,7 +76,10 @@ class TestUpdatePermissionsRegeneratesOg:
         with (
             patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
-            patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
+            patch(
+                "hachi.cli.gateway_runtime._config.get_permissions_file",
+                return_value=permissions_og,
+            ),
         ):
             rt.update_permissions({"tier": "guided"})
 
@@ -90,7 +96,10 @@ class TestUpdatePermissionsRegeneratesOg:
         with (
             patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
-            patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
+            patch(
+                "hachi.cli.gateway_runtime._config.get_permissions_file",
+                return_value=permissions_og,
+            ),
         ):
             rt.update_permissions({"ask_before": {"delete_files": True}})
 

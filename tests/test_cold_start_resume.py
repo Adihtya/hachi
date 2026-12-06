@@ -181,7 +181,7 @@ class TestColdStartResume:
         run = _waiting_run("run-cold-001", prior_sid, run_store)
 
         # Build a runtime whose boot_agent captures resume_session_id.
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         booted_agents: list[_ScriptedAgent] = []
@@ -195,7 +195,7 @@ class TestColdStartResume:
             booted_agents.append(agent)
             return agent  # type: ignore[return-value]
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
 
         # Patch RunStateStore so resume_run uses our temp-dir store.
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
@@ -261,7 +261,7 @@ class TestLiveSessionPath:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-live-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
 
@@ -277,7 +277,7 @@ class TestLiveSessionPath:
             boot_call_count += 1
             return _ScriptedAgent(session_store, kwargs.get("resume_session_id"))  # type: ignore[return-value]
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
         import hachi.cli.main as main_mod
 
@@ -349,14 +349,14 @@ class TestIdempotency:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-idem-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         live_agent = _ScriptedAgent(session_store, resume_session_id=None)
         runtime._agents[prior_sid] = live_agent
         runtime._chat_locks[prior_sid] = threading.Lock()
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", lambda **kw: live_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", lambda **kw: live_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
         import hachi.cli.main as main_mod
 

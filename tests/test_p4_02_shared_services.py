@@ -244,7 +244,7 @@ def test_get_og_graph_runtime_populated_without_session() -> None:
     the bundled default skills (loaded via ``skills_dir``, not the non-existent
     ``paths.workspace_dir``).
     """
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     graph = runtime.get_og_graph()

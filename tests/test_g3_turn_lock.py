@@ -16,7 +16,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 # We import the class under test directly; no real LLM involved.
-from hachi.cli.main import _InProcessGatewayRuntime
+from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
 # ---------------------------------------------------------------------------
 # Helpers

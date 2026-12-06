@@ -7,7 +7,7 @@ Until they exist, the listed screens stay on seeded fixtures behind a visible "p
 
 ## Conventions (match the existing gateway)
 
-- Where to add: a route in `src/hachi/gateway/fastapi_app.py` → a method on `GatewayControlPlane` (`src/hachi/gateway/control_plane.py`) → a handler on `_InProcessGatewayRuntime` (`src/hachi/cli/main.py`), wired in `_build_gateway_control_plane`.
+- Where to add: a route in `src/hachi/gateway/fastapi_app.py` → a method on `GatewayControlPlane` (`src/hachi/gateway/control_plane.py`) → a handler on the mixin for that area in `src/hachi/cli/gateway_runtime/`, wired in `_build_gateway_control_plane`.
 - JSON style: `snake_case` keys.
   Lists are either returned bare (`[...]`) or under a single key envelope (`{"schedules": [...]}`); both patterns already exist.
 - Auth: all routes carry `protected_dependencies` (Bearer).

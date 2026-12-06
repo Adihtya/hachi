@@ -1165,7 +1165,7 @@ class GatewayControlPlane:
 
         Fetches directly from the SQLite ``messages`` table via the
         ``_get_session_messages`` callback (wired from
-        :meth:`~hachi.cli.main._InProcessGatewayRuntime.session_messages`).
+        :meth:`~hachi.cli.gateway_runtime._InProcessGatewayRuntime.session_messages`).
 
         The caller (HTTP layer) converts ``None`` to HTTP 404.
 

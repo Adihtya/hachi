@@ -82,11 +82,11 @@ class _FakeResolvedConfig:
 
 def test_get_config_includes_limits_frontend_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """GET /config must return limits.per_task_cap_usd and limits.daily_cap_usd."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     fake_cfg = _FakeResolvedConfig(per_task=1.5, daily=10.0)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: fake_cfg)
 
     result = runtime.get_config()
     assert "limits" in result
@@ -96,11 +96,11 @@ def test_get_config_includes_limits_frontend_keys(monkeypatch: pytest.MonkeyPatc
 
 def test_get_config_limits_null_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unset caps must appear as None (not missing) so the frontend round-trips."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     fake_cfg = _FakeResolvedConfig(per_task=None, daily=None)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: fake_cfg)
 
     result = runtime.get_config()
     assert result["limits"]["per_task_cap_usd"] is None
@@ -109,11 +109,11 @@ def test_get_config_limits_null_when_unset(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_get_config_endpoint_includes_limits_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """The /config HTTP endpoint must return limits with the frontend-facing keys."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     fake_cfg = _FakeResolvedConfig(per_task=2.0, daily=20.0)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: fake_cfg)
 
     cp = GatewayControlPlane(get_config=runtime.get_config)
     with _app(cp) as client:
@@ -170,10 +170,13 @@ def test_get_config_masks_provider_secrets(monkeypatch: pytest.MonkeyPatch) -> N
     replaced with ``"***"``. ``base_url`` is not itself a secret and stays
     visible (matching /providers) so the UI can still display/edit it.
     """
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: _real_config_with_secrets())
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.load_effective_config",
+        lambda: _real_config_with_secrets(),
+    )
 
     result = runtime.get_config()
 
@@ -189,10 +192,13 @@ def test_get_config_masks_provider_secrets(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_get_config_endpoint_masks_secrets_via_http(monkeypatch: pytest.MonkeyPatch) -> None:
     """The GET /config HTTP endpoint must not echo secret refs or raw header values."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: _real_config_with_secrets())
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._config.load_effective_config",
+        lambda: _real_config_with_secrets(),
+    )
 
     cp = GatewayControlPlane(get_config=runtime.get_config)
     with _app(cp) as client:
@@ -266,7 +272,7 @@ def test_authoring_save_source_runtime_validation(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.TempPathFactory
 ) -> None:
     """_InProcessGatewayRuntime.authoring_save_source rejects parse failures for .og."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
     from hachi.gateway.control_plane import GatewayUnavailableError
 
     runtime = _InProcessGatewayRuntime()
@@ -286,7 +292,7 @@ def test_authoring_save_source_non_og_skips_parse(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.fixture
 ) -> None:
     """authoring_save_source for non-.og targets skips parse validation."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     toml_file = tmp_path / "settings.toml"
@@ -368,7 +374,7 @@ def test_spend_returns_correct_shape() -> None:
 
 def test_capabilities_includes_configured_field(monkeypatch: pytest.MonkeyPatch) -> None:
     """GET /capabilities must include a ``configured`` boolean per item."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
 
@@ -379,7 +385,7 @@ def test_capabilities_includes_configured_field(monkeypatch: pytest.MonkeyPatch)
     cap_state.secret_ref = None
     fake_cfg.capabilities = {"google": cap_state}
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: fake_cfg)
 
     # connector_status import may fail in the test env, so suppress the error.
     monkeypatch.setattr(
@@ -486,7 +492,7 @@ def test_memory_fact_add_agent_profile_group() -> None:
 
 def test_memory_fact_add_runtime_group_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     """_InProcessGatewayRuntime._MEMORY_GROUPS must contain all three FE groups."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     assert {"core_memory", "user_profile", "agent_profile"} == set(runtime._MEMORY_GROUPS)
@@ -494,7 +500,7 @@ def test_memory_fact_add_runtime_group_mapping(monkeypatch: pytest.MonkeyPatch) 
 
 def test_memory_fact_add_all_three_groups_via_runtime(tmp_path: Path) -> None:
     """Each of the three FE group names saves its fact to that group."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
     from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryWriter
 
     memory_dir = tmp_path / "memory"
