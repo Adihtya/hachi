@@ -123,9 +123,9 @@ from hachi.jobs.scheduler import (
     deliver_result,
 )
 from hachi.og_engine.engine import SkillEngine
+from hachi.tools.catalog import TOOL_SPECS
 from hachi.tools.google_tools import GOOGLE_TOOL_NAMES
 from hachi.tools.registration import (
-    TOOL_SPECS,
     BootDeps,
     ToolRegistrar,
 )

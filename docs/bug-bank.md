@@ -2047,6 +2047,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a move check that keys on a qualified name also needs a fallback for the same function under a new owner; match by the bare name only when exactly one function of that name left, so a new function can't borrow another's finding.
 - Locked by: `tests/test_check_standard.py::test_method_moved_to_another_class_in_a_new_file_keeps_its_finding`, with `test_a_method_name_that_left_twice_does_not_hide_a_new_finding` keeping ambiguous moves strict.
 
+### BB-168: Importing the SDK loaded every tool and channel module
+
+- Symptom: `import hachi.sdk` loaded 113 Hachi modules, up from 60, including every tool, every channel, the job queue, and the `.og` engine.
+- Root cause: moving the tool table out of the gateway (#386) put `TOOL_SPECS` in `hachi/tools/registration.py`, the module that also defines `ToolSpec`, which `hachi.sdk` re-exports; the table imports every tool module.
+- Avoid: keep a table that imports every implementation apart from the types it uses, and measure what a public import loads when you move code into a module the SDK imports.
+- Locked by: `tests/unit/test_sdk_imports.py::test_importing_the_sdk_does_not_load_the_tool_modules`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
