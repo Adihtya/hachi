@@ -39,7 +39,8 @@ User input
 
 | Path | Role |
 |------|------|
-| `src/hachi/cli/main.py` | Typer CLI + in-process gateway runtime |
+| `src/hachi/cli/main.py` | Typer CLI |
+| `src/hachi/cli/gateway_runtime/` | In-process gateway runtime: one mixin per API area |
 | `src/hachi/gateway/orchestrator.py` | Session boot: wires workspace, tools, LLM, memory |
 | `src/hachi/core/agent/_loop.py` | ReAct execution loop; drives tool calling |
 | `src/hachi/core/agent/_turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |

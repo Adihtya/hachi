@@ -73,8 +73,10 @@ class TestGatewayModelsLiveDiscovery:
         fake_client = _make_fake_client(
             ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-8"]
         )
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
@@ -91,8 +93,10 @@ class TestGatewayModelsLiveDiscovery:
         fake_client = _make_fake_client(
             ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-8"]
         )
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
@@ -111,8 +115,10 @@ class TestGatewayModelsLiveDiscovery:
         fake_client = _make_fake_client(
             ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-8"]
         )
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
@@ -137,8 +143,10 @@ class TestGatewayModelsStaticFallback:
         """Static fallback must include claude-opus-4-8 (no stale *-4-5-only list)."""
         cfg = _cfg(model="claude-sonnet-4-6")
         # create_llm_client raises to simulate offline/no-key scenario.
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr(
             "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no API key")),
@@ -155,8 +163,10 @@ class TestGatewayModelsStaticFallback:
     def test_fallback_includes_configured_model(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Configured model must appear in fallback even when discovery fails."""
         cfg = _cfg(model="claude-opus-4-8")
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr(
             "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")),
@@ -176,8 +186,10 @@ class TestGatewayModelsStaticFallback:
         """When list_models() returns [] (offline but client creates ok), use static."""
         cfg = _cfg(model="claude-sonnet-4-6")
         fake_client = _make_fake_client([])  # empty discovery
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
@@ -243,8 +255,10 @@ class TestGatewayModelsHTTPRoute:
         # Force Anthropic config with no usable API key so the static fallback is
         # exercised (same isolation pattern as TestGatewayModelsStaticFallback).
         cfg = _cfg(model="claude-sonnet-4-6")
-        monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+        monkeypatch.setattr("hachi.cli.gateway_runtime._config.load_effective_config", lambda: cfg)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_runtime._config.create_default_secret_store", lambda: object()
+        )
         monkeypatch.setattr(
             "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no ANTHROPIC_API_KEY")),

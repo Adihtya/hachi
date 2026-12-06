@@ -388,8 +388,10 @@ def test_update_limits_runtime_writes_config(
 
     cfg = _FakeConfig()
     written: list[Any] = []
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.write_global_config", lambda c: written.append(c))
+    monkeypatch.setattr("hachi.cli.gateway_runtime._permissions.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.gateway_runtime._permissions.write_global_config", lambda c: written.append(c)
+    )
 
     runtime = _InProcessGatewayRuntime()
     runtime.update_limits({"per_task_cap_usd": 2.0, "daily_cap_usd": 10.0})
