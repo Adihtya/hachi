@@ -2,7 +2,7 @@
 
 See the "Hot-path model tiering" entry in docs/DECISIONS.md.
 
-Maps a single user turn to a :class:`~hachi.core.routing.capability.Capability`
+Maps a single user turn to a :class:`~hachi.core.llm._routing.capability.Capability`
 using cheap lexical heuristics, with no extra LLM call.  The result is a *routing hint*,
 not a correctness gate: a wrong classification degrades routing quality, not output.
 
@@ -26,7 +26,7 @@ Rules (evaluated top-to-bottom; first match wins):
 5. **GENERAL** (default): all other turns.
 
 Note: ``GENERAL`` is not a member of :class:`Capability`; callers should treat it as
-a sentinel and fall back to :attr:`~hachi.core.routing.router.ModelRouter.default_client`.
+a sentinel and fall back to :attr:`~hachi.core.llm._routing.router.ModelRouter.default_client`.
 The function returns a ``Capability`` **or** the string literal ``"general"``.
 Returning a string keeps the classifier dependency-free (no import of Capability needed
 at the call site).
@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import re
 
-from hachi.core.routing.capability import Capability
+from hachi.core.llm._routing.capability import Capability
 
 # ---------------------------------------------------------------------------
 # Token-length heuristic: assume ~4 chars per token (rough but fast).
@@ -128,8 +128,8 @@ def classify_turn_capability(user_input: str) -> Capability:
     """Classify *user_input* into the most appropriate :class:`Capability`.
 
     This is a pure function (no I/O, no LLM calls).  It returns a
-    :class:`~hachi.core.routing.capability.Capability` to pass to
-    :meth:`~hachi.core.routing.router.ModelRouter.select`.
+    :class:`~hachi.core.llm._routing.capability.Capability` to pass to
+    :meth:`~hachi.core.llm._routing.router.ModelRouter.select`.
 
     The mapping is deliberately conservative: prefer misclassifying a
     REASONING turn as GENERAL over wrongly routing a simple greeting to a

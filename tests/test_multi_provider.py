@@ -22,16 +22,20 @@ from typing import Any
 
 import pytest
 
-from hachi.core.cost import CostSnapshot, CostTracker, ModelCostSnapshot
-from hachi.core.llm import BaseLLMClient, LLMResponse, Message, TokenUsage
+from hachi.core.llm import (
+    Capability,
+    ModelRegistry,
+    ModelRouter,
+    NoRouteError,
+    RouteConstraints,
+    RoutingPolicy,
+)
+from hachi.core.llm._client import BaseLLMClient, LLMResponse, Message, TokenUsage
+from hachi.core.llm._cost import CostSnapshot, CostTracker, ModelCostSnapshot
+from hachi.core.llm._routing.budget import budget_constraints
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 from hachi.core.providers.base import ProviderHealth
 from hachi.core.resilience import HealthRecorder, ResilientClient, RetryPolicy
-from hachi.core.routing.budget import budget_constraints
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
-from hachi.core.routing.router import ModelRouter, NoRouteError, RouteConstraints
 
 # ---------------------------------------------------------------------------
 # Test doubles

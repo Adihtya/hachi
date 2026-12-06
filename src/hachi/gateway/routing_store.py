@@ -20,7 +20,7 @@ import logging
 import threading
 from pathlib import Path
 
-from hachi.core.routing.snapshot import RoutingSnapshot
+from hachi.core.llm import RoutingSnapshot
 
 logger = logging.getLogger(__name__)
 

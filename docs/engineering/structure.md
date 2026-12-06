@@ -65,7 +65,8 @@ The target layout splits it into these subpackages, and each cleanup issue under
 | Subpackage | Holds | Modules that move there |
 |:--|:--|:--|
 | `core.agent` | The execution loop and what one turn needs. | `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `lease_manager.py`, `workflow_composer.py`, `idempotency.py` |
-| `core.llm` | Model clients, providers, routing, and cost. | `llm.py`, `unofficial_providers.py`, `cost.py`, `cache_observability.py`, and the `providers` and `routing` subpackages |
+| `core.llm` | Model clients, model routing, and cost. | Done in #254: `llm.py` (now `_client.py`), `unofficial_providers.py`, `cost.py`, and `cache_observability.py` (now each with a `_` prefix), and the `routing` subpackage (now `_routing`) |
+| `core.providers` | The provider adapters for every modality (models, speech, search, storage, embeddings) and their registry. | Stays its own subpackage: it serves more than models, so it doesn't belong in `core.llm` |
 | `core.memory` | Storing, indexing, and recalling memory. | Done in #255: the former `memory.py` (now `_session.py`), the `memory_*.py` modules except `memory_guard.py`, `conversation_memory.py`, `graph_recall.py`, and `user_profile.py` |
 | `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | Done in #256: `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, and `rate_limit.py`, now each with a `_` prefix |
 | `core.sessions` | Session persistence and titles. | Done in #257: `session_store.py` (now `_store.py`) and `session_titler.py` (now `_titler.py`) |

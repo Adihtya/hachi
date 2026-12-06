@@ -17,12 +17,11 @@ from typing import Any
 
 import pytest
 
-from hachi.core.llm import LLMResponse, TokenUsage
+from hachi.core.llm import Capability, classify_turn_capability
+from hachi.core.llm._client import LLMResponse, TokenUsage
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
+from hachi.core.llm._routing.router import NoRouteError, ResolvedModel
 from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.classifier import classify_turn_capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-from hachi.core.routing.router import NoRouteError, ResolvedModel
 from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------

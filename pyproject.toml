@@ -300,7 +300,7 @@ ignore_imports = [
     # that have no engine-level home yet. All lazy except onboarding. Burn down by
     # introducing a GatewayControlPlane protocol owned by core.
     "hachi.core.config._onboarding -> hachi.gateway.workspace",
-    "hachi.core.cost -> hachi.gateway.shared_services",
+    "hachi.core.llm._cost -> hachi.gateway.shared_services",
     "hachi.core.runtime.resume -> hachi.gateway.shared_services",
     "hachi.tools.config_tools -> hachi.gateway.workspace",
 ]
@@ -346,6 +346,12 @@ name = "code outside hachi.core.skills imports only its public names"
 type = "protected"
 protected_modules = ["hachi.core.skills.*"]
 allowed_importers = ["hachi.core.skills"]
+
+[[tool.importlinter.contracts]]
+name = "code outside hachi.core.llm imports only its public names"
+type = "protected"
+protected_modules = ["hachi.core.llm.*"]
+allowed_importers = ["hachi.core.llm"]
 
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is

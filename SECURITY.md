@@ -72,7 +72,7 @@ Multi-tenant isolation is a long-term roadmap item.
   `.og` files are data, read by a pure-Python parser.
 - The permission gate (`src/hachi/core/security/_permissions.py`) checks filesystem roots and shell allowlists when each call happens, not in the prompt.
 - Credentials live in the system keyring through `keyring`.
-  Reading a key from a project `.env` file is a fallback for development only (`src/hachi/core/llm.py`).
+  Reading a key from a project `.env` file is a fallback for development only (`src/hachi/core/llm/_client.py`).
 - Writes to memory from untrusted content are scanned by `src/hachi/core/security/_memory_guard.py` and quarantined until the user approves them.
 - The container image runs as an unprivileged `hachi` user (UID 10001, no extra groups), and the gateway never needs root.
 

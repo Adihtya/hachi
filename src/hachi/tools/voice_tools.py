@@ -362,7 +362,7 @@ def _resolve_stt_from_registry(provider_registry: Any | None) -> SpeechToText | 
     if provider_registry is None:
         return None
     try:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         speech = provider_registry.get_speech(Capability.SPEECH_TO_TEXT)
         if speech is None:
@@ -381,7 +381,7 @@ def _resolve_tts_from_registry(provider_registry: Any | None) -> TextToSpeech | 
     if provider_registry is None:
         return None
     try:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         speech = provider_registry.get_speech(Capability.TEXT_TO_SPEECH)
         if speech is None:

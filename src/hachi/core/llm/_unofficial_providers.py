@@ -45,7 +45,7 @@ from typing import Any
 
 import httpx
 
-from hachi.core.llm import BaseLLMClient, LLMResponse, Message, TokenUsage
+from hachi.core.llm._client import BaseLLMClient, LLMResponse, Message, TokenUsage
 
 logger = logging.getLogger(__name__)
 

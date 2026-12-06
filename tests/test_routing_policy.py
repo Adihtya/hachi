@@ -5,9 +5,7 @@ GATE-COMPAT: no [routing] config → single model for every capability.
 
 from __future__ import annotations
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
+from hachi.core.llm import Capability, ModelRegistry, RoutingPolicy
 
 
 class _FakeConfig:

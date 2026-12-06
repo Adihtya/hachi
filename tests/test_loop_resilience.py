@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.cost import CostTracker
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
+from hachi.core.llm import CostTracker
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
 from hachi.core.loop import ExecutionLoop, SuspendWorkflow, ToolRegistry
 from hachi.core.sub_agent import SubAgentMemory
 

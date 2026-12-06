@@ -1,4 +1,4 @@
-"""Load :class:`~hachi.core.routing.descriptor.ModelDescriptor` objects from JSON.
+"""Load :class:`~hachi.core.llm._routing.descriptor.ModelDescriptor` objects from JSON.
 
 The bundled registry lives at ``src/hachi/data/model-registry.json``.  A user-local
 override file at ``config_dir/model-registry.json`` is merged on top (last entry
@@ -20,12 +20,12 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
+from hachi.core.llm._routing.capability import Capability
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 
 logger = logging.getLogger(__name__)
 
-_BUNDLED_JSON = Path(__file__).parent.parent.parent / "data" / "model-registry.json"
+_BUNDLED_JSON = Path(__file__).parents[3] / "data" / "model-registry.json"
 
 _CAPABILITY_MAP: dict[str, Capability] = {c.name: c for c in Capability}
 

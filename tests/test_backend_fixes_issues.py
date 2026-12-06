@@ -310,28 +310,28 @@ class TestVoicePricing:
 
     def test_stt_whisper_cost_per_minute(self) -> None:
         """whisper-1 STT: $0.006 per minute."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("stt", "whisper-1", 10.0)
         assert abs(cost - 0.06) < 1e-9, f"Expected 0.06, got {cost}"
 
     def test_tts_tts1_cost_per_1k_chars(self) -> None:
         """tts-1 TTS: $0.015 per 1k chars; 5000 chars → $0.075."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "tts-1", 5000.0)
         assert abs(cost - 0.075) < 1e-9, f"Expected 0.075, got {cost}"
 
     def test_tts_elevenlabs_cost(self) -> None:
         """eleven_turbo_v2_5: $0.30 per 1k chars; 1000 chars → $0.30."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "eleven_turbo_v2_5", 1000.0)
         assert abs(cost - 0.30) < 1e-9, f"Expected 0.30, got {cost}"
 
     def test_tts_elevenlabs_prefix_match(self) -> None:
         """eleven prefix must match eleven_multilingual_v2 etc."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "eleven_multilingual_v2", 2000.0)
         # $0.30 / 1k chars × 2 k = $0.60
@@ -339,7 +339,7 @@ class TestVoicePricing:
 
     def test_tts1_hd_higher_than_tts1(self) -> None:
         """tts-1-hd must cost more than tts-1 for same char count."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost_hd = _voice_cost("tts", "tts-1-hd", 1000.0)
         cost_std = _voice_cost("tts", "tts-1", 1000.0)
@@ -347,7 +347,7 @@ class TestVoicePricing:
 
     def test_unknown_model_returns_zero(self) -> None:
         """Unknown model must return 0.0 cost, not raise."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "totally-unknown-model-xyz", 1000.0)
         assert cost == 0.0
@@ -373,7 +373,7 @@ class TestVoicePricing:
             fake_orch = MagicMock()
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
-                from hachi.core.cost import record_voice_usage
+                from hachi.core.llm import record_voice_usage
 
                 result = record_voice_usage("stt", "whisper-1", 5.0)
 
@@ -390,7 +390,7 @@ class TestVoicePricing:
             fake_orch = MagicMock()
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
-                from hachi.core.cost import record_voice_usage
+                from hachi.core.llm import record_voice_usage
 
                 result = record_voice_usage("tts", "tts-1", 500.0)
         # Must not raise; result is 0.0 (inner exception swallowed).
@@ -407,8 +407,8 @@ class TestTitlerCostTracker:
 
     def test_cost_tracker_receives_usage(self) -> None:
         """When cost_tracker is supplied, its record() method must be called."""
-        from hachi.core.cost import CostTracker
-        from hachi.core.llm import TokenUsage
+        from hachi.core.llm import CostTracker
+        from hachi.core.llm._client import TokenUsage
         from hachi.core.sessions import generate_title
 
         # Build a mock LLM response with usage (keyword args required by Pydantic).
@@ -453,7 +453,7 @@ class TestTitlerCostTracker:
 
     def test_cost_tracker_skipped_on_missing_usage(self) -> None:
         """If the LLM response has no usage, tracker.record() must not be called."""
-        from hachi.core.cost import CostTracker
+        from hachi.core.llm import CostTracker
         from hachi.core.sessions import generate_title
 
         class _NoUsageResponse:
@@ -582,7 +582,7 @@ class TestModelPricingCompleteness:
         ],
     )
     def test_model_has_pricing(self, model_id: str) -> None:
-        from hachi.core.cost import pricing_for
+        from hachi.core.llm._cost import pricing_for
 
         in_price, out_price = pricing_for(model_id)
         assert in_price > 0, f"Input price must be > 0 for {model_id}"
@@ -590,8 +590,8 @@ class TestModelPricingCompleteness:
 
     def test_per_model_snapshot_present(self) -> None:
         """CostTracker.per_model_snapshot must be callable and return a dict."""
-        from hachi.core.cost import CostTracker
-        from hachi.core.llm import TokenUsage
+        from hachi.core.llm import CostTracker
+        from hachi.core.llm._client import TokenUsage
 
         tracker = CostTracker()
         tracker.record(

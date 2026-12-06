@@ -13,8 +13,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
+from hachi.core.llm._routing.capability import Capability
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 
 if TYPE_CHECKING:
     from hachi.core.providers.registry import ProviderRegistry
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class ModelRegistry:
-    """Registry of :class:`~hachi.core.routing.descriptor.ModelDescriptor` instances.
+    """Registry of :class:`~hachi.core.llm._routing.descriptor.ModelDescriptor` instances.
 
     Thread-safe for concurrent reads after initial population; mutations
     (``register``) are not thread-safe once the registry is in active use.
@@ -112,7 +112,7 @@ class ModelRegistry:
 
         # 1. Bundled defaults + user config_dir/model-registry.json (lowest precedence).
         from hachi.core.config import get_hachi_paths
-        from hachi.core.routing.registry_data import load_model_registry_json
+        from hachi.core.llm._routing.registry_data import load_model_registry_json
 
         try:
             override_path = get_hachi_paths().config_dir / "model-registry.json"

@@ -13,7 +13,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 
-from hachi.core.routing.capability import Capability  # noqa: TCH001 (runtime use in Protocol)
+from hachi.core.llm import Capability  # noqa: TCH001 (runtime use in Protocol)
 
 # ---------------------------------------------------------------------------
 # Result types

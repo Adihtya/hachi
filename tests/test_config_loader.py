@@ -120,7 +120,7 @@ def test_openai_default_model_is_catalog_member(monkeypatch, tmp_path: Path) -> 
     gpt-4.1-mini is not in BUNDLED_MODEL_DEFAULTS, so using it as the fallback model
     breaks cost tracking and model-selection UI (Bug 1).
     """
-    from hachi.core.routing.registry import ModelRegistry
+    from hachi.core.llm import ModelRegistry
 
     paths = _paths(tmp_path)
     paths.config_dir.mkdir(parents=True, exist_ok=True)

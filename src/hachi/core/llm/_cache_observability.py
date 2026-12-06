@@ -1,6 +1,6 @@
 """Per-request cache & cost observability.
 
-Turns a single LLM call's :class:`~hachi.core.llm.TokenUsage` into a rich,
+Turns a single LLM call's :class:`~hachi.core.llm._client.TokenUsage` into a rich,
 serializable breakdown: how much input was fresh vs served from cache, the cache
 hit-rate, the actual USD cost, and (for governance) what the same call *would*
 have cost with no cache and with a full cache. That spread makes the
@@ -10,7 +10,7 @@ an aggregate spend number.
 This is a pure module (no I/O, no globals) so it can be unit-tested and reused by
 the execution loop, the gateway spend endpoints, and offline log analysis alike.
 
-Wiring: :meth:`hachi.core.cost.CostTracker.cache_metrics` resolves per-model
+Wiring: :meth:`hachi.core.llm.CostTracker.cache_metrics` resolves per-model
 pricing and calls :func:`cache_call_metrics`; the execution loop emits the result
 as a ``cache_metrics`` runtime event after every generation.
 """
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from hachi.core.llm import TokenUsage
+from hachi.core.llm._client import TokenUsage
 
 
 @dataclass(frozen=True, slots=True)

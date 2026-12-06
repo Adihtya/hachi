@@ -167,7 +167,7 @@ def _record_extraction_spend(llm_client: Any, response: Any) -> None:
     Background extraction then counts toward /spend and the daily cap (BB-31).
     """
     try:
-        from hachi.core.cost import record_background_usage
+        from hachi.core.llm import record_background_usage
 
         usage = getattr(response, "usage", None)
         if usage is not None:

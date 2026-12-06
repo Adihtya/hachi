@@ -245,7 +245,7 @@ function resetDeltaBuffer(): void {
 // ── Cost baseline tracking ────────────────────────────────────────────────────
 // The gateway's `usage.updated` payload carries a CUMULATIVE `estimated_cost_usd`
 // (running total since session boot, from the gateway orchestrator's cost
-// snapshot and CostTracker.snapshot() in core/cost.py, which accumulates via +=).
+// snapshot and CostTracker.snapshot() in core/llm/_cost.py, which accumulates via +=).
 //
 // To derive the cost delta for *this turn* we snapshot two baselines at stream
 // start:
@@ -648,7 +648,7 @@ function handleSseMessage(eventType: string, payload: Record<string, unknown>): 
       const totalTokens = typeof payload.total_tokens === 'number' ? payload.total_tokens : null;
       // estimated_cost_usd is CUMULATIVE (session running total, not a delta).
       // Confirmed: orchestrator.py lines 720-756 comment "cumulative counters"
-      // and CostTracker.snapshot() in core/cost.py accumulates via +=.
+      // and CostTracker.snapshot() in core/llm/_cost.py accumulates via +=.
       // We convert to a per-turn delta using baselines captured at stream start.
       const cumCost =
         typeof payload.estimated_cost_usd === 'number' ? payload.estimated_cost_usd : null;

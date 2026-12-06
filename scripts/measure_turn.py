@@ -236,8 +236,7 @@ def measure_live() -> dict[str, Any]:
     _load_config_env()
 
     from hachi.core.config import get_hachi_paths, load_effective_config
-    from hachi.core.cost import CostTracker
-    from hachi.core.llm import create_llm_client
+    from hachi.core.llm import CostTracker, create_llm_client
     from hachi.core.loop import ExecutionLoop
     from hachi.core.sub_agent import SubAgentMemory
 
@@ -273,7 +272,7 @@ def measure_live() -> dict[str, Any]:
     model_id = getattr(client, "model", provider_config.get("model", "unknown"))
 
     # Cache metrics from the tracker (uses the same pricing look-up path).
-    from hachi.core.llm import TokenUsage
+    from hachi.core.llm._client import TokenUsage
 
     cache_usage = TokenUsage(
         input_tokens=snap.input_tokens,

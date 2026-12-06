@@ -73,7 +73,7 @@ class _FakeSearchProvider:
         self.extract_call_count = 0
 
     def capabilities(self) -> set[Any]:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         return {Capability.WEB_SEARCH}
 
@@ -438,7 +438,7 @@ class TestTavilySearchProvider:
     """Unit tests for TavilySearchProvider with mocked HTTP."""
 
     def test_capabilities_returns_web_search_only(self) -> None:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         provider = TavilySearchProvider()
         caps = provider.capabilities()

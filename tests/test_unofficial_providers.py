@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from hachi.core.unofficial_providers import (
+from hachi.core.llm._unofficial_providers import (
     ChatGPTWebClient,
     _parse_sse_content,
     _resolve_access_token_or_use_directly,
@@ -93,7 +93,7 @@ def test_no_session_token_returns_helpful_message() -> None:
     client = ChatGPTWebClient(session_token=None)
     # Patch _resolve to raise immediately (no network)
     with patch(
-        "hachi.core.unofficial_providers._resolve_access_token_or_use_directly",
+        "hachi.core.llm._unofficial_providers._resolve_access_token_or_use_directly",
         side_effect=RuntimeError("No session token provided."),
     ):
         resp = client.generate([])

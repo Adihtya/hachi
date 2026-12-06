@@ -154,7 +154,7 @@ def test_transcribe_records_voice_cost() -> None:
         _patch.object(voice_endpoints, "_load_voice_cfg", return_value=None),
         _patch.object(voice_endpoints, "_is_voice_configured", return_value=True),
         _patch("hachi.gateway.voice_endpoints.build_stt_provider", return_value=fake_provider),
-        _patch("hachi.core.cost.record_voice_usage", _fake_record),
+        _patch("hachi.core.llm._cost.record_voice_usage", _fake_record),
     ):
         # Provide ~1 second of fake webm audio at 32kbps → ~4000 bytes.
         voice_endpoints.transcribe(
@@ -195,7 +195,7 @@ def test_speak_records_voice_cost() -> None:
         _patch.object(voice_endpoints, "_load_voice_cfg", return_value=None),
         _patch.object(voice_endpoints, "_is_voice_configured", return_value=True),
         _patch("hachi.gateway.voice_endpoints.build_tts_provider", return_value=fake_provider),
-        _patch("hachi.core.cost.record_voice_usage", _fake_record),
+        _patch("hachi.core.llm._cost.record_voice_usage", _fake_record),
     ):
         voice_endpoints.speak(test_text)
 
@@ -226,7 +226,7 @@ def test_speak_cost_tracking_failure_is_non_fatal() -> None:
         _patch.object(voice_endpoints, "_load_voice_cfg", return_value=None),
         _patch.object(voice_endpoints, "_is_voice_configured", return_value=True),
         _patch("hachi.gateway.voice_endpoints.build_tts_provider", return_value=fake_provider),
-        _patch("hachi.core.cost.record_voice_usage", _exploding_record),
+        _patch("hachi.core.llm._cost.record_voice_usage", _exploding_record),
     ):
         audio, media_type = voice_endpoints.speak("Hello")
 
@@ -253,7 +253,7 @@ def test_speak_stream_falls_back_to_buffered() -> None:
         _patch.object(voice_endpoints, "_load_voice_cfg", return_value=None),
         _patch.object(voice_endpoints, "_is_voice_configured", return_value=True),
         _patch("hachi.gateway.voice_endpoints.build_tts_provider", return_value=fake_provider),
-        _patch("hachi.core.cost.record_voice_usage", lambda *a, **k: 0.0),
+        _patch("hachi.core.llm._cost.record_voice_usage", lambda *a, **k: 0.0),
     ):
         chunk_iter, media_type = voice_endpoints.speak_stream("Hello", chunk_size=4096)
         chunks = list(chunk_iter)

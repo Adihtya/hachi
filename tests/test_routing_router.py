@@ -13,13 +13,17 @@ from __future__ import annotations
 
 import pytest
 
+from hachi.core.llm import (
+    Capability,
+    ModelRegistry,
+    ModelRouter,
+    NoRouteError,
+    RouteConstraints,
+    RoutingPolicy,
+)
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 from hachi.core.providers.base import ProviderHealth
 from hachi.core.resilience import RetryPolicy
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
-from hachi.core.routing.router import ModelRouter, NoRouteError, RouteConstraints
 
 # ---------------------------------------------------------------------------
 # Test doubles
@@ -417,7 +421,7 @@ class TestSyntheticDescriptorProviderInference:
         naming family, not always 'anthropic', so an undeclared 'gpt-4o' gets
         the OpenAI-compatible client.
         """
-        from hachi.core.routing.router import _synthetic_descriptor
+        from hachi.core.llm._routing.router import _synthetic_descriptor
 
         desc = _synthetic_descriptor(model_id)
         assert desc.provider == expected_provider
@@ -482,7 +486,7 @@ class TestMaxTokensPropagation:
             captured["max_tokens"] = max_tokens
             return _FakeClient()
 
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", _fake_create)
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", _fake_create)
         desc = _make_descriptor("model-a", "p1", {Capability.REASONING})
         registry = ModelRegistry()
         registry.register(desc)

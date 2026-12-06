@@ -16,7 +16,7 @@ import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from hachi.core.llm import (
+from hachi.core.llm._client import (
     LLMResponse,
     Message,
     TokenUsage,
@@ -123,7 +123,7 @@ def _make_anthropic_client() -> Any:
     """Return an AnthropicClient with the Anthropic SDK patched so no API key needed."""
     from hachi.core.llm import AnthropicClient
 
-    with patch("hachi.core.llm.anthropic.Anthropic") as mock_anthropic:
+    with patch("hachi.core.llm._client.anthropic.Anthropic") as mock_anthropic:
         client = AnthropicClient.__new__(AnthropicClient)
         client.api_key = "sk-test"
         client.model = "claude-test"
@@ -534,7 +534,7 @@ def test_openai_stream_no_usage_chunk_logs_warning(caplog: Any) -> None:
     mock_resp = _make_mock_stream_response(body)
     client._http.stream = MagicMock(return_value=mock_resp)
 
-    with caplog.at_level(logging.WARNING, logger="hachi.core.llm"):
+    with caplog.at_level(logging.WARNING, logger="hachi.core.llm._client"):
         drain_stream(client.generate_stream(messages=[Message(role="user", content="ping")]))
 
     assert any("usage" in r.getMessage().lower() for r in caplog.records), (

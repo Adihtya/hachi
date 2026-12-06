@@ -1,5 +1,4 @@
-"""
-Session Title Generation
+"""Session title generation.
 
 Derives a short, human-readable title for a session from its opening exchange.
 
@@ -15,8 +14,7 @@ import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from hachi.core.cost import CostTracker
-    from hachi.core.llm import BaseLLMClient
+    from hachi.core.llm import BaseLLMClient, CostTracker
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +56,11 @@ def fallback_title(user_message: str) -> str:
 
 
 def _clean_title(raw: str) -> str:
-    """Normalize a model-produced title: first line, no wrapping quotes or trailing
-    punctuation, length-capped. Returns "" if nothing usable remains."""
+    """Normalize a model-produced title to one short line.
+
+    Keeps the first line, drops wrapping quotes and trailing punctuation, and caps
+    the length. Returns "" if nothing usable remains.
+    """
     for line in (raw or "").splitlines():
         candidate = line.strip()
         if not candidate:
@@ -86,7 +87,7 @@ def generate_title(
         assistant_message: The agent's first reply, used as extra context.
         llm_client: Provider client for the title call. When ``None``, or when
             the call fails, a deterministic :func:`fallback_title` is returned.
-        cost_tracker: Optional :class:`~hachi.core.cost.CostTracker`. When
+        cost_tracker: Optional :class:`~hachi.core.llm.CostTracker`. When
             provided, the token usage from the title-generation LLM call is
             recorded so it is counted in the session cost totals. The model
             used is the one returned by the LLM response object.

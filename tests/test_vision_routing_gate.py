@@ -106,7 +106,7 @@ class _RouterWithVision:
         self._vision_client = vision_client
 
     def select(self, capability: Any, constraints: Any = None) -> Any:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         if capability == Capability.VISION:
             return _MockRouteResult(self._vision_client, "openai")
@@ -117,8 +117,7 @@ class _RouterNoVision:
     """Router that raises NoRouteError for VISION."""
 
     def select(self, capability: Any, constraints: Any = None) -> Any:
-        from hachi.core.routing.capability import Capability
-        from hachi.core.routing.router import NoRouteError
+        from hachi.core.llm import Capability, NoRouteError
 
         if capability == Capability.VISION:
             raise NoRouteError(Capability.VISION, "no vision candidates configured")

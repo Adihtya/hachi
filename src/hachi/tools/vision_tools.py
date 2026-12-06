@@ -257,8 +257,7 @@ def _model_has_vision(model_id: str) -> bool:
     if not model_id:
         return False
     try:
-        from hachi.core.routing.capability import Capability
-        from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS
+        from hachi.core.llm import BUNDLED_MODEL_DEFAULTS, Capability
 
         for desc in BUNDLED_MODEL_DEFAULTS:
             if desc.id == model_id and Capability.VISION in desc.capabilities:
@@ -386,9 +385,7 @@ def _make_view_image(
         # Step 2: try to route to a vision-capable model.
         if router is not None:
             try:
-                from hachi.core.llm import Message
-                from hachi.core.routing.capability import Capability
-                from hachi.core.routing.router import NoRouteError, RouteConstraints
+                from hachi.core.llm import Capability, Message, NoRouteError, RouteConstraints
 
                 resolved = router.select(Capability.VISION, RouteConstraints(needs_vision=True))
                 vision_client = resolved.client

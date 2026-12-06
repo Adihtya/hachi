@@ -4,7 +4,7 @@
 capabilities, context window, output budget, pricing, and feature flags.
 
 ``BUNDLED_MODEL_DEFAULTS`` is loaded from ``src/hachi/data/model-registry.json``
-(via :func:`~hachi.core.routing.registry_data.load_model_registry_json`).  Adding a
+(via :func:`~hachi.core.llm._routing.registry_data.load_model_registry_json`).  Adding a
 model is a JSON-only edit; no Python change required.  The deferred import in
 :func:`_load_bundled` breaks the ``descriptor ↔ registry_data`` circular reference
 because ``Pricing`` and ``ModelDescriptor`` are already defined by the time the
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from hachi.core.routing.capability import Capability
+from hachi.core.llm._routing.capability import Capability
 
 
 class Pricing(BaseModel):
@@ -35,15 +35,15 @@ class Pricing(BaseModel):
 class ModelDescriptor(BaseModel):
     """Immutable description of a single model variant.
 
-    Registered in :class:`~hachi.core.routing.registry.ModelRegistry`; consumed by
-    :class:`~hachi.core.routing.router.ModelRouter` for capability filtering and
+    Registered in :class:`~hachi.core.llm._routing.registry.ModelRegistry`; consumed by
+    :class:`~hachi.core.llm._routing.router.ModelRouter` for capability filtering and
     ordering.
 
     Args:
         id: Canonical model identifier (e.g. ``"claude-opus-4-8"``).
         provider: Key matching a registered :class:`~hachi.core.providers.base.AIProvider`
             (e.g. ``"anthropic"``).
-        capabilities: Frozen set of :class:`~hachi.core.routing.capability.Capability`
+        capabilities: Frozen set of :class:`~hachi.core.llm._routing.capability.Capability`
             values the model supports.
         context_window: Maximum input tokens the model accepts.
         max_output: Maximum tokens the model may generate.
@@ -74,7 +74,7 @@ class ModelDescriptor(BaseModel):
 def _load_bundled() -> list[ModelDescriptor]:
     # Deferred import: registry_data imports Pricing/ModelDescriptor from this module.
     # Both are already defined above by the time this function executes at module level.
-    from hachi.core.routing.registry_data import load_model_registry_json
+    from hachi.core.llm._routing.registry_data import load_model_registry_json
 
     return load_model_registry_json()
 

@@ -113,7 +113,7 @@ def _load_dotenv_into_environ(dotenv_path: Path) -> None:
 
     This makes SMTP, Telegram, and Slack credentials set in .env visible to
     every tool that reads os.environ directly, in addition to the provider API-key
-    path in core/llm.py, which has its own .env fallback.
+    path in core/llm/_client.py, which has its own .env fallback.
 
     Set ``HACHI_DISABLE_DOTENV_AUTOLOAD=1`` to skip the merge entirely. The pytest
     harness sets this in ``tests/conftest.py`` so the suite never pulls the
@@ -2407,10 +2407,8 @@ class _InProcessGatewayRuntime:
             New routing snapshot.
         """
         from hachi.core.config import load_effective_config
+        from hachi.core.llm import ModelRegistry, RoutingPolicy, RoutingSnapshot
         from hachi.core.resilience import RetryPolicy
-        from hachi.core.routing.policy import RoutingPolicy
-        from hachi.core.routing.registry import ModelRegistry
-        from hachi.core.routing.snapshot import RoutingSnapshot
         from hachi.gateway.provider_admin import set_routing as _set_routing
         from hachi.gateway.shared_services import ProcessSharedServices
 
@@ -2461,9 +2459,8 @@ class _InProcessGatewayRuntime:
         Returns:
             ``{"ok": bool, "issues": list[str], "warnings": list[str]}``.
         """
-        from hachi.core.routing.policy import RoutingPolicy
-        from hachi.core.routing.registry import ModelRegistry
-        from hachi.core.routing.validate import validate_routing as _validate
+        from hachi.core.llm import ModelRegistry, RoutingPolicy
+        from hachi.core.llm import validate_routing as _validate
 
         try:
             policy = RoutingPolicy(
