@@ -349,14 +349,14 @@ def test_interactive_setup_returns_false_on_eof() -> None:
 def test_pre_flight_check_passes_when_key_present() -> None:
     from unittest.mock import MagicMock, patch
 
-    from hachi.cli.main import _pre_flight_check
+    from hachi.cli.first_run import _pre_flight_check
 
     provider = MagicMock(kind="anthropic", api_key_env="ANTHROPIC_API_KEY")
     mock_svc = MagicMock(validate_provider=MagicMock(return_value=(True, "OK")))
 
     mock_cfg = MagicMock(provider=provider)
-    with patch("hachi.cli.main.load_effective_config", return_value=mock_cfg):
-        with patch("hachi.cli.main.OnboardingService", return_value=mock_svc):
+    with patch("hachi.cli.first_run.load_effective_config", return_value=mock_cfg):
+        with patch("hachi.cli.first_run.OnboardingService", return_value=mock_svc):
             with patch("sys.stdin") as mock_stdin:
                 mock_stdin.isatty.return_value = False
                 result = _pre_flight_check()
