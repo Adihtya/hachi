@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.voice import SpeechToText, TextToSpeech, VoiceError, probe_audio_info
+from hachi.core.devices import SpeechToText, TextToSpeech, VoiceError, probe_audio_info
 from hachi.tools.voice_tools import (
     _make_get_audio_info,
     _make_speak_text,

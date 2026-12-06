@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.notifier import (
+from hachi.core.devices._notifier import (
     _WIN_NOTIFY_BODY_ENV,
     _WIN_NOTIFY_TITLE_ENV,
     DesktopNotifier,
@@ -410,7 +410,7 @@ def test_notifier_windows_dispatch_is_non_blocking() -> None:
 
     notifier = DesktopNotifier(runner=_slow_runner)
 
-    with mock.patch("hachi.core.notifier._platform", return_value="windows"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="windows"):
         t0 = time.monotonic()
         result = notifier.send("Test", "Body")
         elapsed = time.monotonic() - t0
@@ -428,7 +428,7 @@ def test_notifier_windows_user_content_via_env_vars_not_interpolated() -> None:
     evil_title = "Build `$(hostname)` done"
     evil_body = "Result: $(2+2) and $env:PATH; tick `n end"
 
-    with mock.patch("hachi.core.notifier._platform", return_value="windows"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="windows"):
         notifier.send(evil_title, evil_body)
 
     # Give the daemon thread a moment to record the call.

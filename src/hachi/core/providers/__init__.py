@@ -2,7 +2,7 @@
 
 New vendor SDK imports MUST live only in the adapter modules under this package
 (import-boundary rule, design doc 13 §4a / Gate-C A7).  ``core/llm/_client.py`` and
-``core/voice.py`` are grandfathered exceptions.
+``core/devices/_voice.py`` are grandfathered exceptions.
 """
 
 from hachi.core.providers.base import (
