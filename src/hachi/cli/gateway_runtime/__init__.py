@@ -7,7 +7,12 @@ core in ``_base``.
 from __future__ import annotations
 
 from hachi.cli.gateway_runtime._authoring import _AuthoringMixin
-from hachi.cli.gateway_runtime._base import _RuntimeBase, resident_worker
+from hachi.cli.gateway_runtime._base import (
+    _RuntimeBase,
+    active_runtime,
+    resident_worker,
+    set_active_runtime,
+)
 from hachi.cli.gateway_runtime._config import _ConfigMixin
 from hachi.cli.gateway_runtime._mcp import _MCPMixin
 from hachi.cli.gateway_runtime._permissions import _PermissionsMixin
@@ -27,4 +32,9 @@ class _InProcessGatewayRuntime(
     """Bridge gateway API calls to the in-process AgentSession runtime."""
 
 
-__all__ = ["_InProcessGatewayRuntime", "resident_worker"]
+__all__ = [
+    "_InProcessGatewayRuntime",
+    "active_runtime",
+    "resident_worker",
+    "set_active_runtime",
+]

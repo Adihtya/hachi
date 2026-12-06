@@ -119,15 +119,14 @@ def _do_resume(session_id: str, context: dict[str, Any], cursor: int) -> str:
     No-runtime path: no active runtime is attached (standalone CLI) →
     ``HonestResumeError`` so callers get a clear, explicit failure.
     """
-    # Resolve the active in-process runtime (set by _start_gateway_server / gateway command).
-    # Read via the module object so monkeypatching and late writes are visible at call time.
+    # Resolve the runtime the running gateway serves (set when the gateway starts).
     try:
-        import hachi.cli.main as _main_mod
+        from hachi.cli.gateway_runtime import active_runtime
 
-        runtime = getattr(_main_mod, "_ACTIVE_RUNTIME", None)
+        runtime = active_runtime()
     except ImportError as exc:
         raise HonestResumeError(
-            "resume_run: hachi.cli.main not available in current context. "
+            "resume_run: hachi.cli.gateway_runtime not available in current context. "
             "Start the gateway server to enable suspend/resume."
         ) from exc
     if runtime is None:
