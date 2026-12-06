@@ -2054,6 +2054,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: keep a table that imports every implementation apart from the types it uses, and measure what a public import loads when you move code into a module the SDK imports.
 - Locked by: `tests/unit/test_sdk_imports.py::test_importing_the_sdk_does_not_load_the_tool_modules`.
 
+### BB-169: The skill kennel listed only installed skills, and adding a pack installed nothing
+
+- Symptom: `GET /skills/kennel` showed the skills already installed instead of the bundled packs, and `POST /skills/add` answered `{"ok": true, "installed": true}` without installing anything.
+- Root cause: the kennel imported `list_bundled_packs` from `hachi.og_engine.bundled_packs`, which never existed, and an `except Exception: pass` hid the `ImportError`; the add handler only called `SkillEngine.reindex()`, which doesn't exist either, inside another `except Exception: pass`.
+  Both were broken from the first commit; strict mypy found the missing `reindex` when the runtime moved into `cli/gateway_runtime`.
+- Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
+- Locked by: `tests/test_skill_kennel.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

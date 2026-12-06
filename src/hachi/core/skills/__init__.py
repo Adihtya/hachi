@@ -15,6 +15,7 @@ from hachi.core._lazy_exports import lazy_exports
 
 if TYPE_CHECKING:
     from hachi.core.skills._assertion_eval import evaluate_assertions
+    from hachi.core.skills._bundled_packs import install_bundled_pack, list_bundled_manifests
     from hachi.core.skills._community_packs import install_pack, list_packs, remove_pack
     from hachi.core.skills._og_history import get_version, list_versions, record_version
     from hachi.core.skills._og_pack import (
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
         install_ogpack_from_archive,
         install_ogpack_from_dir,
         list_ogpacks,
+        packs_dir,
         parse_pack_toml,
         remove_ogpack,
         render_consent_sheet,
@@ -42,6 +44,9 @@ _EXPORTS = {
     "list_versions": "_og_history",
     "record_version": "_og_history",
     "OgPackManifest": "_og_pack",
+    "install_bundled_pack": "_bundled_packs",
+    "packs_dir": "_og_pack",
+    "list_bundled_manifests": "_bundled_packs",
     "PackScope": "_og_pack",
     "ScheduleBudget": "_og_pack",
     "get_installed_manifest": "_og_pack",
@@ -68,15 +73,18 @@ __all__ = [
     "fetch_pack_index",
     "get_installed_manifest",
     "get_version",
+    "install_bundled_pack",
     "install_core_skill_packs",
     "install_ogpack_from_archive",
     "install_ogpack_from_dir",
     "install_pack",
     "install_skill_pack",
+    "list_bundled_manifests",
     "list_ogpacks",
     "list_packs",
     "list_versions",
     "load_cached_index",
+    "packs_dir",
     "parse_pack_toml",
     "record_version",
     "remove_ogpack",

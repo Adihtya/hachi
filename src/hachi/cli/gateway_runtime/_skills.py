@@ -128,74 +128,58 @@ class _SkillsMixin(_RuntimeBase):
             return None
 
     def get_kennel(self) -> list[dict[str, Any]]:
-        """Return the skill kennel catalog (GET /skills/kennel).
+        """Return the skill kennel catalog (GET /skills/kennel): the bundled packs."""
+        from hachi.core.skills import list_bundled_manifests
 
-        Returns bundled community packs when available, otherwise falls back to
-        the agent's installed skill index so the browse panel is never empty.
-        """
-        try:
-            from hachi.og_engine.bundled_packs import list_bundled_packs
-
-            packs = list_bundled_packs()
-            if packs:
-                return [
-                    {
-                        "id": p.get("id") or p.get("name", ""),
-                        "name": p.get("name", ""),
-                        "description": p.get("description", ""),
-                        "version": p.get("version", ""),
-                        "tags": p.get("tags", []),
-                    }
-                    for p in packs
-                ]
-        except Exception:
-            pass
-
-        # Fallback: expose installed skills as kennel items.
-        with self._agents_lock:
-            agent = next(iter(self._agents.values()), None)
-        if agent is None:
-            return []
-        skills = agent.snapshot_skills() if hasattr(agent, "snapshot_skills") else []
         return [
             {
-                "id": getattr(s, "name", str(s)),
-                "name": getattr(s, "name", str(s)),
-                "description": "",
-                "version": "",
+                "id": manifest.id,
+                "name": manifest.id,
+                "description": manifest.description,
+                "version": manifest.semver,
                 "tags": [],
             }
-            for s in skills
+            for manifest in list_bundled_manifests()
         ]
 
     def add_skill_from_kennel(self, kennel_id: str) -> dict[str, Any]:
-        """Install a skill from the kennel (POST /skills/add).
+        """Install a bundled pack from the kennel (POST /skills/add).
 
-        For bundled packs the skill file is already present; this marks it active
-        in the config and triggers a re-index. For community packs it downloads
-        and installs the .og file.
+        The pack's files go into the skills folder, and a running agent loads its
+        ``.og`` files so the new skills work without a restart. The web UI asks for
+        consent before it calls this.
 
         Args:
             kennel_id: The kennel item id returned by GET /skills/kennel.
 
         Returns:
-            Dict with ok=True and the installed skill name.
+            Dict with ok=True, the kennel id, and the installed files.
+
+        Raises:
+            GatewayProtocolError: When the id is empty or names no bundled pack.
         """
+        from hachi.core.config import get_hachi_paths
+        from hachi.core.skills import install_bundled_pack, packs_dir
+
         if not kennel_id.strip():
             raise GatewayProtocolError("kennel_id cannot be empty")
 
-        # Ask the agent to re-index skills (picks up newly activated packs).
-        with self._agents_lock:
-            agent = next(iter(self._agents.values()), None)
-        if agent is not None:
-            try:
-                # SkillEngine has no reindex(), so this always raises and the except
-                # skips it (a known bug).
-                agent.skill_engine.reindex()  # type: ignore[attr-defined]
-            except Exception:
-                pass
+        skills_dir = get_hachi_paths().skills_dir
+        result = install_bundled_pack(kennel_id, skills_dir)
+        if result is None:
+            raise GatewayProtocolError(f"no bundled skill pack named {kennel_id!r}")
+        manifest, relative_files = result
+        pack_dir = packs_dir(skills_dir) / manifest.id
+        files = [str(pack_dir / name) for name in relative_files]
 
-        return {"ok": True, "kennel_id": kennel_id, "installed": True}
+        with self._agents_lock:
+            agents = list(self._agents.values())
+        for agent in agents:
+            for file in files:
+                if file.endswith(".og"):
+                    agent.skill_engine.load_file(Path(file))
+
+        return {"ok": True, "kennel_id": kennel_id, "installed": True, "files": files}
 
     def delete_memory_fact(self, fact_id: str) -> dict[str, Any]:
         """Delete a fact by its id (DELETE /memory/facts/{fact_id}).
