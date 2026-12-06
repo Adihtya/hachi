@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from hachi.cli.main import _InProcessGatewayRuntime
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 
 def _make_store(tmp_path: Path) -> SessionStore:

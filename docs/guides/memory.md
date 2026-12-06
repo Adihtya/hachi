@@ -7,7 +7,7 @@ This guide covers how Hachi remembers things across turns and sessions, what get
 | Layer | Store | Lifetime | Code |
 |---|---|---|---|
 | Active context | in-process message history | current session, compacted | `core/memory/_session.py` (`MemoryManager`) |
-| SessionStore | SQLite transcript (`sessions.db`) | durable, per session | `core/session_store.py` |
+| SessionStore | SQLite transcript (`sessions.db`) | durable, per session | `core/sessions/_store.py` |
 | Long-term memory | `.og` memory files, with a SQLite index beside them | durable, long-lived facts | `core/memory/` |
 
 Long-term memory lives in the `.og` memory files under the memory folder (`hachi doctor` shows where):

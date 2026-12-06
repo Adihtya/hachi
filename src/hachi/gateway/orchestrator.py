@@ -86,8 +86,7 @@ from hachi.core.permissions import (
 from hachi.core.prompt_composer import build_stable_base
 from hachi.core.rest_adapter import UniversalRestAdapter
 from hachi.core.secret_store import SecretStore, create_default_secret_store
-from hachi.core.session_store import SessionStore
-from hachi.core.session_titler import generate_title
+from hachi.core.sessions import SessionStore, generate_title
 from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
 from hachi.core.tracing import configure_from_env, span
 from hachi.core.turn_context import TurnContext
@@ -2134,7 +2133,7 @@ def _start_eval_report_scheduler(
     not leave the process unkillable for an hour if the thread gets stuck.
 
     Args:
-        store:    :class:`~hachi.core.session_store.SessionStore` already open
+        store:    :class:`~hachi.core.sessions.SessionStore` already open
                   in the calling ``boot_agent`` scope.
         paths:    :class:`~hachi.core.paths.HachiPaths` from ``get_hachi_paths()``.
         settings: :class:`~hachi.core.settings.EvalReportSettings` validated from

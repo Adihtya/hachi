@@ -125,7 +125,7 @@ Shapes are derived from `src/hachi/`; verify against the source if unsure.
   Event types include `text.stream.delta` (payload `{ text }`), `tool.call.started`/`tool.call.completed` (payload `{ name, ... }`), `permission.requested`, `session.chat.completed`, `usage.updated` (payload `{ total_tokens, estimated_cost_usd }`).
 - Replace the simulated `stream()` timers in `store.ts` (`startTask`/`sendMessage`, `stopStreaming`, `icAllow`/`icDeny`) with: create-session-once → POST message in background → open SSE → append `text.stream.delta` to the hachi message text; turn tool events into action cards; `usage.updated` → taskSpent/spent; `permission.requested` → inContext leash.
   Keep the mock path when `USE_MOCKS`.
-- `GET /sessions?limit=10` → recent sessions (verify the shape through `core/session_store.py` `get_recent_sessions`) → UI `Session[]`.
+- `GET /sessions?limit=10` → recent sessions (verify the shape through `core/sessions/_store.py` `get_recent_sessions`) → UI `Session[]`.
 - Live run (`run.tsx`): if time permits, drive `runLines`/`runPack`/`runSteps` from the same SSE stream; otherwise leave the existing simulation and add a `// TODO(live-run)`.
 
 ### Settings, config, and models (`routes/settings.tsx`)

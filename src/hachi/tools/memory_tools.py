@@ -20,7 +20,7 @@ from hachi.tools.keyword_memory_tools import use_keyword_memory
 if TYPE_CHECKING:
     from hachi.core.loop import ToolRegistry
     from hachi.core.memory import MemoryProvider
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
 _UNAVAILABLE = "Long-term memory is not available (backend=in_memory has no semantic store)."
 

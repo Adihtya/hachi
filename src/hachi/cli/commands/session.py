@@ -24,7 +24,7 @@ def session_list(
     as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
 ) -> None:
     """List the most recent agent sessions with date, model, and turn count."""
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore()
     sessions = store.get_recent_sessions(limit=limit)
@@ -64,7 +64,7 @@ def session_show(
 
     Pass the full session ID or a unique prefix from 'hachi session list'.
     """
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore()
 
@@ -149,7 +149,7 @@ def session_search(
     as_json: bool = typer.Option(False, "--json", help="Emit results as JSON."),
 ) -> None:
     """Search across all past session transcripts for a keyword or phrase."""
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore()
     results = store.search_sessions(query, limit=limit)
@@ -186,7 +186,7 @@ def session_delete(
     The deletion is irreversible.  Pass the full session ID or a unique prefix
     from 'hachi session list'.
     """
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore()
 
@@ -251,7 +251,7 @@ def session_export(
     Writes to stdout by default; pass -o FILE to write to a file instead.
     Pass the full session ID or a unique prefix from 'hachi session list'.
     """
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     if fmt not in ("md", "json"):
         console.print(f"[red]Unknown format:[/red] {fmt!r}. Choose 'md' or 'json'.")
@@ -324,7 +324,7 @@ def session_stats(
     import json as _json
     from collections import Counter
 
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore()
     sessions = store.get_recent_sessions(limit=10_000)
@@ -409,7 +409,7 @@ def session_clean(
     import datetime
     import json as _json
 
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     cutoff_dt = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=older_than)
     cutoff_iso = cutoff_dt.isoformat()
@@ -493,8 +493,7 @@ def session_retitle(
     from hachi.core.config_loader import load_effective_config
     from hachi.core.llm import create_llm_client
     from hachi.core.secret_store import create_default_secret_store
-    from hachi.core.session_store import SessionStore
-    from hachi.core.session_titler import generate_title
+    from hachi.core.sessions import SessionStore, generate_title
 
     store = SessionStore()
 

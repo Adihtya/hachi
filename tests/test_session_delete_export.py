@@ -70,7 +70,7 @@ def _mock_store(
 
 def test_session_delete_full_id_success() -> None:
     store = _mock_store(delete_result=True)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", _FULL_SESSION_ID, "--yes"])
     assert result.exit_code == 0
     assert "Deleted" in result.output
@@ -79,7 +79,7 @@ def test_session_delete_full_id_success() -> None:
 
 def test_session_delete_prefix_success() -> None:
     store = _mock_store(delete_result=True)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", "aabb1122", "--yes"])
     assert result.exit_code == 0
     assert "Deleted" in result.output
@@ -89,7 +89,7 @@ def test_session_delete_prefix_success() -> None:
 
 def test_session_delete_json_success() -> None:
     store = _mock_store(delete_result=True)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", _FULL_SESSION_ID, "--json"])
     assert result.exit_code == 0
     payload = json.loads(result.output)
@@ -99,7 +99,7 @@ def test_session_delete_json_success() -> None:
 
 def test_session_delete_not_found_exits_1() -> None:
     store = _mock_store(delete_result=False)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", _FULL_SESSION_ID, "--yes"])
     assert result.exit_code == 1
     assert "not found" in result.output.lower()
@@ -107,7 +107,7 @@ def test_session_delete_not_found_exits_1() -> None:
 
 def test_session_delete_json_not_found_exits_1() -> None:
     store = _mock_store(delete_result=False)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", _FULL_SESSION_ID, "--json"])
     assert result.exit_code == 1
     payload = json.loads(result.output)
@@ -120,7 +120,7 @@ def test_session_delete_ambiguous_prefix_exits_1() -> None:
         {**_SESSION_ROW, "id": "aabb1122-0000-0000-0000-000000000002"},
     ]
     store = _mock_store(sessions=two_sessions)
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", "aabb1122", "--yes"])
     assert result.exit_code == 1
     assert "Ambiguous" in result.output or "ambiguous" in result.output.lower()
@@ -128,7 +128,7 @@ def test_session_delete_ambiguous_prefix_exits_1() -> None:
 
 def test_session_delete_no_match_exits_1() -> None:
     store = _mock_store(sessions=[])
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "delete", "zzzz", "--yes"])
     assert result.exit_code == 1
 
@@ -140,7 +140,7 @@ def test_session_delete_no_match_exits_1() -> None:
 
 def test_session_export_markdown_stdout() -> None:
     store = _mock_store()
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", _FULL_SESSION_ID])
     assert result.exit_code == 0
     assert f"# Session {_FULL_SESSION_ID}" in result.output
@@ -153,7 +153,7 @@ def test_session_export_markdown_stdout() -> None:
 
 def test_session_export_json_stdout() -> None:
     store = _mock_store()
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", _FULL_SESSION_ID, "--format", "json"])
     assert result.exit_code == 0
     payload = json.loads(result.output)
@@ -163,7 +163,7 @@ def test_session_export_json_stdout() -> None:
 
 def test_session_export_invalid_format_exits_1() -> None:
     store = _mock_store()
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", _FULL_SESSION_ID, "--format", "xml"])
     assert result.exit_code == 1
     assert "xml" in result.output
@@ -172,7 +172,7 @@ def test_session_export_invalid_format_exits_1() -> None:
 def test_session_export_to_file(tmp_path) -> None:
     store = _mock_store()
     out = str(tmp_path / "transcript.md")
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", _FULL_SESSION_ID, "-o", out])
     assert result.exit_code == 0
     assert "Exported" in result.output
@@ -182,7 +182,7 @@ def test_session_export_to_file(tmp_path) -> None:
 
 def test_session_export_prefix_resolves() -> None:
     store = _mock_store()
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", "aabb1122"])
     assert result.exit_code == 0
     assert f"# Session {_FULL_SESSION_ID}" in result.output
@@ -190,7 +190,7 @@ def test_session_export_prefix_resolves() -> None:
 
 def test_session_export_no_messages_empty_markdown() -> None:
     store = _mock_store(messages=[])
-    with patch("hachi.core.session_store.SessionStore", return_value=store):
+    with patch("hachi.core.sessions._store.SessionStore", return_value=store):
         result = runner.invoke(app, ["session", "export", _FULL_SESSION_ID])
     assert result.exit_code == 0
     # Should produce just the header line

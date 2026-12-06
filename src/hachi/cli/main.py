@@ -48,7 +48,7 @@ from hachi.core.paths import get_hachi_paths
 from hachi.core.permissions import PermissionGate
 from hachi.core.secret_scanner import redact_secrets
 from hachi.core.secret_store import create_default_secret_store
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.control_plane import (
     ConnectRequest,
     GatewayControlPlane,

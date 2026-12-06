@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient  # noqa: F401 (used via TestClient)
 
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.control_plane import GatewayControlPlane
 from hachi.gateway.fastapi_app import create_gateway_app
 

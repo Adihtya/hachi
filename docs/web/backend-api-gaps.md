@@ -215,7 +215,7 @@ The following are already wired but adapted against assumed shapes.
 Confirm them so the adapters can drop their defensive fallbacks:
 
 - `permission.requested` SSE payload: see Gap 7.
-- `GET /sessions` item shape: `domains/chat.ts` assumes `{ id, started_at, ended_at, model, total_turns, title, total_tokens, total_cost_usd }` from `SessionStore.get_recent_sessions` (`src/hachi/core/session_store.py`).
+- `GET /sessions` item shape: `domains/chat.ts` assumes `{ id, started_at, ended_at, model, total_turns, title, total_tokens, total_cost_usd }` from `SessionStore.get_recent_sessions` (`src/hachi/core/sessions/_store.py`).
   Confirm the exact keys.
 - `GET /config` permissions sub-shape: the Settings screen wires `safety` from `permissions.tier` only.
   If `permissions` also exposes filesystem roots and an allowed-command list, document those keys so `allowedFolders` / `allowedCommands` can be wired (they are fixtures for now).

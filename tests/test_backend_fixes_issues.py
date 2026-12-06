@@ -23,7 +23,7 @@ class TestSessionStoreGhostSessions:
     """Ghost session prevention and cleanup."""
 
     def _make_store(self) -> Any:
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
             path = f.name
@@ -59,7 +59,7 @@ class TestSessionStoreGhostSessions:
 
     def test_delete_empty_sessions_removes_ghosts(self) -> None:
         """delete_empty_sessions must delete DB rows that have no messages."""
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
             path = f.name
@@ -355,7 +355,7 @@ class TestVoicePricing:
     def test_record_voice_usage_returns_cost(self) -> None:
         """record_voice_usage must return the computed cost and not raise."""
         # Patch the session_store module that record_voice_usage imports lazily.
-        import hachi.core.session_store as _ss_module
+        import hachi.core.sessions._store as _ss_module
 
         calls: list[tuple[str, float]] = []
 
@@ -383,7 +383,7 @@ class TestVoicePricing:
 
     def test_record_voice_usage_never_raises(self) -> None:
         """record_voice_usage must return 0.0 on any internal error, never raise."""
-        import hachi.core.session_store as _ss_module
+        import hachi.core.sessions._store as _ss_module
 
         # Force the store constructor to raise so we exercise the except path.
         with patch.object(_ss_module, "SessionStore", side_effect=RuntimeError("boom")):
@@ -398,7 +398,7 @@ class TestVoicePricing:
 
 
 # ---------------------------------------------------------------------------
-# session_titler.py: cost_tracker param
+# sessions/_titler.py: cost_tracker param
 # ---------------------------------------------------------------------------
 
 
@@ -409,7 +409,7 @@ class TestTitlerCostTracker:
         """When cost_tracker is supplied, its record() method must be called."""
         from hachi.core.cost import CostTracker
         from hachi.core.llm import TokenUsage
-        from hachi.core.session_titler import generate_title
+        from hachi.core.sessions import generate_title
 
         # Build a mock LLM response with usage (keyword args required by Pydantic).
         mock_usage = TokenUsage(
@@ -446,7 +446,7 @@ class TestTitlerCostTracker:
 
     def test_cost_tracker_none_does_not_raise(self) -> None:
         """generate_title with cost_tracker=None must work exactly as before."""
-        from hachi.core.session_titler import generate_title
+        from hachi.core.sessions import generate_title
 
         title = generate_title("Hello world", llm_client=None, cost_tracker=None)
         assert title == "Hello world"
@@ -454,7 +454,7 @@ class TestTitlerCostTracker:
     def test_cost_tracker_skipped_on_missing_usage(self) -> None:
         """If the LLM response has no usage, tracker.record() must not be called."""
         from hachi.core.cost import CostTracker
-        from hachi.core.session_titler import generate_title
+        from hachi.core.sessions import generate_title
 
         class _NoUsageResponse:
             content = "Some Title"

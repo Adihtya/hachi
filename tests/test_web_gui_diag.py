@@ -37,7 +37,7 @@ class TestRecentSessionsNoAgent:
     def test_returns_persisted_sessions_when_no_agent_booted(
         self, tmp_path: Path, monkeypatch
     ) -> None:
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         paths = _make_paths(tmp_path)
         # Point the runtime at our temp sessions.db and seed one real session.

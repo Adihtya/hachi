@@ -409,7 +409,7 @@ Closed in three layers.
   Keys on persisted `created_at`, so dedup also holds across a restart between the two creates.
 - Tests: 5 in `test_scheduler.py` (within-window, past-window, distinct-identity, window=0 disable, and an across-restart case).
 
-### Ingress idempotency (`core/session_store.py` + `gateway/fastapi_app.py` + frontend `chat.ts`)
+### Ingress idempotency (`core/sessions/_store.py` + `gateway/fastapi_app.py` + frontend `chat.ts`)
 - Found: `POST /sessions/{id}/messages` had no `Idempotency-Key`, so a client retry / reconnect / double-click re-runs the whole turn (double spend + every side effect again).
 - Changed: durable `idempotency_keys` table in SessionStore (`PRIMARY KEY (session_id, idem_key)`, `INSERT OR IGNORE` = first-write-wins, survives restart) + `get/save_idempotent_response`.
   The route reads `Idempotency-Key` (header preferred, `idempotency_key` body field fallback), replays the stored response on a hit, and persists only on success (`send_message` raises on failure → left retryable).
@@ -758,7 +758,7 @@ No regression.
 #### Part A: `hachi backup` / `hachi restore` CLI
 
 Found.
-`SessionStore.backup(dest)` existed in `core/session_store.py` with no callers and no CLI entry point.
+`SessionStore.backup(dest)` existed in `core/sessions/_store.py` with no callers and no CLI entry point.
 The memory vault (ChromaDB at `paths.chroma_dir`) had no backup path at all.
 Users had no supported way to protect or recover their session history or memory vault.
 

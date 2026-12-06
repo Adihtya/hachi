@@ -475,7 +475,7 @@ def _resolve_session_store() -> Any:
         store = getattr(shared, "session_store", None) if shared is not None else None
         if store is not None:
             return store
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         return SessionStore()
     except Exception:  # pragma: no cover - store is best-effort; never break the turn
@@ -1112,7 +1112,7 @@ def create_gateway_app(
                     removed = _store.delete_empty_sessions()
             else:
                 # Fallback: instantiate a fresh store (same DB file).
-                from hachi.core.session_store import SessionStore
+                from hachi.core.sessions import SessionStore
 
                 _store = SessionStore()
                 removed = _store.delete_empty_sessions()

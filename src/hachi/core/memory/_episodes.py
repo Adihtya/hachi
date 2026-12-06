@@ -15,7 +15,7 @@ from hachi.core.memory._session import build_episode_summary
 
 if TYPE_CHECKING:
     from hachi.core.memory._provider import MemoryProvider
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
 logger = logging.getLogger(__name__)
 

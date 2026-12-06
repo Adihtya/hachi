@@ -33,7 +33,7 @@ We credit researchers by name or alias in the release notes, unless you'd rather
 In scope:
 
 - Permission gate bypass: any way to run an OS command or write to the filesystem outside the roots declared in `device-permissions.og` (`src/hachi/core/permissions.py`).
-- Credential exposure: secrets leaking through logs, API responses, error messages, or the session transcript (`src/hachi/core/session_store.py`).
+- Credential exposure: secrets leaking through logs, API responses, error messages, or the session transcript (`src/hachi/core/sessions/_store.py`).
 - Gateway authentication bypass: any condition that skips the bearer-token check in `src/hachi/gateway/fastapi_app.py`.
 - Session isolation failures: one session's data readable from another session or from the gateway's event stream.
 - Sub-agent privilege escalation: a delegated sub-agent using tools outside the scoped tool registry it was given (`src/hachi/core/sub_agent.py`).

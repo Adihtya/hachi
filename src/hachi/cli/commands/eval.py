@@ -35,7 +35,7 @@ from rich.table import Table
 from hachi.core.display import EMPTY_VALUE
 
 if TYPE_CHECKING:
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
 eval_app = typer.Typer(help="Eval tooling: failure-mining reports and regression runner.")
 
@@ -44,7 +44,7 @@ console = Console()
 
 def _open_store() -> SessionStore:
     """Open the default SessionStore using the standard Hachi paths."""
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     # SessionStore defaults to get_hachi_paths().sessions_db when db_path is None.
     return SessionStore()
