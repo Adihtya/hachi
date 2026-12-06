@@ -579,7 +579,9 @@ class SubAgentRuntime:
             workspace_dir:    Path to ~/.hachi/ (auto-resolved if None).
             on_event:         Optional callback for execution progress events.
             cost_tracker:     The parent session's cost tracker, which records the
-                              sub-agent's spend; ``None`` records nothing.
+                              sub-agent's spend. ``None`` records nothing and also
+                              turns off the cost and token caps below and the token
+                              safety ceiling.
             max_cost_usd:         Per-session cost cap passed straight through to the
                                   sub-agent's own ExecutionLoop.  Callers (delegate_task)
                                   should default this to the PARENT session's configured

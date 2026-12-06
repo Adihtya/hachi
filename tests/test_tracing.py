@@ -18,7 +18,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 from hachi.core import tracing  # noqa: E402
 from hachi.core.agent import (  # noqa: E402
     ExecutionLoop,
-    SubAgentMemory,  # noqa: E402
+    SubAgentMemory,
     ToolRegistry,
 )
 from hachi.core.llm import LLMResponse, ToolCall  # noqa: E402

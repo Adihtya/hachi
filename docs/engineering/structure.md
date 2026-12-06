@@ -64,7 +64,7 @@ The target layout splits it into these subpackages, and each cleanup issue under
 
 | Subpackage | Holds | Modules that move there |
 |:--|:--|:--|
-| `core.agent` | The execution loop and what one turn needs. | Done in #253: `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `lease_manager.py`, `workflow_composer.py`, and `idempotency.py`, now each with a `_` prefix |
+| `core.agent` | The execution loop and what one turn needs. | Done in #253: `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `workflow_composer.py`, and `idempotency.py` (now each with a `_` prefix), and `lease_manager.py` (now `_leases.py`) |
 | `core.llm` | Model clients, model routing, and cost. | Done in #254: `llm.py` (now `_client.py`), `unofficial_providers.py`, `cost.py`, and `cache_observability.py` (now each with a `_` prefix), and the `routing` subpackage (now `_routing`) |
 | `core.providers` | The provider adapters for every modality (models, speech, search, storage, embeddings) and their registry. | Stays its own subpackage: it serves more than models, so it doesn't belong in `core.llm` |
 | `core.memory` | Storing, indexing, and recalling memory. | Done in #255: the former `memory.py` (now `_session.py`), the `memory_*.py` modules except `memory_guard.py`, `conversation_memory.py`, `graph_recall.py`, and `user_profile.py` |
@@ -146,7 +146,7 @@ Type checkers read the names from the `TYPE_CHECKING` block and never see the `_
 `hachi.core.memory` predates this and still imports its modules when it loads.
 
 This applies to each subpackage once its `__init__.py` declares `__all__`, which its cleanup adds.
-Until then, import from the module that defines the name, such as `from hachi.core.agent import ToolRegistry`.
+Until then, import from the module that defines the name, such as `from hachi.core.mcp_client import MCPManager`.
 
 Use absolute imports everywhere.
 Relative imports (`from . import x`) are not allowed.
@@ -176,7 +176,7 @@ A change inside an over-limit function, such as a bug fix, may add up to 10 stat
 - Don't abbreviate, except for standard terms such as `id`, `url`, `http`, `llm`, `db`, and `og`.
 - Don't name a module `utils`, `helpers`, `misc`, `common`, `shared`, or `manager`, or end its name with one of those words.
   A helper lives in the domain that uses it, and a helper used by several domains gets a module named for what it does, such as `atomic_io`.
-  Existing names such as `agent/_lease_manager.py` change when their area is cleaned up.
+  No module in `src` uses these names; the last one, `lease_manager.py`, became `agent/_leases.py`.
 - Test files are named after the behavior or module they test, never after a ticket, phase, or audit (see [the tests page](testing.md)).
 
 ## Extension points

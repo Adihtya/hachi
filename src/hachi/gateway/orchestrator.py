@@ -6,7 +6,7 @@ MCP servers, and all tools into a cohesive agent session.
 Memory architecture:
     - Session Snapshot: User profile + workspace facts refreshed per turn.
     - Async Prefetch: Background recall starts during the previous turn.
-    - Auto-Sync: Facts extracted after every completed turn (via loop.py hook).
+    - Auto-Sync: Facts extracted after every completed turn (via the agent/_loop.py hook).
 
 Runtime correctness:
     - Immutable TurnContext per turn (no mutation of shared loop state)
@@ -1383,7 +1383,7 @@ class AgentSession:
 
         # Build the TraceContext and open the agent.turn ROOT span.  All child spans
         # (llm.generate, tool.call) will nest under this root via OTel context
-        # propagation (thread pool fix in loop.py).  The trace_id == turn_id per ADR-0005.
+        # propagation (thread pool fix in agent/_loop.py).  The trace_id == turn_id per ADR-0005.
         _trace_ctx = TraceContext(
             trace_id=turn_id,
             session_id=self._session_id or "unknown",
