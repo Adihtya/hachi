@@ -12,7 +12,7 @@ from unittest.mock import (
 )
 
 # ---------------------------------------------------------------------------
-# Shared httpx.Client reuse across calls (voice.py)
+# Shared httpx.Client reuse across calls (devices/_voice.py)
 # ---------------------------------------------------------------------------
 
 
@@ -20,7 +20,7 @@ def test_shared_http_client_created_once() -> None:
     """The module-level shared httpx client must be constructed only once across
     multiple calls (TCP connection reuse).  We verify by resetting the singleton
     and counting how many distinct object identities are returned."""
-    import hachi.core.voice as voice_mod
+    import hachi.core.devices._voice as voice_mod
 
     # Reset the module-level singleton so we start from a clean state.
     original = voice_mod._shared_http_client  # type: ignore[attr-defined]

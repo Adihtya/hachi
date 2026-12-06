@@ -26,7 +26,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.voice import (
+from hachi.core.devices import (
     AudioPlayer,
     SpeechToText,
     TextToSpeech,
@@ -410,7 +410,7 @@ def register_voice_tools(
     resilience and capability-routing for free.  Explicit *stt* / *tts* arguments
     take precedence (back-compat: existing callers that pre-build the backends are
     unchanged).  When neither is provided, the tools fall back to
-    :meth:`~hachi.core.voice.SpeechToText.from_env` / ``TextToSpeech.from_env``
+    :meth:`~hachi.core.devices.SpeechToText.from_env` / ``TextToSpeech.from_env``
     at call time.
 
     Registers:

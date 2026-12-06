@@ -2,8 +2,8 @@
 
 ``SpeechProvider`` is the protocol for speech-to-text and
 text-to-speech providers.  ``OpenAICompatibleSpeechProvider`` **wraps** the
-existing :class:`~hachi.core.voice.SpeechToText` /
-:class:`~hachi.core.voice.TextToSpeech` implementations without rewriting them, so
+existing :class:`~hachi.core.devices.SpeechToText` /
+:class:`~hachi.core.devices.TextToSpeech` implementations without rewriting them, so
 Deepgram, Groq, and any other OpenAI-compatible Whisper/TTS endpoint continues
 to work via env config.
 
@@ -17,7 +17,7 @@ knowing which backend is configured.
 
 Calls are wrapped by :func:`~hachi.core.resilience.resilient_call` so
 transcription and synthesis both gain timeout + bounded retry + circuit-breaker
-for free without touching :mod:`~hachi.core.voice`.
+for free without touching :mod:`~hachi.core.devices`.
 """
 
 from __future__ import annotations
@@ -35,18 +35,18 @@ logger = logging.getLogger(__name__)
 class OpenAICompatibleSpeechProvider:
     """Expose the voice backends through the :class:`SpeechProvider` protocol.
 
-    Wraps :class:`~hachi.core.voice.SpeechToText` and
-    :class:`~hachi.core.voice.TextToSpeech`.
+    Wraps :class:`~hachi.core.devices.SpeechToText` and
+    :class:`~hachi.core.devices.TextToSpeech`.
 
-    This is the *only* class that may import from :mod:`hachi.core.voice` for
+    This is the *only* class that may import from :mod:`hachi.core.devices` for
     the purpose of speech provider registration.  Keyless playback
-    (:class:`~hachi.core.voice.AudioPlayer`) is not part of this adapter; it
+    (:class:`~hachi.core.devices.AudioPlayer`) is not part of this adapter; it
     stays directly in the tool layer.
 
     Args:
-        stt: Optional :class:`~hachi.core.voice.SpeechToText` instance.
+        stt: Optional :class:`~hachi.core.devices.SpeechToText` instance.
             When ``None`` the provider advertises no STT capability.
-        tts: Optional :class:`~hachi.core.voice.TextToSpeech` instance.
+        tts: Optional :class:`~hachi.core.devices.TextToSpeech` instance.
             When ``None`` the provider advertises no TTS capability.
         retry_policy: Retry/circuit-breaker policy for all calls.
             Defaults to the global :class:`~hachi.core.resilience.RetryPolicy`.
@@ -83,7 +83,7 @@ class OpenAICompatibleSpeechProvider:
     def transcribe(self, audio: bytes, **opts: Any) -> str:
         """Transcribe raw audio bytes to text via the STT backend.
 
-        Wraps :meth:`~hachi.core.voice.SpeechToText.transcribe` with
+        Wraps :meth:`~hachi.core.devices.SpeechToText.transcribe` with
         :func:`~hachi.core.resilience.resilient_call`.
 
         Args:
@@ -95,7 +95,7 @@ class OpenAICompatibleSpeechProvider:
 
         Raises:
             RuntimeError: When no STT backend is configured.
-            :class:`~hachi.core.voice.VoiceError`: On transcription failure.
+            :class:`~hachi.core.devices.VoiceError`: On transcription failure.
         """
         if self._stt is None:
             raise RuntimeError("No STT backend configured on this SpeechProvider")
@@ -127,7 +127,7 @@ class OpenAICompatibleSpeechProvider:
     def synthesize(self, text: str, **opts: Any) -> bytes:
         """Synthesize *text* to audio bytes via the TTS backend.
 
-        Wraps :meth:`~hachi.core.voice.TextToSpeech.synthesize` with
+        Wraps :meth:`~hachi.core.devices.TextToSpeech.synthesize` with
         :func:`~hachi.core.resilience.resilient_call`.
 
         Args:
@@ -139,7 +139,7 @@ class OpenAICompatibleSpeechProvider:
 
         Raises:
             RuntimeError: When no TTS backend is configured.
-            :class:`~hachi.core.voice.VoiceError`: On synthesis failure.
+            :class:`~hachi.core.devices.VoiceError`: On synthesis failure.
         """
         if self._tts is None:
             raise RuntimeError("No TTS backend configured on this SpeechProvider")
@@ -151,7 +151,7 @@ class OpenAICompatibleSpeechProvider:
         fmt: str = opts.get("fmt", "mp3")
         _tts = self._tts  # narrowed local for closure
 
-        # NOTE: TextToSpeech.synthesize (core/voice.py) infers the output format
+        # NOTE: TextToSpeech.synthesize (core/devices/_voice.py) infers the output format
         # from the file extension of ``out_path`` via ``path.suffix.lstrip(".")``,
         # and passes it as ``response_format`` in the OpenAI API payload.
         # Using ``suffix=f".{fmt}"`` here therefore propagates the requested format
@@ -199,8 +199,8 @@ class OpenAICompatibleSpeechProvider:
           3. ``OPENAI_API_KEY`` / ``OPENAI_BASE_URL`` fallback
 
         This matches exactly the logic inside
-        :meth:`~hachi.core.voice.SpeechToText.from_env` and
-        :meth:`~hachi.core.voice.TextToSpeech.from_env`, so the fallback is
+        :meth:`~hachi.core.devices.SpeechToText.from_env` and
+        :meth:`~hachi.core.devices.TextToSpeech.from_env`, so the fallback is
         identical regardless of code path.
 
         Args:
@@ -212,7 +212,7 @@ class OpenAICompatibleSpeechProvider:
         Returns:
             A configured :class:`OpenAICompatibleSpeechProvider`.
         """
-        from hachi.core.voice import SpeechToText, TextToSpeech
+        from hachi.core.devices import SpeechToText, TextToSpeech
 
         cfg: dict[str, Any] = {}
         if voice_cfg is not None:
@@ -514,7 +514,7 @@ def build_stt_provider(
     """
     # STT is always OpenAI-compatible (Whisper).  Build STT side only; TTS=None
     # keeps capabilities() from advertising TTS on this instance.
-    from hachi.core.voice import SpeechToText
+    from hachi.core.devices import SpeechToText
 
     cfg: dict[str, Any] = {}
     if voice_cfg is not None:
@@ -585,7 +585,7 @@ def build_tts_provider(
 
     # Default: OpenAI-compatible TTS.  Build TTS side only; STT=None so
     # capabilities() does not advertise STT on this TTS-only instance.
-    from hachi.core.voice import TextToSpeech
+    from hachi.core.devices import TextToSpeech
 
     cfg: dict[str, Any] = {}
     if voice_cfg is not None:

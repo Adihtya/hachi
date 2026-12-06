@@ -17,7 +17,7 @@ from collections.abc import Callable
 from typing import Any
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.notifier import DesktopNotifier, DigestBuffer, EmailNotifier
+from hachi.core.devices import DesktopNotifier, DigestBuffer, EmailNotifier
 
 # Module-level shared digest buffer (one per process).
 _SHARED_DIGEST_BUFFER: DigestBuffer | None = None

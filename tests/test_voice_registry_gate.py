@@ -20,8 +20,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from hachi.core.agent import ToolRegistry
+from hachi.core.devices import SpeechToText, TextToSpeech, VoiceError
 from hachi.core.providers.speech import OpenAICompatibleSpeechProvider
-from hachi.core.voice import SpeechToText, TextToSpeech, VoiceError
 from hachi.tools.voice_tools import (
     _resolve_stt_from_registry,
     _resolve_tts_from_registry,

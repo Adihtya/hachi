@@ -2,7 +2,7 @@
 
 Exposes three tools, ``browse_web`` (navigate + read), ``browser_act``
 (click/fill/press/select), and ``browser_screenshot``, backed by a persistent
-:class:`~hachi.core.browser.BrowserController`. Outbound URLs are validated through
+:class:`~hachi.core.devices.BrowserController`. Outbound URLs are validated through
 ``net_guard`` (SSRF mitigation) and the whole capability is gated by permission tier
 (disabled in ``sandbox``). Every failure is returned as a readable message rather than
 raised, so the agent can recover or report it.
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from typing import Any
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.browser import BrowserController, BrowserUnavailable
+from hachi.core.devices import BrowserController, BrowserUnavailable
 from hachi.core.security import guard_untrusted, validate_outbound_url
 
 # Browsing performs live web actions (form fills, clicks); keep it out of the

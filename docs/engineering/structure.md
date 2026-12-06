@@ -92,7 +92,7 @@ These modules stay at the top of `hachi.core`:
 | `mcp_client.py` | a new `core.mcp` subpackage, as `_client.py` (done) |
 | `tracing.py` | `core.obs.tracing` (done) |
 | `search_cache.py` | `core.providers.search_cache` (done) |
-| `browser.py`, `voice.py`, `notifier.py` | a new `core.devices` subpackage |
+| `browser.py`, `voice.py`, `notifier.py` | a new `core.devices` subpackage, each with a `_` prefix (done) |
 The existing `eval`, `obs`, and `runtime` subpackages keep their names.
 
 A move:

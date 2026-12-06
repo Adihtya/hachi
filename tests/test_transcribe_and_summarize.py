@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.voice import SpeechToText, summarize_transcript
+from hachi.core.devices import SpeechToText, summarize_transcript
 from hachi.tools.voice_tools import (
     _make_transcribe_and_summarize,
     register_voice_tools,
