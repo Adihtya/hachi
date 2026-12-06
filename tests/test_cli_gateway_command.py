@@ -138,7 +138,9 @@ def test_gateway_command_passes_runtime_flag(monkeypatch) -> None:
         captured["port"] = port
         captured["attach_runtime"] = attach_runtime
 
-    monkeypatch.setattr("hachi.cli.main._run_gateway_http_server", _fake_run_gateway_http_server)
+    monkeypatch.setattr(
+        "hachi.cli.commands.gateway._run_gateway_http_server", _fake_run_gateway_http_server
+    )
 
     result = runner.invoke(app, ["gateway", "--port", "8999", "--no-runtime"])
 
