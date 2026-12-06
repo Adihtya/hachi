@@ -546,7 +546,7 @@ def test_iteration_limit_status_is_incomplete() -> None:
     overloading the status string. The graceful iteration-limit contract pins that
     to 'incomplete'.
     """
-    from hachi.core.runtime_events import SESSION_ITERATION_LIMIT
+    from hachi.core.events import SESSION_ITERATION_LIMIT
 
     events: list[tuple[str, dict]] = []
     llm = _SlowToolLLM(chunk_delay=0.0, n_chunks=1)

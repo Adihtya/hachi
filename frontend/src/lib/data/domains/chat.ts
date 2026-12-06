@@ -1185,7 +1185,7 @@ export function extractInjectedAttachments(text: string): {
 /**
  * The gateway's GET /sessions/{id}/events endpoint returns the same event
  * envelopes that the SSE stream emits in real-time (confirmed by inspecting
- * runtime_events.py). We walk them in order:
+ * events/_taxonomy.py). We walk them in order:
  *   - `session.turn.started` opens a new user + hachi message pair.
  *   - `text.stream.delta` appends to the current hachi message text.
  *   - `tool.call.*` upserts action cards on the current hachi message.

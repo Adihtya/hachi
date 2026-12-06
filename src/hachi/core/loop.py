@@ -30,19 +30,19 @@ import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from hachi.core.events import (
+    BUDGET_EXCEEDED,
+    LLM_RETRY,
+    SESSION_ITERATION_LIMIT,
+    SESSION_TIME_LIMIT,
+    TOOL_RESULT_PREVIEW_MAX,
+)
 from hachi.core.llm import BaseLLMClient, LLMResponse, Message, ToolCall
 from hachi.core.obs.trace import (
     TraceContext,
     attach_otel_context,
     copy_otel_context,
     detach_otel_context,
-)
-from hachi.core.runtime_events import (
-    BUDGET_EXCEEDED,
-    LLM_RETRY,
-    SESSION_ITERATION_LIMIT,
-    SESSION_TIME_LIMIT,
-    TOOL_RESULT_PREVIEW_MAX,
 )
 from hachi.core.tool_results import ToolResultBlocks
 from hachi.core.tracing import span

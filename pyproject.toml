@@ -300,6 +300,12 @@ type = "protected"
 protected_modules = ["hachi.core.memory.*"]
 allowed_importers = ["hachi.core.memory"]
 
+[[tool.importlinter.contracts]]
+name = "code outside hachi.core.events imports only its public names"
+type = "protected"
+protected_modules = ["hachi.core.events.*"]
+allowed_importers = ["hachi.core.events"]
+
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that

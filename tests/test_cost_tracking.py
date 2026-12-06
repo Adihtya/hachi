@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from hachi.core.cost import CostTracker, pricing_for
+from hachi.core.events import USAGE_UPDATED, adapt_event
 from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
 from hachi.core.memory import MemoryWriter
-from hachi.core.runtime_events import USAGE_UPDATED, adapt_event
 
 
 def test_pricing_longest_prefix_match() -> None:

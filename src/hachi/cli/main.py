@@ -1459,7 +1459,7 @@ class _InProcessGatewayRuntime:
                 prev_total_cost = total_cost
 
             # Compaction events → tidy rows.
-            # Real event name from runtime_events.py: "memory.compaction" (COMPACTION).
+            # Real event name from events/_taxonomy.py: "memory.compaction" (COMPACTION).
             if "memory" in event_name and ("compact" in event_name or "tidy" in event_name):
                 ts = event.timestamp or ""
                 # Use HH:MM portion of ISO timestamp if available.

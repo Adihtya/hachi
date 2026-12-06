@@ -2701,10 +2701,10 @@ def create_gateway_app(
         Idempotent: cancelling an already-terminal run returns 200 with the
         current status.
         """
+        from hachi.core.events import now_iso
         from hachi.core.runtime.state import RunStatus
         from hachi.core.runtime.store import RunStateStore
         from hachi.core.runtime.waits import get_wait_registry
-        from hachi.core.runtime_events import now_iso
 
         store = RunStateStore()
         run = store.get(run_id)

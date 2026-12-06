@@ -47,7 +47,7 @@ User input
 | `src/hachi/tools/` | All LLM-callable tool implementations |
 | `src/hachi/tui/cockpit/app.py` | Textual UI ("Hachi Cockpit") |
 | `src/hachi/gateway/fastapi_app.py` | FastAPI control plane (REST + SSE) |
-| `src/hachi/core/runtime_events.py` | Typed event contract consumed by TUI and gateway |
+| `src/hachi/core/events/_taxonomy.py` | Typed event contract consumed by TUI and gateway |
 
 ## Core loop (`src/hachi/core/loop.py`)
 
@@ -120,7 +120,7 @@ Results return via `delegation_log` in `MemoryVault`.
 2. Legacy `~/.hachi/skills/roles/<role>.og` (read shim, for migration)
 3. `src/hachi/default_skills/roles/<role>.og` (built-in)
 
-## Runtime events (`src/hachi/core/runtime_events.py`)
+## Runtime events (`src/hachi/core/events/_taxonomy.py`)
 
 All significant lifecycle moments emit typed events following `<domain>.<noun>.<verb>` (for example `tool.call.started`, `session.chat.completed`, `jobs.write.failed`).
 The TUI and gateway consume these via `RuntimeReadModels`, so there is no direct coupling between the loop and the display layer.

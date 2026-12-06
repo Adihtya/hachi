@@ -14,9 +14,8 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from hachi.core.events import RuntimeEvent, RuntimeReadModelStore
 from hachi.core.memory import MemoryManager, MemoryWriter
-from hachi.core.runtime_events import RuntimeEvent
-from hachi.core.runtime_read_models import RuntimeReadModelStore
 from hachi.jobs.queue import InMemoryJobQueue, JobRegistry, JobStatus, JobWorker
 
 # Long enough to pass the len < 30 guard in sync_turn

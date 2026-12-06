@@ -18,8 +18,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
 )
 
 import hachi.core.tracing as _tracing  # noqa: E402
+from hachi.core.events import RuntimeEvent, now_iso  # noqa: E402
 from hachi.core.obs.sink import ObservabilitySink  # noqa: E402
-from hachi.core.runtime_events import RuntimeEvent, now_iso  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -165,8 +165,8 @@ def test_sink_does_not_leak_secrets():
 
 def test_event_stamped_with_trace_id_when_context_active():
     """_event() stamps trace_id/session_id from the active TraceContext."""
+    from hachi.core.events._taxonomy import _event
     from hachi.core.obs.trace import TraceContext, bind
-    from hachi.core.runtime_events import _event
 
     ctx = TraceContext(trace_id="tr-stamp", session_id="ses-stamp", principal="p", surface="cli")
     with bind(ctx):
@@ -178,7 +178,7 @@ def test_event_stamped_with_trace_id_when_context_active():
 
 def test_event_not_stamped_without_context():
     """_event() does not inject ids when no TraceContext is active."""
-    from hachi.core.runtime_events import _event
+    from hachi.core.events._taxonomy import _event
 
     ev = _event("session.chat.started", {"turn_id": "t1"})
     assert "trace_id" not in ev.payload
@@ -187,8 +187,8 @@ def test_event_not_stamped_without_context():
 
 def test_event_payload_does_not_override_explicit_ids():
     """Explicit trace_id in the payload takes precedence over the injected one."""
+    from hachi.core.events._taxonomy import _event
     from hachi.core.obs.trace import TraceContext, bind
-    from hachi.core.runtime_events import _event
 
     ctx = TraceContext(trace_id="injected", session_id="injected-ses", principal="p", surface="cli")
     with bind(ctx):

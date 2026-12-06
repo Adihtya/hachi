@@ -478,7 +478,7 @@ class TestTitlerCostTracker:
 
 
 # ---------------------------------------------------------------------------
-# runtime_events.py: model field on usage event
+# events/_taxonomy.py: model field on usage event
 # ---------------------------------------------------------------------------
 
 
@@ -487,7 +487,7 @@ class TestUsageEventModelField:
 
     def test_model_field_forwarded(self) -> None:
         """adapt_event('usage', ...) must include model in the USAGE_UPDATED payload."""
-        from hachi.core.runtime_events import USAGE_UPDATED, adapt_event
+        from hachi.core.events import USAGE_UPDATED, adapt_event
 
         envelopes = adapt_event(
             "usage",
@@ -507,7 +507,7 @@ class TestUsageEventModelField:
 
     def test_model_defaults_none_when_absent(self) -> None:
         """When model is not in the payload, it must default to None (backward compat)."""
-        from hachi.core.runtime_events import adapt_event
+        from hachi.core.events import adapt_event
 
         envelopes = adapt_event("usage", {"estimated_cost_usd": 0.002})
         evt = envelopes[0].primary
@@ -516,7 +516,7 @@ class TestUsageEventModelField:
 
     def test_cache_token_fields_present(self) -> None:
         """cache_read_tokens and cache_write_tokens must be in the payload."""
-        from hachi.core.runtime_events import adapt_event
+        from hachi.core.events import adapt_event
 
         envelopes = adapt_event(
             "usage",
@@ -528,7 +528,7 @@ class TestUsageEventModelField:
 
     def test_usage_updated_payload_to_dict(self) -> None:
         """UsageUpdatedPayload.to_payload() must produce a complete dict."""
-        from hachi.core.runtime_events import UsageUpdatedPayload
+        from hachi.core.events import UsageUpdatedPayload
 
         p = UsageUpdatedPayload(
             model="claude-opus-4-8",
@@ -548,7 +548,7 @@ class TestUsageEventModelField:
 
     def test_usage_updated_payload_defaults(self) -> None:
         """UsageUpdatedPayload must default all fields to None for backward compat."""
-        from hachi.core.runtime_events import UsageUpdatedPayload
+        from hachi.core.events import UsageUpdatedPayload
 
         p = UsageUpdatedPayload()
         d = p.to_payload()

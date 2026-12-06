@@ -25,7 +25,7 @@ Hooks:
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from rich.text import Text
 from textual.app import ComposeResult
@@ -35,7 +35,7 @@ from textual.worker import Worker, get_current_worker
 
 from hachi.client.sse import RuntimeEvent
 from hachi.core.display import EMPTY_VALUE
-from hachi.core.runtime_events import (
+from hachi.core.events import (
     PERMISSION_REQUESTED,
     SESSION_CANCELLED,
     SESSION_CHAT_COMPLETED,
@@ -58,7 +58,10 @@ from hachi.tui.theme import (
 )
 
 if TYPE_CHECKING:
+    from textual.widget import Widget
+
     from hachi.tui.cockpit.data import CockpitData
+    from hachi.tui.cockpit.screen import CockpitScreen
 
 _DIM = "#6E6A74"
 
@@ -75,7 +78,7 @@ _DEMO_PLAN_STEPS = [
     (_DIM, "☐", "save to Drive"),
 ]
 
-# Event types sourced from hachi/core/runtime_events.py
+# Event types sourced from hachi/core/events/_taxonomy.py
 _EV_TEXT_DELTA = TEXT_STREAM  # "text.stream.delta"
 _EV_TOOL_STARTED = TOOL_CALL_STARTED  # "tool.call.started"
 _EV_TOOL_DONE = TOOL_CALL_COMPLETED  # "tool.call.completed"
@@ -96,7 +99,7 @@ class _TranscriptMessage:
         self.is_streaming = is_streaming
 
 
-class ChatView(CockpitView):  # type: ignore[misc]
+class ChatView(CockpitView):
     """Chat / focus-mode view with live gateway streaming.
 
     Scrollable transcript on the left (you ▸ in navy, hachi ▸ in brand red),
@@ -165,8 +168,18 @@ class ChatView(CockpitView):  # type: ignore[misc]
     }}
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        *children: Widget,
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+        markup: bool = True,
+    ) -> None:
+        super().__init__(
+            *children, name=name, id=id, classes=classes, disabled=disabled, markup=markup
+        )
         self._data: CockpitData | None = None
 
         # Live session state
@@ -326,7 +339,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
 
         Called on the Textual main thread via ``app.call_from_thread``.
 
-        Event types (from hachi/core/runtime_events.py):
+        Event types (from hachi/core/events/_taxonomy.py):
           - ``text.stream.delta``    → append text delta to in-progress hachi line
           - ``tool.call.started``    → append a tool-started card
           - ``tool.call.completed``  → append a tool-done card
@@ -434,7 +447,9 @@ class ChatView(CockpitView):  # type: ignore[misc]
         try:
             from hachi.tui.cockpit.approval import ApprovalModal
 
-            screen = self.app.screen
+            # The cockpit runs chat on a CockpitScreen; if another screen is on
+            # top, the modal fails to build and the except shows the inline card.
+            screen = cast("CockpitScreen", self.app.screen)
             self.app.push_screen(ApprovalModal(approval, screen))
         except Exception:
             # Modal push failed (e.g. screen type mismatch): show inline card

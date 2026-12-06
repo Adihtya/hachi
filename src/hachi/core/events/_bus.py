@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from hachi.core.runtime_events import RuntimeEvent
+from hachi.core.events._taxonomy import RuntimeEvent
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,8 @@ class EventBus:
     """
 
     def __init__(self, job_queue: Any = None) -> None:
-        """
+        """Create a bus with no subscribers.
+
         Args:
             job_queue: Optional :class:`~hachi.jobs.JobQueue` for async dispatch.
                        When ``None``, async subscribers run inline (sync fallback).
@@ -95,7 +96,7 @@ class EventBus:
 
         Args:
             pattern: Dotted event pattern (``"*"``, ``"session.*"``, exact name).
-            handler: Callable accepting a :class:`~hachi.core.runtime_events.RuntimeEvent`.
+            handler: Callable accepting a :class:`~hachi.core.events.RuntimeEvent`.
             mode:    ``"sync"``: run inline during :meth:`publish`;
                      ``"async"``: dispatch as a named job via the job queue.
             name:    Optional stable handler name (required for async durability).
