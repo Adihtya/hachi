@@ -716,7 +716,7 @@ class TestTavilyLiveReload:
                 "hachi.core.providers.registry.ProviderRegistry"
             ) as MockReg,
             __import__("unittest.mock", fromlist=["patch"]).patch(
-                "hachi.gateway.orchestrator._register_search_tools_for"
+                "hachi.gateway.orchestrator.register_search_tools_for"
             ) as mock_register,
         ):
             MockReg.from_config.return_value = fake_registry
@@ -738,7 +738,7 @@ class TestTavilyLiveReload:
                 "hachi.core.providers.registry.ProviderRegistry"
             ) as MockReg,
             __import__("unittest.mock", fromlist=["patch"]).patch(
-                "hachi.gateway.orchestrator._register_search_tools_for"
+                "hachi.gateway.orchestrator.register_search_tools_for"
             ) as mock_register,
         ):
             MockReg.from_config.return_value = fake_registry
@@ -762,7 +762,7 @@ def test_search_tools_use_the_search_settings_from_the_settings_file() -> None:
     from hachi.core.agent import ToolRegistry
     from hachi.core.config import get_hachi_paths
     from hachi.core.llm import ToolCall
-    from hachi.gateway.orchestrator import _register_search_tools_for
+    from hachi.tools.search_tools import register_search_tools_for
 
     settings_file = get_hachi_paths().global_config_toml
     settings_file.parent.mkdir(parents=True, exist_ok=True)
@@ -771,7 +771,7 @@ def test_search_tools_use_the_search_settings_from_the_settings_file() -> None:
     provider = _FakeSearchProvider(search_results=[result])
     registry = ToolRegistry()
 
-    _register_search_tools_for(provider, registry, None)
+    register_search_tools_for(provider, registry, None)
     registry.execute(ToolCall(id="1", name="web_search", input={"query": "first"}))
     second = registry.execute(ToolCall(id="2", name="web_search", input={"query": "second"}))
 

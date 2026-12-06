@@ -97,12 +97,6 @@ from hachi.core.security import (
 )
 from hachi.core.sessions import SessionStore, generate_title
 from hachi.core.storage import CheckpointManager
-from hachi.gateway.tool_registration import (
-    BootDeps,
-    ToolRegistrar,
-    ToolSpec,
-    register_memory_tool_set,
-)
 from hachi.gateway.workspace import (
     get_skills_dir,
     get_workspace_dir,
@@ -129,23 +123,13 @@ from hachi.jobs.scheduler import (
     deliver_result,
 )
 from hachi.og_engine.engine import SkillEngine
-from hachi.tools.browser_tools import register_browser_tools
-from hachi.tools.config_tools import register_config_tools
-from hachi.tools.delegation_tools import register_delegation_tools
-from hachi.tools.file_tools import register_file_tools
-from hachi.tools.google_tools import GOOGLE_TOOL_NAMES, register_google_tools
-from hachi.tools.memory_tools import register_session_tools
-from hachi.tools.messaging_tools import register_messaging_tools
-from hachi.tools.notification_tools import register_notification_tools
-from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools, register_og_tools
-from hachi.tools.os_tools import register_os_tools
-from hachi.tools.presentation_tools import register_presentation_tools
-from hachi.tools.sandbox_tools import register_sandbox_tools
-from hachi.tools.schedule_tools import register_schedule_tools
-from hachi.tools.search_tools import register_search_tools
-from hachi.tools.vision_tools import register_vision_tools
-from hachi.tools.voice_tools import register_voice_tools
-from hachi.tools.workflow_tools import register_workflow_tools
+from hachi.tools.google_tools import GOOGLE_TOOL_NAMES
+from hachi.tools.registration import (
+    TOOL_SPECS,
+    BootDeps,
+    ToolRegistrar,
+)
+from hachi.tools.search_tools import register_search_tools_for
 
 logger = logging.getLogger(__name__)
 
@@ -401,98 +385,6 @@ def _build_capability_registry(config: dict[str, Any]) -> CapabilityRegistry:
     )
 
 
-def _register_search_tools_for(
-    provider: Any,
-    tool_registry: ToolRegistry,
-    gate: Any,
-    config: dict[str, Any] | None = None,
-) -> None:
-    """Register ``web_search`` and ``extract_url`` for *provider* onto *tool_registry*.
-
-    Idempotent: if ``web_search`` is already registered the handlers are updated
-    in-place (via :meth:`~hachi.core.agent.ToolRegistry.update_handler`) so schemas
-    are never duplicated.  This is safe to call on a live reload path.
-
-    Args:
-        provider:      A :class:`~hachi.core.providers.search.SearchProvider`.
-        tool_registry: The session's :class:`~hachi.core.agent.ToolRegistry`.
-        gate:          The session's permission gate (passed to register_search_tools).
-        config:        The resolved config whose ``search`` section sets the cache and
-                       rate limits; read from the settings files when omitted.
-    """
-    from hachi.core.config import SearchSettings
-    from hachi.core.providers.search_cache import SearchCache
-    from hachi.core.security import OutboundRateLimiter
-
-    _search_settings = SearchSettings()
-    try:
-        _raw_cfg = config
-        if _raw_cfg is None:
-            from hachi.core.config import load_effective_config
-
-            _raw_cfg = load_effective_config()  # BB-165
-        if _raw_cfg is not None and hasattr(_raw_cfg, "search"):
-            _s = _raw_cfg.search
-            if _s is not None:
-                _search_settings = _s
-    except Exception:
-        pass
-
-    cache = SearchCache(ttl_seconds=_search_settings.cache_ttl_seconds)
-    limiter = OutboundRateLimiter(
-        max_per_window=_search_settings.window_max_calls,
-        window_seconds=_search_settings.window_seconds,
-        max_per_turn=_search_settings.max_calls_per_turn,
-    )
-
-    already = "web_search" in tool_registry._tools
-    if already:
-        # Rebuild handlers bound to the new provider without duplicating schemas.
-        from hachi.tools.search_tools import _make_extract_url, _make_web_search
-
-        tool_registry.update_handler("web_search", _make_web_search(provider, cache, limiter))
-        tool_registry.update_handler("extract_url", _make_extract_url(provider, cache, limiter))
-        logger.info(
-            "search: updated web_search + extract_url handlers via provider=%r", provider.name
-        )
-    else:
-        register_search_tools(tool_registry, provider, cache=cache, limiter=limiter, gate=gate)
-        logger.info("search: registered web_search + extract_url via provider=%r", provider.name)
-
-
-def _register_search_if_available(deps: Any) -> None:
-    """Register search tools when a SearchProvider is present in the ProviderRegistry.
-
-    Resolves the provider, builds a cache and rate limiter from ``[search]``
-    config, then delegates to :func:`_register_search_tools_for`.
-    When no provider is configured this is a silent no-op (graceful degradation).
-
-    Args:
-        deps: :class:`~hachi.gateway.tool_registration.BootDeps` bundle.
-    """
-    registry = deps.provider_registry
-    if registry is None:
-        logger.warning(
-            "search: web_search is UNAVAILABLE (no ProviderRegistry at boot). "
-            "browse_web/Playwright is the active fallback. "
-            "To enable Tavily: set TAVILY_API_KEY env var or configure "
-            '[search] provider = "tavily" in settings.toml, then restart.'
-        )
-        return
-
-    provider = registry.get_search()
-    if provider is None:
-        logger.warning(
-            "search: web_search is UNAVAILABLE (no SearchProvider registered). "
-            "browse_web/Playwright is the active fallback. "
-            "To enable Tavily: set TAVILY_API_KEY env var or configure "
-            '[search] provider = "tavily" in settings.toml, then restart.'
-        )
-        return
-
-    _register_search_tools_for(provider, deps.tool_registry, deps.gate)
-
-
 def _register_capability_setup_stub(
     tool_registry: ToolRegistry, descriptor: CapabilityDescriptor
 ) -> None:
@@ -656,7 +548,7 @@ class AgentSession:
             provider = self._provider_registry.get_search()
             if provider is None:
                 return False
-            _register_search_tools_for(provider, self.loop.registry, self.permission_gate)
+            register_search_tools_for(provider, self.loop.registry, self.permission_gate)
             return True
         except Exception:
             logger.debug("reload_search_provider: failed", exc_info=True)
@@ -2984,159 +2876,13 @@ def boot_agent(
             provider_registry=_provider_registry,
             session_llm=client,
             memory_provider=_provider,
+            action_approver=action_approver,
+            rest_adapter=rest_adapter,
+            max_session_cost_usd=max_session_cost_usd,
+            max_session_tokens=max_session_tokens,
+            max_turn_cost_usd=max_turn_cost_usd,
+            max_turn_tokens=max_turn_tokens,
         )
-
-    TOOL_SPECS: list[ToolSpec] = [
-        ToolSpec(
-            name="os",
-            register_fn=lambda d: register_os_tools(
-                d.tool_registry, d.gate, checkpoints=d.checkpoint_manager
-            ),
-        ),
-        ToolSpec(
-            name="og",
-            register_fn=lambda d: register_og_tools(d.tool_registry, d.skill_engine),
-        ),
-        ToolSpec(
-            # Lazy tool-loading meta-tool (core): lets the model unlock optional groups.
-            name="use_tools",
-            register_fn=lambda d: d.tool_registry.register(
-                USE_TOOLS_SCHEMA, _make_use_tools(d.tool_registry), group="core"
-            ),
-        ),
-        ToolSpec(name="workflow", register_fn=lambda d: register_workflow_tools(d.tool_registry)),
-        ToolSpec(
-            name="sandbox",
-            register_fn=lambda d: register_sandbox_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Headless browser automation (optional: needs `hachi-og[browser]` + a browser
-            # binary). The controller is lazy: no browser launches until the agent first calls
-            # browse_web. Return value is captured from registration_results["browser"].
-            name="browser",
-            register_fn=lambda d: register_browser_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Outbound messaging (Slack/Discord/WhatsApp). Credentials resolve lazily at call
-            # time, so these register cleanly even with no token set (return a "not configured"
-            # hint until then).
-            name="messaging",
-            register_fn=lambda d: register_messaging_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Desktop push notifications + SMTP email digests. Zero config for desktop;
-            # email requires HACHI_SMTP_* env vars (degrades gracefully if unset).
-            name="notifications",
-            register_fn=lambda d: register_notification_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Vision input: view local images.  Capability-routed:
-            # session model with VISION → inline; else router.select(VISION) → routed;
-            # else graceful text fallback.
-            name="vision",
-            register_fn=lambda d: register_vision_tools(
-                d.tool_registry,
-                d.gate,
-                provider_kind=d.provider_kind,
-                session_client=d.session_llm,
-                router=d.router,
-            ),
-        ),
-        ToolSpec(
-            # Voice input: transcribe/synthesize audio.  Provider resolved via
-            # ProviderRegistry.get_speech(); falls back to SpeechToText.from_env()
-            # when registry is unavailable.
-            name="voice",
-            register_fn=lambda d: register_voice_tools(
-                d.tool_registry, d.gate, provider_registry=d.provider_registry
-            ),
-        ),
-        ToolSpec(
-            # Web search + URL extraction.
-            # Registered only when a SearchProvider is available in the ProviderRegistry.
-            # Degrades gracefully to a no-op when no provider / key is configured.
-            name="search",
-            register_fn=lambda d: _register_search_if_available(d),
-        ),
-        ToolSpec(
-            # File / attachment platform.
-            # attach_file, list_attachments, read_attachment.
-            # Permission-gated like os_tools; extraction runs as durable job handler.
-            name="files",
-            register_fn=lambda d: register_file_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Contacts, Meet, Tasks).
-            # Only mounted when GOOGLE_CLIENT_ID is set; degrades to a friendly stub otherwise.
-            # The session-scoped action_approver gates destructive leaf tools (send_email,
-            # trash_file, etc.) through the appropriate human-approval path.
-            name="google",
-            register_fn=lambda d: register_google_tools(d.tool_registry, approver=action_approver),
-        ),
-        ToolSpec(
-            # Presentation generation: build .pptx from natural language.
-            name="presentation",
-            register_fn=lambda d: register_presentation_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            name="schedule",
-            register_fn=lambda d: register_schedule_tools(d.tool_registry, d.scheduler),
-        ),
-        ToolSpec(
-            # Register Universal REST APIs parsed from .og files.
-            name="rest_apis",
-            register_fn=lambda d: [
-                rest_adapter.register_node_apis(node) for node in d.skill_engine.get_all_nodes()
-            ],
-        ),
-        ToolSpec(
-            name="memory",
-            register_fn=register_memory_tool_set,
-        ),
-        ToolSpec(
-            name="session",
-            register_fn=lambda d: register_session_tools(d.tool_registry, d.session_store),
-        ),
-        ToolSpec(
-            name="integration_tools",
-            register_fn=lambda d: d.integrations.register_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            name="mcp_tools",
-            register_fn=lambda d: d.mcp_manager.register_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Agent-accessible configuration + MCP management tools.
-            # Registered AFTER MCP manager so list_mcp_servers sees all nodes.
-            name="config",
-            after={"mcp_tools"},
-            register_fn=lambda d: register_config_tools(d.tool_registry, gate=d.gate),
-        ),
-        ToolSpec(
-            # MUST be LAST: needs full parent registry.
-            # Pass skill_engine so sub-agent OG tools are rebound to a role-scoped
-            # engine view, preventing sub-agents from reading scope=orchestrator nodes.
-            name="delegation",
-            last=True,
-            register_fn=lambda d: register_delegation_tools(
-                d.tool_registry,
-                d.gate,
-                d.relay_event,
-                d.memory_provider,
-                job_queue=d.job_queue,
-                sub_agent_llm=d.sub_agent_llm,
-                cost_tracker=d.cost_tracker,
-                skill_engine=d.skill_engine,
-                lease_manager=d.lease_manager,
-                # Sub-agents inherit the parent session's configured budget caps
-                # by default so a delegated task can never silently outspend them.
-                max_cost_usd=max_session_cost_usd,
-                max_tokens=max_session_tokens,
-                max_cost_per_turn=max_turn_cost_usd,
-                max_tokens_per_turn=max_turn_tokens,
-            ),
-        ),
-    ]
 
     deps = _make_deps()
     registrar = ToolRegistrar()

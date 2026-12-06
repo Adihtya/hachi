@@ -22,10 +22,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from hachi.core.providers.search_cache import SearchCache
 from hachi.core.security import OutboundRateLimiter, guard_untrusted, validate_outbound_url
+
+if TYPE_CHECKING:
+    from hachi.core.agent import ToolRegistry
+    from hachi.core.config import ResolvedConfig
 
 logger = logging.getLogger(__name__)
 
@@ -226,3 +230,95 @@ def register_search_tools(
     registry.register(WEB_SEARCH_SCHEMA, _make_web_search(provider, cache, limiter))
     registry.register(EXTRACT_URL_SCHEMA, _make_extract_url(provider, cache, limiter))
     logger.info("search_tools: registered web_search + extract_url via provider=%r", provider.name)
+
+
+def register_search_tools_for(
+    provider: Any,
+    tool_registry: ToolRegistry,
+    gate: Any,
+    config: ResolvedConfig | None = None,
+) -> None:
+    """Register ``web_search`` and ``extract_url`` for *provider* onto *tool_registry*.
+
+    Idempotent: if ``web_search`` is already registered the handlers are updated
+    in-place (via :meth:`~hachi.core.agent.ToolRegistry.update_handler`) so schemas
+    are never duplicated.  This is safe to call on a live reload path.
+
+    Args:
+        provider:      A :class:`~hachi.core.providers.search.SearchProvider`.
+        tool_registry: The session's :class:`~hachi.core.agent.ToolRegistry`.
+        gate:          The session's permission gate (passed to register_search_tools).
+        config:        The resolved config whose ``search`` section sets the cache and
+                       rate limits; read from the settings files when omitted.
+    """
+    from hachi.core.config import SearchSettings
+    from hachi.core.providers.search_cache import SearchCache
+    from hachi.core.security import OutboundRateLimiter
+
+    _search_settings = SearchSettings()
+    try:
+        _raw_cfg = config
+        if _raw_cfg is None:
+            from hachi.core.config import load_effective_config
+
+            _raw_cfg = load_effective_config()  # BB-165
+        if _raw_cfg is not None and hasattr(_raw_cfg, "search"):
+            _s = _raw_cfg.search
+            if _s is not None:
+                _search_settings = _s
+    except Exception:
+        pass
+
+    cache = SearchCache(ttl_seconds=_search_settings.cache_ttl_seconds)
+    limiter = OutboundRateLimiter(
+        max_per_window=_search_settings.window_max_calls,
+        window_seconds=_search_settings.window_seconds,
+        max_per_turn=_search_settings.max_calls_per_turn,
+    )
+
+    already = "web_search" in tool_registry._tools
+    if already:
+        # Rebuild handlers bound to the new provider without duplicating schemas.
+        from hachi.tools.search_tools import _make_extract_url, _make_web_search
+
+        tool_registry.update_handler("web_search", _make_web_search(provider, cache, limiter))
+        tool_registry.update_handler("extract_url", _make_extract_url(provider, cache, limiter))
+        logger.info(
+            "search: updated web_search + extract_url handlers via provider=%r", provider.name
+        )
+    else:
+        register_search_tools(tool_registry, provider, cache=cache, limiter=limiter, gate=gate)
+        logger.info("search: registered web_search + extract_url via provider=%r", provider.name)
+
+
+def register_search_if_available(deps: Any) -> None:
+    """Register search tools when a SearchProvider is present in the ProviderRegistry.
+
+    Resolves the provider, builds a cache and rate limiter from ``[search]``
+    config, then delegates to :func:`register_search_tools_for`.
+    When no provider is configured this is a silent no-op (graceful degradation).
+
+    Args:
+        deps: :class:`~hachi.tools.registration.BootDeps` bundle.
+    """
+    registry = deps.provider_registry
+    if registry is None:
+        logger.warning(
+            "search: web_search is UNAVAILABLE (no ProviderRegistry at boot). "
+            "browse_web/Playwright is the active fallback. "
+            "To enable Tavily: set TAVILY_API_KEY env var or configure "
+            '[search] provider = "tavily" in settings.toml, then restart.'
+        )
+        return
+
+    provider = registry.get_search()
+    if provider is None:
+        logger.warning(
+            "search: web_search is UNAVAILABLE (no SearchProvider registered). "
+            "browse_web/Playwright is the active fallback. "
+            "To enable Tavily: set TAVILY_API_KEY env var or configure "
+            '[search] provider = "tavily" in settings.toml, then restart.'
+        )
+        return
+
+    register_search_tools_for(provider, deps.tool_registry, deps.gate)

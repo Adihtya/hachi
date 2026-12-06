@@ -72,7 +72,7 @@ from hachi.core.skills import (
 from hachi.core.skills import (
     render_consent_sheet as render_consent_sheet,
 )
-from hachi.gateway.tool_registration import ToolSpec as ToolSpec
+from hachi.tools.registration import ToolSpec as ToolSpec
 
 # ---------------------------------------------------------------------------
 # Semver introspection
