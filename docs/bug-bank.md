@@ -2025,6 +2025,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a ratchet that compares rule counts before and after a change must not count a finding whose rule code depends on what exists on disk under different codes; count such rules together.
 - Locked by: `tests/test_check_standard.py::test_a_moved_module_does_not_turn_an_import_used_for_typing_into_a_new_finding`, with `test_a_new_import_used_only_for_typing_is_still_a_new_finding` keeping real findings.
 
+### BB-165: The [search] settings never reached the search tools
+
+- Symptom: `max_calls_per_turn`, `cache_ttl_seconds`, `window_max_calls`, and `window_seconds` under `[search]` in `settings.toml` had no effect; search always used the defaults.
+- Root cause: both callers of `_register_search_tools_for` in `gateway/orchestrator.py` passed no config, and its fallback read `_current_config` from the settings module, which nothing defines, so it always got `None`.
+- Avoid: don't read optional config through `getattr` on a name that might not exist; load the effective config, and test a setting by changing it and checking the behavior.
+- Locked by: `tests/test_search_platform.py::test_search_tools_use_the_search_settings_from_the_settings_file`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
