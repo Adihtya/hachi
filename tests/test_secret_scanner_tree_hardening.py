@@ -271,9 +271,11 @@ def _audit_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=False)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id")
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.setenv("HACHI_REST_ALLOWLIST", "api.example.com")
