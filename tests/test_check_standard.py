@@ -172,6 +172,28 @@ def test_a_new_import_used_only_for_typing_is_still_a_new_finding() -> None:
     assert "TC001" in str(findings[0])
 
 
+def test_moving_a_module_to_a_private_name_does_not_make_its_findings_new() -> None:
+    # BB-166: ruff calls a missing return annotation ANN201 in a public module and
+    # ANN202 in a private one (`_loop.py`), so a move flipped the code of a finding.
+    code = "class Registry:\n    def register(self, name: str):\n        return name\n"
+    versions = [
+        Version(Change("R", "src/hachi/core/agent/_loop.py", "src/hachi/core/loop.py"), code, code)
+    ]
+
+    assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
+
+
+def test_a_new_function_without_a_return_annotation_is_still_a_new_finding() -> None:
+    before = "def f(x: int) -> int:\n    return x\n"
+    after = before + "\n\ndef g(x: int):\n    return x\n"
+    versions = [_modified("src/hachi/core/agent/_loop.py", before, after)]
+
+    findings = counted_findings(versions, "ruff", rule_counts, describe_rule)
+
+    assert len(findings) == 1
+    assert "ANN20" in str(findings[0])
+
+
 def test_pragma_comments_are_not_commented_out_code() -> None:
     source = "# prose: off\nTEXT = 'x'\n# prose: on\n"
     assert rule_counts(source, "src/hachi/core/a.py")["ERA001"] == 0
