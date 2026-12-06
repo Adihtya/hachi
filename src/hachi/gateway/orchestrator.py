@@ -408,7 +408,8 @@ def _register_search_tools_for(
         provider:      A :class:`~hachi.core.providers.search.SearchProvider`.
         tool_registry: The session's :class:`~hachi.core.loop.ToolRegistry`.
         gate:          The session's permission gate (passed to register_search_tools).
-        config:        Optional raw config dict for ``[search]`` settings.
+        config:        The resolved config whose ``search`` section sets the cache and
+                       rate limits; read from the settings files when omitted.
     """
     from hachi.core.rate_limit import OutboundRateLimiter
     from hachi.core.search_cache import SearchCache
@@ -418,9 +419,9 @@ def _register_search_tools_for(
     try:
         _raw_cfg = config
         if _raw_cfg is None:
-            import hachi.core.settings as _settings_mod  # noqa: PLC0415
+            from hachi.core.config_loader import load_effective_config
 
-            _raw_cfg = getattr(_settings_mod, "_current_config", None)
+            _raw_cfg = load_effective_config()  # BB-165
         if _raw_cfg is not None and hasattr(_raw_cfg, "search"):
             _s = _raw_cfg.search
             if _s is not None:
