@@ -5654,7 +5654,7 @@ def _restore_file(source: Path, destination: Path) -> None:
     import shutil
     from tempfile import mkstemp
 
-    from hachi.core.file_lock import file_lock
+    from hachi.core.storage import file_lock
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     with file_lock(destination):
@@ -5684,7 +5684,7 @@ def _restore_folder(source: Path, destination: Path) -> None:
     import shutil
     from tempfile import mkdtemp
 
-    from hachi.core.file_lock import file_lock
+    from hachi.core.storage import file_lock
 
     with file_lock(destination):
         staging_dir = Path(mkdtemp(prefix=f".{destination.name}-restore-", dir=destination.parent))

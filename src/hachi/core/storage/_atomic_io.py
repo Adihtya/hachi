@@ -10,7 +10,7 @@ in-memory state → next write persists the empty state, permanently destroying
 whatever was on disk before the crash.
 
 This module uses the same pattern as :class:`hachi.jobs.scheduler.ScheduleStore`
-and :class:`hachi.core.checkpoints.CheckpointManager`: write to a sibling temp
+and :class:`hachi.core.storage.CheckpointManager`: write to a sibling temp
 file in the *same* directory, then :func:`os.replace` onto the final path.
 ``os.replace`` is atomic on both POSIX and Windows (same-volume), so a crash
 mid-write either leaves the old file completely intact or the new file

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from hachi.core.files.store import FileMeta, FilePipeline
+    from hachi.core.storage import FileMeta, FilePipeline
 
 logger = logging.getLogger(__name__)
 
@@ -118,13 +118,13 @@ def _infer_media_type(path: Path) -> str:
 
 def _get_pipeline() -> FilePipeline:
     """Lazily build a FilePipeline using paths from ``get_hachi_paths``."""
-    from hachi.core.files.store import (
+    from hachi.core.paths import get_hachi_paths
+    from hachi.core.storage import (
         FileMetaStore,
         FilePipeline,
         LocalStorageProvider,
         NoOpScanner,
     )
-    from hachi.core.paths import get_hachi_paths
 
     paths = get_hachi_paths()
     meta_store = FileMetaStore(paths.files_db)
@@ -138,16 +138,16 @@ def _get_pipeline() -> FilePipeline:
 
 def _get_store() -> Any:
     """Lazily open the FileMetaStore."""
-    from hachi.core.files.store import FileMetaStore
     from hachi.core.paths import get_hachi_paths
+    from hachi.core.storage import FileMetaStore
 
     return FileMetaStore(get_hachi_paths().files_db)
 
 
 def _get_storage() -> Any:
     """Lazily open the LocalStorageProvider."""
-    from hachi.core.files.store import LocalStorageProvider
     from hachi.core.paths import get_hachi_paths
+    from hachi.core.storage import LocalStorageProvider
 
     return LocalStorageProvider(get_hachi_paths().blobs_dir)
 
@@ -182,7 +182,7 @@ def _attach_file(path: str, media_type: str | None = None, **_: Any) -> str:
 
 
 def _list_attachments(**_: Any) -> str:
-    """Return a JSON array of all :class:`~hachi.core.files.store.FileMeta` records."""
+    """Return a JSON array of all :class:`~hachi.core.storage.FileMeta` records."""
     try:
         store = _get_store()
         metas = store.list_all()

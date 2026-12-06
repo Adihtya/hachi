@@ -360,10 +360,10 @@ class FileSettings(BaseModel):
         allowed_types:   Explicit allowlist of MIME base types (e.g. ``["text/plain",
                          "application/pdf"]``).  Empty (default) = allow everything.
         storage_backend: ``"local"`` (default).  ``"s3"`` / ``"gcs"`` are seams for
-                         future :class:`~hachi.core.files.store.StorageProvider`
+                         future :class:`~hachi.core.storage.StorageProvider`
                          implementations.
         scan_hook:       ``"noop"`` (default).  ``"clamav"`` / ``"cloudmersive"`` are
-                         future :class:`~hachi.core.files.store.VirusScanHook` impls.
+                         future :class:`~hachi.core.storage.VirusScanHook` impls.
     """
 
     model_config = ConfigDict(extra="ignore")

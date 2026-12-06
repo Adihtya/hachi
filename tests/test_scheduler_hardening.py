@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hachi.core.file_lock import file_lock
+from hachi.core.storage import file_lock
 from hachi.jobs.scheduler import (
     Schedule,
     ScheduleKind,
@@ -98,7 +98,7 @@ import time
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 
-from hachi.core.file_lock import file_lock
+from hachi.core.storage._file_lock import file_lock
 
 target = Path(sys.argv[2])
 for _ in range(int(sys.argv[3])):

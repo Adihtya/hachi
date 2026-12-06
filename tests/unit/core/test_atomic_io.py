@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.atomic_io import ChecksumError, atomic_write_chunks
+from hachi.core.storage import ChecksumError, atomic_write_chunks
 
 
 def test_writes_the_chunks_when_the_hash_matches(tmp_path: Path) -> None:

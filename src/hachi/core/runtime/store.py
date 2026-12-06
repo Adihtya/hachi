@@ -16,8 +16,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from hachi.core.migrations import apply_migrations
 from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
+from hachi.core.storage import apply_migrations
 
 logger = logging.getLogger(__name__)
 

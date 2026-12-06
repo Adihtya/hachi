@@ -21,7 +21,8 @@ from unittest.mock import patch
 import pytest
 
 from hachi.core.events import FILE_UPLOADED, EventBus, RuntimeEvent
-from hachi.core.files.store import (
+from hachi.core.storage import apply_migrations
+from hachi.core.storage._files import (
     FileMetaStore,
     FilePipeline,
     LocalStorageProvider,
@@ -31,7 +32,6 @@ from hachi.core.files.store import (
     _build_extractor_chain,
     find_extractor,
 )
-from hachi.core.migrations import apply_migrations
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -522,7 +522,7 @@ class TestReactive:
 
 class TestFileMetaStore:
     def test_save_and_get(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         meta = FileMeta(
@@ -544,7 +544,7 @@ class TestFileMetaStore:
         assert store.get("nonexistent") is None
 
     def test_list_all_returns_records(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         for i in range(3):
@@ -562,7 +562,7 @@ class TestFileMetaStore:
         assert len(all_metas) == 3
 
     def test_update_status(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         meta = FileMeta(

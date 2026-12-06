@@ -170,8 +170,8 @@ Hachi stores data in SQLite through the standard `sqlite3` module.
 - Pass values as query parameters.
   Never format a value into an SQL string.
 - Every schema change is a numbered migration with a test that upgrades a database from the previous version.
-  Until the storage cleanup adds numbered migrations, use `apply_migrations` in `src/hachi/core/migrations.py` and add the upgrade test.
-- Write files atomically through `src/hachi/core/atomic_io.py`, adding a function there when you need a format it doesn't cover, and use `pathlib.Path` for every path.
+  Until the storage cleanup adds numbered migrations, use `apply_migrations` in `src/hachi/core/storage/_migrations.py` and add the upgrade test.
+- Write files atomically through `src/hachi/core/storage/_atomic_io.py`, adding a function there when you need a format it doesn't cover, and use `pathlib.Path` for every path.
 
 ## Dependencies
 

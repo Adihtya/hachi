@@ -821,7 +821,7 @@ def test_slash_not_sent_to_llm() -> None:
 
 def _seed_file_meta(tmp_path, *, file_id, name, media_type, extracted_text_ref=None):
     """Insert one FileMeta row and return a fake HachiPaths pointing at tmp_path."""
-    from hachi.core.files.store import FileMeta, FileMetaStore
+    from hachi.core.storage import FileMeta, FileMetaStore
 
     store = FileMetaStore(tmp_path / "files.db")
     store.save(
@@ -877,7 +877,7 @@ def test_message_without_attachments_is_not_augmented() -> None:
 
 def test_message_with_unknown_attachment_id_degrades_gracefully(tmp_path) -> None:
     """An unknown attachment_id is skipped, not fatal; the prompt is forwarded unchanged."""
-    from hachi.core.files.store import FileMetaStore
+    from hachi.core.storage import FileMetaStore
 
     FileMetaStore(tmp_path / "files.db")  # empty store → get() returns None
     fake_paths = SimpleNamespace(files_db=tmp_path / "files.db", blobs_dir=tmp_path / "blobs")
