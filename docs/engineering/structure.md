@@ -145,7 +145,7 @@ Type checkers read the names from the `TYPE_CHECKING` block and never see the `_
 `hachi.core.memory` predates this and still imports its modules when it loads.
 
 This applies to each subpackage once its `__init__.py` declares `__all__`, which its cleanup adds.
-Until then, import from the module that defines the name, such as `from hachi.core.config import get_hachi_paths`.
+Until then, import from the module that defines the name, such as `from hachi.core.permissions import PermissionGate`.
 
 Use absolute imports everywhere.
 Relative imports (`from . import x`) are not allowed.

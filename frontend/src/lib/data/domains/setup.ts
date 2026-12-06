@@ -20,7 +20,7 @@ import type { SafetyLevel } from '../types';
 
 // ---- gateway shapes (mirror Python dataclasses exactly) ----
 
-/** OnboardingState from hachi.core.config */
+/** OnboardingState from hachi.core.config._onboarding */
 interface GatewayOnboardingState {
   setup_version?: number;
   selected_tier?: string | null;

@@ -123,7 +123,7 @@ def _etc_timezone() -> str | None:
 def _settings_timezone() -> str | None:
     """Return ``[locale] timezone`` from the resolved config, if it is set.
 
-    Imported lazily: ``config_loader`` pulls in platformdirs/tomlkit, and this
+    Imported lazily: ``_loader`` pulls in platformdirs/tomlkit, and this
     module is imported from the calendar tool path.
     """
     try:
