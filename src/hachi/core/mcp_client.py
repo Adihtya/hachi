@@ -984,7 +984,7 @@ class HttpTransport(MCPTransport):
         r"""Parse a streamable-HTTP response body.
 
         The body may be a single JSON object, NDJSON, or an SSE stream
-        (``event: message\\ndata: {json}\\n\\n``). Scan lines from the end for the
+        (``event: message\ndata: {json}\n\n``). Scan lines from the end for the
         last JSON-RPC object, stripping an optional ``data:`` SSE prefix and skipping
         SSE control lines.
         """

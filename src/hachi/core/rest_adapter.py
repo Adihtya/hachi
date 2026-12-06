@@ -146,11 +146,11 @@ class UniversalRestAdapter:
             includes_secret: Whether a vault-sourced credential was injected into headers.
 
         Returns:
-            ``(None, None)`` if the URL is safe to request, or
-            ``(error_string, None)`` that should be returned to the caller without making
-            the request.  When safe, the second element is the :class:`ValidationResult`
-            which carries the pre-resolved IP set. Callers SHOULD use it to build a
-            pinned connection and avoid a second DNS lookup (DNS-rebinding TOCTOU).
+            ``(error_string, None)`` when the request must not be made; return the
+            error to the caller. ``(None, result)`` when the URL is safe, where
+            ``result`` is the :class:`ValidationResult` that carries the pre-resolved
+            IP set. Callers SHOULD use it to build a pinned connection and avoid a
+            second DNS lookup (DNS-rebinding TOCTOU).
         """
         from urllib.parse import urlparse
 
@@ -230,7 +230,7 @@ class UniversalRestAdapter:
         raw_headers_str = api_def.get("headers", "{}")
 
         # The dynamic function that will be executed
-        def dynamic_api_tool(**kwargs: Any) -> str:
+        def dynamic_api_tool(**kwargs: object) -> str:
             # 1. Prepare Endpoint (replace path params if any exist in endpoint string)
             url = endpoint
             for k, v in kwargs.items():
