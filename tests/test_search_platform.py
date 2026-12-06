@@ -755,3 +755,26 @@ class TestTavilyLiveReload:
 
         result = session.reload_search_provider()
         assert result is False
+
+
+def test_search_tools_use_the_search_settings_from_the_settings_file() -> None:
+    # BB-165: boot and reload passed no config, and the fallback read a settings
+    # attribute that never existed, so [search] limits were always the defaults.
+    from hachi.core.llm import ToolCall
+    from hachi.core.loop import ToolRegistry
+    from hachi.core.paths import get_hachi_paths
+    from hachi.gateway.orchestrator import _register_search_tools_for
+
+    settings_file = get_hachi_paths().global_config_toml
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text("[search]\nmax_calls_per_turn = 1\n", encoding="utf-8")
+    result = SearchResult(title="t", url="http://a.test", snippet="s")
+    provider = _FakeSearchProvider(search_results=[result])
+    registry = ToolRegistry()
+
+    _register_search_tools_for(provider, registry, None)
+    registry.execute(ToolCall(id="1", name="web_search", input={"query": "first"}))
+    second = registry.execute(ToolCall(id="2", name="web_search", input={"query": "second"}))
+
+    assert "Rate limit exceeded" in str(second)
+    assert provider.search_call_count == 1
