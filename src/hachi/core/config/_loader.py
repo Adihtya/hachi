@@ -10,12 +10,12 @@ from typing import Any
 
 import tomlkit
 
-from hachi.core.paths import (
+from hachi.core.config._paths import (
     HachiPaths,
     ensure_directories,
     get_hachi_paths,
 )
-from hachi.core.settings import ResolvedConfig, default_config
+from hachi.core.config._settings import ResolvedConfig, default_config
 
 logger = logging.getLogger(__name__)
 

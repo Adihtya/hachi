@@ -16,9 +16,8 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
-from hachi.core.config_loader import load_effective_config, write_global_config
+from hachi.core.config import HachiPaths, load_effective_config, write_global_config
 from hachi.core.credential_vault import CredentialVault
-from hachi.core.paths import HachiPaths
 
 #: Logical key the bot token is stored under in the credential vault. Matches the
 #: ``<service>_<kind>`` convention used by ``slack_bot_token`` / ``notion_api_key``.

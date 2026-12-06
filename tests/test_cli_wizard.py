@@ -18,10 +18,13 @@ from typer.testing import CliRunner
 from hachi.cli import wizard
 from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
-from hachi.core.config_loader import load_effective_config
-from hachi.core.onboarding import OnboardingService, ProviderProbeResult
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import MemorySettings
+from hachi.core.config import (
+    HachiPaths,
+    MemorySettings,
+    OnboardingService,
+    ProviderProbeResult,
+    load_effective_config,
+)
 
 runner = CliRunner()
 

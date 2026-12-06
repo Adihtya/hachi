@@ -20,7 +20,7 @@ from pathlib import Path
 
 
 def _make_paths(tmp_path: Path):
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     paths = HachiPaths(
         config_dir=tmp_path / "config",

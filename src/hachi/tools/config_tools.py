@@ -501,7 +501,7 @@ def _apply_config_patch(config: Any, key: str, raw_value: str) -> tuple[Any, str
         raw[section] = {}
     raw[section][field] = coerced
 
-    from hachi.core.settings import ResolvedConfig
+    from hachi.core.config import ResolvedConfig
 
     try:
         updated = ResolvedConfig.model_validate(raw)
@@ -723,7 +723,7 @@ def register_config_tools(
         registry: The agent's ToolRegistry.
         gate:     Optional PermissionGate for tier checks.
     """
-    from hachi.core.config_loader import load_effective_config, write_global_config
+    from hachi.core.config import load_effective_config, write_global_config
 
     registry.register(ADD_MCP_SERVER_SCHEMA, _make_add_mcp_server(gate))
     registry.register(REMOVE_MCP_SERVER_SCHEMA, _make_remove_mcp_server(gate))

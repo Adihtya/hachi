@@ -147,7 +147,7 @@ Shapes are derived from `src/hachi/`; verify against the source if unsure.
 ### Setup wizard (`components/overlays/SetupWizard.tsx`)
 
 - `GET /setup` → `{ state: OnboardingState, needs_setup: boolean, environment: object }`.
-  Inspect `OnboardingState` through `hachi.core.onboarding` (`resume_state`).
+  Inspect `OnboardingState` through `hachi.core.config` (`resume_state`).
 - `POST /setup/apply` body `{ plan: {...} }` → `{ ok, plan, state }`.
 - Map the gateway setup state → the wizard's `setup` store slice; on finish, call `/setup/apply`.
   Keep the mock flow when `USE_MOCKS`.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from hachi.core.config_loader import read_env
+from hachi.core.config import read_env
 
 _lock = threading.Lock()
 _client: Any = None  # AnthropicClient | None

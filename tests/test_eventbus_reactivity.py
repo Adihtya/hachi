@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from hachi.core.config import EventsSettings
 from hachi.core.events import (
     BUDGET_EXCEEDED,
     FILE_UPLOADED,
@@ -22,7 +23,6 @@ from hachi.core.events import (
     RuntimeEvent,
     now_iso,
 )
-from hachi.core.settings import EventsSettings
 
 # ---------------------------------------------------------------------------
 # Helpers

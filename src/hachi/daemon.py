@@ -66,7 +66,7 @@ class DaemonConfig:
 
 def _default_log_path() -> Path:
     """Return the platform-appropriate log path for the gateway daemon."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     return Path(get_hachi_paths().state_dir) / "gateway.log"
 

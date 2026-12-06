@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
+from hachi.core.config import HachiPaths
 from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
 from hachi.core.loop import ToolRegistry
 from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryManager, MemoryWriter
-from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import handle_extract_fact
 from hachi.jobs import InMemoryJobQueue
 from hachi.tools.memory_tools import register_memory_tools
@@ -38,7 +38,7 @@ class _NodeExtractingLLM:
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
     """Point Hachi at folders of its own, so no other test's memories are visible."""
-    import hachi.core.paths
+    import hachi.core.config._paths
     import hachi.gateway.orchestrator
 
     isolated = HachiPaths(
@@ -47,7 +47,7 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
         cache_dir=tmp_path / "cache",
         state_dir=tmp_path / "state",
     )
-    for module in (hachi.core.paths, hachi.gateway.orchestrator):
+    for module in (hachi.core.config._paths, hachi.gateway.orchestrator):
         monkeypatch.setattr(module, "get_hachi_paths", lambda: isolated)
     return isolated
 

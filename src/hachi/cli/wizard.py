@@ -37,19 +37,20 @@ from rich.prompt import Confirm, Prompt
 from rich.rule import Rule
 from rich.table import Table
 
-from hachi.core.config_loader import load_effective_config
-from hachi.core.onboarding import (
+from hachi.core.config import (
     PROVIDER_KEY_URLS,
+    HachiPaths,
     OnboardingService,
     ProviderProbeResult,
     default_api_key_env_for,
     default_model_for,
     forget_provider_api_key,
+    get_hachi_paths,
+    load_effective_config,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
     provider_requires_api_key,
 )
-from hachi.core.paths import HachiPaths, get_hachi_paths
 
 
 @dataclass(frozen=True)

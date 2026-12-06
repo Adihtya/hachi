@@ -114,14 +114,14 @@ class RoutingPolicy(BaseModel):
 
     @classmethod
     def from_config(cls, config: object) -> RoutingPolicy:
-        """Build a :class:`RoutingPolicy` from a :class:`~hachi.core.settings.ResolvedConfig`.
+        """Build a :class:`RoutingPolicy` from a :class:`~hachi.core.config.ResolvedConfig`.
 
         When ``config.routing`` is absent (no ``[routing]`` TOML section), synthesizes
         a back-compat policy that maps every capability to the single configured
         ``provider.model``, so every turn uses that one model.
 
         Args:
-            config: A :class:`~hachi.core.settings.ResolvedConfig` instance (or any
+            config: A :class:`~hachi.core.config.ResolvedConfig` instance (or any
                 object with a ``provider.model`` attribute and an optional ``routing``
                 attribute).
 
@@ -180,13 +180,13 @@ class RoutingPolicy(BaseModel):
                 candidates = registry.by_capability(cap)
             except Exception:
                 return []
-            priced = [d for d in candidates if d.pricing is not None]
+            priced = [
+                (d.pricing.input_per_mtok + d.pricing.output_per_mtok, d.id)
+                for d in candidates
+                if d.pricing is not None
+            ]
             if priced:
-                cheapest = min(
-                    priced,
-                    key=lambda d: d.pricing.input_per_mtok + d.pricing.output_per_mtok,
-                )
-                return [cheapest.id]
+                return [min(priced, key=lambda cost_and_id: cost_and_id[0])[1]]
             return [d.id for d in candidates[:1]]
 
         for cheap_cap in (Capability.TITLE_GENERATION, Capability.COMPACTION):

@@ -7,8 +7,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from hachi.core.config import get_hachi_paths
 from hachi.core.display import EMPTY_VALUE
-from hachi.core.paths import get_hachi_paths
 
 console = Console()
 

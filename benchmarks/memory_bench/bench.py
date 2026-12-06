@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from hachi.core.config import get_hachi_paths
 from hachi.core.memory import (
     MINILM_NAME,
     FTS5MemoryProvider,
@@ -23,7 +24,6 @@ from hachi.core.memory import (
     MiniLMEmbedder,
     SqliteMemoryProvider,
 )
-from hachi.core.paths import get_hachi_paths
 
 CORPUS = Path(__file__).with_name("corpus.json")
 TOP_K = 10

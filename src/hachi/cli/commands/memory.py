@@ -27,7 +27,7 @@ _PROFILES: dict[str, Profile] = {"user": "user", "agent": "agent"}
 
 def _open_memory() -> MemoryProvider:
     """Open the configured memory backend (BB-152)."""
-    from hachi.core.config_loader import load_effective_config
+    from hachi.core.config import load_effective_config
     from hachi.core.memory import open_memory
 
     return open_memory(load_effective_config().memory)

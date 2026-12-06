@@ -6,10 +6,14 @@ from types import SimpleNamespace
 import pytest
 
 from hachi.cli.main import _InProcessGatewayRuntime
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.onboarding import looks_like_env_var_name, persist_provider_api_key
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import ResolvedConfig
+from hachi.core.config import (
+    HachiPaths,
+    ResolvedConfig,
+    load_effective_config,
+    looks_like_env_var_name,
+    persist_provider_api_key,
+    write_global_config,
+)
 from hachi.gateway.control_plane import GatewayProtocolError
 
 

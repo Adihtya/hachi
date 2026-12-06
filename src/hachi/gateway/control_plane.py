@@ -746,7 +746,7 @@ class GatewayControlPlane:
         # Load enabled-state map from settings.toml.
         enabled_map: dict[str, bool] = {}
         try:
-            from hachi.core.paths import get_hachi_paths as _get_paths
+            from hachi.core.config import get_hachi_paths as _get_paths
 
             config_toml = _get_paths().global_config_toml
             if config_toml.exists():
@@ -772,7 +772,7 @@ class GatewayControlPlane:
         # "pending_restart" means "not yet attempted in the current session";
         # a prior session's failure reason is not persisted, so it cannot be shown.
         try:
-            from hachi.core.paths import get_hachi_paths as _get_paths
+            from hachi.core.config import get_hachi_paths as _get_paths
 
             config_toml = _get_paths().global_config_toml
             if config_toml.exists():
@@ -1092,7 +1092,7 @@ class GatewayControlPlane:
         import tomlkit as _tomlkit
         from fastapi import HTTPException as _HTTPException
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         paths = _get_paths()
         config_toml = paths.global_config_toml
@@ -1136,7 +1136,7 @@ class GatewayControlPlane:
         import tomlkit as _tomlkit
         from fastapi import HTTPException as _HTTPException
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         paths = _get_paths()
         config_toml = paths.global_config_toml

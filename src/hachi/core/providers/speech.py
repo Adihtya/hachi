@@ -12,7 +12,7 @@ to work via env config.
 pattern as :class:`OpenAICompatibleSpeechProvider`.
 
 Use :func:`build_stt_provider` / :func:`build_tts_provider` to get the right
-provider from a :class:`~hachi.core.settings.VoiceSettings` object without
+provider from a :class:`~hachi.core.config.VoiceSettings` object without
 knowing which backend is configured.
 
 Calls are wrapped by :func:`~hachi.core.resilience.resilient_call` so
@@ -33,9 +33,10 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAICompatibleSpeechProvider:
-    """Adapter that wraps :class:`~hachi.core.voice.SpeechToText` /
-    :class:`~hachi.core.voice.TextToSpeech` under the :class:`SpeechProvider`
-    protocol.
+    """Expose the voice backends through the :class:`SpeechProvider` protocol.
+
+    Wraps :class:`~hachi.core.voice.SpeechToText` and
+    :class:`~hachi.core.voice.TextToSpeech`.
 
     This is the *only* class that may import from :mod:`hachi.core.voice` for
     the purpose of speech provider registration.  Keyless playback
@@ -203,7 +204,7 @@ class OpenAICompatibleSpeechProvider:
         identical regardless of code path.
 
         Args:
-            voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` (or dict)
+            voice_cfg: A :class:`~hachi.core.config.VoiceSettings` (or dict)
                 from the ``[voice]`` config section, or ``None`` to fall back
                 fully to env vars.
             retry_policy: Optional retry/circuit-breaker policy.
@@ -436,7 +437,7 @@ class ElevenLabsSpeechProvider:
         *,
         retry_policy: RetryPolicy | None = None,
     ) -> ElevenLabsSpeechProvider:
-        """Build from a :class:`~hachi.core.settings.VoiceSettings` object.
+        """Build from a :class:`~hachi.core.config.VoiceSettings` object.
 
         Precedence for the API key:
           1. ``voice_cfg.elevenlabs_api_key_env`` → read that env var
@@ -447,7 +448,7 @@ class ElevenLabsSpeechProvider:
         ``HACHI_ELEVENLABS_VOICE_ID``.
 
         Args:
-            voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` (or dict),
+            voice_cfg: A :class:`~hachi.core.config.VoiceSettings` (or dict),
                 or ``None`` to fall back fully to env vars.
             retry_policy: Optional retry/circuit-breaker policy.
 
@@ -505,7 +506,7 @@ def build_stt_provider(
     """Return the configured STT provider (currently always OpenAI-compatible).
 
     Args:
-        voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` or ``None``.
+        voice_cfg: A :class:`~hachi.core.config.VoiceSettings` or ``None``.
         retry_policy: Optional retry/circuit-breaker policy.
 
     Returns:
@@ -564,7 +565,7 @@ def build_tts_provider(
     ``"openai"`` when absent).
 
     Args:
-        voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` or ``None``.
+        voice_cfg: A :class:`~hachi.core.config.VoiceSettings` or ``None``.
         retry_policy: Optional retry/circuit-breaker policy.
 
     Returns:

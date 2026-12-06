@@ -8,10 +8,10 @@ Covers:
 
 from __future__ import annotations
 
+from hachi.core.config import ResolvedConfig
 from hachi.core.providers.base import ProviderHealth
 from hachi.core.providers.registry import ProviderRegistry
 from hachi.core.routing.capability import Capability
-from hachi.core.settings import ResolvedConfig
 
 # ---------------------------------------------------------------------------
 # Fake provider

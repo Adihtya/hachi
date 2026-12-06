@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from hachi.core.paths import get_hachi_paths
+from hachi.core.config import get_hachi_paths
 
 logger = logging.getLogger(__name__)
 

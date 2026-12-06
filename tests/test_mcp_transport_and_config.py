@@ -600,7 +600,7 @@ class TestHotReload:
             raising=False,
         )
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=mock_paths):
             result = runtime.register_mcp_server(
                 name="myserver",
                 transport="stdio",
@@ -619,7 +619,7 @@ class TestHotReload:
         import tomlkit
 
         from hachi.cli.main import _InProcessGatewayRuntime
-        from hachi.core.paths import HachiPaths
+        from hachi.core.config import HachiPaths
 
         runtime = _InProcessGatewayRuntime()
 
@@ -627,7 +627,7 @@ class TestHotReload:
         mock_paths = MagicMock(spec=HachiPaths)
         mock_paths.global_config_toml = settings_path
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=mock_paths):
             runtime.register_mcp_server(
                 name="slack",
                 transport="sse",

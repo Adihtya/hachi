@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Literal
 
 from hachi.core.providers.speech import build_stt_provider, build_tts_provider
 
@@ -57,7 +57,7 @@ class VoiceConfigError(RuntimeError):
 def _load_voice_cfg() -> Any | None:
     """Return the ``VoiceSettings`` from the effective config, or ``None``."""
     try:
-        from hachi.core.config_loader import load_effective_config
+        from hachi.core.config import load_effective_config
 
         cfg = load_effective_config()
         return cfg.voice  # VoiceSettings | None
@@ -95,7 +95,7 @@ def _is_voice_configured(voice_cfg: Any | None) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _record_voice_cost(modality: str, model: str, units: float) -> None:
+def _record_voice_cost(modality: Literal["stt", "tts"], model: str, units: float) -> None:
     """Record voice cost without blocking; never propagates exceptions."""
     try:
         from hachi.core.cost import record_voice_usage
@@ -378,7 +378,7 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
     """Persist voice config fields and return the updated config summary.
 
     Writes changes to ``~/.hachi/settings.toml`` via
-    :func:`~hachi.core.config_loader.write_global_config`.
+    :func:`~hachi.core.config.write_global_config`.
 
     Accepted *patch* keys (all optional):
         - ``stt_provider``: ``"openai"``
@@ -399,8 +399,7 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
     Returns:
         The updated voice config summary from :func:`voice_config`.
     """
-    from hachi.core.config_loader import load_effective_config, write_global_config
-    from hachi.core.settings import VoiceSettings
+    from hachi.core.config import VoiceSettings, load_effective_config, write_global_config
     from hachi.gateway._net_guard import is_safe_outbound_url
 
     # Validate base URLs if provided.

@@ -14,14 +14,19 @@ import re
 import threading
 from typing import Any, get_args
 
-from hachi.core.config_loader import load_effective_config, write_global_config
+from hachi.core.config import (
+    ProviderKind,
+    ProviderSettings,
+    RoutingSettings,
+    default_api_key_env_for,
+    load_effective_config,
+    write_global_config,
+)
 from hachi.core.credential_vault import CredentialVault
-from hachi.core.onboarding import default_api_key_env_for
 from hachi.core.routing.capability import Capability
 from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS
 from hachi.core.routing.policy import RoutingPolicy
 from hachi.core.secret_store import create_default_secret_store
-from hachi.core.settings import ProviderKind, ProviderSettings, RoutingSettings
 
 logger = logging.getLogger(__name__)
 

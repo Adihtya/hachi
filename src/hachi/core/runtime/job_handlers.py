@@ -90,8 +90,8 @@ def build_job_context(
             logger.debug("build_job_context: injected MemoryWriter factory failed")
     else:
         try:
+            from hachi.core.config import get_hachi_paths
             from hachi.core.memory import MemoryIndex, MemoryRecords, MemoryWriter
-            from hachi.core.paths import get_hachi_paths
 
             paths = get_hachi_paths()
             # Refresh the keyword index that sessions search, so recall sees the
@@ -281,7 +281,7 @@ def handle_auto_extract(
     )
 
     try:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
         from hachi.core.storage import (
             FileMetaStore,
             LocalStorageProvider,
@@ -340,7 +340,7 @@ def handle_auto_extract(
         logger.error("handle_auto_extract: failed for file_id=%r: %s", file_id, exc, exc_info=True)
         # Mark as failed in the meta store (best-effort).
         try:
-            from hachi.core.paths import get_hachi_paths
+            from hachi.core.config import get_hachi_paths
             from hachi.core.storage import FileMetaStore
 
             FileMetaStore(get_hachi_paths().files_db).update_status(file_id, "failed")

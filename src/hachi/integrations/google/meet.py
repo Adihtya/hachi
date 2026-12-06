@@ -170,7 +170,7 @@ def _poll_for_transcript(space_id: str, headers: dict[str, str]) -> str:
         )
 
     # --- Phase 4: persist to long-term memory ---
-    from hachi.core.config_loader import load_effective_config
+    from hachi.core.config import load_effective_config
     from hachi.core.memory import open_memory
 
     memory = open_memory(load_effective_config().memory)

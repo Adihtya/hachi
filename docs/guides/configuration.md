@@ -120,7 +120,7 @@ They take the same fields as `[provider]`.
 | `timezone` | str\|null | `null` | IANA zone for calendar times and `"local"` schedules (e.g. `"Asia/Kolkata"`); `null` = resolve from the host |
 
 `[locale] timezone` is the user-facing timezone setting.
-It is consumed by the shared resolver in `hachi.core.timezones` (see [Timezones](#timezones)).
+It is consumed by the shared resolver in `hachi.core.config` (see [Timezones](#timezones)).
 Google Calendar embeds it as the event `timeZone`, and it is what a `timezone = "local"` cron schedule is evaluated in.
 An invalid name is ignored (the host is used) rather than propagated to an API.
 `HACHI_TIMEZONE` overrides it.
@@ -408,7 +408,7 @@ It follows the same lazy-cred + graceful-degradation pattern.
 ## Timezones
 
 Calendar times and cron schedules need a named IANA zone (a bare UTC offset is not enough: Google resolves a datetime without an offset in the event's `timeZone`).
-One resolver, `hachi.core.timezones.resolve_timezone_name`, feeds both, with this precedence:
+One resolver, `hachi.core.config.resolve_timezone_name`, feeds both, with this precedence:
 
 1. `HACHI_TIMEZONE` environment variable
 2. `[locale] timezone` in `settings.toml`

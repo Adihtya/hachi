@@ -5,17 +5,17 @@ engine.py: prefix_qids_per_token is built in one pass, and search results
     are unchanged.
 memory.py: boundary selection is identical to brute-force _is_safe for
     sample histories.
-onboarding.py: the lightning tier enables memory.
+config/_onboarding.py: the lightning tier enables memory.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from hachi.core.config import HachiPaths
+from hachi.core.config._onboarding import OnboardingService, SetupPlan
 from hachi.core.llm import Message
 from hachi.core.memory import MemoryManager
-from hachi.core.onboarding import OnboardingService, SetupPlan
-from hachi.core.paths import HachiPaths
 
 # ---------------------------------------------------------------------------
 # BM25 prefix-set deduplication
@@ -235,7 +235,7 @@ class TestM7LightningMemory:
 
     def test_lightning_apply_setup_writes_memory_config(self, tmp_path: Path, monkeypatch):
         """apply_setup() for lightning tier must write memory enabled to config."""
-        from hachi.core.config_loader import load_effective_config
+        from hachi.core.config import load_effective_config
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
         svc = OnboardingService(paths=_paths(tmp_path))

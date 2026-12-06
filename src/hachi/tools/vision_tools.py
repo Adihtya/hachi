@@ -174,7 +174,7 @@ def _is_managed_blob(target: Path) -> bool:
     so it would otherwise be denied by the gate.
     """
     try:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
 
         blobs = get_hachi_paths().blobs_dir.resolve()
         resolved = target.resolve()

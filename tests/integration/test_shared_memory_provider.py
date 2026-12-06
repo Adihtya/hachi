@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-import hachi.core.config_loader
+import hachi.core.config._loader
+import hachi.core.config._paths
 import hachi.core.memory._backends
-import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 from hachi.gateway.orchestrator import boot_agent
 
 
@@ -26,8 +26,8 @@ def _configure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, memory: str) -> 
         state_dir=tmp_path / "state",
     )
     for module in (
-        hachi.core.paths,
-        hachi.core.config_loader,
+        hachi.core.config._paths,
+        hachi.core.config._loader,
         hachi.core.memory._backends,
         hachi.gateway.orchestrator,
         hachi.gateway.workspace,

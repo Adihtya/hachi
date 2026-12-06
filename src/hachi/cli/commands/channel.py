@@ -98,7 +98,7 @@ def channel_telegram(
         )
 
     try:
-        from hachi.core.onboarding import OnboardingService
+        from hachi.core.config import OnboardingService
 
         if OnboardingService().needs_setup():
             console.print(

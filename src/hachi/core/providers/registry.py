@@ -4,7 +4,7 @@ All provider types (AIProvider, SpeechProvider, SearchProvider, StorageProvider,
 Embedder) are registered here and looked up by capability.
 
 Factory method ``from_config`` builds adapters for every configured/auto-detected
-provider from :class:`~hachi.core.settings.ResolvedConfig`.
+provider from :class:`~hachi.core.config.ResolvedConfig`.
 """
 
 from __future__ import annotations
@@ -125,7 +125,7 @@ class ProviderRegistry:
 
     @classmethod
     def from_config(cls, config: Any, secret_store: Any = None) -> ProviderRegistry:
-        """Build a :class:`ProviderRegistry` from :class:`~hachi.core.settings.ResolvedConfig`.
+        """Build a :class:`ProviderRegistry` from :class:`~hachi.core.config.ResolvedConfig`.
 
         Reads ``config.provider`` (the primary provider) and ``config.providers``
         (additional named providers).  Each is wrapped in the appropriate adapter
@@ -135,7 +135,7 @@ class ProviderRegistry:
         method is safe to call during boot without a network round-trip.
 
         Args:
-            config: A :class:`~hachi.core.settings.ResolvedConfig` instance.
+            config: A :class:`~hachi.core.config.ResolvedConfig` instance.
             secret_store: Optional :class:`~hachi.core.secret_store.SecretStore`.
 
         Returns:

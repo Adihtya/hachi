@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 
 
 def _mock_paths(tmp_path: Path) -> HachiPaths:

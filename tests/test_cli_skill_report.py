@@ -21,7 +21,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "sample_skill.og"
 def _isolate(monkeypatch, tmp_path: Path) -> Path:
     """Point the CLI at a temp skills dir and isolate the usage store under tmp home."""
     import hachi.og_engine.engine as engine_mod
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()

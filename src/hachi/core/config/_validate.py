@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
-from hachi.core.settings import PermissionTier, ProviderKind
+from hachi.core.config._settings import PermissionTier, ProviderKind
 
 # Derived from the settings Literals so this stays in sync with the schema.
 _VALID_KINDS = set(get_args(ProviderKind))

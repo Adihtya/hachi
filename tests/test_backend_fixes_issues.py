@@ -144,7 +144,7 @@ class TestTavilyAutoActivate:
 
     def _make_minimal_config(self) -> Any:
         """Return a minimal ResolvedConfig-like object."""
-        from hachi.core.settings import ResolvedConfig
+        from hachi.core.config import ResolvedConfig
 
         return ResolvedConfig()
 
@@ -176,8 +176,8 @@ class TestTavilyAutoActivate:
 
     def test_tavily_registered_via_config_provider_name(self) -> None:
         """config.search.provider == 'tavily' must still register Tavily."""
+        from hachi.core.config import ResolvedConfig, SearchSettings
         from hachi.core.providers.registry import ProviderRegistry
-        from hachi.core.settings import ResolvedConfig, SearchSettings
 
         config = ResolvedConfig(search=SearchSettings(provider="tavily"))
         # Ensure env key is absent so registration is purely config-driven.
@@ -258,7 +258,7 @@ class TestMCPInventoryErr:
 
 
 # ---------------------------------------------------------------------------
-# settings.py: VoiceSettings fields
+# config/_settings.py: VoiceSettings fields
 # ---------------------------------------------------------------------------
 
 
@@ -266,7 +266,7 @@ class TestVoiceSettingsFields:
     """VoiceSettings must expose all required fields with sensible defaults."""
 
     def test_default_fields_present(self) -> None:
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings()
         assert v.elevenlabs_model == "eleven_turbo_v2_5"
@@ -276,7 +276,7 @@ class TestVoiceSettingsFields:
         assert v.tts_base_url is None
 
     def test_fields_overridable(self) -> None:
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings(
             stt_model="whisper-large",
@@ -293,7 +293,7 @@ class TestVoiceSettingsFields:
 
     def test_existing_fields_unchanged(self) -> None:
         """Existing fields (stt_provider, tts_provider, tts_voice, etc.) must still work."""
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings(tts_provider="elevenlabs", tts_voice="nova")
         assert v.tts_provider == "elevenlabs"

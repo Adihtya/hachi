@@ -364,7 +364,7 @@ def _post_body(client: FakeGoogleClient) -> dict[str, Any]:
 
 def _stub_host_zone(monkeypatch: pytest.MonkeyPatch, zone: str | None = IST) -> None:
     """Pin host-zone discovery so no test depends on the machine's /etc files."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     monkeypatch.delenv("HACHI_TIMEZONE", raising=False)
     monkeypatch.setattr(timezones, "_settings_timezone", lambda: None)
@@ -375,7 +375,7 @@ def _stub_host_zone(monkeypatch: pytest.MonkeyPatch, zone: str | None = IST) -> 
 
 def test_resolver_default_path_uses_host_zone(monkeypatch: pytest.MonkeyPatch) -> None:
     """The resolver must reach the host-zone step and return its IANA name."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     _stub_host_zone(monkeypatch)
     assert timezones.resolve_timezone_name() == IST
@@ -383,7 +383,7 @@ def test_resolver_default_path_uses_host_zone(monkeypatch: pytest.MonkeyPatch) -
 
 def test_resolver_detects_zone_from_localtime_symlink_target() -> None:
     """``/etc/localtime`` targets name the zone after the ``zoneinfo`` component."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     # Both real host layouts (macOS /var/db/timezone, Linux /usr/share/zoneinfo)
     # and a relative target, as seen on the reporting host.
@@ -399,7 +399,7 @@ def test_resolver_detects_zone_from_localtime_symlink_target() -> None:
 
 def test_resolver_reads_etc_timezone_file(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Debian-family hosts name the zone in ``/etc/timezone`` (trailing newline)."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     target = tmp_path / "timezone"
     target.write_text(f"{IST}\n", encoding="utf-8")
@@ -409,7 +409,7 @@ def test_resolver_reads_etc_timezone_file(tmp_path: Any, monkeypatch: pytest.Mon
 
 def test_resolver_env_beats_host_detection(monkeypatch: pytest.MonkeyPatch) -> None:
     """``HACHI_TIMEZONE`` is precedence 1, above the host's zone."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     _stub_host_zone(monkeypatch, zone="America/New_York")
     monkeypatch.setenv("HACHI_TIMEZONE", IST)
@@ -418,7 +418,7 @@ def test_resolver_env_beats_host_detection(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_resolver_invalid_value_falls_through_to_host(monkeypatch: pytest.MonkeyPatch) -> None:
     """A bogus ``HACHI_TIMEZONE`` must not be emitted verbatim; it falls through."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     _stub_host_zone(monkeypatch)
     monkeypatch.setenv("HACHI_TIMEZONE", "Mars/Olympus_Mons")
@@ -429,7 +429,7 @@ def test_resolver_falls_back_to_utc_when_nothing_resolves(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Last resort stays UTC (and is still a valid IANA name)."""
-    from hachi.core import timezones
+    from hachi.core.config import _timezones as timezones
 
     _stub_host_zone(monkeypatch, zone=None)
     assert timezones.resolve_timezone_name() == "UTC"
@@ -437,8 +437,9 @@ def test_resolver_falls_back_to_utc_when_nothing_resolves(
 
 def test_resolver_honours_settings_timezone(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """``[locale] timezone`` in settings.toml is used when the env var is unset."""
-    from hachi.core import config_loader, timezones
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
+    from hachi.core.config import _loader as config_loader
+    from hachi.core.config import _timezones as timezones
 
     (tmp_path / "settings.toml").write_text(f'[locale]\ntimezone = "{IST}"\n', encoding="utf-8")
     paths = HachiPaths(

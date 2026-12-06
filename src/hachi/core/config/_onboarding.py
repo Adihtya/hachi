@@ -13,14 +13,14 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.paths import (
+from hachi.core.config._loader import load_effective_config, write_global_config
+from hachi.core.config._paths import (
     HachiPaths,
     ensure_directories,
     get_hachi_paths,
 )
+from hachi.core.config._settings import PermissionTier, ProviderKind
 from hachi.core.permissions import generate_permissions_og
-from hachi.core.settings import PermissionTier, ProviderKind
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 from hachi.gateway.workspace import install_optional_skill_pack
 

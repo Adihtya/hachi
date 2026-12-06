@@ -57,7 +57,7 @@ def _resolve_env(name: str) -> str | None:
         return val
     candidates = [Path.cwd() / ".env"]
     try:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
 
         candidates.append(get_hachi_paths().config_dir / ".env")
     except Exception:

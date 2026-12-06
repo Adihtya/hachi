@@ -36,7 +36,7 @@ class _FakeVault:
 
 
 def _temp_paths(tmp_path: Path):
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     return HachiPaths(
         config_dir=tmp_path / "config",
@@ -184,7 +184,7 @@ class TestChannelTelegramSetupCmd:
             patch("hachi.channels.telegram_setup.save_token"),
             patch("hachi.channels.telegram_setup.save_allowlist"),
             patch("hachi.channels.telegram_setup.load_allowlist", return_value=["555"]),
-            patch("hachi.core.onboarding.OnboardingService", onboarding),
+            patch("hachi.core.config._onboarding.OnboardingService", onboarding),
         )
 
     def test_setup_persists_token_and_allowlist(self) -> None:

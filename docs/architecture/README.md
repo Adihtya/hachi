@@ -154,7 +154,7 @@ See BB-4 in `docs/bug-bank.md`.
 
 ## Platform paths
 
-All user data goes through `get_hachi_paths()` (`src/hachi/core/paths.py`), which returns platformdirs-based paths:
+All user data goes through `get_hachi_paths()` (`src/hachi/core/config/_paths.py`), which returns platformdirs-based paths:
 
 | Directory | Contents |
 |-----------|---------|
