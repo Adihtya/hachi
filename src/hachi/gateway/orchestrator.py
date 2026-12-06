@@ -71,7 +71,7 @@ from hachi.core.llm import (
     create_llm_client,
     today_utc_str,
 )
-from hachi.core.mcp_client import MCPManager, MCPServerConfig
+from hachi.core.mcp import MCPManager, MCPServerConfig
 from hachi.core.memory import (
     MemoryManager,
     MemoryProvider,
@@ -80,6 +80,7 @@ from hachi.core.memory import (
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
+from hachi.core.obs.tracing import configure_from_env, span
 from hachi.core.security import (
     ActionApprover,
     CredentialVault,
@@ -96,7 +97,6 @@ from hachi.core.security import (
 )
 from hachi.core.sessions import SessionStore, generate_title
 from hachi.core.storage import CheckpointManager
-from hachi.core.tracing import configure_from_env, span
 from hachi.gateway.tool_registration import (
     BootDeps,
     ToolRegistrar,
@@ -421,7 +421,7 @@ def _register_search_tools_for(
                        rate limits; read from the settings files when omitted.
     """
     from hachi.core.config import SearchSettings
-    from hachi.core.search_cache import SearchCache
+    from hachi.core.providers.search_cache import SearchCache
     from hachi.core.security import OutboundRateLimiter
 
     _search_settings = SearchSettings()
@@ -2391,8 +2391,8 @@ def _apply_observability_settings(
     if not obs_cfg.enabled:
         return
 
-    from hachi.core import tracing as _tracing
     from hachi.core.obs import metrics as _metrics
+    from hachi.core.obs import tracing as _tracing
 
     _tracing.setup_from_config(obs_cfg.exporter, obs_cfg.endpoint)
 

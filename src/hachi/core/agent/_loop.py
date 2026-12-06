@@ -46,7 +46,7 @@ from hachi.core.obs.trace import (
     copy_otel_context,
     detach_otel_context,
 )
-from hachi.core.tracing import span
+from hachi.core.obs.tracing import span
 
 logger = logging.getLogger(__name__)
 
@@ -1046,7 +1046,7 @@ class ExecutionLoop:
                             )
                         # Enrich the span with token/cost telemetry while still inside
                         # the span context so attributes land on the correct span.
-                        from hachi.core.tracing import add_span_attributes
+                        from hachi.core.obs.tracing import add_span_attributes
 
                         # ``usage`` can be absent on a degraded/empty provider response
                         # (e.g. a swallowed upstream failure); guard so telemetry never

@@ -19,7 +19,7 @@ pytest.importorskip("opentelemetry")
 
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-import hachi.core.tracing as _tracing
+import hachi.core.obs.tracing as _tracing
 from hachi.core.events import RuntimeEvent, now_iso
 from hachi.core.obs.sink import ObservabilitySink
 from hachi.core.obs.trace import (

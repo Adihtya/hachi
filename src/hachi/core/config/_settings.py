@@ -215,7 +215,7 @@ class ObservabilitySettings(BaseModel):
     """Optional ``[observability]`` config section (tracing / metrics).
 
     When ``enabled=True``, ``boot_agent`` calls
-    :func:`~hachi.core.tracing.setup_from_config` and (when
+    :func:`~hachi.core.obs.tracing.setup_from_config` and (when
     ``metrics_enabled=True``) :func:`~hachi.core.obs.metrics.setup_metrics`
     immediately after the EventBus config is parsed; see
     ``gateway.orchestrator._apply_observability_settings``.

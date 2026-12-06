@@ -96,7 +96,7 @@ class ObservabilitySink:
             )
 
     def _handle_safe(self, event: RuntimeEvent) -> None:
-        from hachi.core import tracing
+        from hachi.core.obs import tracing
 
         if not tracing.is_active():
             return

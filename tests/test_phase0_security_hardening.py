@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.mcp_client import MCPServerConnection
+from hachi.core.mcp._client import MCPServerConnection
 from hachi.integrations.rest_adapter import UniversalRestAdapter
 from hachi.tools.os_tools import _raw_run_shell_script, _raw_run_terminal_command
 

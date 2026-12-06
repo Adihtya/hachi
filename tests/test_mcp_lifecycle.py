@@ -77,7 +77,7 @@ class TestToolRegistryUnregister:
 class TestMCPManagerLifecycle:
     def test_remove_server_stops_and_unregisters(self) -> None:
         from hachi.core.agent import ToolRegistry
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         reg = ToolRegistry()
@@ -97,13 +97,13 @@ class TestMCPManagerLifecycle:
         assert mgr.get_inventory() == []
 
     def test_remove_unknown_server_returns_false(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         assert MCPManager().remove_server("ghost") is False
 
     def test_unregister_then_reregister_no_duplicate_schemas(self) -> None:
         from hachi.core.agent import ToolRegistry
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         reg = ToolRegistry()
@@ -139,7 +139,7 @@ def _agent_with(mgr) -> object:
 
 class TestAgentSessionLive:
     def test_remove_mcp_server_live(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         mgr._servers["x"] = _fake_server(["t"])
@@ -153,7 +153,7 @@ class TestAgentSessionLive:
         assert "x_t" not in agent.loop.registry._tools
 
     def test_set_mcp_tools_active_toggles_registration(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         mgr._servers["x"] = _fake_server(["t"])
@@ -171,7 +171,7 @@ class TestAgentSessionLive:
         assert "x_t" in agent.loop.registry._tools
 
     def test_set_active_not_live_is_noop(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         agent = _agent_with(MCPManager())
         res = agent.set_mcp_tools_active("ghost", True)
@@ -197,7 +197,7 @@ def runtime_with_paths(tmp_path):
 
 
 def _attach_live_server(runtime, name, tool_names, og_node_names=()):
-    from hachi.core.mcp_client import MCPManager
+    from hachi.core.mcp import MCPManager
 
     mgr = MCPManager()
     mgr._servers[name] = _fake_server(list(tool_names))

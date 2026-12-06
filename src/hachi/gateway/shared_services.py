@@ -264,7 +264,7 @@ class ProcessSharedServices:
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
         from hachi.core.config import MemorySettings, get_hachi_paths
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
         from hachi.core.memory import resolve_provider
         from hachi.og_engine.engine import SkillEngine
 

@@ -17,7 +17,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,  # noqa: E402
 )
 
-import hachi.core.tracing as _tracing  # noqa: E402
+import hachi.core.obs.tracing as _tracing  # noqa: E402
 from hachi.core.events import RuntimeEvent, now_iso  # noqa: E402
 from hachi.core.obs.sink import ObservabilitySink  # noqa: E402
 

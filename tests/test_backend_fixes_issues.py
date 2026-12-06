@@ -190,7 +190,7 @@ class TestTavilyAutoActivate:
 
 
 # ---------------------------------------------------------------------------
-# mcp_client.py: per-server err field in get_inventory
+# mcp/_client.py: per-server err field in get_inventory
 # ---------------------------------------------------------------------------
 
 
@@ -199,7 +199,7 @@ class TestMCPInventoryErr:
 
     def test_err_populated_on_failed_server(self) -> None:
         """get_inventory must include a non-None err when server failed to start."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         mgr = MCPManager()
         cfg = MCPServerConfig(
@@ -219,7 +219,7 @@ class TestMCPInventoryErr:
 
     def test_err_none_for_successful_server(self) -> None:
         """get_inventory must have err=None for successfully started servers."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConnection
 
         mgr = MCPManager()
         # Fabricate a server connection that appears alive by monkey-patching start.
@@ -243,7 +243,7 @@ class TestMCPInventoryErr:
 
     def test_status_starting_while_loading(self) -> None:
         """get_inventory must return 'starting' status while _loading is True."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConnection
 
         mgr = MCPManager()
         server = MCPServerConnection(name="starting-server", command="echo")

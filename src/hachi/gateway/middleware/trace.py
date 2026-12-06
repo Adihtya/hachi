@@ -69,7 +69,7 @@ class TraceMiddleware:
             await self._app(scope, receive, send)
             return
 
-        from hachi.core import tracing as _tracing
+        from hachi.core.obs import tracing as _tracing
 
         if not _tracing.is_active():
             await self._app(scope, receive, send)
@@ -78,7 +78,7 @@ class TraceMiddleware:
         await self._traced_call(scope, receive, send)
 
     async def _traced_call(self, scope: dict, receive: Any, send: Any) -> None:
-        from hachi.core import tracing as _tracing
+        from hachi.core.obs import tracing as _tracing
 
         propagator = _get_propagator()
 
