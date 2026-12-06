@@ -85,11 +85,15 @@ METRIC = re.compile(r"\((\d+) > (\d+)\)")
 # Comments that ERA001 (commented-out code) misreads as code: the repo's pragmas, such
 # as `# prose: off`, and route labels, such as `# POST /sessions/{session_id}/cancel`.
 NOT_CODE = re.compile(r"#\s*(?:(?:prose|standard):|(?:GET|POST|PUT|PATCH|DELETE)\s+/)")
-# One finding, an import used only for typing, that ruff files under the module's
-# kind: TC001 when the module resolves to the repo, TC002 when it doesn't (as the old
-# path of a moved module doesn't), and TC003 for the standard library (BB-164).
-TYPING_ONLY_IMPORT = frozenset({"TC001", "TC002", "TC003"})
-TYPING_ONLY_IMPORT_KEY = "TC001,TC002,TC003"
+# Rules that report one finding under a code chosen by where the code sits, so a
+# move can change the code without changing the finding. Each group counts as one:
+# - an import used only for typing is TC001 when its module resolves to the repo,
+#   TC002 when it doesn't (as the old path of a moved module doesn't), and TC003 for
+#   the standard library (BB-164);
+# - a missing return annotation is ANN201 in a public module and ANN202 in a private
+#   one, such as a module moved into a package as `_loop.py` (BB-166).
+SAME_FINDING_GROUPS = (("TC001", "TC002", "TC003"), ("ANN201", "ANN202"))
+SAME_FINDING = {code: ",".join(group) for group in SAME_FINDING_GROUPS for code in group}
 
 
 # Scope
@@ -326,9 +330,9 @@ def rule_counts(source: str, path: str) -> Counter[str]:
     """Count the findings per rule from the rule groups the standard adds.
 
     ERA001 (commented-out code) misreads some comments as code, such as pragmas and
-    route labels (see ``NOT_CODE``), so its findings on those lines don't count. The
-    three rules for an import used only for typing count as one (see
-    ``TYPING_ONLY_IMPORT``).
+    route labels (see ``NOT_CODE``), so its findings on those lines don't count. Rules
+    that report one finding under a code that depends on where the code sits count as
+    one (see ``SAME_FINDING``).
     """
     lines = source_lines(source)
     counts: Counter[str] = Counter()
@@ -339,7 +343,7 @@ def rule_counts(source: str, path: str) -> Counter[str]:
         line = lines[row - 1] if 0 < row <= len(lines) else ""
         if code == "ERA001" and NOT_CODE.search(line):
             continue
-        counts[TYPING_ONLY_IMPORT_KEY if code in TYPING_ONLY_IMPORT else code] += 1
+        counts[SAME_FINDING.get(code, code)] += 1
     return counts
 
 

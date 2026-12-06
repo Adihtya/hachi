@@ -2032,6 +2032,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't read optional config through `getattr` on a name that might not exist; load the effective config, and test a setting by changing it and checking the behavior.
 - Locked by: `tests/test_search_platform.py::test_search_tools_use_the_search_settings_from_the_settings_file`.
 
+### BB-166: The ratchet reported existing missing return annotations as new after a move to a private module
+
+- Symptom: moving `loop.py` to `agent/_loop.py` made `scripts/check_standard.py` report two new ANN202 findings in a file whose only change was its imports.
+- Root cause: ruff calls a missing return annotation ANN201 in a public module and ANN202 in a private one, so the move changed the code of two existing findings, and the ratchet counts each code apart.
+  BB-164 fixed the same kind of shift for TC001 and TC002 with a one-off group.
+- Avoid: when a rule's code depends on where the code sits (module visibility, whether an import resolves), list the codes together in `SAME_FINDING_GROUPS` so they count as one finding.
+- Locked by: `tests/test_check_standard.py::test_moving_a_module_to_a_private_name_does_not_make_its_findings_new`, with `test_a_new_function_without_a_return_annotation_is_still_a_new_finding` keeping real findings.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
