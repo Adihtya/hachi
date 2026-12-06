@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 from typer.testing import CliRunner
 
-from hachi.cli.main import _apply_quick_setup_if_needed, app
+from hachi.cli.first_run import _apply_quick_setup_if_needed
+from hachi.cli.main import app
 from hachi.core.config import MemorySettings
 from hachi.core.memory import describe_backend
 
@@ -158,11 +159,11 @@ def test_run_command_launches_tui_in_local_mode(monkeypatch) -> None:
     def _fake_launch_cockpit(**kwargs) -> None:  # noqa: ANN003
         state["cockpit_launched"] = True
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._launch_cockpit", _fake_launch_cockpit)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._launch_cockpit", _fake_launch_cockpit)
 
     result = runner.invoke(app, ["run"])
 
@@ -176,11 +177,11 @@ def test_bare_invocation_launches_tui(monkeypatch) -> None:
     def _fake_launch_cockpit(**kwargs) -> None:  # noqa: ANN003
         state["cockpit_launched"] = True
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._launch_cockpit", _fake_launch_cockpit)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._launch_cockpit", _fake_launch_cockpit)
 
     result = runner.invoke(app, [])
 
@@ -205,12 +206,12 @@ def test_run_repl_skips_gateway_bootstrap(monkeypatch) -> None:
         state["gateway_started"] = True
         raise AssertionError("gateway should not start for --repl")
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._run_repl", _fake_run_repl)
-    monkeypatch.setattr("hachi.cli.main._start_gateway_server", _fake_start_gateway_server)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._run_repl", _fake_run_repl)
+    monkeypatch.setattr("hachi.cli.launch._start_gateway_server", _fake_start_gateway_server)
 
     result = runner.invoke(app, ["run", "--repl"])
 

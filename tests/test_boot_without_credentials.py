@@ -87,7 +87,7 @@ def test_gateway_create_session_without_credentials(
     no_provider_credentials: None,
 ) -> None:
     """The reported bug: POST /sessions must not 500 on a keyless machine."""
-    from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
+    from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
     from hachi.client.gateway import GatewayClient
 
     token = _resolve_gateway_auth_token("127.0.0.1")

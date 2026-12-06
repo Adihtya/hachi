@@ -38,7 +38,7 @@ def _can_start_live_gateway() -> bool:
     try/except; returns False if anything is missing or misconfigured.
     """
     try:
-        from hachi.cli.main import (  # noqa: F401
+        from hachi.cli.gateway_server import (  # noqa: F401
             _resolve_gateway_auth_token,
             _start_gateway_server,
         )
@@ -335,7 +335,7 @@ class TestCapabilityToggleLive:
 
     def test_capability_toggle_round_trip(self) -> None:
         """Enable a capability via toggle_capability; re-fetch confirms the flip."""
-        from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
         from hachi.client.gateway import GatewayClient
         from hachi.tui.cockpit.data import CockpitData
 
