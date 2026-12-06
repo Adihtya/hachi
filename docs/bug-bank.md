@@ -45,7 +45,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A real attempt to do this caused a cascade and was reverted.
 - Avoid: keep `.env` loading at the CLI entry edge only.
   `cli/main.py::_load_dotenv_into_environ()` runs at CLI import but is gated by `HACHI_DISABLE_DOTENV_AUTOLOAD=1` (conftest sets it).
-  Core code (`core/oauth.py`, `core/llm/_client.py`, `tools/google_tools.py`) resolves credentials lazily at call time, so never add a library or core import-time autoload.
+  Core code (`integrations/oauth.py`, `core/llm/_client.py`, `tools/google_tools.py`) resolves credentials lazily at call time, so never add a library or core import-time autoload.
 - Locked by: `tests/test_dotenv_hermeticity.py` (the guard works + conftest defaults the flag to `"1"`); lazy call-time readers in core.
   Related: BB-8.
 
@@ -709,7 +709,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: (1) `UniversalRestAdapter._validate_outbound_url` guarded the allowlist with `if self.allowed_hosts and not self._host_in_allowlist(...)`.
   An empty/unset `allowed_hosts` list made the whole `if` false, so the check was skipped entirely instead of denying. (2) `deliver_result` is the shared delivery function the resident scheduler/orchestrator was documented to call (see its own module docstring), but it was never wired to `hachi.core.security.validate_outbound_url`.
   Only the separate, CLI-only `_deliver_schedule_result` had that guard, so any deployment relying on the resident scheduler (not the CLI) had no SSRF protection on webhook delivery at all.
-- Fix: in `src/hachi/core/rest_adapter.py` (`_validate_outbound_url`), an empty/unset `allowed_hosts` now unconditionally denies with a "HACHI_REST_ALLOWLIST is not configured (fails closed …)" message before any host-specific or net_guard check runs; the allowlist membership check only executes once an allowlist actually exists.
+- Fix: in `src/hachi/integrations/rest_adapter.py` (`_validate_outbound_url`), an empty/unset `allowed_hosts` now unconditionally denies with a "HACHI_REST_ALLOWLIST is not configured (fails closed …)" message before any host-specific or net_guard check runs; the allowlist membership check only executes once an allowlist actually exists.
   `src/hachi/jobs/scheduler.py` (`deliver_result`, webhook branch) now calls `hachi.core.security.validate_outbound_url(url)` before POSTing and returns early (with a `logger.warning`) if it's not `.ok`, mirroring the CLI path's existing guard so both delivery routes share the same SSRF posture.
 - Avoid: an allowlist gate must fail closed on empty/unset config.
   Never write `if allowlist and host not in allowlist: deny` as the only check; that pattern silently no-ops (allows everything) when the allowlist is empty.

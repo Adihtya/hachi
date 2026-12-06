@@ -402,7 +402,7 @@ def test_hub_includes_tasks_and_planning_tools() -> None:
 
     with (
         patch("hachi.integrations.google.client.GoogleHTTPClient", return_value=fake_client),
-        patch("hachi.core.oauth.OAuthManager"),
+        patch("hachi.integrations.oauth.OAuthManager"),
     ):
         from hachi.integrations.google import GoogleIntegrationHub
 

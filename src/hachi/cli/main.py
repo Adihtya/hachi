@@ -4375,7 +4375,7 @@ def google_auth(
         console.print(f"[red]Error:[/red] {msg}")
         raise typer.Exit(1)
 
-    from hachi.core.oauth import OAuthManager
+    from hachi.integrations.oauth import OAuthManager
 
     oauth = OAuthManager(secret_store=create_default_secret_store())
 

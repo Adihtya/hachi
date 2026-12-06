@@ -1,8 +1,8 @@
 import json
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.validators import validate_email, validate_phone
 from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import validate_email, validate_phone
 
 
 class ContactsService(GoogleService):

@@ -3,8 +3,8 @@ Google Sheets Service Plugin
 """
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.validators import validate_a1_range
 from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import validate_a1_range
 
 # Maximum number of rows returned by read_sheet before truncation.
 # A single unbounded read of a 100k-row sheet would exhaust the context window.

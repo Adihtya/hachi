@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from hachi.core.agent import ToolRegistry
-from hachi.core.validators import validate_date
 from hachi.integrations.google.service import GoogleService
+from hachi.integrations.validators import validate_date
 
 
 class TasksService(GoogleService):

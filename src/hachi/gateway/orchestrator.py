@@ -62,7 +62,6 @@ from hachi.core.events import (
     adapt_event,
     now_iso,
 )
-from hachi.core.integrations import IntegrationRuntime
 from hachi.core.llm import (
     BaseLLMClient,
     CostTracker,
@@ -81,7 +80,6 @@ from hachi.core.memory import (
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
-from hachi.core.rest_adapter import UniversalRestAdapter
 from hachi.core.security import (
     ActionApprover,
     CredentialVault,
@@ -112,6 +110,8 @@ from hachi.gateway.workspace import (
     load_brain,
     load_config,
 )
+from hachi.integrations.rest_adapter import UniversalRestAdapter
+from hachi.integrations.runtime import IntegrationRuntime
 from hachi.jobs import (
     Job,
     JobQueue,

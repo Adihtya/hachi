@@ -81,7 +81,7 @@ class TestRestAdapterSsrfDelegation:
     def _make_adapter(
         self, allow_private: bool = False, allowed_hosts: list[str] | None = None
     ) -> object:
-        from hachi.core.rest_adapter import UniversalRestAdapter
+        from hachi.integrations.rest_adapter import UniversalRestAdapter
 
         registry = ToolRegistry()
         adapter = UniversalRestAdapter(
@@ -135,7 +135,7 @@ class TestRestAdapterSsrfDelegation:
         """_validate_outbound_url must invoke net_guard, not its own IP logic."""
         adapter = self._make_adapter()
         with patch(
-            "hachi.core.rest_adapter._net_guard_validate",
+            "hachi.integrations.rest_adapter._net_guard_validate",
             return_value=ValidationResult(ok=False, reason="mocked-block"),
         ) as mock_guard:
             error, _ = adapter._validate_outbound_url("http://1.1.1.1/", includes_secret=False)
@@ -144,7 +144,7 @@ class TestRestAdapterSsrfDelegation:
 
     def test_allowlist_checked_before_net_guard(self) -> None:
         """When an allowlist is configured, a host not on it is rejected before net_guard."""
-        from hachi.core.rest_adapter import UniversalRestAdapter
+        from hachi.integrations.rest_adapter import UniversalRestAdapter
 
         registry = ToolRegistry()
         adapter = UniversalRestAdapter(registry, allowed_hosts=["api.allowed.com"])
@@ -155,7 +155,7 @@ class TestRestAdapterSsrfDelegation:
     def test_unset_allowlist_env_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """BB-53: with HACHI_REST_ALLOWLIST unset, requests to an arbitrary public host
         must be DENIED (fail closed), not permitted (fail open)."""
-        from hachi.core.rest_adapter import UniversalRestAdapter
+        from hachi.integrations.rest_adapter import UniversalRestAdapter
 
         monkeypatch.delenv("HACHI_REST_ALLOWLIST", raising=False)
         registry = ToolRegistry()
