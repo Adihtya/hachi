@@ -26,6 +26,13 @@ from hachi.cli.commands.channel import channel_app
 from hachi.cli.commands.config import register as register_config_commands
 from hachi.cli.commands.daemon import daemon_app
 from hachi.cli.commands.eval import eval_app
+from hachi.cli.commands.gateway import (
+    _SERVE_DEFAULT_HOST,
+    _SERVE_DEFAULT_NO_FRONTEND,
+    _SERVE_DEFAULT_PORT,
+    serve,
+)
+from hachi.cli.commands.gateway import register as register_gateway_commands
 from hachi.cli.commands.jobs import jobs_app
 from hachi.cli.commands.mcp import mcp_app
 from hachi.cli.commands.memory import memory_app
@@ -34,17 +41,9 @@ from hachi.cli.commands.schedule import schedule_app
 from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
 from hachi.cli.first_run import _apply_quick_setup_if_needed, _pre_flight_check
-from hachi.cli.gateway_runtime import (
-    _InProcessGatewayRuntime,
-    set_active_runtime,
-)
 from hachi.cli.gateway_server import (
-    _build_gateway_control_plane,
-    _default_gateway_token_path,
     _resolve_gateway_auth_token,
-    _run_gateway_http_server,
     _start_gateway_server,
-    _wait_until_interrupted,
 )
 from hachi.core.config import (
     OnboardingService,
@@ -58,9 +57,6 @@ from hachi.core.security import (
     create_default_secret_store,
 )
 from hachi.core.sessions import SessionStore
-from hachi.gateway.control_plane import (
-    GatewayHTTPServer,
-)
 from hachi.gateway.orchestrator import AgentSession, boot_agent
 from hachi.gateway.workspace import (
     ensure_device_permissions,
@@ -908,199 +904,7 @@ def run_repl_command():
     _run_repl()
 
 
-@app.command("gateway")
-def gateway(
-    host: str = typer.Option("127.0.0.1", "--host", help="Gateway bind address."),
-    port: int = typer.Option(8787, "--port", min=0, max=65535, help="Gateway bind port."),
-    runtime: bool = typer.Option(
-        True,
-        "--runtime/--no-runtime",
-        help="Attach in-process runtime so chat/events/session endpoints are available.",
-    ),
-):
-    """Run the typed gateway HTTP server for connect/readiness flow consumers."""
-    _run_gateway_http_server(host=host, port=port, attach_runtime=runtime)
-
-
-#: Defaults for ``hachi serve``.
-#:
-#: ``serve`` is a Typer command, so the values inside ``typer.Option(...)`` are only
-#: defaults for the *CLI parser*. The Python-level defaults are ``OptionInfo``
-#: sentinels. Any in-process caller (e.g. the quickstart hand-off) must pass real
-#: values explicitly or the sentinel travels onward and dies on ``host.strip()``
-#: (BB-109 / #184). These constants are shared by the options and the in-process
-#: caller so the two can never drift apart.
-_SERVE_DEFAULT_HOST = "127.0.0.1"
-_SERVE_DEFAULT_PORT = 8787
-_SERVE_DEFAULT_NO_FRONTEND = False
-
-
-@app.command("serve")
-def serve(
-    host: str = typer.Option(_SERVE_DEFAULT_HOST, "--host", help="Gateway bind address."),
-    port: int = typer.Option(
-        _SERVE_DEFAULT_PORT, "--port", min=0, max=65535, help="Gateway bind port."
-    ),
-    no_frontend: bool = typer.Option(
-        _SERVE_DEFAULT_NO_FRONTEND,
-        "--no-frontend",
-        help="Skip mounting the pre-built frontend (frontend/dist).",
-    ),
-):
-    """Start the Hachi gateway AND serve the pre-built web frontend in one command.
-
-    Binds the gateway HTTP server on *host:port*, auto-generates a bearer token
-    (or reuses the persisted one at ~/.hachi/gateway-token), mounts the pre-built
-    frontend at ``frontend/dist`` on the root path, and prints the URL.
-
-    This is the recommended single-terminal way to run Hachi:
-
-        hachi serve            # http://127.0.0.1:8787
-
-    Use ``hachi gateway`` if you want the backend API without the frontend.
-    """
-    # Headless server → fail fast on a first-time Google OAuth call (run `hachi auth google`)
-    # instead of opening a browser and blocking ~120s on a display-less server.
-    os.environ.setdefault("HACHI_OAUTH_NONINTERACTIVE", "1")
-
-    # Locate the pre-built frontend distribution directory.
-    _frontend_dist: Path | None = None
-    if not no_frontend:
-        candidates = [
-            Path(__file__).resolve().parents[3] / "frontend" / "dist",
-            Path.cwd() / "frontend" / "dist",
-        ]
-        for candidate in candidates:
-            if candidate.is_dir():
-                _frontend_dist = candidate
-                break
-        if _frontend_dist is None:
-            console.print(
-                "[yellow]Warning: frontend/dist not found. "
-                "Run [bold]npm run build --prefix frontend[/bold] first "
-                "to serve the web UI. Starting gateway-only.[/yellow]"
-            )
-
-    ensure_workspace()
-    _apply_quick_setup_if_needed()
-    if not _pre_flight_check():
-        raise typer.Exit(1)
-
-    runtime: _InProcessGatewayRuntime | None = None
-    server: GatewayHTTPServer | None = None
-    try:
-        auth_token = _resolve_gateway_auth_token(host)
-        runtime = _InProcessGatewayRuntime()
-        # Publish the active runtime so resume.py can rehydrate cold-start sessions.
-        set_active_runtime(runtime)
-
-        server = GatewayHTTPServer(
-            _build_gateway_control_plane(runtime=runtime, support=runtime),
-            host=host,
-            port=port,
-            auth_token=auth_token,
-            frontend_dist=_frontend_dist,
-        )
-        bound_port = server.start()
-        base_url = f"http://{host}:{bound_port}"
-    except OSError as exc:
-        console.print(f"[bold red]Failed to start gateway:[/] {exc}")
-        raise typer.Exit(1) from exc
-
-    frontend_line = f"Web UI:     [cyan]{base_url}[/cyan]\n" if _frontend_dist else ""
-    console.print(
-        Panel(
-            "[bold green]Hachi is running.[/bold green]\n\n"
-            f"{frontend_line}"
-            f"API:        [cyan]{base_url}/docs[/cyan]\n"
-            f"Readiness:  [cyan]{base_url}/readiness[/cyan]\n"
-            f"Auth:       [cyan]Authorization: Bearer <token>[/cyan]\n"
-            f"Token file: [cyan]{_default_gateway_token_path()}[/cyan]\n\n"
-            "Press [bold]Ctrl+C[/bold] to stop.",
-            title="Hachi Serve",
-            border_style="green",
-        )
-    )
-
-    try:
-        _wait_until_interrupted()
-    except KeyboardInterrupt:
-        console.print("[dim]Stopping...[/dim]")
-    finally:
-        if runtime is not None:
-            runtime.shutdown()
-        if server is not None:
-            server.stop()
-
-
-@app.command("gateway-status")
-def gateway_status(
-    host: str = typer.Option("127.0.0.1", "--host", help="Gateway host to check."),
-    port: int = typer.Option(8787, "--port", help="Gateway port to check."),
-    as_json: bool = typer.Option(False, "--json", help="Emit result as JSON."),
-    timeout: float = typer.Option(2.0, "--timeout", help="Connection timeout in seconds."),
-) -> None:
-    """Check whether a local Hachi gateway is reachable and healthy."""
-    import urllib.error
-    import urllib.request
-
-    url = f"http://{host}:{port}/health"
-    result: dict = {"host": host, "port": port, "url": url}
-    try:
-        req = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            body = resp.read().decode("utf-8", errors="replace")
-            result["status"] = "reachable"
-            result["http_status"] = resp.status
-            try:
-                result["detail"] = json.loads(body)
-            except Exception:
-                result["detail"] = body[:200]
-    except urllib.error.URLError as exc:
-        result["status"] = "unreachable"
-        result["error"] = str(exc.reason)
-    except Exception as exc:
-        result["status"] = "error"
-        result["error"] = str(exc)
-
-    if as_json:
-        print(json.dumps(result))
-        raise typer.Exit(0 if result.get("status") == "reachable" else 1)
-
-    ok = result.get("status") == "reachable"
-    icon = "[green]●[/green]" if ok else "[red]●[/red]"
-    state = "reachable" if ok else result.get("status", "unknown")
-    console.print(f"{icon} {host}:{port}: {state}")
-    if not ok:
-        console.print(f"  [dim]{result.get('error', '')}[/dim]")
-        console.print(
-            f"  Start gateway with: [bold]hachi gateway --host {host} --port {port}[/bold]"
-        )
-        raise typer.Exit(1)
-    http_status = result.get("http_status", "")
-    console.print(f"  HTTP {http_status}  {url}")
-
-
-@app.command("gateway-openapi")
-def gateway_openapi(
-    output: Path = typer.Option(  # noqa: B008
-        Path("openapi/hachi-openapi.json"),
-        "--output",
-        help="Write OpenAPI schema JSON to this path.",
-    ),
-):
-    """Export the local gateway OpenAPI schema without starting a server process."""
-    from hachi.gateway.fastapi_app import create_gateway_app
-
-    ensure_workspace()
-    support = _InProcessGatewayRuntime()
-    control_plane = _build_gateway_control_plane(runtime=None, support=support)
-    app_instance = create_gateway_app(control_plane)
-    schema = app_instance.openapi()
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(schema, indent=2), encoding="utf-8")
-    console.print(f"[bold green]OpenAPI schema written:[/] {output}")
+register_gateway_commands(app)
 
 
 @app.command()
