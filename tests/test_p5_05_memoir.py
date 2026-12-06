@@ -9,15 +9,15 @@ from typer.testing import CliRunner
 
 
 def test_memoir_imports_without_error() -> None:
-    """The memoir command is importable from the CLI module."""
-    from hachi.cli.main import memoir  # noqa: F401 (the import is the test)
+    """The memoir command is importable from its command module."""
+    from hachi.cli.commands.memoir import memoir  # noqa: F401 (the import is the test)
 
     assert callable(memoir)
 
 
 def test_memoir_empty_memory_dir(tmp_path: Path, monkeypatch) -> None:
     """With an empty memory dir, memoir exits cleanly (no crash, prints message)."""
-    import hachi.cli.main as cli_main
+    import hachi.cli.commands.memoir as memoir_commands
     from hachi.cli.main import app
     from hachi.core.config import HachiPaths
 
@@ -29,7 +29,7 @@ def test_memoir_empty_memory_dir(tmp_path: Path, monkeypatch) -> None:
         state_dir=tmp_path / "state",
     )
     # Patch the reference used inside cli/main.py
-    monkeypatch.setattr(cli_main, "get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr(memoir_commands, "get_hachi_paths", lambda: fake_paths)
 
     runner = CliRunner()
     result = runner.invoke(app, ["memoir", "--year", "2025"])
@@ -40,7 +40,7 @@ def test_memoir_empty_memory_dir(tmp_path: Path, monkeypatch) -> None:
 
 def test_memoir_json_output_contains_year(tmp_path: Path, monkeypatch) -> None:
     """With seeded memory dir, --json output contains the target year."""
-    import hachi.cli.main as cli_main
+    import hachi.cli.commands.memoir as memoir_commands
     from hachi.cli.main import app
     from hachi.core.config import HachiPaths
 
@@ -85,7 +85,7 @@ A key decision made in 2025 regarding architecture.
         state_dir=tmp_path / "state",
     )
     # Patch the name used at call-site in cli/main.py
-    monkeypatch.setattr(cli_main, "get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr(memoir_commands, "get_hachi_paths", lambda: fake_paths)
 
     runner = CliRunner()
     result = runner.invoke(app, ["memoir", "--year", "2025", "--json"])
@@ -101,7 +101,7 @@ A key decision made in 2025 regarding architecture.
 
 def test_memoir_output_writes_file(tmp_path: Path, monkeypatch) -> None:
     """--output flag writes the memoir to a file."""
-    import hachi.cli.main as cli_main
+    import hachi.cli.commands.memoir as memoir_commands
     from hachi.cli.main import app
     from hachi.core.config import HachiPaths
 
@@ -138,7 +138,7 @@ Released v1.0 in 2024.
         state_dir=tmp_path / "state",
     )
     # Patch the name used at call-site in cli/main.py
-    monkeypatch.setattr(cli_main, "get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr(memoir_commands, "get_hachi_paths", lambda: fake_paths)
 
     out_file = tmp_path / "memoir_2024.txt"
     runner = CliRunner()

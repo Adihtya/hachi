@@ -431,9 +431,11 @@ def test_security_audit_json_reports_findings_and_exit_code(monkeypatch, tmp_pat
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=True)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("HACHI_REST_ALLOWLIST", raising=False)
@@ -474,9 +476,11 @@ def _security_audit_fixture(monkeypatch, tmp_path: Path) -> None:
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=True)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("HACHI_REST_ALLOWLIST", raising=False)
