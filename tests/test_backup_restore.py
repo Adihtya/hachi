@@ -1,7 +1,7 @@
 """Tests for the `hachi backup` / `hachi restore` CLI commands.
 
 Strategy:
-  - Monkeypatch ``get_hachi_paths()`` in ``hachi.cli.main`` to point at tmp dirs
+  - Monkeypatch ``get_hachi_paths()`` in ``hachi.cli.commands.backup`` to point at tmp dirs
     so real user data is never touched.
   - Use a real (small) SQLite SessionStore so the hot-backup round-trip is tested
     against real SQL code rather than a plain file copy.
@@ -81,14 +81,14 @@ def test_backup_and_restore_keep_the_memory_files_and_records(tmp_path: Path) ->
     paths = _make_fake_paths(tmp_path)
     _seed_memory(paths)
     backup_dest = tmp_path / "backups"
-    with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+    with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths):
         made = CliRunner().invoke(app, ["backup", "--dest", str(backup_dest)])
     assert made.exit_code == 0, made.output
     [backup_dir] = list(backup_dest.iterdir())
 
     shutil.rmtree(paths.memory_dir)
     paths.memory_records_db.unlink()
-    with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+    with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths):
         restored = CliRunner().invoke(app, ["restore", str(backup_dir), "--yes"])
 
     assert restored.exit_code == 0, restored.output
@@ -113,7 +113,7 @@ class TestBackupCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -141,7 +141,7 @@ class TestBackupCommand:
         destination = tmp_path / "backups"
         cli = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths):
             with patch("shutil.copytree", side_effect=OSError("simulated disk failure")):
                 backup = cli.invoke(app, ["backup", "--dest", str(destination)])
             assert backup.exit_code == 1
@@ -161,7 +161,7 @@ class TestBackupCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -181,7 +181,7 @@ class TestBackupCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -198,7 +198,7 @@ class TestBackupCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -211,7 +211,7 @@ class TestBackupCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -223,7 +223,7 @@ class TestBackupCommand:
         fake_paths = _make_fake_paths(tmp_path)
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup"])
 
         assert result.exit_code == 0, result.output
@@ -249,7 +249,7 @@ class TestRestoreCommand:
         backup_dest = tmp_path / "backups"
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["backup", "--dest", str(backup_dest)])
 
         assert result.exit_code == 0, result.output
@@ -266,7 +266,7 @@ class TestRestoreCommand:
         fake_paths.sessions_db.unlink(missing_ok=True)
 
         runner = CliRunner()
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["restore", str(backup_dir), "--yes"])
 
         assert result.exit_code == 0, result.output
@@ -286,7 +286,7 @@ class TestRestoreCommand:
         (snapshot / "memory").mkdir(parents=True)
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths),
             patch("shutil.copytree", side_effect=OSError("simulated disk failure")),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
@@ -308,7 +308,7 @@ class TestRestoreCommand:
             return replace(path, target)
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths),
             patch.object(Path, "replace", fail_staged_publish),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
@@ -331,7 +331,7 @@ class TestRestoreCommand:
             return replace(path, target)
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths),
             patch.object(Path, "replace", fail_replacing_live_memory),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
@@ -355,7 +355,7 @@ class TestRestoreCommand:
             return result
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=paths),
             patch.object(Path, "replace", fail_after_moving_live),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
@@ -371,7 +371,7 @@ class TestRestoreCommand:
 
         runner = CliRunner()
         # Provide "n" as stdin so the interactive prompt gets a "no" answer.
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["restore", str(backup_dir)], input="n\n")
 
         # Exit 0 (user cancelled cleanly) or the prompt suppressed; either way
@@ -396,7 +396,7 @@ class TestRestoreCommand:
             conn.close()
 
         runner = CliRunner()
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             runner.invoke(app, ["restore", str(backup_dir)], input="n\n")
 
         # The live-row we planted must still be there (restore was aborted).
@@ -412,7 +412,7 @@ class TestRestoreCommand:
         fake_paths = _make_fake_paths(tmp_path)
         runner = CliRunner()
 
-        with patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths):
             result = runner.invoke(app, ["restore", str(tmp_path / "no-such-dir"), "--yes"])
 
         assert result.exit_code != 0
@@ -439,7 +439,7 @@ class TestRestoreCommand:
             raise OSError("simulated disk failure mid-copy")
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths),
             patch("shutil.copyfile", fail_part_way),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
@@ -469,7 +469,7 @@ class TestRestoreCommand:
             raise OSError("simulated disk failure mid-copy")
 
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.cli.commands.backup.get_hachi_paths", return_value=fake_paths),
             patch("shutil.copyfile", fail_part_way),
         ):
             result = CliRunner().invoke(app, ["restore", str(snapshot), "--yes"])
