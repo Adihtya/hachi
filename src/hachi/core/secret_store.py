@@ -13,8 +13,8 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from hachi.core.atomic_io import atomic_write_json, quarantine_corrupt_file
 from hachi.core.paths import HachiPaths, ensure_directories, get_hachi_paths
+from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 
 logger = logging.getLogger(__name__)
 

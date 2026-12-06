@@ -72,7 +72,7 @@ The target layout splits it into these subpackages, and each cleanup issue under
 | `core.config` | Settings, paths, and first-run setup. | `settings.py`, `config_loader.py`, `config_validate.py`, `paths.py`, `timezones.py`, `onboarding.py`, `suggestion_chips.py` |
 | `core.skills` | `.og` packs, their index, and their history. | `og_pack.py`, `pack_index.py`, `bundled_packs.py`, `community_packs.py`, `skill_packs.py`, `og_history.py`, `assertion_eval.py`, `models.py`, `constants.py` |
 | `core.events` | The event taxonomy, the event bus, and the read models built from events. | Done in #260: `event_bus.py` (now `_bus.py`), `runtime_events.py` (now `_taxonomy.py`), and `runtime_read_models.py` (now `_read_models.py`) |
-| `core.storage` | Atomic writes, file locks, undo checkpoints, migrations, and file storage. | `atomic_io.py`, `file_lock.py`, `checkpoints.py`, `migrations.py`, and the `files` subpackage |
+| `core.storage` | Atomic writes, file locks, undo checkpoints, migrations, and file storage. | Done in #261: `atomic_io.py`, `file_lock.py`, `checkpoints.py`, and `migrations.py` (now each with a `_` prefix), and `files/store.py` (now `_files.py`) |
 
 These modules stay at the top of `hachi.core`:
 

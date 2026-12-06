@@ -281,13 +281,13 @@ def handle_auto_extract(
     )
 
     try:
-        from hachi.core.files.store import (
+        from hachi.core.paths import get_hachi_paths
+        from hachi.core.storage import (
             FileMetaStore,
             LocalStorageProvider,
             _build_extractor_chain,
             find_extractor,
         )
-        from hachi.core.paths import get_hachi_paths
         from hachi.core.untrusted_content import guard_untrusted
 
         paths = get_hachi_paths()
@@ -340,8 +340,8 @@ def handle_auto_extract(
         logger.error("handle_auto_extract: failed for file_id=%r: %s", file_id, exc, exc_info=True)
         # Mark as failed in the meta store (best-effort).
         try:
-            from hachi.core.files.store import FileMetaStore
             from hachi.core.paths import get_hachi_paths
+            from hachi.core.storage import FileMetaStore
 
             FileMetaStore(get_hachi_paths().files_db).update_status(file_id, "failed")
         except Exception:

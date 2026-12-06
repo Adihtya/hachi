@@ -30,7 +30,6 @@ from hachi.core.approvals import (
     RegistryApprover,
     get_approval_registry,
 )
-from hachi.core.checkpoints import CheckpointManager
 from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
 from hachi.core.credential_vault import CredentialVault
 from hachi.core.events import (
@@ -87,6 +86,7 @@ from hachi.core.prompt_composer import build_stable_base
 from hachi.core.rest_adapter import UniversalRestAdapter
 from hachi.core.secret_store import SecretStore, create_default_secret_store
 from hachi.core.sessions import SessionStore, generate_title
+from hachi.core.storage import CheckpointManager
 from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
 from hachi.core.tracing import configure_from_env, span
 from hachi.core.turn_context import TurnContext

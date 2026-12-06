@@ -6,7 +6,7 @@ carries its own ad-hoc migration logic.
 
 Usage::
 
-    from hachi.core.migrations import apply_migrations
+    from hachi.core.storage import apply_migrations
 
     apply_migrations(conn, "sessions", [("new_col", "TEXT"), ("other_col", "INTEGER")])
 """

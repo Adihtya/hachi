@@ -18,9 +18,9 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from hachi.core.atomic_io import ChecksumError, atomic_write_chunks
 from hachi.core.errors import HachiError
 from hachi.core.routing.capability import Capability
+from hachi.core.storage import ChecksumError, atomic_write_chunks
 
 if TYPE_CHECKING:
     from pathlib import Path

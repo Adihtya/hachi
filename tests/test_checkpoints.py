@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.checkpoints import CheckpointManager
 from hachi.core.loop import ToolRegistry
+from hachi.core.storage import CheckpointManager
 from hachi.tools.os_tools import register_os_tools
 
 

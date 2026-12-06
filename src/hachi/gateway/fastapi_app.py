@@ -923,8 +923,8 @@ def create_gateway_app(
         if not attachment_ids:
             return prompt
         try:
-            from hachi.core.files.store import FileMetaStore, LocalStorageProvider
             from hachi.core.paths import get_hachi_paths
+            from hachi.core.storage import FileMetaStore, LocalStorageProvider
 
             paths = get_hachi_paths()
             meta_store = FileMetaStore(paths.files_db)
@@ -2753,13 +2753,13 @@ def create_gateway_app(
 
     def _get_file_pipeline() -> Any:
         """Build a FilePipeline from paths (one per request; lightweight)."""
-        from hachi.core.files.store import (
+        from hachi.core.paths import get_hachi_paths
+        from hachi.core.storage import (
             FileMetaStore,
             FilePipeline,
             LocalStorageProvider,
             NoOpScanner,
         )
-        from hachi.core.paths import get_hachi_paths
 
         paths = get_hachi_paths()
         meta_store = FileMetaStore(paths.files_db)
@@ -2773,14 +2773,14 @@ def create_gateway_app(
         )
 
     def _get_file_meta_store() -> Any:
-        from hachi.core.files.store import FileMetaStore
         from hachi.core.paths import get_hachi_paths
+        from hachi.core.storage import FileMetaStore
 
         return FileMetaStore(get_hachi_paths().files_db)
 
     def _get_file_storage() -> Any:
-        from hachi.core.files.store import LocalStorageProvider
         from hachi.core.paths import get_hachi_paths
+        from hachi.core.storage import LocalStorageProvider
 
         return LocalStorageProvider(get_hachi_paths().blobs_dir)
 

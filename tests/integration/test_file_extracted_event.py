@@ -17,8 +17,8 @@ import hachi.core.paths
 import hachi.gateway.orchestrator
 import hachi.gateway.workspace
 from hachi.core.events import FILE_EXTRACTED, RuntimeEvent
-from hachi.core.files.store import FileMetaStore, FilePipeline, LocalStorageProvider, NoOpScanner
 from hachi.core.paths import HachiPaths
+from hachi.core.storage import FileMetaStore, FilePipeline, LocalStorageProvider, NoOpScanner
 from hachi.gateway.orchestrator import boot_agent
 from hachi.gateway.shared_services import ProcessSharedServices
 

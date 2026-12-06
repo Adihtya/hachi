@@ -70,9 +70,9 @@ from typing import Any
 
 import httpx
 
-from hachi.core.file_lock import file_lock
 from hachi.core.net_guard import validate_outbound_url
 from hachi.core.secret_scanner import redact_outbound
+from hachi.core.storage import file_lock
 from hachi.core.timezones import resolve_tzinfo
 
 logger = logging.getLogger(__name__)
@@ -164,8 +164,7 @@ def cron_matches(expr: str, dt: datetime) -> bool:
 
 
 def _resolve_tz(tz_name: str) -> timezone | Any:
-    """Resolve a timezone name to a :class:`datetime.timezone` or
-    :mod:`zoneinfo.ZoneInfo` instance.
+    """Resolve a timezone name to a :class:`datetime.timezone` or ``ZoneInfo`` instance.
 
     Accepts:
     - ``"utc"`` / ``"UTC"`` → :data:`datetime.UTC`
@@ -353,7 +352,7 @@ class ScheduleStore:
     """JSON-backed persistence for schedules (survives restart).
 
     **Cross-process safety**: reads and writes are serialized with a cross-process
-    advisory file lock (:func:`hachi.core.file_lock.file_lock`) in addition to
+    advisory file lock (:func:`hachi.core.storage.file_lock`) in addition to
     the in-process :class:`threading.RLock`.  This prevents the TUI process and a
     background daemon that share the same ``schedules.json`` from racing each other
     (last-write-wins corruption, double-fires on stale ``next_run``).
@@ -654,8 +653,9 @@ class Scheduler:
         now: datetime,
         window_seconds: float,
     ) -> Schedule | None:
-        """Return an existing schedule with the same logical identity created within
-        ``window_seconds`` of ``now``, else None.
+        """Return a schedule with the same identity created in the last window, or None.
+
+        The window is the ``window_seconds`` before ``now``.
 
         Suppresses duplicate creations from a retried ``create_schedule``. A
         non-positive window disables dedup. Identity is the full set of user-meaningful

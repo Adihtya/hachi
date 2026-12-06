@@ -37,7 +37,7 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
   Log through `logging.getLogger(__name__)`, and let the CLI or TUI format output.
 - SQL lives only in stores such as `sessions/_store.py`, with parameters for every value.
   A store over the size limit becomes a package in its cleanup; until then, put new queries in a new module next to it that the store calls.
-  A schema change needs a migration through `apply_migrations` in `migrations.py` and a test that upgrades an existing database.
+  A schema change needs a migration through `apply_migrations` from `hachi.core.storage` and a test that upgrades an existing database.
 - Every exception derives from `HachiError` in `errors.py`.
 
 ## Security

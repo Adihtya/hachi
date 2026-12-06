@@ -250,6 +250,13 @@ forbidden_modules = [
     "hachi.jobs",
     "hachi.integrations",
 ]
+ignore_imports = [
+    # core puts work on the job queue, and this contract follows og_engine's imports
+    # through core one package at a time, so it would read that as og_engine reaching
+    # hachi.jobs. og_engine itself never imports the job queue.
+    "hachi.core.events._bus -> hachi.jobs",
+    "hachi.core.memory._session -> hachi.jobs.queue",
+]
 
 [[tool.importlinter.contracts]]
 name = "the engine must not import the UI/entry edges (cli, tui)"
@@ -311,6 +318,12 @@ name = "code outside hachi.core.sessions imports only its public names"
 type = "protected"
 protected_modules = ["hachi.core.sessions.*"]
 allowed_importers = ["hachi.core.sessions"]
+
+[[tool.importlinter.contracts]]
+name = "code outside hachi.core.storage imports only its public names"
+type = "protected"
+protected_modules = ["hachi.core.storage.*"]
+allowed_importers = ["hachi.core.storage"]
 
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
