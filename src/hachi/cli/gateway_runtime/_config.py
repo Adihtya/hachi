@@ -30,6 +30,7 @@ class _ConfigMixin(_RuntimeBase):
         try:
             from hachi.integrations.oauth_flow import connector_status as _connector_status
         except Exception:
+            # The import probe failed; the name is never read.
             _connector_status = None  # type: ignore[assignment]  # noqa: F841
 
         items: list[dict[str, Any]] = []
@@ -117,6 +118,7 @@ class _ConfigMixin(_RuntimeBase):
                 raise GatewayProtocolError(
                     f"provider.kind must be one of: {', '.join(sorted(_valid_kinds))}"
                 )
+            # The check above limits kind_text to the ProviderKind values.
             config.provider.kind = kind_text  # type: ignore[assignment]
 
         if model is not None:
@@ -220,6 +222,7 @@ class _ConfigMixin(_RuntimeBase):
 
         config = load_effective_config()
         if tier:
+            # tier was checked against the three tiers above.
             config.permissions.tier = tier  # type: ignore[assignment]
         if isinstance(ask_before, dict):
             # Only the recognized "Ask before…" rule keys may be set; each value

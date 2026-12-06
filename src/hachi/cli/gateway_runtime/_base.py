@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
@@ -18,11 +17,15 @@ from hachi.jobs import ScheduleStore
 if TYPE_CHECKING:
     from hachi.jobs import ResidentWorkerThread
 
-_logger = logging.getLogger(__name__)
 
 #: The ResidentWorkerThread the runtime starts once an agent session boots.
 #: ``_gateway_readiness_probe`` in ``cli/main.py`` reads it to check the worker is alive.
 _GATEWAY_RESIDENT_WORKER: ResidentWorkerThread | None = None
+
+
+def resident_worker() -> ResidentWorkerThread | None:
+    """Return the resident worker the runtime started, or None before a session boots."""
+    return _GATEWAY_RESIDENT_WORKER
 
 
 class _RuntimeBase:

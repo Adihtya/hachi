@@ -11,8 +11,6 @@ from hachi.cli.gateway_runtime._base import _RuntimeBase
 from hachi.core.security import redact_secrets
 from hachi.gateway.control_plane import GatewayProtocolError
 
-_logger = logging.getLogger(__name__)
-
 
 class _SkillsMixin(_RuntimeBase):
     """Skills, memory facts, the .og graph, and the kennel of skill packs."""
@@ -192,7 +190,7 @@ class _SkillsMixin(_RuntimeBase):
         if agent is not None:
             try:
                 # SkillEngine has no reindex(), so this always raises and the except
-                # skips it: a known bug, fixed on its own so this move changes nothing.
+                # skips it (a known bug).
                 agent.skill_engine.reindex()  # type: ignore[attr-defined]
             except Exception:
                 pass

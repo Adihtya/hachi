@@ -48,7 +48,7 @@ class TestRecentSessionsNoAgent:
         store.log_message(session_id, "user", "hello there")
         store.shutdown()
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()  # no agents booted
         assert runtime._agents == {}
@@ -61,7 +61,7 @@ class TestRecentSessionsNoAgent:
         paths = _make_paths(tmp_path)
         monkeypatch.setattr("hachi.cli.gateway_runtime._base.get_hachi_paths", lambda: paths)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         assert runtime.recent_sessions(10) == []

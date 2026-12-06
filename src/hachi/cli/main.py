@@ -34,8 +34,7 @@ from hachi.cli.commands.pack import ogpack_app
 from hachi.cli.commands.schedule import schedule_app
 from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
-from hachi.cli.gateway_runtime import _base as _runtime_base
-from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
+from hachi.cli.gateway_runtime import _InProcessGatewayRuntime, resident_worker
 from hachi.core.config import (
     OnboardingService,
     default_api_key_env_for,
@@ -216,7 +215,7 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
     - ``session_store_writable``: the parent directory for the SQLite
       sessions DB is writable (create + unlink a sentinel file).
     - ``job_worker``: if a ResidentWorkerThread has been registered with the
-      ``_GATEWAY_RESIDENT_WORKER`` slot in ``gateway_runtime._base``, it must be alive.
+      runtime (see ``resident_worker``), it must be alive.
 
     Returns:
         A three-tuple ``(ready, blockers, checks)`` where:
@@ -290,7 +289,7 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
         blockers.append("session_store_writable")
 
     # --- 5. Job-worker thread alive (if one has been registered) ---
-    worker = _runtime_base._GATEWAY_RESIDENT_WORKER
+    worker = resident_worker()
     if worker is not None:
         if worker.is_running:
             checks["job_worker"] = "ok"

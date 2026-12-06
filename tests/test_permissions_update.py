@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, patch
 
 def _build_runtime(tmp_path: Path):
     """Return a minimal _InProcessGatewayRuntime wired to tmp_path."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     config_toml = tmp_path / "settings.toml"
     config_toml.write_text("[permissions]\ntier = 'guided'\n", encoding="utf-8")

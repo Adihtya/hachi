@@ -26,7 +26,7 @@ class TestMemoryRecallRedaction:
     def _make_runtime(self, rows: list[dict]) -> object:
         """Return a minimal runtime whose session's memory search returns *rows*."""
         # Import here so the module is available; we stub the session only.
-        from hachi.cli.main import _InProcessGatewayRuntime  # type: ignore[attr-defined]
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
         # Provide the lock and agents dict expected by get_memory_recall
@@ -98,7 +98,7 @@ class TestMemoryRecallRedaction:
         """When there is no active agent, recall returns an empty list."""
         import threading
 
-        from hachi.cli.main import _InProcessGatewayRuntime  # type: ignore[attr-defined]
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
         runtime._agents_lock = threading.Lock()

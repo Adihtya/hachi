@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from hachi.cli.gateway_runtime._base import _RuntimeBase
@@ -13,8 +12,6 @@ from hachi.core.config import (
 from hachi.gateway.control_plane import GatewayProtocolError
 from hachi.gateway.workspace import get_permissions_file
 from hachi.tools.keyword_memory_tools import save_fact
-
-_logger = logging.getLogger(__name__)
 
 
 class _PermissionsMixin(_RuntimeBase):

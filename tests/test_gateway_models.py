@@ -79,7 +79,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -99,7 +99,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -121,7 +121,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -152,7 +152,7 @@ class TestGatewayModelsStaticFallback:
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no API key")),
         )
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -172,7 +172,7 @@ class TestGatewayModelsStaticFallback:
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")),
         )
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -192,7 +192,7 @@ class TestGatewayModelsStaticFallback:
         )
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
         result = support.list_models()
@@ -264,7 +264,7 @@ class TestGatewayModelsHTTPRoute:
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no ANTHROPIC_API_KEY")),
         )
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         support = _InProcessGatewayRuntime()
 

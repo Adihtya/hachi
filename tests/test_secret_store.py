@@ -492,7 +492,7 @@ class TestSecretStoreGatewayAPI:
     def test_secret_store_api_roundtrip(self, tmp_path: Path, monkeypatch) -> None:
         store = _make_file_store(tmp_path)
         _patch_store(monkeypatch, store)
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         rt = _InProcessGatewayRuntime()
         result = rt.store_secret("ctx7key", "some-api-value")
@@ -514,7 +514,7 @@ class TestSecretStoreGatewayAPI:
         store.set("ANTHROPIC_API_KEY", "sk-sys")
         store.set("cred:mytoken", "user-value")
         _patch_store(monkeypatch, store)
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         rt = _InProcessGatewayRuntime()
         names = rt.list_secret_names()
@@ -527,7 +527,7 @@ class TestSecretStoreGatewayAPI:
         store = _make_file_store(tmp_path)
         store.set("ANTHROPIC_API_KEY", "sk-sys")
         _patch_store(monkeypatch, store)
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         rt = _InProcessGatewayRuntime()
         rt.delete_secret("ANTHROPIC_API_KEY")  # targets cred:ANTHROPIC_API_KEY; no-op

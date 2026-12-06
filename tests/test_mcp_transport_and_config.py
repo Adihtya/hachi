@@ -587,7 +587,7 @@ class TestHotReload:
 
     def test_register_mcp_server_in_process_no_agent(self, tmp_path, monkeypatch) -> None:
         """register_mcp_server falls back gracefully when no agent session is running."""
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
 
@@ -618,7 +618,7 @@ class TestHotReload:
         """register_mcp_server must write the new server to settings.toml."""
         import tomlkit
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
         from hachi.core.config import HachiPaths
 
         runtime = _InProcessGatewayRuntime()

@@ -181,7 +181,7 @@ class TestColdStartResume:
         run = _waiting_run("run-cold-001", prior_sid, run_store)
 
         # Build a runtime whose boot_agent captures resume_session_id.
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         booted_agents: list[_ScriptedAgent] = []
@@ -261,7 +261,7 @@ class TestLiveSessionPath:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-live-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
 
@@ -349,7 +349,7 @@ class TestIdempotency:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-idem-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         live_agent = _ScriptedAgent(session_store, resume_session_id=None)

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.cli.main import _InProcessGatewayRuntime
+from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 from hachi.core.events import RuntimeEvent, RuntimeReadModelStore
 from hachi.gateway.control_plane import GatewayProtocolError
 

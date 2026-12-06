@@ -186,7 +186,7 @@ class TestAgentSessionLive:
 @pytest.fixture()
 def runtime_with_paths(tmp_path):
     """A runtime plus a HachiPaths mock pointing settings.toml + skills at tmp."""
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     runtime = _InProcessGatewayRuntime()
     paths = MagicMock()

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +12,6 @@ from hachi.core.config import (
 )
 from hachi.core.security import create_default_secret_store
 from hachi.gateway.control_plane import GatewayProtocolError
-
-_logger = logging.getLogger(__name__)
 
 
 class _AuthoringMixin(_RuntimeBase):

@@ -39,7 +39,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
     We do this by importing the class directly and monkey-patching the path
     resolution helpers so they point at ``tmp_path``.
     """
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     rt = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
     # Manually initialize the instance state we depend on.

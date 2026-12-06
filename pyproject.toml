@@ -371,6 +371,12 @@ type = "protected"
 protected_modules = ["hachi.core.devices.*"]
 allowed_importers = ["hachi.core.devices"]
 
+[[tool.importlinter.contracts]]
+name = "code outside hachi.cli.gateway_runtime imports only its public names"
+type = "protected"
+protected_modules = ["hachi.cli.gateway_runtime.*"]
+allowed_importers = ["hachi.cli.gateway_runtime"]
+
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that

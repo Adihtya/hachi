@@ -64,6 +64,7 @@ class _MCPMixin(_RuntimeBase):
 
         cfg = _MCPServerConfig(
             name=name,
+            # transport comes from the request unchecked; the config stores it as given.
             transport=transport,  # type: ignore[arg-type]
             command=command,
             args=[a for a in args.split() if a] if args.strip() else [],
