@@ -795,7 +795,7 @@ class AgentSession:
     def list_provider_models(self) -> list[str]:
         """Return model ids from the registry when available, else from live discovery.
 
-        Tries the :class:`~hachi.core.llm._routing.registry.ModelRegistry` first
+        Tries the :class:`~hachi.core.llm.ModelRegistry` first
         (populated from bundled defaults + provider discovery at boot).  Falls back
         to a live ``list_models()`` call when no registry is wired in.
         """

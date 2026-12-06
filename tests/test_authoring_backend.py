@@ -133,8 +133,8 @@ class TestAuthoringGenerate:
         def _bad_client(*a: Any, **kw: Any) -> None:
             raise ValueError("ANTHROPIC_API_KEY must be provided")
 
-        # authoring_generate does `from hachi.core.llm._client import create_llm_client`
-        # patch the function at its definition site.
+        # authoring_generate does `from hachi.core.llm import create_llm_client` inside
+        # the function, so patching the private module reaches it.
         monkeypatch.setattr("hachi.core.llm._client.create_llm_client", _bad_client)
         monkeypatch.setattr(
             "hachi.cli.main.load_effective_config",

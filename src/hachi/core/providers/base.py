@@ -20,7 +20,7 @@ class ProviderHealth:
     """Health snapshot for one provider.
 
     Produced by :class:`~hachi.core.resilience.HealthRecorder` and consumed by
-    :class:`~hachi.core.llm._routing.router.ModelRouter` to skip open-breaker providers.
+    :class:`~hachi.core.llm.ModelRouter` to skip open-breaker providers.
     """
 
     provider: str
@@ -156,5 +156,5 @@ class Embedder(Protocol):
         ...
 
     def capabilities(self) -> set[Capability]:
-        """Must include :attr:`~hachi.core.llm._routing.capability.Capability.EMBEDDINGS`."""
+        """Must include :attr:`~hachi.core.llm.Capability.EMBEDDINGS`."""
         ...

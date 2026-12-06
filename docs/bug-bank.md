@@ -452,10 +452,10 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   On Windows this holds `sessions.db-wal`/`-shm` file handles open indefinitely, compounding over the life of a long-running gateway process.
 - Root cause: both functions in `src/hachi/core/llm/_cost.py` tried `from hachi.gateway.orchestrator import _get_session_store` inside a `try/except Exception`, but `_get_session_store` has never existed in `hachi.gateway.orchestrator` (the real process-wide accessor pattern lives in `hachi.gateway.fastapi_app._resolve_session_store`, which goes through `ProcessSharedServices.instance()`).
   The import always raised `ImportError`, which the broad `except` swallowed, so the code silently fell through to the fallback branch on every call and the fallback `SessionStore()` was never shut down.
-- Fix: added `_get_shared_session_store()` in `cost.py`.
+- Fix: added `_get_shared_session_store()` in `cost.py` (now `llm/_cost.py`).
   It mirrors `hachi.core.runtime.resume._get_process_bus()`'s established pattern of lazily importing `ProcessSharedServices` from `hachi.gateway.shared_services` (not `orchestrator`) and reading `.session_store` off the singleton via `getattr`.
   Both call sites now wrap the fallback `SessionStore()` in `try/finally: fallback_store.shutdown()` so the connection is always closed when no shared store exists.
-  Updated the frozen import-linter seam in `pyproject.toml` from `"hachi.core.llm -> hachi.gateway.orchestrator"` to `"hachi.core.llm -> hachi.gateway.shared_services"` to match.
+  Updated the frozen import-linter seam in `pyproject.toml` from `"hachi.core.cost -> hachi.gateway.orchestrator"` to `"hachi.core.cost -> hachi.gateway.shared_services"` to match (today `"hachi.core.llm._cost -> hachi.gateway.shared_services"`).
 - Avoid: any core-adjacent code that opens a short-lived, non-shared `SessionStore()` (or any other object owning a raw `sqlite3` connection) as a fallback must wrap the call in `try/finally: store.shutdown()`.
   Never reference a gateway symbol by name without grepping to confirm it actually exists there first.
   A broad `except Exception` around the lookup will hide an `ImportError` forever and silently downgrade every call to the "no shared store" path.

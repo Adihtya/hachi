@@ -272,7 +272,7 @@ def measure_live() -> dict[str, Any]:
     model_id = getattr(client, "model", provider_config.get("model", "unknown"))
 
     # Cache metrics from the tracker (uses the same pricing look-up path).
-    from hachi.core.llm._client import TokenUsage
+    from hachi.core.llm import TokenUsage
 
     cache_usage = TokenUsage(
         input_tokens=snap.input_tokens,

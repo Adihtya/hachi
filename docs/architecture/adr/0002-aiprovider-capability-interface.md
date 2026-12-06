@@ -7,7 +7,7 @@
 
 ## Context
 
-The `anthropic` SDK is cleanly confined to `core/llm/_client.py`, and `BaseLLMClient` (in `llm.py`) is a sound text/stream contract.
+The `anthropic` SDK is cleanly confined to `core/llm/_client.py`, and `BaseLLMClient` (in `llm/_client.py`) is a sound text/stream contract.
 But `create_llm_client()` is a hardcoded `kind` if-ladder, `ResolvedConfig.providers` (in `settings.py`) is inert, and non-LLM modalities (speech, search, embeddings, storage) have no provider contract at all.
 Multi-provider support requires vendors to advertise capabilities and Hachi to route by capability across modalities, while keeping the clean vendor-SDK boundary.
 
