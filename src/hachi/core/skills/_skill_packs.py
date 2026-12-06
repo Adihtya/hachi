@@ -30,7 +30,7 @@ class SkillPackManifest:
 
 
 def _default_skills_root() -> Path:
-    return Path(__file__).parent.parent / "default_skills"
+    return Path(__file__).parents[2] / "default_skills"
 
 
 def _manifest_path() -> Path:

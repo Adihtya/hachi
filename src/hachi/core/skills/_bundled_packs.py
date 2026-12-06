@@ -24,7 +24,7 @@ def _bundled_packs_root() -> Path:
         ref = importlib.resources.files("hachi") / "packs"
         return Path(str(ref))
     except Exception:
-        return Path(__file__).parent.parent / "packs"
+        return Path(__file__).parents[2] / "packs"
 
 
 def list_bundled_pack_dirs() -> list[Path]:
