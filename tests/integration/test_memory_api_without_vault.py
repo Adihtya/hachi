@@ -14,7 +14,10 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-import hachi.cli.main
+import hachi.cli.gateway_runtime
+import hachi.cli.gateway_runtime._authoring
+import hachi.cli.gateway_runtime._base
+import hachi.cli.gateway_server
 import hachi.core.config._loader
 import hachi.core.config._paths
 import hachi.core.memory._backends
@@ -43,7 +46,9 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
         hachi.core.memory._backends,
         hachi.gateway.orchestrator,
         hachi.gateway.workspace,
-        hachi.cli.main,
+        hachi.cli.gateway_runtime._base,
+        hachi.cli.gateway_runtime._authoring,
+        hachi.cli.gateway_server,
     ):
         monkeypatch.setattr(module, "get_hachi_paths", lambda: isolated)
     isolated.config_dir.mkdir(parents=True)
@@ -54,8 +59,9 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
 @pytest.fixture
 def client(paths: HachiPaths) -> Iterator[TestClient]:
     """A gateway app on the in-process runtime, with one open session."""
-    runtime = hachi.cli.main._InProcessGatewayRuntime()
-    app = create_gateway_app(hachi.cli.main._build_gateway_control_plane(runtime, runtime))
+    runtime = hachi.cli.gateway_runtime._InProcessGatewayRuntime()
+    control_plane = hachi.cli.gateway_server._build_gateway_control_plane(runtime, runtime)
+    app = create_gateway_app(control_plane)
     with TestClient(app) as test_client:
         created = test_client.post(
             "/sessions", json={"client_id": "test", "surface": "test", "protocol_version": "1.0"}

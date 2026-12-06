@@ -595,7 +595,7 @@ class TestHotReload:
         mock_paths = MagicMock()
         mock_paths.global_config_toml = tmp_path / "settings.toml"
         monkeypatch.setattr(
-            "hachi.cli.main._InProcessGatewayRuntime.register_mcp_server.__func__",
+            "hachi.cli.gateway_runtime._InProcessGatewayRuntime.register_mcp_server.__func__",
             None,
             raising=False,
         )

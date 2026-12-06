@@ -389,7 +389,7 @@ def test_capabilities_includes_configured_field(monkeypatch: pytest.MonkeyPatch)
 
     # connector_status import may fail in the test env, so suppress the error.
     monkeypatch.setattr(
-        "hachi.cli.main._InProcessGatewayRuntime.capabilities",
+        "hachi.cli.gateway_runtime._InProcessGatewayRuntime.capabilities",
         lambda self: [
             {
                 "id": "google",
