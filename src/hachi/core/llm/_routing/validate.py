@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
+from hachi.core.llm._routing.capability import Capability
+from hachi.core.llm._routing.policy import RoutingPolicy
+from hachi.core.llm._routing.registry import ModelRegistry
 
 
 @dataclass
@@ -40,7 +40,7 @@ def validate_routing(
     Rules (blocking issues):
       - ``default_model`` must be non-empty and non-whitespace.
       - Every capability key in ``policy.capabilities`` must parse to a known
-        :class:`~hachi.core.routing.capability.Capability` value.
+        :class:`~hachi.core.llm._routing.capability.Capability` value.
 
     Advisory warnings (non-blocking):
       - Re-uses ``policy.costly_capability_warnings(registry)`` (BB-30 guard) to flag

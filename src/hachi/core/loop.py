@@ -422,7 +422,7 @@ class ExecutionLoop:
                 Always on (default 600 s = 10 min). Set to a positive value to cap
                 long-running turns independent of iteration count or token budgets.
                 Set to 0 to disable (not recommended; leaves only the iteration cap).
-            router: Optional :class:`~hachi.core.routing.router.ModelRouter`.  When
+            router: Optional :class:`~hachi.core.llm.ModelRouter`.  When
                 provided, tools and future slices may call ``router.select(capability)``
                 for capability-aware routing.  When ``None`` (default), the loop behaves
                 as if no router existed: ``llm_client`` is the only client used.
@@ -601,13 +601,12 @@ class ExecutionLoop:
         """Classify *user_input* and resolve a capability-tiered client via the router.
 
         Sets :attr:`_turn_client` for this turn.  Falls back to :attr:`llm_client`
-        if the router raises (e.g. :class:`~hachi.core.routing.router.NoRouteError`
+        if the router raises (e.g. :class:`~hachi.core.llm.NoRouteError`
         or any unexpected error) so the turn always completes.
 
         Called at the start of :meth:`run` only when :attr:`router` is not ``None``.
         """
-        from hachi.core.routing.classifier import classify_turn_capability
-        from hachi.core.routing.router import NoRouteError
+        from hachi.core.llm import NoRouteError, classify_turn_capability
 
         # Pull a newer routing snapshot before this turn's select() calls.
         self._maybe_apply_routing_snapshot()

@@ -3,11 +3,11 @@
 Design doc 15 §9: automatic budget-aware downgrade is **deferred**.
 This module provides the OPT-IN hook that consumers (e.g. the loop, a cost-cap tool)
 can call explicitly to translate the session's current spend state into
-:class:`~hachi.core.routing.router.RouteConstraints`.
+:class:`~hachi.core.llm._routing.router.RouteConstraints`.
 
 Usage example (in the execution loop or a tool)::
 
-    from hachi.core.routing.budget import budget_constraints
+    from hachi.core.llm._routing.budget import budget_constraints
 
     # Pull the current cost snapshot from the tracker.
     snapshot = cost_tracker.snapshot()
@@ -32,7 +32,7 @@ meaningful model variety to choose from. Until then, callers opt in explicitly.
 
 from __future__ import annotations
 
-from hachi.core.routing.router import RouteConstraints
+from hachi.core.llm._routing.router import RouteConstraints
 
 
 def budget_constraints(
@@ -54,7 +54,7 @@ def budget_constraints(
     auto-downgrade seam note.
 
     Args:
-        snapshot: A :class:`~hachi.core.cost.CostSnapshot` (or any object with an
+        snapshot: A :class:`~hachi.core.llm._cost.CostSnapshot` (or any object with an
             ``estimated_cost_usd`` float attribute).
         soft_cap_usd: The session spend cap in USD.  When ``None``, no budget
             constraints are applied (returns ``None``).

@@ -30,7 +30,7 @@ User input
               ┌────────┴────────┐
               ▼                 ▼
     ┌──────────────┐   ┌─────────────────┐
-    │ ToolRegistry │   │ BaseLLMClient   │  src/hachi/core/llm.py
+    │ ToolRegistry │   │ BaseLLMClient   │  src/hachi/core/llm/_client.py
     │ (tools./)    │   │ (Anthropic API) │
     └──────────────┘   └─────────────────┘
 ```

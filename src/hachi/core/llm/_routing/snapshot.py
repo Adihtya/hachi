@@ -17,9 +17,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from hachi.core.llm._routing.policy import RoutingPolicy
+from hachi.core.llm._routing.registry import ModelRegistry
 from hachi.core.resilience import RetryPolicy
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
 
 
 @dataclass(frozen=True)

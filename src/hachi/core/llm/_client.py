@@ -1,5 +1,4 @@
-"""
-LLM Provider Abstraction Layer
+"""LLM provider abstraction layer.
 
 This module provides a unified interface for interacting with various Large Language Models (LLMs).
 By strictly programming to the `BaseLLMClient` interface, the Hachi agent remains entirely
@@ -70,9 +69,7 @@ def _resolve_api_key(api_key_env: str | None, explicit_api_key: str | None = Non
 
 
 class Message(BaseModel):
-    """
-    Represents a standardized message in the conversation history.
-    """
+    """Represents a standardized message in the conversation history."""
 
     role: str = Field(
         ..., description="The role of the speaker (e.g., 'user', 'assistant', 'system')."
@@ -83,9 +80,7 @@ class Message(BaseModel):
 
 
 class ToolCall(BaseModel):
-    """
-    Represents a tool execution requested by the LLM.
-    """
+    """Represents a tool execution requested by the LLM."""
 
     id: str = Field(..., description="The unique identifier for the tool call.")
     name: str = Field(..., description="The name of the tool to execute.")
@@ -116,9 +111,7 @@ class TokenUsage(BaseModel):
 
 
 class LLMResponse(BaseModel):
-    """
-    Standardized response returned by any underlying LLM provider.
-    """
+    """Standardized response returned by any underlying LLM provider."""
 
     content: str = Field(default="", description="The textual response from the model.")
     tool_calls: list[ToolCall] = Field(
@@ -139,8 +132,8 @@ class LLMResponse(BaseModel):
 
 
 class BaseLLMClient(abc.ABC):
-    """
-    Abstract Base Class defining the contract for all LLM providers.
+    """Abstract Base Class defining the contract for all LLM providers.
+
     Any new model provider must implement this interface.
     """
 
@@ -152,8 +145,7 @@ class BaseLLMClient(abc.ABC):
         tools: list[dict[str, Any]] | None = None,
         dynamic_system: str | None = None,
     ) -> LLMResponse:
-        """
-        Generate a response from the LLM based on the conversation history.
+        """Generate a response from the LLM based on the conversation history.
 
         Args:
             messages: The conversation history.
@@ -223,7 +215,7 @@ class BaseLLMClient(abc.ABC):
         on the base class so callers can check without string-matching the
         provider kind.  Concrete subclasses (or :class:`~hachi.core.resilience.ResilientClient`)
         override this by inspecting the resolved
-        :class:`~hachi.core.routing.descriptor.ModelDescriptor`.
+        :class:`~hachi.core.llm._routing.descriptor.ModelDescriptor`.
         """
         return False
 
@@ -302,9 +294,7 @@ def drain_stream(
 
 
 class AnthropicClient(BaseLLMClient):
-    """
-    Concrete implementation of BaseLLMClient for Anthropic's Claude models.
-    """
+    """Concrete implementation of BaseLLMClient for Anthropic's Claude models."""
 
     def __init__(
         self,
@@ -313,8 +303,7 @@ class AnthropicClient(BaseLLMClient):
         max_tokens: int = 4096,
         timeout: float | None = None,
     ):
-        """
-        Initialize the Anthropic client.
+        """Initialize the Anthropic client.
 
         Args:
             api_key: The Anthropic API key. If None, falls back to the ANTHROPIC_API_KEY
@@ -349,9 +338,11 @@ class AnthropicClient(BaseLLMClient):
     def _with_message_cache_control(
         content: str | list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Copy an Anthropic message ``content`` with a cache breakpoint on its
-        last block (a bare string becomes a single text block).  The original
-        content is never mutated."""
+        """Copy an Anthropic message ``content`` with a cache breakpoint on its last block.
+
+        A bare string becomes a single text block. The original content is never
+        mutated.
+        """
         if isinstance(content, str):
             return [{"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}]
         blocks = list(content)
@@ -991,7 +982,7 @@ def create_llm_client(
                 "  export HACHI_UNOFFICIAL=1\n\n"
                 "Only use this on accounts you own with full understanding of the risk."
             )
-        from hachi.core.unofficial_providers import ChatGPTWebClient
+        from hachi.core.llm._unofficial_providers import ChatGPTWebClient
 
         session_token = (
             api_key

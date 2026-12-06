@@ -15,9 +15,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from hachi.core.config import ResolvedConfig
-from hachi.core.llm import AnthropicClient, BaseLLMClient, LLMResponse, TokenUsage
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.policy import RoutingPolicy
+from hachi.core.llm import Capability, RoutingPolicy
+from hachi.core.llm._client import AnthropicClient, BaseLLMClient, LLMResponse, TokenUsage
 
 # ---------------------------------------------------------------------------
 # GATE-COMPAT: RoutingPolicy back-compat synthesis
@@ -161,7 +160,7 @@ class TestSubAgentD2Regression:
 
 class TestCostTrackerBackCompat:
     def test_cost_tracker_works_without_registry(self) -> None:
-        from hachi.core.cost import CostTracker
+        from hachi.core.llm import CostTracker
 
         tracker = CostTracker(registry=None)
         tracker.record("claude-haiku-4-5", TokenUsage(input_tokens=1_000_000))
@@ -170,10 +169,8 @@ class TestCostTrackerBackCompat:
         assert snap.input_tokens == 1_000_000
 
     def test_cost_tracker_uses_registry_pricing_when_present(self) -> None:
-        from hachi.core.cost import CostTracker
-        from hachi.core.routing.capability import Capability
-        from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-        from hachi.core.routing.registry import ModelRegistry
+        from hachi.core.llm import Capability, CostTracker, ModelRegistry
+        from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 
         reg = ModelRegistry()
         reg.register(
@@ -194,8 +191,8 @@ class TestCostTrackerBackCompat:
 
     def test_cost_tracker_registry_falls_back_to_old_table(self) -> None:
         """When registry has no match, falls back to cost.py MODEL_PRICING."""
-        from hachi.core.cost import CostTracker, pricing_for
-        from hachi.core.routing.registry import ModelRegistry
+        from hachi.core.llm import ModelRegistry
+        from hachi.core.llm._cost import CostTracker, pricing_for
 
         reg = ModelRegistry()  # empty: no registered models
         tracker = CostTracker(registry=reg)

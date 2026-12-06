@@ -12,9 +12,9 @@ from enum import StrEnum
 class Capability(StrEnum):
     """A named capability that a model or service provider may advertise.
 
-    Used by :class:`~hachi.core.routing.descriptor.ModelDescriptor`,
+    Used by :class:`~hachi.core.llm._routing.descriptor.ModelDescriptor`,
     :class:`~hachi.core.providers.base.AIProvider`, and
-    :class:`~hachi.core.routing.router.ModelRouter` to route by capability
+    :class:`~hachi.core.llm._routing.router.ModelRouter` to route by capability
     rather than by vendor name.
     """
 

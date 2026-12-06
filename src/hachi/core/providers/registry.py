@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from hachi.core.llm import Capability
 from hachi.core.providers.base import (
     AIProvider,
     Embedder,
@@ -20,7 +21,6 @@ from hachi.core.providers.base import (
     SpeechProvider,
     StorageProvider,
 )
-from hachi.core.routing.capability import Capability
 
 logger = logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
   If it doesn't exist yet, add the module at the top of `hachi.core`, named for its domain, and its cleanup moves it later.
 - Don't create one of those subpackages, or move modules into it, inside a feature or a fix.
   Each subpackage is created by its cleanup issue under #238.
-- Several modules here are over the 600-line limit, including `loop.py`, `memory/_session.py`, `mcp_client.py`, `security/_permissions.py`, `llm.py`, `config/_onboarding.py`, and `sessions/_store.py`.
+- Several modules here are over the 600-line limit, including `loop.py`, `memory/_session.py`, `mcp_client.py`, `security/_permissions.py`, `llm/_client.py`, `config/_onboarding.py`, and `sessions/_store.py`.
   Don't make them bigger, except for up to 10 lines for an import, a call into new code, or a registration line.
   Put new code in a new module and call it from there.
 - Shared fakes for core protocols go in `testing.py`, which only tests import.

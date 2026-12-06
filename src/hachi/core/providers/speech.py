@@ -26,8 +26,8 @@ import logging
 import os
 from typing import Any
 
+from hachi.core.llm import Capability
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
-from hachi.core.routing.capability import Capability
 
 logger = logging.getLogger(__name__)
 

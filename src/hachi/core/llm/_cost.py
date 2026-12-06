@@ -1,6 +1,6 @@
 """Per-session token accounting and cost estimation.
 
-Accumulates :class:`~hachi.core.llm.TokenUsage` across a session and
+Accumulates :class:`~hachi.core.llm._client.TokenUsage` across a session and
 estimates spend from a per-model price table. Pure and thread-safe, so it can be
 unit-tested without an agent and read from any thread (the loop records, the TUI
 reads). Prices are USD per 1M tokens and are best-effort estimates. They are
@@ -15,7 +15,7 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from hachi.core.llm import TokenUsage
+from hachi.core.llm._client import TokenUsage
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class _PricingProvider(Protocol):
 # not here. This dict is a computed shim so call-sites that key into MODEL_PRICING
 # by exact id continue to work.
 def _build_model_pricing() -> dict[str, tuple[float, float]]:
-    from hachi.core.routing.registry_data import load_model_registry_json
+    from hachi.core.llm._routing.registry_data import load_model_registry_json
 
     result: dict[str, tuple[float, float]] = {}
     for desc in load_model_registry_json():
@@ -416,7 +416,7 @@ class CostTracker:
         """Initialize the tracker.
 
         Args:
-            registry: Optional :class:`~hachi.core.routing.registry.ModelRegistry`.
+            registry: Optional :class:`~hachi.core.llm._routing.registry.ModelRegistry`.
                 When provided, pricing is looked up from the registry first (which
                 absorbs the bundled defaults table); the legacy ``MODEL_PRICING``
                 dict is used as a fallback when the registry returns ``None``.
@@ -539,7 +539,7 @@ class CostTracker:
         generation so cache effectiveness is visible per request instead of only in
         the aggregate spend total. Pure; resolves per-model pricing + cache multipliers.
         """
-        from hachi.core.cache_observability import cache_call_metrics
+        from hachi.core.llm._cache_observability import cache_call_metrics
 
         in_price, out_price, cache_read_mult, cache_write_mult = self._resolve_pricing(model)
         metrics: dict[str, float | int | str] = cache_call_metrics(

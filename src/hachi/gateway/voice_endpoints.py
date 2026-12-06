@@ -98,7 +98,7 @@ def _is_voice_configured(voice_cfg: Any | None) -> bool:
 def _record_voice_cost(modality: Literal["stt", "tts"], model: str, units: float) -> None:
     """Record voice cost without blocking; never propagates exceptions."""
     try:
-        from hachi.core.cost import record_voice_usage
+        from hachi.core.llm import record_voice_usage
 
         record_voice_usage(modality, model, units)
     except Exception:  # noqa: BLE001

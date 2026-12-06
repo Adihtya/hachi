@@ -14,10 +14,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from hachi.core.llm import BaseLLMClient, create_llm_client
+from hachi.core.llm import (
+    BUNDLED_MODEL_DEFAULTS,
+    BaseLLMClient,
+    Capability,
+    ModelDescriptor,
+    create_llm_client,
+)
 from hachi.core.providers.base import ProviderHealth
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS, ModelDescriptor
 
 logger = logging.getLogger(__name__)
 

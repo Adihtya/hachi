@@ -22,16 +22,16 @@ import logging
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 if TYPE_CHECKING:
-    from hachi.core.routing.snapshot import RoutingSnapshot
+    from hachi.core.llm._routing.snapshot import RoutingSnapshot
 
 from pydantic import BaseModel, ConfigDict
 
-from hachi.core.llm import BaseLLMClient
+from hachi.core.llm._client import BaseLLMClient
+from hachi.core.llm._routing.capability import Capability
+from hachi.core.llm._routing.descriptor import ModelDescriptor
+from hachi.core.llm._routing.policy import RoutingPolicy
+from hachi.core.llm._routing.registry import ModelRegistry
 from hachi.core.resilience import HealthRecorder, ResilientClient, RetryPolicy
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ class ResolvedModel(NamedTuple):
     Attributes:
         client: A :class:`~hachi.core.resilience.ResilientClient` wrapping the
             primary model with the fallback chain wired in.
-        descriptor: The :class:`~hachi.core.routing.descriptor.ModelDescriptor` of
+        descriptor: The :class:`~hachi.core.llm._routing.descriptor.ModelDescriptor` of
             the primary model.
     """
 
@@ -97,8 +97,8 @@ class ModelRouter:
     ``new_turn()`` at the start of each turn to clear the sticky cache.
 
     Args:
-        registry: The :class:`~hachi.core.routing.registry.ModelRegistry`.
-        policy: The :class:`~hachi.core.routing.policy.RoutingPolicy`.
+        registry: The :class:`~hachi.core.llm._routing.registry.ModelRegistry`.
+        policy: The :class:`~hachi.core.llm._routing.policy.RoutingPolicy`.
         providers: The :class:`~hachi.core.providers.registry.ProviderRegistry`.
         resilience: The :class:`~hachi.core.resilience.RetryPolicy` for wrapping clients.
     """
@@ -140,7 +140,7 @@ class ModelRouter:
         effect from the very next select() call in this turn.
 
         Args:
-            snap: The new :class:`~hachi.core.routing.snapshot.RoutingSnapshot`.
+            snap: The new :class:`~hachi.core.llm._routing.snapshot.RoutingSnapshot`.
         """
         self._registry = snap.registry
         self._policy = snap.policy
@@ -168,7 +168,7 @@ class ModelRouter:
         per ``(capability, constraints)`` within a turn (amendment A12).
 
         Args:
-            capability: The :class:`~hachi.core.routing.capability.Capability` to route.
+            capability: The :class:`~hachi.core.llm._routing.capability.Capability` to route.
             constraints: Optional :class:`RouteConstraints` for hard filtering.
 
         Returns:
@@ -212,7 +212,6 @@ class ModelRouter:
 
     def _resolve(self, capability: Capability, constraints: RouteConstraints) -> ResolvedModel:
         """Full routing algorithm (doc 15 §3)."""
-
         # Step 1: candidate model ids.
         # Track whether the order came from explicit policy (wins over prefer) or
         # from registry derivation (prefer-order applies).
@@ -296,7 +295,8 @@ class ModelRouter:
             provider = self._providers.get_by_name(desc.provider)
             if provider is not None:
                 try:
-                    return provider.build_llm_client(desc.id, **opts)
+                    client: BaseLLMClient = provider.build_llm_client(desc.id, **opts)
+                    return client
                 except Exception:
                     logger.debug(
                         "ModelRouter._build_client: provider %r failed for %r; "
@@ -307,7 +307,7 @@ class ModelRouter:
                     )
 
         # Fallback: use create_llm_client directly.
-        from hachi.core.llm import create_llm_client
+        from hachi.core.llm._client import create_llm_client
 
         return create_llm_client({"kind": desc.provider, "model": desc.id}, **opts)
 
@@ -358,7 +358,7 @@ def _infer_provider(model_id: str) -> str:
 
 def _synthetic_descriptor(model_id: str) -> ModelDescriptor:
     """Create a minimal descriptor for an undeclared model (amendment A11)."""
-    from hachi.core.routing.descriptor import ModelDescriptor
+    from hachi.core.llm._routing.descriptor import ModelDescriptor
 
     return ModelDescriptor(
         id=model_id,

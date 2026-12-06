@@ -18,14 +18,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from hachi.core.llm import Capability, ModelRegistry, ModelRouter, RoutingPolicy, RoutingSnapshot
+from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
+from hachi.core.llm._routing.validate import RoutingValidationResult, validate_routing
 from hachi.core.resilience import RetryPolicy
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
-from hachi.core.routing.router import ModelRouter
-from hachi.core.routing.snapshot import RoutingSnapshot
-from hachi.core.routing.validate import RoutingValidationResult, validate_routing
 from hachi.gateway.routing_store import RoutingConfigStore
 
 # ---------------------------------------------------------------------------
@@ -253,7 +249,7 @@ class TestValidateRouting:
         assert any("default_model" in issue for issue in result.issues)
 
     def test_unknown_capability_key_fails(self) -> None:
-        from hachi.core.routing.policy import RoutingPolicy
+        from hachi.core.llm import RoutingPolicy
 
         # model_construct() bypasses pydantic so we can hand validate_routing()
         # a raw-string capability key and confirm it is caught at the rule level.
@@ -267,7 +263,7 @@ class TestValidateRouting:
         assert any("not_a_real_cap" in issue for issue in result.issues)
 
     def test_valid_capability_keys_pass(self) -> None:
-        from hachi.core.routing.policy import RoutingPolicy
+        from hachi.core.llm import RoutingPolicy
 
         policy = RoutingPolicy(
             default_model="claude-haiku-4-5",

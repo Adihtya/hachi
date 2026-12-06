@@ -328,14 +328,14 @@ class VoiceSettings(BaseModel):
 class RoutingSettings(BaseModel):
     """Optional ``[routing]`` config section.
 
-    When absent from ``settings.toml``, :class:`~hachi.core.routing.policy.RoutingPolicy`
+    When absent from ``settings.toml``, :class:`~hachi.core.llm.RoutingPolicy`
     synthesizes back-compat behavior (single model for every capability).
 
     Attributes:
         default_model: The fallback / session model id.
         auto: When ``True``, derive smart-default policy from the registry (A1).
         capabilities: Explicit ordered candidate list per capability name.
-        model_overrides: Extra :class:`~hachi.core.routing.descriptor.ModelDescriptor`
+        model_overrides: Extra :class:`~hachi.core.llm.ModelDescriptor`
             dicts to register (highest precedence in the registry).
         resilience: Retry / circuit-breaker settings.
     """

@@ -1,7 +1,7 @@
 """RoutingPolicy: the capability-to-candidates map.
 
 This is the "Capability Registry" of the design brief. It maps each
-:class:`~hachi.core.routing.capability.Capability` to an ordered list of model ids.
+:class:`~hachi.core.llm._routing.capability.Capability` to an ordered list of model ids.
 
 Back-compat (critical): when ``[routing]`` is absent from config, ``from_config``
 synthesizes a policy that maps EVERY capability to the single configured
@@ -19,10 +19,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from hachi.core.routing.capability import Capability
+from hachi.core.llm._routing.capability import Capability
 
 if TYPE_CHECKING:
-    from hachi.core.routing.registry import ModelRegistry
+    from hachi.core.llm._routing.registry import ModelRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +165,7 @@ class RoutingPolicy(BaseModel):
           - ``REASONING`` (and others) → ``default_model``
 
         Args:
-            registry: A :class:`~hachi.core.routing.registry.ModelRegistry` instance.
+            registry: A :class:`~hachi.core.llm._routing.registry.ModelRegistry` instance.
 
         Returns:
             A :class:`RoutingPolicy` with auto-derived entries merged in.

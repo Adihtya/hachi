@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from hachi.core.config import HachiPaths
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
 from hachi.core.loop import ToolRegistry
 from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryManager, MemoryWriter
 from hachi.core.runtime.job_handlers import handle_extract_fact

@@ -506,7 +506,7 @@ Both closed:
 - Tests (8): `test_google_idempotency.py` (6: keyed-post replays/sends-once, no-key never dedups, failure retryable, distinct keys, + 2 `send_email` leaf-level dedup/distinct) + 1 headless-guard + hermetic fixes.
   Full Google/OAuth/gateway regression green; `ruff` clean; zero new mypy errors (oauth 19→19, cli/main 121→121; client.py actually 5→4).
 
-### Hot-path model tiering (`core/routing/classifier.py` + `core/loop.py`)
+### Hot-path model tiering (`core/llm/_routing/classifier.py` + `core/loop.py`)
 
 - Found: `ExecutionLoop.__init__` stores `self.router` (optional `ModelRouter`) but `self.router` is never used in the generate path.
   Both `_generate_with_retry` and `_stream_generate` always call `self.llm_client`, the fixed default client.
@@ -514,7 +514,7 @@ Both closed:
 
 - Changed:
 
-  1. `src/hachi/core/routing/classifier.py` (new): Pure `classify_turn_capability(user_input: str) -> Capability` function.
+  1. `src/hachi/core/llm/_routing/classifier.py` (new): Pure `classify_turn_capability(user_input: str) -> Capability` function.
      No LLM calls.
      Rules (top-to-bottom, first match wins):
      - LONG\_CONTEXT: prompt ≥ 16 000 chars (~4 000 tokens) OR long-doc phrase detected ("entire file", "whole codebase", "all pages", "full document", etc.).
@@ -542,7 +542,7 @@ Both closed:
 
 - Verify (2026-06-24):
   - `uv run pytest tests/test_hot_path_routing.py tests/test_e2e_loop.py tests/test_routing_compat.py tests/test_routing_router.py tests/test_routing_capability.py tests/test_routing_policy.py tests/test_provider_registry.py tests/test_routing_registry.py -q` → 119 passed / 0 failed.
-  - `uv run ruff check src/hachi/core/loop.py src/hachi/core/routing/classifier.py tests/test_hot_path_routing.py` → All checks passed.
+  - `uv run ruff check src/hachi/core/loop.py src/hachi/core/llm/_routing/classifier.py tests/test_hot_path_routing.py` → All checks passed.
   - `uv run ruff format --check` (same three files) → already formatted / clean.
   - `uv run mypy src/hachi/core/loop.py --ignore-missing-imports` → 10 errors (baseline = 10, no new errors introduced).
   - `uv run mypy src/hachi/gateway/orchestrator.py --ignore-missing-imports` → 34 errors (baseline = 34, untouched).
@@ -1634,7 +1634,7 @@ Limitations.
 - Cache-token fields (`cache_read_tokens`, `cache_creation_tokens`) are NOT parsed from the OpenAI streaming usage chunk (OpenAI does not return them in the same way Anthropic does); this is symmetric with the non-streaming `generate` path and left as a potential follow-up.
 
 Files changed.
-- `src/hachi/core/llm.py`: `__init__` (new `stream_usage` param + `_stream_usage` attr), `generate_stream` (two lines: opt-in block after `payload["stream"] = True`), `create_llm_client` (read `stream_usage` from config + thread to all 4 construction sites).
+- `src/hachi/core/llm/_client.py`: `__init__` (new `stream_usage` param + `_stream_usage` attr), `generate_stream` (two lines: opt-in block after `payload["stream"] = True`), `create_llm_client` (read `stream_usage` from config + thread to all 4 construction sites).
 - `tests/test_streaming.py`: updated `_make_openai_client()` to set `_stream_usage = True` (mirrors `__init__` default; required because the helper uses `__new__`), added 4 new tests: `test_openai_stream_default_sends_stream_options`, `test_openai_stream_opt_out_omits_stream_options`, `test_openai_stream_usage_captured_from_final_chunk`, `test_openai_stream_no_usage_chunk_returns_zeros`.
 
 Verification output.
@@ -1646,10 +1646,10 @@ uv run pytest tests/test_streaming.py -q
 uv run pytest tests/ -q -k "llm or openai or stream or usage or cost"
 # 195 passed, 3584 deselected in 43.44s
 
-uv run ruff check src/hachi/core/llm.py tests/test_streaming.py
+uv run ruff check src/hachi/core/llm/_client.py tests/test_streaming.py
 # All checks passed!
 
-uv run mypy src/hachi/core/llm.py --ignore-missing-imports
+uv run mypy src/hachi/core/llm/_client.py --ignore-missing-imports
 # Success: no issues found in 1 source file
 ```
 

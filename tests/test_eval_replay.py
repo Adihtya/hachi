@@ -329,7 +329,7 @@ def test_eval_run_cli_exits_nonzero_on_failing_case(
         """\
 from hachi.core.eval.replay import ReplayCase, ToolSpec
 from hachi.core.eval.runner import EvalCase, no_error, output_contains
-from hachi.core.llm import LLMResponse
+from hachi.core.llm._client import LLMResponse
 
 SUITE = [
     ReplayCase(
@@ -368,7 +368,7 @@ def test_eval_run_cli_suite_option_respects_all_pass_file(tmp_path) -> None:
         """\
 from hachi.core.eval.replay import ReplayCase
 from hachi.core.eval.runner import EvalCase, no_error, output_contains
-from hachi.core.llm import LLMResponse
+from hachi.core.llm._client import LLMResponse
 
 SUITE = [
     ReplayCase(

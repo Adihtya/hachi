@@ -88,11 +88,12 @@ class TestAuthoringGenerate:
         rt, skill_file = _make_runtime_with_temp_skill(tmp_path, original)
         _patch_runtime_paths(rt, monkeypatch)
 
-        # Mock the LLM client. authoring_generate uses a local `from hachi.core.llm import ...`
+        # Mock the LLM client. authoring_generate imports it inside the function,
         # so we patch at the source module.
         fake_client = MagicMock()
         fake_client.generate.return_value = MagicMock(content=proposed)
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **kw: fake_client)
+        target = "hachi.core.llm._client.create_llm_client"
+        monkeypatch.setattr(target, lambda *a, **kw: fake_client)
         monkeypatch.setattr(
             "hachi.cli.main.load_effective_config",
             lambda: MagicMock(
@@ -132,9 +133,9 @@ class TestAuthoringGenerate:
         def _bad_client(*a: Any, **kw: Any) -> None:
             raise ValueError("ANTHROPIC_API_KEY must be provided")
 
-        # authoring_generate does `from hachi.core.llm import create_llm_client`
-        # patch the function at its definition site.
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", _bad_client)
+        # authoring_generate does `from hachi.core.llm import create_llm_client` inside
+        # the function, so patching the private module reaches it.
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", _bad_client)
         monkeypatch.setattr(
             "hachi.cli.main.load_effective_config",
             lambda: MagicMock(

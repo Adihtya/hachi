@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
-from hachi.core.routing.validate import RoutingValidationResult, validate_routing
+from hachi.core.llm import Capability, ModelDescriptor, ModelRegistry, RoutingPolicy
+from hachi.core.llm._routing.validate import RoutingValidationResult, validate_routing
 
 
 def _reg(*model_ids: str) -> ModelRegistry:

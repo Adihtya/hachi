@@ -75,7 +75,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: fake_client)
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
 
@@ -93,7 +93,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: fake_client)
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
 
@@ -113,7 +113,7 @@ class TestGatewayModelsLiveDiscovery:
         )
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: fake_client)
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
 
@@ -140,7 +140,7 @@ class TestGatewayModelsStaticFallback:
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
         monkeypatch.setattr(
-            "hachi.core.llm.create_llm_client",
+            "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no API key")),
         )
 
@@ -158,7 +158,7 @@ class TestGatewayModelsStaticFallback:
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
         monkeypatch.setattr(
-            "hachi.core.llm.create_llm_client",
+            "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")),
         )
 
@@ -178,7 +178,7 @@ class TestGatewayModelsStaticFallback:
         fake_client = _make_fake_client([])  # empty discovery
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: fake_client)
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: fake_client)
 
         from hachi.cli.main import _InProcessGatewayRuntime
 
@@ -246,7 +246,7 @@ class TestGatewayModelsHTTPRoute:
         monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
         monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
         monkeypatch.setattr(
-            "hachi.core.llm.create_llm_client",
+            "hachi.core.llm._client.create_llm_client",
             lambda *a, **k: (_ for _ in ()).throw(ValueError("no ANTHROPIC_API_KEY")),
         )
 

@@ -83,7 +83,7 @@ def test_env_fallback_stt_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     assert provider._stt is not None
     assert provider._stt.is_configured()
     # STT capability advertised.
-    from hachi.core.routing.capability import Capability
+    from hachi.core.llm import Capability
 
     assert Capability.SPEECH_TO_TEXT in provider.capabilities()
 
@@ -96,7 +96,7 @@ def test_env_fallback_tts_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = OpenAICompatibleSpeechProvider.from_config(None)
     assert provider._tts is not None
     assert provider._tts.is_configured()
-    from hachi.core.routing.capability import Capability
+    from hachi.core.llm import Capability
 
     assert Capability.TEXT_TO_SPEECH in provider.capabilities()
 
@@ -196,7 +196,7 @@ def test_register_voice_tools_resolves_from_registry(monkeypatch: pytest.MonkeyP
     speech_provider = OpenAICompatibleSpeechProvider(stt=stt, tts=tts)
 
     registry_mock = MagicMock()
-    from hachi.core.routing.capability import Capability
+    from hachi.core.llm import Capability
 
     def _get_speech(cap: Any) -> Any:
         if cap in (Capability.SPEECH_TO_TEXT, Capability.TEXT_TO_SPEECH):

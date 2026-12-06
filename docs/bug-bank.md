@@ -45,7 +45,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A real attempt to do this caused a cascade and was reverted.
 - Avoid: keep `.env` loading at the CLI entry edge only.
   `cli/main.py::_load_dotenv_into_environ()` runs at CLI import but is gated by `HACHI_DISABLE_DOTENV_AUTOLOAD=1` (conftest sets it).
-  Core code (`core/oauth.py`, `core/llm.py`, `tools/google_tools.py`) resolves credentials lazily at call time, so never add a library or core import-time autoload.
+  Core code (`core/oauth.py`, `core/llm/_client.py`, `tools/google_tools.py`) resolves credentials lazily at call time, so never add a library or core import-time autoload.
 - Locked by: `tests/test_dotenv_hermeticity.py` (the guard works + conftest defaults the flag to `"1"`); lazy call-time readers in core.
   Related: BB-8.
 
@@ -310,7 +310,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-27: `claude-opus-4` family mispriced 3× (legacy `claude-3-opus` rate)
 
 - Symptom: the web UI / `/spend` showed ~3× the true cost for any turn that ran on an Opus-4 model; spend felt inexplicably high.
-- Root cause: `core/cost.py` `MODEL_PRICING` and `core/routing/descriptor.py` `BUNDLED_MODEL_DEFAULTS` both priced `claude-opus-4` and `claude-opus-4-8` at `(15.0, 75.0)`, the legacy Claude-3-Opus rate.
+- Root cause: `core/llm/_cost.py` `MODEL_PRICING` and `core/llm/_routing/descriptor.py` `BUNDLED_MODEL_DEFAULTS` both priced `claude-opus-4` and `claude-opus-4-8` at `(15.0, 75.0)`, the legacy Claude-3-Opus rate.
   Current Opus (4.5+) is `$5/$25` per MTok, so every Opus turn's estimated cost was inflated 3×.
 - Avoid: price current Opus at `(5.0, 25.0)`; keep the two pricing tables in sync (the parity guard in `tests/test_routing_registry.py::TestPricingParity` enforces it).
   When adding a model variant, verify against Anthropic's published per-MTok pricing.
@@ -450,12 +450,12 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: every call to `record_background_usage`/`record_voice_usage` (fact extraction, durable session titling, voice STT/TTS spend) opened a brand-new `SessionStore()`, running full schema init and migrations, and never closed it.
   On Windows this holds `sessions.db-wal`/`-shm` file handles open indefinitely, compounding over the life of a long-running gateway process.
-- Root cause: both functions in `src/hachi/core/cost.py` tried `from hachi.gateway.orchestrator import _get_session_store` inside a `try/except Exception`, but `_get_session_store` has never existed in `hachi.gateway.orchestrator` (the real process-wide accessor pattern lives in `hachi.gateway.fastapi_app._resolve_session_store`, which goes through `ProcessSharedServices.instance()`).
+- Root cause: both functions in `src/hachi/core/llm/_cost.py` tried `from hachi.gateway.orchestrator import _get_session_store` inside a `try/except Exception`, but `_get_session_store` has never existed in `hachi.gateway.orchestrator` (the real process-wide accessor pattern lives in `hachi.gateway.fastapi_app._resolve_session_store`, which goes through `ProcessSharedServices.instance()`).
   The import always raised `ImportError`, which the broad `except` swallowed, so the code silently fell through to the fallback branch on every call and the fallback `SessionStore()` was never shut down.
-- Fix: added `_get_shared_session_store()` in `cost.py`.
+- Fix: added `_get_shared_session_store()` in `cost.py` (now `llm/_cost.py`).
   It mirrors `hachi.core.runtime.resume._get_process_bus()`'s established pattern of lazily importing `ProcessSharedServices` from `hachi.gateway.shared_services` (not `orchestrator`) and reading `.session_store` off the singleton via `getattr`.
   Both call sites now wrap the fallback `SessionStore()` in `try/finally: fallback_store.shutdown()` so the connection is always closed when no shared store exists.
-  Updated the frozen import-linter seam in `pyproject.toml` from `"hachi.core.cost -> hachi.gateway.orchestrator"` to `"hachi.core.cost -> hachi.gateway.shared_services"` to match.
+  Updated the frozen import-linter seam in `pyproject.toml` from `"hachi.core.cost -> hachi.gateway.orchestrator"` to `"hachi.core.cost -> hachi.gateway.shared_services"` to match (today `"hachi.core.llm._cost -> hachi.gateway.shared_services"`).
 - Avoid: any core-adjacent code that opens a short-lived, non-shared `SessionStore()` (or any other object owning a raw `sqlite3` connection) as a fallback must wrap the call in `try/finally: store.shutdown()`.
   Never reference a gateway symbol by name without grepping to confirm it actually exists there first.
   A broad `except Exception` around the lookup will hide an `ImportError` forever and silently downgrade every call to the "no shared store" path.
@@ -538,7 +538,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-46: Resilience/routing subsystem was decorative: breaker never re-opened, router health never updated, stream failover could double-bill, provider inference was hardcoded
 
 - Symptom: found in the production audit.
-  Four related but distinct correctness gaps in `core/resilience.py` / `core/routing/router.py`:
+  Four related but distinct correctness gaps in `core/resilience.py` / `core/llm/_routing/router.py`:
   1. A circuit breaker that transitioned `open` → `half_open` after cooldown and then failed its recovery probe stayed stuck in `half_open` forever instead of reopening.
      `HealthRecorder.record_failure()`'s only breaker-opening guard was `self._breaker == "closed"` (old code), so a still-broken provider kept receiving probe traffic indefinitely.
   2. `AIProvider.update_health()` (defined on both `AnthropicProvider` and `OpenAICompatProvider`) had zero real callers repo-wide: grep confirmed only the two method definitions, no invocations.
@@ -550,7 +550,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Fix:
   1. `HealthRecorder.record_failure()` (`src/hachi/core/resilience.py`) now checks `self._breaker == "half_open"` first and reopens immediately on any failed probe (bypassing the consecutive-failure threshold, since one failed probe during recovery testing is decisive), falling through to the original `closed` → `open` threshold check otherwise.
   2. `HealthRecorder.__init__` gained an optional `on_update: Callable[[ProviderHealth], None] | None` sink, invoked via a new `_notify()` helper (called outside the lock) at the end of both `record_success` and `record_failure`.
-     `ModelRouter._get_recorder` (`src/hachi/core/routing/router.py`) now resolves the owning provider via `self._providers.get_by_name(provider_name)` and wires its `update_health` method (if present) as that sink.
+     `ModelRouter._get_recorder` (`src/hachi/core/llm/_routing/router.py`) now resolves the owning provider via `self._providers.get_by_name(provider_name)` and wires its `update_health` method (if present) as that sink.
      Real outcomes now flow `resilient_call` → `HealthRecorder` → `provider.update_health()` → next `_resolve()`'s `provider.health()` read.
   3. `ResilientClient._call_with_chain` gained an `include_primary: bool = True` keyword; the failover call site in `generate_stream` now passes `include_primary=False` so the rebuilt chain starts at the fallbacks only, never re-invoking the primary that just failed mid-stream.
      Also fixed the failover-log `idx > 0` gate to account for the no-primary case.
@@ -766,13 +766,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: both JSON-parse call sites treated `except: args = {}` as a safe default instead of a visible failure, conflating "the model deliberately called this tool with no arguments" with "the argument payload never finished arriving."
   The id-fallback used `dict.get(key, default)`, which does not substitute the default for an empty-but-present string.
   Neither client read/forwarded the provider's `stop_reason`/`finish_reason`.
-- Fix: in `src/hachi/core/llm.py`, `ToolCall` gained a `parse_error: str | None` field and `LLMResponse` gained `stop_reason: str | None`.
+- Fix: in `src/hachi/core/llm/_client.py`, `ToolCall` gained a `parse_error: str | None` field and `LLMResponse` gained `stop_reason: str | None`.
   `OpenAICompatibleClient._parse_tool_calls` now logs a `logger.warning` with the tool name and raw argument string on a JSON decode failure and sets `parse_error` instead of silently keeping `input={}` as if it were valid; the id fallback is now `str(raw_call.get("id") or "") or _synthesize_tool_call_id()` so an empty/missing id is replaced with a fresh `uuid4`-based id (new module helper `_synthesize_tool_call_id()`) rather than passing through unchanged.
   `generate_stream`'s reconstruction loop applies the identical parse_error, logging, and id-synthesis treatment to the accumulated SSE fragments, and now also captures each chunk's `choices[0].finish_reason` into `final_stop_reason`, returned as `LLMResponse.stop_reason`.
   `OpenAICompatibleClient.generate` (non-streaming) and `AnthropicClient._parse_message` (reading the SDK message's `stop_reason`, guarded to only accept a real `str` so an unconfigured test double doesn't fail Pydantic validation) both now populate `stop_reason` too.
   `src/hachi/core/loop.py`'s `ToolRegistry.execute` gained a guard clause: a `ToolCall` with `parse_error` set raises a `ValueError` before the tool function is ever invoked, which routes through the existing `except Exception` → `is_error=True` tool_result path in `_execute_single_tool`/`run()`.
   No other change to the loop's control flow was needed.
-  (Note: the task's originally-cited `src/hachi/core/routing/registry.py` (`ModelRegistry`, the bundled/provider/config model-descriptor registry) has no tool-call parsing or pairing logic at all; the actual pairing-by-id code lives in `core/loop.py`, confirmed by reading both files before making any change.)
+  (Note: the task's originally-cited `src/hachi/core/llm/_routing/registry.py` (`ModelRegistry`, the bundled/provider/config model-descriptor registry) has no tool-call parsing or pairing logic at all; the actual pairing-by-id code lives in `core/loop.py`, confirmed by reading both files before making any change.)
 - Avoid: never let a parse or decode failure produce a value that is indistinguishable from a legitimate empty result (`args = {}` on exception looks identical to a real no-argument tool call).
   Carry the failure forward as an explicit, checkable field and fail that specific unit of work loudly instead of continuing as if it succeeded.
   When falling back to a placeholder id/value from an optional provider field, use `x or default` (or an explicit emptiness check), not `dict.get(key, default)`: `.get`'s default only fires on a missing key, not a present-but-falsy one.
@@ -798,7 +798,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-56: Cost-accounting edges: fictional pricing for unrecognized or local models, local-vs-UTC date skew, silently dropped negative deltas
 
 - Symptom: found in the production audit.
-  Three independent, compounding correctness gaps in `src/hachi/core/cost.py` (and its one call site in `src/hachi/gateway/orchestrator.py`):
+  Three independent, compounding correctness gaps in `src/hachi/core/llm/_cost.py` (and its one call site in `src/hachi/gateway/orchestrator.py`):
   1. Any model id with no entry in `MODEL_PRICING` and no matching registry descriptor (most notably an Ollama-served local model: `OpenAICompatProvider.models()` returns `[]` for `kind="ollama"`, so no descriptor is ever registered for it) priced at `_DEFAULT_PRICING = (1.0, 5.0)` USD/Mtok.
      A free local model could therefore accumulate a fabricated non-zero "cost" and trip a user's daily spend cap on usage that cost nothing.
   2. `record_voice_usage`/`record_background_usage` keyed the daily-spend ledger with `datetime.date.today().isoformat()` (host local time), while `AgentSession._daily_cap_exceeded`/the per-turn recording block in `orchestrator.py` independently did the same with their own `date.today()` call.
@@ -811,7 +811,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: (1) `_DEFAULT_PRICING` was a leftover "better than crashing" guess from before any provider could report per-token cost as unknown, but the module already has a convention for "unknown pricing" (`ModelDescriptor.pricing: Pricing | None`, where `None` means "cost unknown," honored correctly by `ModelRegistry.pricing_for_model`); the fallback constant contradicted that convention by inventing a non-zero number instead of treating "no pricing found anywhere" as "$0 known cost." (2) the daily-spend ledger's write side (`cost.py`) and read side (`orchestrator.py`'s cap check) each independently called `datetime.date.today()`/`date.today()`.
   Nothing enforced that both sides resolve the same instant to the same date string, and neither used an explicit timezone. (3) the `max(0.0, ...)` / `if turn_delta > 0:` guards were written only to keep the ledger non-negative; nobody added a log line for the "this shouldn't happen" branch, so the previous behavior was indistinguishable from "everything is fine."
 - Fix:
-  - `src/hachi/core/cost.py`: `_DEFAULT_PRICING` changed from `(1.0, 5.0)` to `(0.0, 0.0)`.
+  - `src/hachi/core/llm/_cost.py`: `_DEFAULT_PRICING` changed from `(1.0, 5.0)` to `(0.0, 0.0)`.
     An unrecognized model id now prices at $0, consistent with the existing "pricing unknown → 0 known cost" convention elsewhere in this module.
   - Added `today_utc_str()` (`datetime.datetime.now(datetime.UTC).date().isoformat()`) and rewired `record_voice_usage`/`record_background_usage` to call it instead of local `datetime.date.today().isoformat()`.
     `src/hachi/gateway/orchestrator.py`'s `_daily_cap_exceeded` and the per-turn recording block now import and call the same `today_utc_str()` helper, so every reader and writer of the daily-spend ledger resolves the same UTC day boundary.
@@ -1777,7 +1777,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-133: Routing validation never reported a costly model override
 
 - Symptom: `validate_routing` never returned the BB-30 cost warning, even for a policy that sends every reasoning turn to a model 16 times the default's price.
-- Root cause: `src/hachi/core/routing/validate.py` called `policy.costly_capability_warnings()` without its required `registry` argument, and an `except Exception: pass` around the call swallowed the `TypeError` on every run.
+- Root cause: `src/hachi/core/llm/_routing/validate.py` called `policy.costly_capability_warnings()` without its required `registry` argument, and an `except Exception: pass` around the call swallowed the `TypeError` on every run.
 - Avoid: don't wrap a call in a catch-all to make it "advisory"; a wrong call then fails silently forever.
   Let the callee handle the errors it expects.
 - Locked by: `tests/test_routing_cost_guard.py::test_validate_routing_reports_the_cost_warning`.

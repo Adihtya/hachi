@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import Any
 
 from hachi.core.config import get_hachi_paths
-from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
 from hachi.core.events import (
     BOOT_COMPLETE,
     BOOT_PROGRESS,
@@ -57,7 +56,15 @@ from hachi.core.events import (
     now_iso,
 )
 from hachi.core.integrations import IntegrationRuntime
-from hachi.core.llm import BaseLLMClient, Message, UnconfiguredLLMClient, create_llm_client
+from hachi.core.llm import (
+    BaseLLMClient,
+    CostTracker,
+    Message,
+    UnconfiguredLLMClient,
+    clamp_nonnegative_cost_delta,
+    create_llm_client,
+    today_utc_str,
+)
 from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.mcp_client import MCPManager, MCPServerConfig
 from hachi.core.memory import (
@@ -788,7 +795,7 @@ class AgentSession:
     def list_provider_models(self) -> list[str]:
         """Return model ids from the registry when available, else from live discovery.
 
-        Tries the :class:`~hachi.core.routing.registry.ModelRegistry` first
+        Tries the :class:`~hachi.core.llm.ModelRegistry` first
         (populated from bundled defaults + provider discovery at boot).  Falls back
         to a live ``list_models()`` call when no registry is wired in.
         """
@@ -2418,7 +2425,7 @@ def _make_boot_client(
     suite") and the CLAUDE.md rule that credentials resolve lazily, at call time.
 
     So: a resolution failure yields an :class:`UnconfiguredLLMClient` that boots and
-    raises an actionable :class:`~hachi.core.llm.LLMNotConfiguredError` on the first
+    raises an actionable :class:`~hachi.core.llm._client.LLMNotConfiguredError` on the first
     generation. With a resolvable credential, the real client is built here.
 
     This mirrors the degradation ``boot_agent`` already applies to the routed default
@@ -2796,11 +2803,9 @@ def boot_agent(
     _provider_registry = None
     try:
         from hachi.core.config import ResolvedConfig
+        from hachi.core.llm import ModelRegistry, ModelRouter, RoutingPolicy
         from hachi.core.providers.registry import ProviderRegistry
         from hachi.core.resilience import RetryPolicy
-        from hachi.core.routing.policy import RoutingPolicy
-        from hachi.core.routing.registry import ModelRegistry
-        from hachi.core.routing.router import ModelRouter
 
         _resolved_cfg = ResolvedConfig.model_validate(config)
         _provider_registry = ProviderRegistry.from_config(_resolved_cfg, secret_store)
@@ -2822,7 +2827,7 @@ def boot_agent(
         # the boot snapshot so sessions can adopt future hot-reload updates at turn
         # boundaries without a restart.
         if getattr(_shared, "routing_store", None) is None:
-            from hachi.core.routing.snapshot import RoutingSnapshot
+            from hachi.core.llm import RoutingSnapshot
             from hachi.gateway.routing_store import RoutingConfigStore
 
             _rcs = RoutingConfigStore()

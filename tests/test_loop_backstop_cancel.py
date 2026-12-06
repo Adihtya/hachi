@@ -17,8 +17,8 @@ import time
 from typing import Any
 from unittest.mock import MagicMock
 
-from hachi.core.cost import CostSnapshot, CostTracker
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
+from hachi.core.llm._cost import CostSnapshot, CostTracker
 from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.sub_agent import SubAgentMemory
 
