@@ -46,7 +46,7 @@ __all__ = [
 # Runtime events: expose the module as ``sdk.events`` so callers can write
 # ``from hachi.sdk import events; events.SESSION_CHAT_COMPLETED``
 # ---------------------------------------------------------------------------
-from hachi.core import runtime_events as events
+from hachi.core import events as events
 
 # ---------------------------------------------------------------------------
 # Provider seam

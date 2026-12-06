@@ -94,7 +94,7 @@ class ProcessSharedServices:
     handed the wrong backend.
 
     Optional process-level services:
-        event_bus:     Optional :class:`~hachi.core.event_bus.EventBus`.  Set by
+        event_bus:     Optional :class:`~hachi.core.events.EventBus`.  Set by
                        ``boot_agent`` when ``[events] bus_funnel=true``; used by
                        ``resume.py._get_process_bus()`` and the observability sink.
         wait_registry: Optional :class:`~hachi.core.runtime.waits.WaitConditionRegistry`.

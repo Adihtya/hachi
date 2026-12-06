@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hachi.core.event_bus import EventBus
+    from hachi.core.events import EventBus
 
 logger = logging.getLogger(__name__)
 
@@ -356,7 +356,7 @@ def _emit_file_extracted(
     """Publish ``file.extracted`` on *bus*; without one, nobody is listening."""
     if bus is None:
         return
-    from hachi.core.runtime_events import FILE_EXTRACTED, RuntimeEvent, now_iso
+    from hachi.core.events import FILE_EXTRACTED, RuntimeEvent, now_iso
 
     event = RuntimeEvent(
         name=FILE_EXTRACTED,

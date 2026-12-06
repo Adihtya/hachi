@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+from hachi.core.events import SESSION_ITERATION_LIMIT
 from hachi.core.llm import LLMResponse, ToolCall
 from hachi.core.loop import ExecutionLoop
 from hachi.core.memory import MemoryManager
-from hachi.core.runtime_events import SESSION_ITERATION_LIMIT
 
 
 def _make_loop(max_iterations: int = 1) -> tuple[ExecutionLoop, list]:

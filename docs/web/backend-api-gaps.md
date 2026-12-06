@@ -26,7 +26,7 @@ Gap 1 is nearly free: the data already exists.
 Priority: high value, low effort.
 
 The Skills screen (`routes/skills.tsx`) uses fixtures and a "preview" badge because `/capabilities` returns native integrations, not `.og` skills.
-The data already exists: `OrchestrationContext.snapshot_skills()` returns `SkillSnapshot(name, role, keyword_count, use_count, last_used)` (`src/hachi/gateway/orchestrator.py`, `src/hachi/core/runtime_read_models.py`).
+The data already exists: `OrchestrationContext.snapshot_skills()` returns `SkillSnapshot(name, role, keyword_count, use_count, last_used)` (`src/hachi/gateway/orchestrator.py`, `src/hachi/core/events/_read_models.py`).
 Only a route is missing.
 
 Proposed:

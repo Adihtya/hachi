@@ -27,8 +27,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from hachi.core.events import RuntimeEvent
 from hachi.core.obs.spans import ALLOWED_SPAN_ATTRS
-from hachi.core.runtime_events import RuntimeEvent
 
 logger = logging.getLogger(__name__)
 

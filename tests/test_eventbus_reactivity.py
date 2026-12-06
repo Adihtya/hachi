@@ -12,13 +12,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from hachi.core.event_bus import EventBus
-from hachi.core.runtime_events import (
+from hachi.core.events import (
     BUDGET_EXCEEDED,
     FILE_UPLOADED,
     JOB_RETRY,
     LLM_RETRY,
     SESSION_TIME_LIMIT,
+    EventBus,
     RuntimeEvent,
     now_iso,
 )
@@ -79,7 +79,7 @@ class TestPromotedConstants:
         assert JOB_RETRY == "job.retry"
 
     def test_loop_imports_constants(self) -> None:
-        """loop.py must import the four promoted constants (AST/import check)."""
+        """loop.py must import the promoted constants (AST/import check)."""
         import ast
         import pathlib
 
@@ -90,15 +90,15 @@ class TestPromotedConstants:
 
         imported_names: set[str] = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module == "hachi.core.runtime_events":
+            if isinstance(node, ast.ImportFrom) and node.module == "hachi.core.events":
                 for alias in node.names:
                     imported_names.add(alias.name)
 
         for name in ("BUDGET_EXCEEDED", "LLM_RETRY", "SESSION_TIME_LIMIT"):
-            assert name in imported_names, f"loop.py does not import {name} from runtime_events"
+            assert name in imported_names, f"loop.py does not import {name} from hachi.core.events"
 
     def test_queue_imports_job_retry(self) -> None:
-        """queue.py must import JOB_RETRY from runtime_events (no raw literal)."""
+        """queue.py must import JOB_RETRY from hachi.core.events (no raw literal)."""
         import ast
         import pathlib
 
@@ -109,7 +109,7 @@ class TestPromotedConstants:
 
         imported_names: set[str] = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module == "hachi.core.runtime_events":
+            if isinstance(node, ast.ImportFrom) and node.module == "hachi.core.events":
                 for alias in node.names:
                     imported_names.add(alias.name)
 

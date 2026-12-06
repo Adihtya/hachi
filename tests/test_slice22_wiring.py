@@ -17,8 +17,7 @@ from typing import Any
 
 import pytest
 
-from hachi.core.event_bus import EventBus
-from hachi.core.runtime_events import RuntimeEvent, adapt_event, now_iso
+from hachi.core.events import EventBus, RuntimeEvent, adapt_event, now_iso
 from hachi.jobs import Job, JobRegistry, JobStatus, JobWorker, SQLiteJobQueue
 from hachi.jobs.queue import InMemoryJobQueue
 

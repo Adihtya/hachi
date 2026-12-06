@@ -33,6 +33,37 @@ from hachi.core.approvals import (
 from hachi.core.checkpoints import CheckpointManager
 from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
 from hachi.core.credential_vault import CredentialVault
+from hachi.core.events import (
+    BOOT_COMPLETE,
+    BOOT_PROGRESS,
+    BUDGET_EXCEEDED,
+    MCP_SERVER_FAILED,
+    MCP_SERVER_READY,
+    MCP_SERVER_STARTING,
+    MCP_SHUTDOWN,
+    SESSION_BUSY,
+    SESSION_CHAT_COMPLETED,
+    SESSION_CHAT_STARTED,
+    SESSION_PERSISTED,
+    SESSION_RESUMED,
+    SESSION_SHUTDOWN,
+    JobFailureSnapshot,
+    JobSnapshot,
+    MCPInventorySnapshot,
+    MCPServerSnapshot,
+    MemoryRecallSnapshot,
+    PermissionAuditSnapshot,
+    RuntimeEvent,
+    RuntimeEventSnapshot,
+    RuntimeReadModelStore,
+    SessionStateSnapshot,
+    SkillSnapshot,
+    SubAgentReportSnapshot,
+    TaskLedgerItemSnapshot,
+    ToolCallSnapshot,
+    adapt_event,
+    now_iso,
+)
 from hachi.core.integrations import IntegrationRuntime
 from hachi.core.llm import BaseLLMClient, Message, UnconfiguredLLMClient, create_llm_client
 from hachi.core.loop import ExecutionLoop, ToolRegistry
@@ -54,39 +85,6 @@ from hachi.core.permissions import (
 )
 from hachi.core.prompt_composer import build_stable_base
 from hachi.core.rest_adapter import UniversalRestAdapter
-from hachi.core.runtime_events import (
-    BOOT_COMPLETE,
-    BOOT_PROGRESS,
-    BUDGET_EXCEEDED,
-    MCP_SERVER_FAILED,
-    MCP_SERVER_READY,
-    MCP_SERVER_STARTING,
-    MCP_SHUTDOWN,
-    SESSION_BUSY,
-    SESSION_CHAT_COMPLETED,
-    SESSION_CHAT_STARTED,
-    SESSION_PERSISTED,
-    SESSION_RESUMED,
-    SESSION_SHUTDOWN,
-    RuntimeEvent,
-    adapt_event,
-    now_iso,
-)
-from hachi.core.runtime_read_models import (
-    JobFailureSnapshot,
-    JobSnapshot,
-    MCPInventorySnapshot,
-    MCPServerSnapshot,
-    MemoryRecallSnapshot,
-    PermissionAuditSnapshot,
-    RuntimeEventSnapshot,
-    RuntimeReadModelStore,
-    SessionStateSnapshot,
-    SkillSnapshot,
-    SubAgentReportSnapshot,
-    TaskLedgerItemSnapshot,
-    ToolCallSnapshot,
-)
 from hachi.core.secret_store import SecretStore, create_default_secret_store
 from hachi.core.session_store import SessionStore
 from hachi.core.session_titler import generate_title
@@ -972,7 +970,7 @@ class AgentSession:
         Returns:
             A dict with ``ok``, ``tool_count``, and ``status``.
         """
-        from hachi.core.runtime_events import (
+        from hachi.core.events import (
             MCP_SERVER_FAILED,
             MCP_SERVER_READY,
             MCP_SERVER_STARTING,
@@ -1453,10 +1451,10 @@ class AgentSession:
         try:
             import uuid as _uuid
 
+            from hachi.core.events import RUN_SUSPENDED, now_iso
             from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
             from hachi.core.runtime.store import RunStateStore
             from hachi.core.runtime.waits import get_wait_registry
-            from hachi.core.runtime_events import RUN_SUSPENDED, now_iso
 
             now = now_iso()
             try:
@@ -2018,9 +2016,9 @@ def _boot_recover_runs(
     corrupt record never blocks a whole boot.
     """
     try:
+        from hachi.core.events import now_iso
         from hachi.core.runtime.state import RunStatus
         from hachi.core.runtime.store import RunStateStore
-        from hachi.core.runtime_events import now_iso
         from hachi.jobs import Job, JobStatus
 
         store = RunStateStore()
@@ -2625,7 +2623,7 @@ def boot_agent(
     _apply_observability_settings(_obs_cfg, _events_cfg)
 
     if _events_cfg.bus_funnel:
-        from hachi.core.event_bus import EventBus
+        from hachi.core.events import EventBus
 
         _event_bus = EventBus(job_queue=job_queue)
 
@@ -3375,8 +3373,8 @@ def boot_agent(
     # FilePipeline event fires into the void and extraction is triggered manually
     # or via the standalone gateway POST /files route.
     if _event_bus is not None:
+        from hachi.core.events import FILE_UPLOADED as _FILE_UPLOADED_EVT
         from hachi.core.runtime.job_handlers import handle_auto_extract as _handle_auto_extract
-        from hachi.core.runtime_events import FILE_UPLOADED as _FILE_UPLOADED_EVT
 
         if _jobs_cfg.durable_handlers:
             # Async: JobRegistry routes handler_name="auto_extract" to the callable.

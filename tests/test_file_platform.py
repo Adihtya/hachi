@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hachi.core.event_bus import EventBus
+from hachi.core.events import FILE_UPLOADED, EventBus, RuntimeEvent
 from hachi.core.files.store import (
     FileMetaStore,
     FilePipeline,
@@ -32,7 +32,6 @@ from hachi.core.files.store import (
     find_extractor,
 )
 from hachi.core.migrations import apply_migrations
-from hachi.core.runtime_events import FILE_UPLOADED, RuntimeEvent
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures

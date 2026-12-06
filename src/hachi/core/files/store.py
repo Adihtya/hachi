@@ -27,8 +27,8 @@ from typing import IO, Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from hachi.core.events import FILE_UPLOADED, RuntimeEvent, now_iso
 from hachi.core.migrations import apply_migrations
-from hachi.core.runtime_events import FILE_UPLOADED, RuntimeEvent, now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -480,7 +480,7 @@ class FilePipeline:
         meta_store:    Where FileMeta records are persisted.
         storage:       Where raw bytes live.
         scanner:       Virus/malware scan hook (default: :class:`NoOpScanner`).
-        event_bus:     Optional :class:`~hachi.core.event_bus.EventBus` for reactive
+        event_bus:     Optional :class:`~hachi.core.events.EventBus` for reactive
                        ``file.uploaded`` dispatch.  When ``None``, reactive extraction
                        is skipped.
         allowed_types: Set of allowed MIME base types.  Empty = allow all.

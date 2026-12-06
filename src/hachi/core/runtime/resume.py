@@ -49,9 +49,9 @@ def resume_run(run_id: str, result: dict[str, Any]) -> str:
                            in the current process (e.g., standalone CLI).
         KeyError: When no RunState is found for *run_id*.
     """
+    from hachi.core.events import RUN_RESUMED, now_iso
     from hachi.core.runtime.state import RunStatus
     from hachi.core.runtime.store import RunStateStore
-    from hachi.core.runtime_events import RUN_RESUMED, now_iso
 
     store = RunStateStore()
     run = store.get(run_id)
@@ -176,7 +176,7 @@ def _try_emit(event_name: str, payload: dict[str, Any]) -> None:
     try:
         bus = _get_process_bus()
         if bus is not None:
-            from hachi.core.runtime_events import RuntimeEvent, now_iso
+            from hachi.core.events import RuntimeEvent, now_iso
 
             bus.publish(RuntimeEvent(name=event_name, payload=payload, timestamp=now_iso()))
     except Exception:

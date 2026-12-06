@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
-from hachi.core.runtime_events import RuntimeEvent
+from hachi.core.events._taxonomy import RuntimeEvent
 from hachi.core.secret_scanner import redact_secrets
 
 
