@@ -39,11 +39,11 @@ def test_gateway_command_starts_and_stops_server(monkeypatch) -> None:
     def _raise_interrupt() -> None:
         raise KeyboardInterrupt()
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FakeServer)
-    monkeypatch.setattr("hachi.cli.main._wait_until_interrupted", _raise_interrupt)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.gateway_server._wait_until_interrupted", _raise_interrupt)
     monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
 
     result = runner.invoke(app, ["gateway", "--host", "0.0.0.0", "--port", "9000"])
@@ -71,10 +71,10 @@ def test_gateway_command_returns_error_when_server_fails(monkeypatch) -> None:
         def stop(self) -> None:
             return None
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FailingServer)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FailingServer)
 
     result = runner.invoke(app, ["gateway", "--port", "9000"])
 
@@ -83,9 +83,9 @@ def test_gateway_command_returns_error_when_server_fails(monkeypatch) -> None:
 
 
 def test_gateway_command_requires_auth_token_for_non_loopback_host(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
     monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
 
     result = runner.invoke(app, ["gateway", "--host", "0.0.0.0", "--port", "9000"])
@@ -116,11 +116,11 @@ def test_gateway_command_reads_auth_token_from_file(monkeypatch, tmp_path: Path)
     def _raise_interrupt() -> None:
         raise KeyboardInterrupt()
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FakeServer)
-    monkeypatch.setattr("hachi.cli.main._wait_until_interrupted", _raise_interrupt)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.gateway_server._wait_until_interrupted", _raise_interrupt)
     monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
     monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN_FILE", str(token_file))
 
@@ -249,7 +249,7 @@ def test_apply_quick_setup_runs_only_when_needed(monkeypatch) -> None:
             state["apply"] += 1
             assert plan["tier"] == "lightning"
 
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.first_run.OnboardingService", FakeOnboardingService)
     _apply_quick_setup_if_needed()
 
     assert state == {"best_provider": 1, "build": 1, "apply": 1}
@@ -277,7 +277,7 @@ def test_apply_quick_setup_skips_when_already_configured(monkeypatch) -> None:
         def apply_setup(self, plan: dict) -> None:
             state["apply"] += 1
 
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.first_run.OnboardingService", FakeOnboardingService)
     _apply_quick_setup_if_needed()
 
     assert state == {"detect": 0, "build": 0, "apply": 0}

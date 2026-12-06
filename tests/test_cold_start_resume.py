@@ -201,11 +201,11 @@ class TestColdStartResume:
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
 
         # Publish the runtime so _do_resume can find it.
-        # _do_resume reads via getattr(hachi.cli.main, "_ACTIVE_RUNTIME") at call time,
+        # _do_resume reads the slot through active_runtime() at call time,
         # so monkeypatching the module attribute is the correct approach.
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         # The live-session map is EMPTY, which simulates a cold start after restart.
         assert not runtime._agents, "precondition: no live sessions"
@@ -279,9 +279,9 @@ class TestLiveSessionPath:
 
         monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         reply = resume_run(run.run_id, {"decision": "approved"})
 
@@ -316,9 +316,9 @@ class TestNoRuntimeHonestFail:
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
 
         # Ensure _ACTIVE_RUNTIME is None at the time _do_resume reads it.
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", None)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", None)
 
         with pytest.raises(HonestResumeError, match="_ACTIVE_RUNTIME is None"):
             resume_run(run.run_id, {"decision": "approved"})
@@ -358,9 +358,9 @@ class TestIdempotency:
 
         monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", lambda **kw: live_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         # First wake runs the turn.
         reply1 = resume_run(run.run_id, {"decision": "approved"})

@@ -28,6 +28,26 @@ def resident_worker() -> ResidentWorkerThread | None:
     return _GATEWAY_RESIDENT_WORKER
 
 
+#: The runtime the running gateway serves, so cold-start resume
+#: (``hachi.core.runtime.resume``) can rehydrate a session in it.
+_ACTIVE_RUNTIME: _RuntimeBase | None = None
+
+
+def active_runtime() -> _RuntimeBase | None:
+    """Return the runtime the running gateway serves, or None outside a gateway."""
+    return _ACTIVE_RUNTIME
+
+
+def set_active_runtime(runtime: _RuntimeBase) -> None:
+    """Record the runtime the gateway serves, for cold-start resume.
+
+    Args:
+        runtime: The runtime the gateway just started serving.
+    """
+    global _ACTIVE_RUNTIME  # noqa: PLW0603
+    _ACTIVE_RUNTIME = runtime
+
+
 class _RuntimeBase:
     """The runtime's sessions, events, jobs, and schedules, shared by every mixin."""
 

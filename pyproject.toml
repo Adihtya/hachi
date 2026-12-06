@@ -274,10 +274,10 @@ source_modules = [
 ]
 forbidden_modules = ["hachi.cli", "hachi.tui"]
 ignore_imports = [
-    # SEAM: cold-start resume needs the CLI's Typer app to rebuild a session's
-    # command context. Lazy import inside resume(); should move behind a control-plane
-    # protocol so core no longer names the CLI. Recorded as a known seam in memory.
-    "hachi.core.runtime.resume -> hachi.cli.main",
+    # SEAM: cold-start resume reads the runtime the running gateway serves, which
+    # the CLI's gateway runtime owns. Lazy import inside resume(); should move behind
+    # a control-plane protocol so core no longer names the CLI.
+    "hachi.core.runtime.resume -> hachi.cli.gateway_runtime",
 ]
 
 [[tool.importlinter.contracts]]
