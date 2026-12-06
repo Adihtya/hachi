@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.permissions import (
+from hachi.core.security import (
     InteractivePermissionGate,
     PermissionDecision,
     PermissionGate,

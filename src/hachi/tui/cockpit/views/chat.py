@@ -408,10 +408,10 @@ class ChatView(CockpitView):
     def _handle_permission_event(self, payload: dict[str, object]) -> None:
         """Push the leash modal if the payload carries a request_id.
 
-        The ``permission.requested`` payload (from hachi/core/approvals.py) always
+        The ``permission.requested`` payload (from hachi/core/security/_approvals.py) always
         carries ``request_id``, ``operation``, ``tool``, ``target``, ``reason``,
         and ``policy_summary``, as emitted by ``RegistryApprover.require()`` in
-        hachi/core/approvals.py.
+        hachi/core/security/_approvals.py.
         """
         request_id = str(payload.get("request_id") or "")
 

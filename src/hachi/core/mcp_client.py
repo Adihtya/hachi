@@ -1,5 +1,4 @@
-"""
-MCP (Model Context Protocol) Client
+"""MCP (Model Context Protocol) client.
 
 This module implements an MCP client that can connect to MCP servers via three
 transport modes:
@@ -38,7 +37,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from hachi.core.errors import MCPError
 from hachi.core.loop import ToolRegistry
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import guard_untrusted
 
 if TYPE_CHECKING:
     pass
@@ -52,8 +51,9 @@ logger = logging.getLogger(__name__)
 
 
 class _MCPTimeoutError(TimeoutError):
-    """Raised by ``_call_tool_once`` when there is no response and the transport is dead,
-    so the request may never have been delivered.  A live transport that does not answer
+    """Raised by ``_call_tool_once`` when there is no response and the transport is dead.
+
+    The request may never have been delivered. A live transport that does not answer
     raises :class:`_MCPUnansweredCallError` instead, which is never retried (BB-120).
 
     Inherits from ``TimeoutError`` so that ``resilience._is_transient`` recognizes it as
@@ -76,8 +76,9 @@ class _MCPUnansweredCallError(_MCPTimeoutError):
 
 
 class _MissingSecretError(ValueError):
-    """Raised by :func:`_resolve_secret_refs` when a ``secret:<name>`` reference has no
-    matching ``cred:<name>`` entry in the secret store.
+    """Raised when a ``secret:<name>`` reference has no ``cred:<name>`` in the secret store.
+
+    :func:`_resolve_secret_refs` raises it.
 
     Kept private so callers only need to know about MCP-level errors externally.
     """
@@ -99,7 +100,7 @@ def _get_module_secret_store() -> Any:
     if _cached_secret_store is None:
         with _cached_secret_store_lock:
             if _cached_secret_store is None:
-                from hachi.core.secret_store import create_default_secret_store
+                from hachi.core.security import create_default_secret_store
 
                 _cached_secret_store = create_default_secret_store()
     return _cached_secret_store
@@ -114,7 +115,7 @@ def _resolve_secret_refs(mapping: dict[str, str], store: Any) -> dict[str, str]:
 
     Args:
         mapping: Dict of env-var or header key→value pairs (from :class:`MCPServerConfig`).
-        store:   A :class:`~hachi.core.secret_store.SecretStore` instance.
+        store:   A :class:`~hachi.core.security.SecretStore` instance.
 
     Returns:
         A new dict with all ``secret:`` values replaced by their resolved credentials.
@@ -980,10 +981,10 @@ class HttpTransport(MCPTransport):
 
     @staticmethod
     def _parse_response_body(text: str) -> dict[str, Any] | None:
-        """Parse a streamable-HTTP response body.
+        r"""Parse a streamable-HTTP response body.
 
         The body may be a single JSON object, NDJSON, or an SSE stream
-        (``event: message\\ndata: {json}\\n\\n``). Scan lines from the end for the
+        (``event: message\ndata: {json}\n\n``). Scan lines from the end for the
         last JSON-RPC object, stripping an optional ``data:`` SSE prefix and skipping
         SSE control lines.
         """

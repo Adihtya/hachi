@@ -9,11 +9,11 @@ Each tool call follows the security pipeline:
 
 1. Outbound rate-limit check (per-provider bucket, per-turn cap).
 2. Cache lookup: identical in-session queries collapse to one provider call.
-3. :func:`~hachi.core.net_guard.validate_outbound_url` for extract_url URLs
+3. :func:`~hachi.core.security.validate_outbound_url` for extract_url URLs
    (SSRF mitigation).
 4. :func:`~hachi.core.resilience.resilient_call` wrapping: timeout + retry +
    circuit-breaker via the provider itself.
-5. :func:`~hachi.core.untrusted_content.guard_untrusted`: every result is
+5. :func:`~hachi.core.security.guard_untrusted`: every result is
    unconditionally framed as untrusted data before reaching the model.
 6. Cache store.
 """
@@ -24,10 +24,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.rate_limit import OutboundRateLimiter
 from hachi.core.search_cache import SearchCache
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import OutboundRateLimiter, guard_untrusted, validate_outbound_url
 
 logger = logging.getLogger(__name__)
 
@@ -215,7 +213,7 @@ def register_search_tools(
                   implementation (e.g. ``TavilySearchProvider``).
         cache:    A :class:`~hachi.core.search_cache.SearchCache` instance.
                   Defaults to a 300-second TTL in-memory cache.
-        limiter:  An :class:`~hachi.core.rate_limit.OutboundRateLimiter` instance.
+        limiter:  An :class:`~hachi.core.security.OutboundRateLimiter` instance.
                   Defaults to a 60-call-per-hour / 10-calls-per-turn limiter.
         gate:     Optional permission gate (currently unused; reserved for future
                   tier-based gating similar to browser_tools).

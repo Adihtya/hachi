@@ -23,9 +23,8 @@ import pytest
 
 from hachi.core.providers.search import ExtractResult, SearchProvider, SearchResult
 from hachi.core.providers.tavily_provider import TavilySearchProvider
-from hachi.core.rate_limit import OutboundRateLimiter
 from hachi.core.search_cache import SearchCache
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import OutboundRateLimiter, guard_untrusted
 from hachi.tools.search_tools import register_search_tools
 
 # ---------------------------------------------------------------------------
@@ -675,7 +674,7 @@ class TestTavilyLiveReload:
         """Build a minimal AgentSession stub for reload testing."""
         from unittest.mock import MagicMock
 
-        from hachi.core.secret_store import EncryptedFileSecretStore, _MetadataStore
+        from hachi.core.security._secret_store import EncryptedFileSecretStore, _MetadataStore
 
         meta = _MetadataStore(tmp_path / "meta.json")
         store = EncryptedFileSecretStore(

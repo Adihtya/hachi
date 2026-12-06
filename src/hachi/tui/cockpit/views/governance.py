@@ -18,7 +18,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
 from hachi.core.display import EMPTY_VALUE
-from hachi.core.permissions import permissions_hint
+from hachi.core.security import permissions_hint
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.theme import (
     AMBER,

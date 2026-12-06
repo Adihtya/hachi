@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from hachi.core.archive_safety import safe_extract
+from hachi.core.security import safe_extract
 
 # ---------------------------------------------------------------------------
 # Scope vocabulary

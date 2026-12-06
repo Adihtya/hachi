@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hachi.core.sandbox import (
+from hachi.core.security._sandbox import (
     ContainerSandboxExecutor,
     SandboxBackend,
     SandboxExecutor,
@@ -34,7 +34,7 @@ class TestCreateSandboxBackend:
     def test_default_is_process_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """With no HACHI_SANDBOX_BACKEND, factory returns a SandboxExecutor."""
         monkeypatch.delenv("HACHI_SANDBOX_BACKEND", raising=False)
-        with patch("hachi.core.sandbox.shutil.which", return_value="/usr/bin/uv"):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value="/usr/bin/uv"):
             backend = create_sandbox_backend()
         assert isinstance(backend, SandboxExecutor)
         assert backend.name == "process"
@@ -44,7 +44,7 @@ class TestCreateSandboxBackend:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("HACHI_SANDBOX_BACKEND", "process")
-        with patch("hachi.core.sandbox.shutil.which", return_value="/usr/bin/uv"):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value="/usr/bin/uv"):
             backend = create_sandbox_backend(backend="process")
         assert isinstance(backend, SandboxExecutor)
         assert backend.name == "process"
@@ -57,7 +57,7 @@ class TestCreateSandboxBackend:
         def fake_which(name: str) -> str | None:
             return "/usr/bin/docker" if name == "docker" else None
 
-        with patch("hachi.core.sandbox.shutil.which", side_effect=fake_which):
+        with patch("hachi.core.security._sandbox.shutil.which", side_effect=fake_which):
             backend = create_sandbox_backend(backend="container", sandbox_root=str(tmp_path))
         assert isinstance(backend, ContainerSandboxExecutor)
         assert backend.name == "container"
@@ -67,7 +67,7 @@ class TestCreateSandboxBackend:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """factory MUST fail-fast; never silently fall back to process."""
-        with patch("hachi.core.sandbox.shutil.which", return_value=None):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value=None):
             with pytest.raises(OSError, match="[Dd]ocker"):
                 create_sandbox_backend(backend="container")
 
@@ -83,7 +83,7 @@ class TestCreateSandboxBackend:
         def fake_which(name: str) -> str | None:
             return "/usr/bin/docker" if name == "docker" else None
 
-        with patch("hachi.core.sandbox.shutil.which", side_effect=fake_which):
+        with patch("hachi.core.security._sandbox.shutil.which", side_effect=fake_which):
             backend = create_sandbox_backend(sandbox_root=str(tmp_path))
         assert backend.name == "container"
 
@@ -102,7 +102,7 @@ class TestContainerSandboxExecutor:
         def fake_which(name: str) -> str | None:
             return "/usr/bin/docker" if name == "docker" else None
 
-        with patch("hachi.core.sandbox.shutil.which", side_effect=fake_which):
+        with patch("hachi.core.security._sandbox.shutil.which", side_effect=fake_which):
             with patch.dict("os.environ", env_overrides, clear=False):
                 return ContainerSandboxExecutor(sandbox_root=str(tmp_path))
 
@@ -129,7 +129,7 @@ class TestContainerSandboxExecutor:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("print('hi')")
 
         assert result.success is True
@@ -171,7 +171,7 @@ class TestContainerSandboxExecutor:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("print('output here')")
 
         assert result.stdout == "output here"
@@ -188,7 +188,7 @@ class TestContainerSandboxExecutor:
             result.returncode = 1
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("raise ValueError('x')")
 
         assert result.exit_code == 1
@@ -204,7 +204,7 @@ class TestContainerSandboxExecutor:
                 return MagicMock()
             raise subprocess.TimeoutExpired(cmd=cmd, timeout=1)
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("while True: pass", timeout=1)
 
         assert result.exit_code == 124
@@ -224,7 +224,7 @@ class TestContainerSandboxExecutor:
                 docker_run_called.append(True)
             return MagicMock()
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("import pandas", dependencies=["pandas"])
 
         assert result.success is False
@@ -248,7 +248,7 @@ class TestContainerSandboxExecutor:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             result = executor.execute("print(42)")
 
         assert result.success is True
@@ -267,13 +267,13 @@ class TestContainerSandboxExecutor:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             executor.execute("pass")
 
         assert "my-org/python:custom" in captured[0]
 
     def test_resolve_docker_raises_when_absent(self) -> None:
-        with patch("hachi.core.sandbox.shutil.which", return_value=None):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value=None):
             executor = ContainerSandboxExecutor.__new__(ContainerSandboxExecutor)
             with pytest.raises(OSError, match="docker"):
                 ContainerSandboxExecutor._resolve_docker(executor)
@@ -390,11 +390,11 @@ class TestSandboxAuditFinding:
 
 class TestContainerBackendAvailable:
     def test_returns_true_when_docker_on_path(self) -> None:
-        with patch("hachi.core.sandbox.shutil.which", return_value="/usr/bin/docker"):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value="/usr/bin/docker"):
             assert container_backend_available() is True
 
     def test_returns_false_when_docker_absent(self) -> None:
-        with patch("hachi.core.sandbox.shutil.which", return_value=None):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value=None):
             assert container_backend_available() is False
 
 
@@ -407,12 +407,12 @@ class TestSandboxExecutorValidateDepsMethod:
     """_validate_dependencies on SandboxExecutor must still work (test_phase7 calls it)."""
 
     def test_method_accepts_valid_deps(self, tmp_path: Path) -> None:
-        with patch("hachi.core.sandbox.shutil.which", return_value="/usr/bin/uv"):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value="/usr/bin/uv"):
             executor = SandboxExecutor(sandbox_root=str(tmp_path))
         executor._validate_dependencies(["requests", "pandas"])  # should not raise
 
     def test_method_rejects_invalid_deps(self, tmp_path: Path) -> None:
-        with patch("hachi.core.sandbox.shutil.which", return_value="/usr/bin/uv"):
+        with patch("hachi.core.security._sandbox.shutil.which", return_value="/usr/bin/uv"):
             executor = SandboxExecutor(sandbox_root=str(tmp_path))
         with pytest.raises(ValueError, match="Invalid dependency name"):
             executor._validate_dependencies(["bad;dep"])

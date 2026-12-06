@@ -33,12 +33,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
-# UC-PERM-006: approvals inbox REST surface. core/approvals.py is a foundation
+# UC-PERM-006: approvals inbox REST surface. core/security/_approvals.py is a foundation
 # module that is always present, so these imports are direct.
-from hachi.core.approvals import get_approval_registry
-from hachi.core.permissions import PermissionDecision
-from hachi.core.rate_limit import RateLimiter
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import (
+    PermissionDecision,
+    RateLimiter,
+    get_approval_registry,
+    guard_untrusted,
+)
 from hachi.gateway.control_plane import (
     PROTOCOL_VERSION,
     GatewayControlPlane,
@@ -1393,7 +1395,7 @@ def create_gateway_app(
             if val_is_ref:
                 cred_name = env_val[len("secret:") :]
                 try:
-                    from hachi.core.secret_store import (
+                    from hachi.core.security import (
                         create_default_secret_store as _css,
                     )
 
@@ -2475,7 +2477,7 @@ def create_gateway_app(
         def _resolve_secret(*names: str) -> str | None:
             # Vault first, then environment (canonical + UPPER). Never logged.
             try:
-                from hachi.core.credential_vault import CredentialVault
+                from hachi.core.security import CredentialVault
 
                 _v = CredentialVault()
                 for n in names:

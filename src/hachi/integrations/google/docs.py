@@ -3,7 +3,7 @@ Google Docs Service Plugin
 """
 
 from hachi.core.loop import ToolRegistry
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import guard_untrusted
 from hachi.integrations.google.service import GoogleService
 
 # Maximum characters returned by read_doc before truncation.

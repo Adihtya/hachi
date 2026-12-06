@@ -1,5 +1,4 @@
-"""
-Google HTTP Client
+"""Google HTTP client.
 
 A dedicated, scalable HTTP client for Google APIs.
 It abstracts away the OAuth token lifecycle and provides clean HTTP verbs
@@ -16,13 +15,13 @@ from hachi.core.idempotency import IdempotencyGuard
 from hachi.core.oauth import OAuthManager
 
 if TYPE_CHECKING:
-    from hachi.core.approvals import ActionApprover
+    from hachi.core.security import ActionApprover
 
 
 class GoogleHTTPClient:
-    """
-    Manages authenticated HTTP connections to Google Workspace APIs.
-    Features lazy authentication to prevent blocking agent boot.
+    """Manages authenticated HTTP connections to Google Workspace APIs.
+
+    Authentication is lazy, so it doesn't block agent boot.
     """
 
     BASE_URL = "https://www.googleapis.com"
@@ -31,8 +30,7 @@ class GoogleHTTPClient:
     _MAX_WAIT_SECONDS = 30
 
     def __init__(self, scopes: list[str]):
-        """
-        Initialize the client with required Google OAuth scopes.
+        """Initialize the client with required Google OAuth scopes.
 
         Args:
             scopes: A list of URL scopes required by the loaded services.
@@ -48,9 +46,9 @@ class GoogleHTTPClient:
         self._idem_guard = IdempotencyGuard()
 
     def _get_headers(self) -> dict[str, str]:
-        """
-        Retrieves the OAuth token and constructs the Authorization header.
-        Triggers the browser flow only if the token is missing/expired.
+        """Retrieve the OAuth token and construct the Authorization header.
+
+        Triggers the browser flow only if the token is missing or expired.
         """
         token = self.oauth.get_google_credentials(self.scopes)
         return {
@@ -65,8 +63,7 @@ class GoogleHTTPClient:
         url: str,
         **kwargs: Any,
     ) -> httpx.Response:
-        """
-        Execute an HTTP request, retrying on 429/503 responses.
+        """Execute an HTTP request, retrying on 429/503 responses.
 
         Respects the ``Retry-After`` response header when present, capped at
         ``_MAX_WAIT_SECONDS``.  Raises ``httpx.HTTPStatusError`` on the final
@@ -166,7 +163,8 @@ class GoogleHTTPClient:
         """Executes an authenticated GET request."""
         with httpx.Client(base_url=self.BASE_URL, headers=self._get_headers()) as client:
             response = self._request_with_retry(client, "GET", endpoint, params=params)
-            return response.json()
+            data: dict[str, Any] = response.json()
+            return data
 
     def post(
         self,
@@ -226,7 +224,8 @@ class GoogleHTTPClient:
             )
             if not response.content:
                 return {}
-            return response.json()
+            data: dict[str, Any] = response.json()
+            return data
 
     def upload_multipart(
         self,
@@ -264,7 +263,8 @@ class GoogleHTTPClient:
             )
             if not response.content:
                 return {}
-            return response.json()
+            data: dict[str, Any] = response.json()
+            return data
 
     def delete(self, endpoint: str, params: dict[str, Any] | None = None) -> None:
         """Executes an authenticated DELETE request."""
@@ -274,7 +274,7 @@ class GoogleHTTPClient:
     def require_approval(self, action: str, summary: str, detail: str = "") -> tuple[bool, str]:
         """Gate a destructive/outbound action behind the session approver.
 
-        When an :class:`~hachi.core.approvals.ActionApprover` is wired (by the
+        When an :class:`~hachi.core.security.ActionApprover` is wired (by the
         :class:`~hachi.integrations.google.GoogleIntegrationHub`), delegates to it.
         Without an approver the call fails safe (the action is blocked) because the
         tier policy is applied upstream when an approver exists and a bare client with

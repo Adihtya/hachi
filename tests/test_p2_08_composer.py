@@ -177,7 +177,7 @@ def test_apply_dry_run_does_not_annotate_read_tools():
 
 
 def _make_mock_gate():
-    from hachi.core.permissions import PermissionResult
+    from hachi.core.security._permissions import PermissionResult
 
     mock = MagicMock()
     mock.summary = "Test gate"
@@ -187,7 +187,7 @@ def _make_mock_gate():
 
 
 def test_dry_run_gate_blocks_write():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     result = gate.check_path("/home/user/file.txt", "write")
@@ -196,7 +196,7 @@ def test_dry_run_gate_blocks_write():
 
 
 def test_dry_run_gate_blocks_delete():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     result = gate.check_path("/home/user/file.txt", "delete")
@@ -204,7 +204,7 @@ def test_dry_run_gate_blocks_delete():
 
 
 def test_dry_run_gate_allows_read():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     result = gate.check_path("/home/user/file.txt", "read")
@@ -212,7 +212,7 @@ def test_dry_run_gate_allows_read():
 
 
 def test_dry_run_gate_blocks_mutating_commands():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     result = gate.check_command("rm -rf /tmp/test")
@@ -221,7 +221,7 @@ def test_dry_run_gate_blocks_mutating_commands():
 
 
 def test_dry_run_gate_allows_ls():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     result = gate.check_command("ls /home")
@@ -229,21 +229,21 @@ def test_dry_run_gate_allows_ls():
 
 
 def test_dry_run_gate_is_dry_run():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     assert gate.is_dry_run() is True
 
 
 def test_dry_run_gate_summary_includes_marker():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     assert "dry-run" in gate.summary.lower()
 
 
 def test_dry_run_gate_stub_outbound():
-    from hachi.core.permissions import DryRunGate
+    from hachi.core.security._permissions import DryRunGate
 
     gate = DryRunGate(_make_mock_gate())
     stub = gate.stub_outbound("send_email", {"to": "user@example.com"})

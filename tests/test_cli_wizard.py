@@ -447,7 +447,7 @@ def test_run_guided_setup_interactive_pastes_key_probes_and_saves_cap(
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_AI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(
             set=lambda _k, _v: (_ for _ in ()).throw(RuntimeError("no keyring")),
             get=lambda _k: None,
@@ -507,7 +507,7 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
     console, _buf = _console()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(
             set=lambda _k, _v: (_ for _ in ()).throw(RuntimeError("no keyring")),
             get=lambda _k: None,
@@ -760,7 +760,7 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
         delete=lambda k: stored.pop(k, None),
     )
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: fake_store,
     )
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)

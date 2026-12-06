@@ -23,16 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hachi.core.approvals import (
-    ActionApprover,
-    HandlerApprover,
-    PolicyApprover,
-    RegistryApprover,
-    get_approval_registry,
-)
 from hachi.core.config import get_hachi_paths
 from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
-from hachi.core.credential_vault import CredentialVault
 from hachi.core.events import (
     BOOT_COMPLETE,
     BOOT_PROGRESS,
@@ -76,15 +68,22 @@ from hachi.core.memory import (
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
-from hachi.core.permissions import (
+from hachi.core.prompt_composer import build_stable_base
+from hachi.core.rest_adapter import UniversalRestAdapter
+from hachi.core.security import (
+    ActionApprover,
+    CredentialVault,
+    HandlerApprover,
     InteractivePermissionGate,
     PermissionDecision,
     PermissionGate,
     PermissionRequest,
+    PolicyApprover,
+    RegistryApprover,
+    SecretStore,
+    create_default_secret_store,
+    get_approval_registry,
 )
-from hachi.core.prompt_composer import build_stable_base
-from hachi.core.rest_adapter import UniversalRestAdapter
-from hachi.core.secret_store import SecretStore, create_default_secret_store
 from hachi.core.sessions import SessionStore, generate_title
 from hachi.core.storage import CheckpointManager
 from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
@@ -412,8 +411,8 @@ def _register_search_tools_for(
                        rate limits; read from the settings files when omitted.
     """
     from hachi.core.config import SearchSettings
-    from hachi.core.rate_limit import OutboundRateLimiter
     from hachi.core.search_cache import SearchCache
+    from hachi.core.security import OutboundRateLimiter
 
     _search_settings = SearchSettings()
     try:

@@ -118,7 +118,7 @@ class TestSandboxCwdConfinement:
 
     def test_subprocess_cwd_equals_execution_dir(self, tmp_path: Path) -> None:
         """subprocess.run must be called with cwd set to the per-execution directory."""
-        from hachi.core.sandbox import SandboxExecutor
+        from hachi.core.security._sandbox import SandboxExecutor
 
         executor = SandboxExecutor(sandbox_root=str(tmp_path))
 
@@ -132,7 +132,7 @@ class TestSandboxCwdConfinement:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             res = executor.execute("print('hello')")
 
         assert res.success is True
@@ -146,7 +146,7 @@ class TestSandboxCwdConfinement:
 
     def test_execution_dir_is_inside_sandbox_root(self, tmp_path: Path) -> None:
         """SandboxResult.execution_dir must be under sandbox_root."""
-        from hachi.core.sandbox import SandboxExecutor
+        from hachi.core.security._sandbox import SandboxExecutor
 
         executor = SandboxExecutor(sandbox_root=str(tmp_path))
 
@@ -157,7 +157,7 @@ class TestSandboxCwdConfinement:
             result.returncode = 0
             return result
 
-        with patch("hachi.core.sandbox.subprocess.run", side_effect=fake_run):
+        with patch("hachi.core.security._sandbox.subprocess.run", side_effect=fake_run):
             res = executor.execute("x = 1")
 
         exec_dir = Path(res.execution_dir)

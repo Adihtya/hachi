@@ -20,7 +20,7 @@ import anthropic
 import httpx
 from pydantic import BaseModel, Field
 
-from hachi.core.secret_store import SecretStore
+from hachi.core.security import SecretStore
 
 logger = logging.getLogger(__name__)
 

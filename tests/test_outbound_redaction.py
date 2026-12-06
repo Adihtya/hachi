@@ -6,7 +6,7 @@ from __future__ import annotations
 import urllib.request
 
 from hachi.cli.commands.schedule import _deliver_schedule_result
-from hachi.core.secret_scanner import redact_outbound
+from hachi.core.security import redact_outbound
 
 _SECRET = "sk-ant-" + "a" * 40
 
@@ -40,7 +40,7 @@ class _Sched:
 def _capture(monkeypatch) -> dict:
     captured: dict = {}
     monkeypatch.setattr(
-        "hachi.core.net_guard.validate_outbound_url", lambda *_a, **_k: (True, "")
+        "hachi.core.security._net_guard.validate_outbound_url", lambda *_a, **_k: (True, "")
     )
 
     def fake_urlopen(req, timeout=15):

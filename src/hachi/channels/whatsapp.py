@@ -29,7 +29,7 @@ from collections.abc import Callable
 from typing import Any
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import validate_outbound_url
 
 # (url, json_payload, headers) -> (status_code, response_text)
 Poster = Callable[[str, dict[str, Any], dict[str, str]], tuple[int, str]]
@@ -142,7 +142,7 @@ class WhatsAppSender:
 
     - Credentials are resolved at call time, never at import/boot.
     - An injectable ``poster`` makes offline tests trivial.
-    - Uses :func:`~hachi.core.net_guard.validate_outbound_url` for SSRF.
+    - Uses :func:`~hachi.core.security.validate_outbound_url` for SSRF.
     """
 
     def __init__(

@@ -36,11 +36,11 @@ def _build_runtime(tmp_path: Path):
 class TestUpdatePermissionsRegeneratesOg:
     def test_tier_change_writes_device_permissions_og(self, tmp_path: Path) -> None:
         """Changing the tier must regenerate device-permissions.og (Bug 7)."""
-        from hachi.core.permissions import PermissionGate
+        from hachi.core.security import PermissionGate
 
         permissions_og = tmp_path / "device-permissions.og"
         # Start with guided tier in the .og file
-        from hachi.core.permissions import generate_permissions_og
+        from hachi.core.security import generate_permissions_og
 
         permissions_og.write_text(generate_permissions_og("guided"), encoding="utf-8")
 
@@ -61,7 +61,7 @@ class TestUpdatePermissionsRegeneratesOg:
 
     def test_og_tier_mismatch_fixed_at_update(self, tmp_path: Path) -> None:
         """If the .og had sandbox tier before the call, it must be updated."""
-        from hachi.core.permissions import PermissionGate, generate_permissions_og
+        from hachi.core.security import PermissionGate, generate_permissions_og
 
         permissions_og = tmp_path / "device-permissions.og"
         permissions_og.write_text(generate_permissions_og("sandbox"), encoding="utf-8")
@@ -81,7 +81,7 @@ class TestUpdatePermissionsRegeneratesOg:
 
     def test_ask_before_change_does_not_corrupt_og(self, tmp_path: Path) -> None:
         """Changing ask_before (no tier) must leave the .og file parseable."""
-        from hachi.core.permissions import PermissionGate, generate_permissions_og
+        from hachi.core.security import PermissionGate, generate_permissions_og
 
         permissions_og = tmp_path / "device-permissions.og"
         permissions_og.write_text(generate_permissions_og("guided"), encoding="utf-8")

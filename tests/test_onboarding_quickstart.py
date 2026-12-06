@@ -83,7 +83,7 @@ def test_validate_provider_anthropic_missing_key(tmp_path: Path, monkeypatch) ->
     from types import SimpleNamespace
 
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(get=lambda _n: None),
     )
     ok, msg = _service(tmp_path).validate_provider(kind="anthropic")
@@ -178,7 +178,7 @@ def test_probe_rejects_non_http_schemes(monkeypatch) -> None:
     from hachi.core.config import probe_provider_connection
 
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: type("S", (), {"get": lambda _self, _n: None})(),
     )
     result = probe_provider_connection(kind="openai-compatible", base_url="file:///etc/passwd")
@@ -192,7 +192,7 @@ def test_needs_setup_accepts_a_keyless_custom_endpoint(tmp_path: Path, monkeypat
     from types import SimpleNamespace
 
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(get=lambda _n: None),
     )
     for env_name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):

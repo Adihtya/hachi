@@ -31,7 +31,7 @@ from typing import Any
 
 from hachi.core.loop import ToolRegistry
 from hachi.core.memory import Delegation, MemoryProvider
-from hachi.core.permissions import PermissionGate
+from hachi.core.security import PermissionGate
 from hachi.core.sub_agent import (
     RoleResolver,
     SubAgentReport,

@@ -1,5 +1,4 @@
-"""
-Universal REST Adapter
+"""Universal REST adapter.
 
 This module provides the UniversalRestAdapter, which takes API definitions
 parsed from .og files (`::api` blocks) and dynamically generates native Python
@@ -15,12 +14,15 @@ from typing import Any
 
 import httpx
 
-from hachi.core.credential_vault import CredentialVault
 from hachi.core.loop import ToolRegistry
-from hachi.core.net_guard import ValidationResult
-from hachi.core.net_guard import validate_outbound_url as _net_guard_validate
-from hachi.core.secret_scanner import outbound_redaction_disabled, redact_secrets
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import (
+    CredentialVault,
+    ValidationResult,
+    guard_untrusted,
+    outbound_redaction_disabled,
+    redact_secrets,
+)
+from hachi.core.security import validate_outbound_url as _net_guard_validate
 from hachi.og_engine.parser import OGNode
 
 # Safety cap so a verbose REST response can't flood the agent's context. Tools
@@ -28,7 +30,9 @@ from hachi.og_engine.parser import OGNode
 _MAX_REST_RESPONSE_CHARS = 6_000
 
 
-def _redact_mapping_secrets(mapping: dict | None) -> tuple[dict | None, int]:
+def _redact_mapping_secrets(
+    mapping: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, int]:
     """Redact provider-secret-pattern values (sk-ant-, AKIA, ghp_, …) from a params/json dict.
 
     REST auth is injected via vault-interpolated *headers*, never via these request
@@ -40,7 +44,7 @@ def _redact_mapping_secrets(mapping: dict | None) -> tuple[dict | None, int]:
     if mapping is None or outbound_redaction_disabled():
         return mapping, 0
     total = 0
-    redacted: dict = {}
+    redacted: dict[str, Any] = {}
     for key, value in mapping.items():
         if isinstance(value, str):
             safe, count = redact_secrets(value)
@@ -93,9 +97,9 @@ def _project_fields(data: dict[str, Any], wanted: list[str]) -> dict[str, Any]:
 
 
 class UniversalRestAdapter:
-    """
-    Dynamically generates native Python tools from .og ::api blocks and registers
-    them with the ToolRegistry for LLM consumption.
+    """Generate native Python tools from .og ::api blocks and register them as tools.
+
+    The ToolRegistry offers them to the model.
     """
 
     def __init__(
@@ -130,10 +134,10 @@ class UniversalRestAdapter:
 
     def _validate_outbound_url(
         self, raw_url: str, includes_secret: bool
-    ) -> tuple[str, ValidationResult] | tuple[None, None]:
+    ) -> tuple[str, None] | tuple[None, ValidationResult]:
         """Validate ``raw_url`` before sending a request.
 
-        Delegates host/IP safety to :func:`~hachi.core.net_guard.validate_outbound_url`
+        Delegates host/IP safety to :func:`~hachi.core.security.validate_outbound_url`
         (the one implementation of the SSRF mitigations). Additional REST-layer checks
         (allowlist, secret-interpolation guard) are applied on top.
 
@@ -142,11 +146,11 @@ class UniversalRestAdapter:
             includes_secret: Whether a vault-sourced credential was injected into headers.
 
         Returns:
-            ``(None, None)`` if the URL is safe to request, or
-            ``(error_string, None)`` that should be returned to the caller without making
-            the request.  When safe, the second element is the :class:`ValidationResult`
-            which carries the pre-resolved IP set. Callers SHOULD use it to build a
-            pinned connection and avoid a second DNS lookup (DNS-rebinding TOCTOU).
+            ``(error_string, None)`` when the request must not be made; return the
+            error to the caller. ``(None, result)`` when the URL is safe, where
+            ``result`` is the :class:`ValidationResult` that carries the pre-resolved
+            IP set. Callers SHOULD use it to build a pinned connection and avoid a
+            second DNS lookup (DNS-rebinding TOCTOU).
         """
         from urllib.parse import urlparse
 
@@ -178,12 +182,14 @@ class UniversalRestAdapter:
 
         return None, result
 
-    def register_node_apis(self, node: OGNode):
+    def register_node_apis(self, node: OGNode) -> None:
         """Parses all API definitions in an OGNode and registers them as tools."""
         for tool_name, api_def in node.api_defs.items():
             self._register_single_api(tool_name, api_def, node.name)
 
-    def _register_single_api(self, tool_name: str, api_def: dict[str, str], node_name: str):
+    def _register_single_api(
+        self, tool_name: str, api_def: dict[str, str], node_name: str
+    ) -> None:
         method = api_def.get("method", "GET").upper()
         endpoint = api_def.get("endpoint", "")
         base_desc = api_def.get("description", f"Execute {method} request to {endpoint}")
@@ -224,7 +230,7 @@ class UniversalRestAdapter:
         raw_headers_str = api_def.get("headers", "{}")
 
         # The dynamic function that will be executed
-        def dynamic_api_tool(**kwargs) -> str:
+        def dynamic_api_tool(**kwargs: object) -> str:
             # 1. Prepare Endpoint (replace path params if any exist in endpoint string)
             url = endpoint
             for k, v in kwargs.items():
@@ -287,21 +293,21 @@ class UniversalRestAdapter:
                 return f"Error parsing headers: {e}"
 
             # 3. Prepare Payload/Query
-            params = {}
-            json_payload = {}
+            query: dict[str, Any] = {}
+            body: dict[str, Any] = {}
 
             # Separate body payload vs query params based on HTTP method
             # Path params were already injected into the URL
             for k, v in kwargs.items():
                 if f"{{{k}}}" not in endpoint:
                     if method in ("GET", "DELETE"):
-                        params[k] = v
+                        query[k] = v
                     else:
-                        json_payload[k] = v
+                        body[k] = v
 
             # Clean up empty payloads
-            params = params if params else None
-            json_payload = json_payload if json_payload else None
+            params = query if query else None
+            json_payload = body if body else None
 
             # Scrub accidental provider secrets from the outbound request so a key the
             # agent happened to read can't be exfiltrated to a third-party API. Vault

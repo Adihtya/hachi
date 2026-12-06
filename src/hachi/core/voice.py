@@ -41,7 +41,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import validate_outbound_url
 
 # (url, file_bytes, filename, form_data, headers) -> (status_code, response_text)
 Transcriber = Callable[[str, bytes, str, dict[str, str], dict[str, str]], tuple[int, str]]

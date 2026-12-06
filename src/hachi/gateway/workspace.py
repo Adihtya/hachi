@@ -15,7 +15,7 @@ from hachi.core.config import (
     load_effective_config,
     write_global_config,
 )
-from hachi.core.permissions import generate_permissions_og, permissions_hint
+from hachi.core.security import generate_permissions_og, permissions_hint
 from hachi.core.skill_packs import install_core_skill_packs, install_skill_pack
 
 logger = logging.getLogger(__name__)
@@ -404,7 +404,7 @@ def show_current_permissions(console):
     from rich.panel import Panel
     from rich.table import Table
 
-    from hachi.core.permissions import PermissionGate
+    from hachi.core.security import PermissionGate
 
     permissions_file = get_permissions_file()
 

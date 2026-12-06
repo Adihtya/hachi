@@ -1854,7 +1854,7 @@ python -m ruff check src/hachi/core/memory/_vault.py src/hachi/core/memory/_prov
 ## Container sandbox backend (2026-06-25)
 
 Found.
-`src/hachi/core/sandbox.py` contained a single concrete class (`SandboxExecutor`) with no abstraction layer, making it impossible to slot in a hardened execution backend without rewriting callers.
+`src/hachi/core/security/_sandbox.py` contained a single concrete class (`SandboxExecutor`) with no abstraction layer, making it impossible to slot in a hardened execution backend without rewriting callers.
 `security-audit` emitted an unconditional `medium` finding `sandbox.process_backend` regardless of the runtime configuration, even if an operator had already deployed a hardened alternative.
 The module docstring marked container isolation as "TODO".
 
@@ -1925,7 +1925,7 @@ A live end-to-end run requires Docker and should be exercised via an operator op
 
 | File | Change |
 |---|---|
-| `src/hachi/core/sandbox.py` | `SandboxBackend` ABC; module-level `validate_dependencies()`; `SandboxExecutor` subclasses `SandboxBackend` (back-compat preserved); new `ContainerSandboxExecutor`; `container_backend_available()`; `create_sandbox_backend()` factory; `sandbox_audit_finding()` helper; updated module docstring |
+| `src/hachi/core/security/_sandbox.py` | `SandboxBackend` ABC; module-level `validate_dependencies()`; `SandboxExecutor` subclasses `SandboxBackend` (back-compat preserved); new `ContainerSandboxExecutor`; `container_backend_available()`; `create_sandbox_backend()` factory; `sandbox_audit_finding()` helper; updated module docstring |
 | `src/hachi/tools/sandbox_tools.py` | `_executor` typed as `list[SandboxBackend]`; lazy init via `create_sandbox_backend()`; registration-time log conditional on backend; per-invocation log conditional on `is_hardened` |
 | `src/hachi/cli/main.py` | Replace unconditional `add_finding(medium, sandbox.process_backend)` with `sandbox_audit_finding()` + conditional `add_finding(*_sb_finding)` |
 | `tests/test_sandbox_backend.py` | New: 37 unit tests (factory, container command flags, timeout, deps+network, audit helper, availability probe, backward-compat method) |
@@ -1939,7 +1939,7 @@ python -m pytest tests/test_sandbox_backend.py tests/test_g4_security_depth.py t
 python -m mypy --config-file mypy-strict-gate.ini
 # Success: no issues found in 36 source files
 
-python -m ruff check src/hachi/core/sandbox.py src/hachi/tools/sandbox_tools.py src/hachi/cli/main.py tests/test_sandbox_backend.py
+python -m ruff check src/hachi/core/security/_sandbox.py src/hachi/tools/sandbox_tools.py src/hachi/cli/main.py tests/test_sandbox_backend.py
 # All checks passed!
 ```
 
@@ -2269,8 +2269,8 @@ Reversing this is `git revert` of the removal commit plus re-adding the contexts
 
 What.
 `hachi security-audit` gained `--scan-tree` (with `--tree-root`, default: the current directory).
-The audit's own checks inspect the process environment and the resolved config and never open a file, so a credential committed to the tree passed the gate untouched; the new check runs `core/secret_scanner.py` over every git-tracked file and reports one high finding per file as `tree.committed_secret`, with kind + line only; the matched text is never echoed into the report or CI logs.
-In `core/secret_scanner.py` (which stays in the mypy strict gate): `find_secrets` (position-aware detection), `tracked_files` (`git ls-files`, with a filesystem-walk fallback for exported trees), `scan_tree`, and the allowlist helpers `load_allowlist` / `is_allowlisted`.
+The audit's own checks inspect the process environment and the resolved config and never open a file, so a credential committed to the tree passed the gate untouched; the new check runs `core/security/_secret_scanner.py` over every git-tracked file and reports one high finding per file as `tree.committed_secret`, with kind + line only; the matched text is never echoed into the report or CI logs.
+In `core/security/_secret_scanner.py` (which stays in the mypy strict gate): `find_secrets` (position-aware detection), `tracked_files` (`git ls-files`, with a filesystem-walk fallback for exported trees), `scan_tree`, and the allowlist helpers `load_allowlist` / `is_allowlisted`.
 The CI security job passes `--scan-tree` in both audit steps; the preflight security step mirrors it.
 
 Allowlist.

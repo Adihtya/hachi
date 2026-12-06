@@ -133,7 +133,7 @@ class TestTavilyTestConnectionEndpoint:
         )
         # _resolve_secret imports CredentialVault lazily from its source module.
         monkeypatch.setattr(
-            "hachi.core.credential_vault.CredentialVault",
+            "hachi.core.security._credential_vault.CredentialVault",
             lambda *a, **k: vault,
             raising=False,
         )

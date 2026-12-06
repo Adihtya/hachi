@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from hachi.core.events import TOOL_CALL_COMPLETED, TOOL_CALL_STARTED, adapt_event
-from hachi.core.secret_scanner import REDACTION_PLACEHOLDER
+from hachi.core.security._secret_scanner import REDACTION_PLACEHOLDER
 
 # Canonical secret fixtures, just long enough to match the scanner patterns.
 _ANTHROPIC = "sk-ant-" + "A" * 40

@@ -26,7 +26,7 @@ private/cloud-metadata address), bypassing the initial URL check in
 To close this gap, :meth:`BrowserController.navigate` installs a Playwright
 route handler (``page.route("**/*", ...)``) that intercepts *every* request the
 page makes (including redirect hops) and aborts it if the URL resolves to a
-non-public address according to :func:`~hachi.core.net_guard.validate_outbound_url`.
+non-public address according to :func:`~hachi.core.security.validate_outbound_url`.
 The handler is replaced on each ``navigate`` call so the ``allow_private``
 setting is always current.
 """
@@ -38,7 +38,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
-from hachi.core.net_guard import validate_outbound_url as _net_guard_validate
+from hachi.core.security import validate_outbound_url as _net_guard_validate
 
 INSTALL_HINT = (
     "Browser automation needs Playwright. Install it once with:\n"
@@ -216,7 +216,7 @@ class BrowserController:
 
         The handler is registered via ``page.route("**/*", handler)`` and fires on
         every HTTP request the page makes, including redirect hops initiated by the
-        server. If :func:`~hachi.core.net_guard.validate_outbound_url` rejects the
+        server. If :func:`~hachi.core.security.validate_outbound_url` rejects the
         hop URL, the request is aborted with ``"blockedbyclient"`` so the browser
         never completes the connection.
 

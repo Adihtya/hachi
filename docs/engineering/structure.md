@@ -67,7 +67,7 @@ The target layout splits it into these subpackages, and each cleanup issue under
 | `core.agent` | The execution loop and what one turn needs. | `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `lease_manager.py`, `workflow_composer.py`, `idempotency.py` |
 | `core.llm` | Model clients, providers, routing, and cost. | `llm.py`, `unofficial_providers.py`, `cost.py`, `cache_observability.py`, and the `providers` and `routing` subpackages |
 | `core.memory` | Storing, indexing, and recalling memory. | Done in #255: the former `memory.py` (now `_session.py`), the `memory_*.py` modules except `memory_guard.py`, `conversation_memory.py`, `graph_recall.py`, and `user_profile.py` |
-| `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, `rate_limit.py` |
+| `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | Done in #256: `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, and `rate_limit.py`, now each with a `_` prefix |
 | `core.sessions` | Session persistence and titles. | Done in #257: `session_store.py` (now `_store.py`) and `session_titler.py` (now `_titler.py`) |
 | `core.config` | Settings, paths, and first-run setup. | Done in #258: `settings.py`, `paths.py`, `timezones.py`, `onboarding.py`, and `suggestion_chips.py` (now each with a `_` prefix), `config_loader.py` (now `_loader.py`), and `config_validate.py` (now `_validate.py`) |
 | `core.skills` | `.og` packs, their index, and their history. | `og_pack.py`, `pack_index.py`, `bundled_packs.py`, `community_packs.py`, `skill_packs.py`, `og_history.py`, `assertion_eval.py`, `models.py`, `constants.py` |
@@ -145,7 +145,7 @@ Type checkers read the names from the `TYPE_CHECKING` block and never see the `_
 `hachi.core.memory` predates this and still imports its modules when it loads.
 
 This applies to each subpackage once its `__init__.py` declares `__all__`, which its cleanup adds.
-Until then, import from the module that defines the name, such as `from hachi.core.permissions import PermissionGate`.
+Until then, import from the module that defines the name, such as `from hachi.core.loop import ToolRegistry`.
 
 Use absolute imports everywhere.
 Relative imports (`from . import x`) are not allowed.

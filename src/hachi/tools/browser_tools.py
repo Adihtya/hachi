@@ -16,8 +16,7 @@ from typing import Any
 
 from hachi.core.browser import BrowserController, BrowserUnavailable
 from hachi.core.loop import ToolRegistry
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import guard_untrusted, validate_outbound_url
 
 # Browsing performs live web actions (form fills, clicks); keep it out of the
 # locked-down sandbox tier. Guided + unrestricted may use it.

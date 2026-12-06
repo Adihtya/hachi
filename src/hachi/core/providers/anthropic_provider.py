@@ -43,7 +43,7 @@ class AnthropicProvider:
         provider_config: Dict-compatible config (matches what
             :func:`~hachi.core.llm.create_llm_client` accepts).  Used to
             resolve API keys without importing the Anthropic SDK here.
-        secret_store: Optional :class:`~hachi.core.secret_store.SecretStore` for
+        secret_store: Optional :class:`~hachi.core.security.SecretStore` for
             credential resolution.
     """
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from hachi.core.mcp_client import MCPServerConnection
-from hachi.core.sandbox import SandboxExecutor
+from hachi.core.security._sandbox import SandboxExecutor
 from hachi.integrations.google.client import GoogleHTTPClient
 from hachi.integrations.notion.databases import NotionDatabases
 from hachi.integrations.notion.service import NotionService
@@ -23,7 +23,7 @@ class _FakeVaultNoTokens:
 
 def test_slack_service_missing_credentials_fails_closed(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.credential_vault.CredentialVault",
+        "hachi.core.security._credential_vault.CredentialVault",
         lambda: _FakeVaultNoTokens(),
     )
 
@@ -34,7 +34,7 @@ def test_slack_service_missing_credentials_fails_closed(monkeypatch) -> None:
 
 def test_notion_service_missing_credentials_fails_closed(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.credential_vault.CredentialVault",
+        "hachi.core.security._credential_vault.CredentialVault",
         lambda: _FakeVaultNoTokens(),
     )
 
@@ -57,7 +57,7 @@ def test_google_client_revoked_or_expired_scope_failure_propagates(monkeypatch) 
 
 def test_slack_chat_handles_rate_limit_failure(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.credential_vault.CredentialVault",
+        "hachi.core.security._credential_vault.CredentialVault",
         lambda: _FakeVaultNoTokens(),
     )
 
@@ -73,7 +73,7 @@ def test_slack_chat_handles_rate_limit_failure(monkeypatch) -> None:
 
 def test_notion_search_handles_partial_payload_and_5xx(monkeypatch) -> None:
     monkeypatch.setattr(
-        "hachi.core.credential_vault.CredentialVault",
+        "hachi.core.security._credential_vault.CredentialVault",
         lambda: _FakeVaultNoTokens(),
     )
 
@@ -196,7 +196,7 @@ def test_mcp_tools_payload_normalization_deduplicates_and_skips_invalid_entries(
 
 
 def test_sandbox_reports_missing_uv(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr("hachi.core.sandbox.shutil.which", lambda *_a, **_k: None)
+    monkeypatch.setattr("hachi.core.security._sandbox.shutil.which", lambda *_a, **_k: None)
     fake_python = tmp_path / "bin" / "python"
     fake_python.parent.mkdir(parents=True, exist_ok=True)
     fake_python.write_text("", encoding="utf-8")
@@ -231,7 +231,7 @@ def test_sandbox_timeout_maps_to_timeout_result(monkeypatch, tmp_path: Path) -> 
     def _raise_timeout(*_a, **_k):
         raise subprocess.TimeoutExpired(cmd=["uv", "run"], timeout=1, output=b"", stderr=b"")
 
-    monkeypatch.setattr("hachi.core.sandbox.subprocess.run", _raise_timeout)
+    monkeypatch.setattr("hachi.core.security._sandbox.subprocess.run", _raise_timeout)
 
     result = executor.execute("while True: pass", timeout=1)
 

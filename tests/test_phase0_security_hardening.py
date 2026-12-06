@@ -209,7 +209,7 @@ def test_rest_adapter_blocks_dns_resolution_failures(monkeypatch) -> None:
     # DNS resolution is performed by net_guard (the one place SSRF checks live),
     # which rest_adapter delegates to. Patch getaddrinfo where it actually runs.
     monkeypatch.setattr(
-        "hachi.core.net_guard.socket.getaddrinfo",
+        "hachi.core.security._net_guard.socket.getaddrinfo",
         lambda *_a, **_k: (_ for _ in ()).throw(OSError("dns failure")),
     )
 

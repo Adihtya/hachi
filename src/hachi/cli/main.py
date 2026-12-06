@@ -44,11 +44,13 @@ from hachi.core.config import (
     persist_provider_api_key,
     write_global_config,
 )
-from hachi.core.credential_vault import CredentialVault
 from hachi.core.memory import MEMORY_FOLDER, RECORDS_FILE, back_up_memory, describe_backend
-from hachi.core.permissions import PermissionGate
-from hachi.core.secret_scanner import redact_secrets
-from hachi.core.secret_store import create_default_secret_store
+from hachi.core.security import (
+    CredentialVault,
+    PermissionGate,
+    create_default_secret_store,
+    redact_secrets,
+)
 from hachi.core.sessions import SessionStore
 from hachi.gateway.control_plane import (
     ConnectRequest,
@@ -764,7 +766,7 @@ class _InProcessGatewayRuntime:
         if tier:
             _perm_file = get_permissions_file()
             try:
-                from hachi.core.permissions import PermissionGate, generate_permissions_og
+                from hachi.core.security import PermissionGate, generate_permissions_og
 
                 # Preserve any custom allowed_paths the user added manually.
                 _custom_paths: list[str] | None = None
@@ -2274,7 +2276,7 @@ class _InProcessGatewayRuntime:
 
     def store_secret(self, name: str, value: str) -> dict:
         """Store *value* under ``cred:<name>`` in the secret store."""
-        from hachi.core.secret_store import create_default_secret_store
+        from hachi.core.security import create_default_secret_store
 
         store = create_default_secret_store()
         try:
@@ -2292,7 +2294,7 @@ class _InProcessGatewayRuntime:
 
     def list_secret_names(self) -> dict:
         """Return ``{names: [...]}`` for ``cred:`` prefixed entries only, prefix stripped."""
-        from hachi.core.secret_store import create_default_secret_store
+        from hachi.core.security import create_default_secret_store
 
         rows = create_default_secret_store().list_metadata()
         names = [
@@ -2304,7 +2306,7 @@ class _InProcessGatewayRuntime:
 
     def delete_secret(self, name: str) -> dict:
         """Delete ``cred:<name>`` (idempotent; ignores requests for non-cred: keys)."""
-        from hachi.core.secret_store import create_default_secret_store
+        from hachi.core.security import create_default_secret_store
 
         create_default_secret_store().delete(f"{self._CRED_PREFIX}{name}")
         return {"ok": True}
@@ -3439,7 +3441,7 @@ def permissions(
     Use --reset to re-run the wizard, --tier to switch tiers,
     or --allow/--block to add paths.
     """
-    from hachi.core.permissions import generate_permissions_og
+    from hachi.core.security import generate_permissions_og
 
     permissions_file = get_permissions_file()
 
@@ -4858,7 +4860,7 @@ def security_audit(
             "Unset HACHI_REST_ALLOW_PRIVATE or set it to false.",
         )
 
-    from hachi.core.sandbox import container_backend_available, sandbox_audit_finding
+    from hachi.core.security import container_backend_available, sandbox_audit_finding
 
     _sb_backend = os.environ.get("HACHI_SANDBOX_BACKEND", "process")
     _sb_finding = sandbox_audit_finding(_sb_backend, container_backend_available())
@@ -4890,7 +4892,7 @@ def security_audit(
     # reported as a clean one.
     tree_scan_stats: dict[str, object] | None = None
     if scan_tree:
-        from hachi.core import secret_scanner
+        from hachi.core import security as secret_scanner
 
         _tree_root = (tree_root or Path.cwd()).resolve()
         if not _tree_root.is_dir():
@@ -4930,7 +4932,7 @@ def security_audit(
                 "secret stays in git history. If this is a deliberate test fixture, "
                 "add a justified path:kind:fingerprint entry to "
                 f"{secret_scanner.ALLOWLIST_FILENAME} (fingerprint: "
-                "hachi.core.secret_scanner.secret_fingerprint of the fixture value).",
+                "hachi.core.security.secret_fingerprint of the fixture value).",
             )
         if _scan.errors:
             _error_summary = "; ".join(

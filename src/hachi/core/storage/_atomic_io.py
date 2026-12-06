@@ -1,6 +1,6 @@
 """Shared atomic file writes and corrupt-file quarantine helpers.
 
-JSON-backed state stores (``secret_store.py``'s encrypted-file/metadata stores,
+JSON-backed state stores (``security/_secret_store.py``'s encrypted-file/metadata stores,
 ``config/_onboarding.py``'s ``onboarding_state.json``, the OG engine's
 ``skill_usage.json``) use these helpers. A plain ``Path.write_text`` is not
 atomic, so a crash/kill mid-write (or a full disk) can leave a truncated/corrupt

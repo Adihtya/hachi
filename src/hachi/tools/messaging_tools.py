@@ -21,7 +21,7 @@ from hachi.channels.slack import SlackError, SlackSender
 from hachi.channels.whatsapp import WhatsAppError, WhatsAppSender
 from hachi.core.idempotency import IdempotencyGuard, make_idempotency_key
 from hachi.core.loop import ToolRegistry
-from hachi.core.secret_scanner import redact_outbound
+from hachi.core.security import redact_outbound
 
 # ---------------------------------------------------------------------------
 # Telegram sender (stdlib only, no external deps)

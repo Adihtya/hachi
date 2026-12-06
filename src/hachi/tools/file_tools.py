@@ -238,7 +238,7 @@ def register_file_tools(registry: Any, gate: Any) -> None:
 
     Args:
         registry: :class:`~hachi.core.loop.ToolRegistry` instance.
-        gate:     :class:`~hachi.core.permissions.PermissionGate` instance.
+        gate:     :class:`~hachi.core.security.PermissionGate` instance.
     """
 
     def _gated(

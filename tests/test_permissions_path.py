@@ -7,8 +7,8 @@ from pathlib import Path
 from rich.console import Console
 
 from hachi.cli import main as cli_main
-from hachi.core import permissions
 from hachi.core.config import HachiPaths
+from hachi.core.security import _permissions as permissions
 
 
 def _write_perms(tmp_path: Path, value: str) -> Path:

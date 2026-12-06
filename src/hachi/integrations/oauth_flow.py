@@ -62,8 +62,7 @@ from typing import Any
 
 import httpx
 
-from hachi.core.credential_vault import CredentialVault
-from hachi.core.secret_store import SecretStore, create_default_secret_store
+from hachi.core.security import CredentialVault, SecretStore, create_default_secret_store
 from hachi.integrations.connector_registry import (
     OAUTH2_CLIENT_ID_ALIASES,
     ConnectorDef,
