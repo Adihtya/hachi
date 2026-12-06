@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from typer.testing import CliRunner
 
 from hachi.cli.main import _apply_quick_setup_if_needed, app
+from hachi.core.config import MemorySettings
 from hachi.core.memory import describe_backend
-from hachi.core.settings import MemorySettings
 
 runner = CliRunner()
 

@@ -129,13 +129,13 @@ logger = logging.getLogger(__name__)
 ## Configuration
 
 Only the settings layer reads environment variables.
-Today that is `src/hachi/core/config_loader.py`, which maps variables onto the settings models in `src/hachi/core/settings.py`.
+Today that is `src/hachi/core/config/_loader.py`, which maps variables onto the settings models in `src/hachi/core/config/_settings.py`.
 Everything else receives typed settings as arguments.
 
-For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config_loader`.
+For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config`.
 
 The code reads the environment in 194 other places today, many of them credential lookups.
-`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config_loader.py`.
+`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config/_loader.py`.
 Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason on the line:
 
 - the CLI entry point, which loads `.env` and checks `HACHI_DISABLE_DOTENV_AUTOLOAD` (BB-2)
@@ -143,7 +143,7 @@ Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason 
 
 - A new setting is a field on a settings model, with a default and an entry in `docs/guides/configuration.md`.
 - Resolve credentials when they are used, never at import (BB-8).
-- Get paths from `get_hachi_paths()` in `src/hachi/core/paths.py` (BB-5).
+- Get paths from `get_hachi_paths()` in `src/hachi/core/config/_paths.py` (BB-5).
 - In tests, build the settings object you need.
   Use `monkeypatch.setenv` only for code that still reads the environment itself.
 

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from hachi.core.config import MemorySettings
 from hachi.core.memory import (
     EmbeddingError,
     MemoryIndex,
@@ -22,7 +23,6 @@ from hachi.core.memory import (
     effective_backend,
     vector_search_supported,
 )
-from hachi.core.settings import MemorySettings
 from hachi.core.testing import FixedEmbedder
 
 EDITOR = "The user prefers Neovim as their code editor."
@@ -118,7 +118,7 @@ def test_sqlite_backend_falls_back_to_keywords_without_its_packages() -> None:
     script = "import sys\nsys.modules['sqlite_vec'] = None\n" + textwrap.dedent(
         """
         from hachi.core.memory import describe_backend, resolve_provider
-        from hachi.core.settings import MemorySettings
+        from hachi.core.config._settings import MemorySettings
         settings = MemorySettings(backend="sqlite")
         print(type(resolve_provider(settings)).__name__)
         print("doctor:", describe_backend(settings))

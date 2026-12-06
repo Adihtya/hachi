@@ -4,7 +4,7 @@ write, and a corrupt read must not cascade into an overwrite of good data.
 Covers the shared :func:`hachi.core.storage._atomic_io.atomic_write_json` /
 :func:`hachi.core.storage._atomic_io.quarantine_corrupt_file` helpers and their use at
 every JSON-state write site: ``secret_store.py``'s ``_MetadataStore`` and
-``EncryptedFileSecretStore``, ``onboarding.py``'s ``OnboardingService``, and
+``EncryptedFileSecretStore``, ``config/_onboarding.py``'s ``OnboardingService``, and
 the OG engine's skill-usage tracker.
 """
 
@@ -16,8 +16,8 @@ from unittest.mock import patch
 
 import pytest
 
-from hachi.core.onboarding import OnboardingService, OnboardingState
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
+from hachi.core.config._onboarding import OnboardingService, OnboardingState
 from hachi.core.secret_store import EncryptedFileSecretStore, _MetadataStore
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 from hachi.og_engine.engine import SkillEngine
@@ -179,7 +179,7 @@ class TestEncryptedFileSecretStoreSelfWipe:
 
 
 # ---------------------------------------------------------------------------
-# onboarding.py: OnboardingService self-wipe regression
+# config/_onboarding.py: OnboardingService self-wipe regression
 # ---------------------------------------------------------------------------
 
 

@@ -138,7 +138,7 @@ def test_heal_case_insensitive_detection(tmp_path: Path) -> None:
 def test_ensure_workspace_heals_legacy_brain(tmp_path: Path, monkeypatch) -> None:
     """ensure_workspace() migrates a pre-rename brain.og in the config dir."""
     import hachi.gateway.workspace as ws_mod
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     # Build a fake HachiPaths pointing at tmp_path.
     # HachiPaths.skills_dir is data_dir / "skills", so create that directory.

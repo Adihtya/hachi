@@ -46,7 +46,7 @@ _MIGRATIONS: list[tuple[str, str]] = [
 
 
 def _default_db_path() -> Path:
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     paths = get_hachi_paths()
     data_dir: Path = paths.data_dir

@@ -222,7 +222,7 @@ class TestRuntimeDelete:
         )
 
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             first = runtime.delete_mcp_server("slack")
@@ -243,7 +243,7 @@ class TestRuntimeDelete:
         agent = _attach_live_server(runtime, "weather", ["forecast"])
 
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("weather")
@@ -259,7 +259,7 @@ class TestRuntimeDelete:
         _attach_live_server(runtime, "gmail", ["send"], og_node_names=["gmail"])
 
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("gmail")
@@ -270,7 +270,7 @@ class TestRuntimeDelete:
 
         # A second delete keeps the tombstone (so the bundled server stays gone).
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             again = runtime.delete_mcp_server("gmail")
@@ -284,7 +284,7 @@ class TestRuntimeDelete:
         og_file.write_text("::index\ncustom\n", encoding="utf-8")
 
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("custom")
@@ -295,7 +295,7 @@ class TestRuntimeDelete:
     def test_delete_unknown_is_idempotent_not_404(self, runtime_with_paths) -> None:
         runtime, paths, _ = runtime_with_paths
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=paths.skills_dir),
         ):
             res = runtime.delete_mcp_server("does-not-exist")
@@ -308,7 +308,7 @@ class TestRuntimeSetEnabled:
         runtime, paths, _ = runtime_with_paths
         agent = _attach_live_server(runtime, "gmail", ["send"], og_node_names=["gmail"])
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=paths):
             res = runtime.set_mcp_enabled("gmail", False)
 
         assert res["enabled"] is False
@@ -324,7 +324,7 @@ class TestRuntimeSetEnabled:
         runtime, paths, _ = runtime_with_paths
         agent = _attach_live_server(runtime, "gmail", ["send"], og_node_names=["gmail"])
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=paths):
             runtime.set_mcp_enabled("gmail", False)
             res = runtime.set_mcp_enabled("gmail", True)
 
@@ -337,7 +337,7 @@ class TestRuntimeSetEnabled:
         from fastapi import HTTPException
 
         runtime, paths, _ = runtime_with_paths
-        with patch("hachi.core.paths.get_hachi_paths", return_value=paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=paths):
             with pytest.raises(HTTPException) as exc:
                 runtime.set_mcp_enabled("ghost", False)
         assert exc.value.status_code == 404

@@ -152,7 +152,7 @@ class TestMcpInventoryTomlOnly:
             get_mcp_inventory=lambda: {"server_count": 0, "total_tool_count": 0, "servers": []}
         )
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths):
             result = cp.mcp_inventory()
 
         names = [s["name"] for s in result["servers"]]
@@ -183,7 +183,7 @@ class TestMcpRegisterPreservesEntryFields:
         fake_paths.global_config_toml = config_toml
         fake_paths.skills_dir = skills
         patches = (
-            patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=skills),
         )
         return config_toml, skills, patches

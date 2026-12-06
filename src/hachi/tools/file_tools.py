@@ -118,7 +118,7 @@ def _infer_media_type(path: Path) -> str:
 
 def _get_pipeline() -> FilePipeline:
     """Lazily build a FilePipeline using paths from ``get_hachi_paths``."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
     from hachi.core.storage import (
         FileMetaStore,
         FilePipeline,
@@ -138,7 +138,7 @@ def _get_pipeline() -> FilePipeline:
 
 def _get_store() -> Any:
     """Lazily open the FileMetaStore."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
     from hachi.core.storage import FileMetaStore
 
     return FileMetaStore(get_hachi_paths().files_db)
@@ -146,7 +146,7 @@ def _get_store() -> Any:
 
 def _get_storage() -> Any:
     """Lazily open the LocalStorageProvider."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
     from hachi.core.storage import LocalStorageProvider
 
     return LocalStorageProvider(get_hachi_paths().blobs_dir)

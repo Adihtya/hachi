@@ -154,7 +154,7 @@ See BB-4 in `docs/bug-bank.md`.
 
 ## Platform paths
 
-All user data goes through `get_hachi_paths()` (`src/hachi/core/paths.py`), which returns platformdirs-based paths:
+All user data goes through `get_hachi_paths()` (`src/hachi/core/config/_paths.py`), which returns platformdirs-based paths:
 
 | Directory | Contents |
 |-----------|---------|
@@ -216,6 +216,6 @@ The red dashed arrows are what `import-linter` blocks: the engine reaching back 
 - `og_engine` is pure: it may depend on `core` and nothing else in the tree.
 - The engine must not import the UI edges (`cli`, `tui`) or the `gateway` service.
 
-A handful of pre-existing inversion seams (for example `core.runtime.resume → cli.main`, `core.onboarding → gateway.workspace`) are frozen as commented `ignore_imports` entries.
+A handful of pre-existing inversion seams (for example `core.runtime.resume → cli.main`, `core.config._onboarding → gateway.workspace`) are frozen as commented `ignore_imports` entries.
 They are visible debt to retire behind a `core`-owned control-plane protocol, not new couplings to copy.
 Removing a seam makes its frozen entry error (so the allowlist self-cleans).

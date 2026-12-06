@@ -9,8 +9,12 @@ import logging
 import shutil
 from pathlib import Path
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.paths import ensure_directories, get_hachi_paths
+from hachi.core.config import (
+    ensure_directories,
+    get_hachi_paths,
+    load_effective_config,
+    write_global_config,
+)
 from hachi.core.permissions import generate_permissions_og, permissions_hint
 from hachi.core.skill_packs import install_core_skill_packs, install_skill_pack
 

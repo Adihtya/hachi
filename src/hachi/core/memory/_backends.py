@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from hachi.core.config import get_hachi_paths
 from hachi.core.memory._embeddings import MINILM_NAME, MiniLMEmbedder
 from hachi.core.memory._file_providers import FTS5MemoryProvider, SqliteMemoryProvider
 from hachi.core.memory._in_memory_provider import InMemoryProvider
@@ -22,11 +23,10 @@ from hachi.core.memory._vectors import (
     vector_search_supported,
 )
 from hachi.core.memory._writer import MemoryWriter
-from hachi.core.paths import get_hachi_paths
 
 if TYPE_CHECKING:
+    from hachi.core.config import MemorySettings
     from hachi.core.memory._provider import MemoryProvider
-    from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
 

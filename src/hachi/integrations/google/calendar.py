@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime
 import zoneinfo
 
+from hachi.core.config import DEFAULT_TIMEZONE, resolve_timezone_name, resolve_tzinfo
 from hachi.core.idempotency import make_idempotency_key
 from hachi.core.loop import ToolRegistry
-from hachi.core.timezones import DEFAULT_TIMEZONE, resolve_timezone_name, resolve_tzinfo
 from hachi.core.validators import (
     validate_emails,
     validate_iso_datetime,
@@ -16,14 +16,14 @@ from hachi.core.validators import (
 )
 from hachi.integrations.google.service import GoogleService
 
-# Last resort when nothing on the host resolves (see hachi.core.timezones).
+# Last resort when nothing on the host resolves (see hachi.core.config).
 _DEFAULT_TZ = DEFAULT_TIMEZONE
 
 
 def _local_timezone() -> str:
     """Return the user's IANA timezone name (never a bare UTC offset).
 
-    Delegates to :func:`hachi.core.timezones.resolve_timezone_name`, which walks
+    Delegates to :func:`hachi.core.config.resolve_timezone_name`, which walks
     ``HACHI_TIMEZONE`` → ``[locale] timezone`` → ``/etc/localtime`` →
     ``/etc/timezone`` → offset match → UTC.
 
@@ -55,6 +55,8 @@ def _normalise_datetime(iso: str, tz: datetime.tzinfo) -> str:
 
 
 class CalendarService(GoogleService):
+    """Google Calendar: create, list, update, and delete events, and find free time."""
+
     @property
     def required_scopes(self) -> list[str]:
         # calendar.events: create/update/delete events
@@ -78,7 +80,7 @@ class CalendarService(GoogleService):
         Args:
             iso:      ISO-8601 datetime string.
             timezone: IANA timezone name to embed.  Falls back to the user's
-                      configured/host timezone (see hachi.core.timezones).
+                      configured/host timezone (see hachi.core.config).
         """
         tz_name = timezone if timezone else _local_timezone()
         return {

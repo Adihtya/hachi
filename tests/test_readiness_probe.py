@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 from hachi.gateway.control_plane import GatewayControlPlane
 from hachi.gateway.fastapi_app import create_gateway_app
 

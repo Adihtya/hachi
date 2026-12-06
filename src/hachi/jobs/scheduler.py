@@ -70,10 +70,10 @@ from typing import Any
 
 import httpx
 
+from hachi.core.config import resolve_tzinfo
 from hachi.core.net_guard import validate_outbound_url
 from hachi.core.secret_scanner import redact_outbound
 from hachi.core.storage import file_lock
-from hachi.core.timezones import resolve_tzinfo
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +169,7 @@ def _resolve_tz(tz_name: str) -> timezone | Any:
     Accepts:
     - ``"utc"`` / ``"UTC"`` → :data:`datetime.UTC`
     - ``"local"`` → the user's configured/host timezone, resolved by
-      :func:`hachi.core.timezones.resolve_tzinfo` (the same resolver Google
+      :func:`hachi.core.config.resolve_tzinfo` (the same resolver Google
       Calendar uses, BB-122)
     - Any IANA name understood by :mod:`zoneinfo` (Python 3.9+), e.g.
       ``"America/New_York"``

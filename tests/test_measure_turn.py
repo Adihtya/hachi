@@ -42,7 +42,7 @@ def registry():
 @pytest.fixture(scope="module")
 def brain_content() -> str:
     """brain.og text (empty string when the file is absent, so unit tests still pass)."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     p = get_hachi_paths().brain_file
     return p.read_text(encoding="utf-8") if p.exists() else ""

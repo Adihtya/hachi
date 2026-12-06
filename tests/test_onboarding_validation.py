@@ -4,9 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.onboarding import OnboardingService
-from hachi.core.paths import HachiPaths
+from hachi.core.config import (
+    HachiPaths,
+    OnboardingService,
+    load_effective_config,
+    write_global_config,
+)
 
 
 def _paths(tmp_path: Path) -> HachiPaths:

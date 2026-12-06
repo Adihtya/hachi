@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hachi.core.settings import ProviderSettings, ResolvedConfig
+from hachi.core.config import ProviderSettings, ResolvedConfig
 from hachi.gateway.provider_admin import (
     CAPABILITY_ORDER,
     add_or_update_provider,
@@ -139,7 +139,7 @@ class TestAddOrUpdateProvider:
         """Every ProviderKind must be accepted by add_or_update_provider."""
         from typing import get_args
 
-        from hachi.core.settings import ProviderKind
+        from hachi.core.config import ProviderKind
 
         for kind in get_args(ProviderKind):
             cfg = _make_config()

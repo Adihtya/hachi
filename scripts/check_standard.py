@@ -78,7 +78,7 @@ RATCHET_RULES = (
     "N,PTH,T20,TID,ICN,TC,"  # conventions
     "S,ANN,PGH"  # security, annotations, and blanket noqa or type: ignore
 )
-SETTINGS_LAYER = frozenset({"src/hachi/core/config_loader.py"})
+SETTINGS_LAYER = frozenset({"src/hachi/core/config/_loader.py"})
 ENV_PRAGMA = "standard: ignore[env]"
 STRICT_GATE = "mypy-strict-gate.ini"
 METRIC = re.compile(r"\((\d+) > (\d+)\)")
@@ -422,7 +422,7 @@ def describe_rule(code: str, extra: int) -> str:
 def describe_env(_key: str, extra: int) -> str:
     """Describe new environment reads."""
     return (
-        f"{extra} new environment read(s). Use `read_env` from hachi.core.config_loader, "
+        f"{extra} new environment read(s). Use `read_env` from hachi.core.config, "
         "or a settings field (docs/engineering/python.md)."
     )
 

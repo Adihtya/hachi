@@ -23,14 +23,14 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from hachi.core.config_loader import load_effective_config
-from hachi.core.onboarding import (
+from hachi.core.config import (
+    HachiPaths,
     OnboardingService,
     forget_provider_api_key,
+    load_effective_config,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
 )
-from hachi.core.paths import HachiPaths
 
 
 def _paths(tmp_path: Path) -> HachiPaths:

@@ -19,8 +19,8 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
+from hachi.core.config import HachiPaths
 from hachi.core.memory import Delegation, MemoryRecords, MemoryWriter
-from hachi.core.paths import HachiPaths
 
 # ---------------------------------------------------------------------------
 # Helpers

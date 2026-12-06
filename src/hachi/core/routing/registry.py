@@ -101,7 +101,7 @@ class ModelRegistry:
         """Seed a registry from bundled defaults, provider discovery, and config overrides.
 
         Args:
-            config: A :class:`~hachi.core.settings.ResolvedConfig`-compatible object.
+            config: A :class:`~hachi.core.config.ResolvedConfig`-compatible object.
                     Only ``config.routing.model_overrides`` is consumed.
             providers: A :class:`~hachi.core.providers.registry.ProviderRegistry`.
 
@@ -111,7 +111,7 @@ class ModelRegistry:
         reg = cls()
 
         # 1. Bundled defaults + user config_dir/model-registry.json (lowest precedence).
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
         from hachi.core.routing.registry_data import load_model_registry_json
 
         try:

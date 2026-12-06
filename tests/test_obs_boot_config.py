@@ -18,8 +18,8 @@ import pytest
 pytest.importorskip("opentelemetry")
 
 import hachi.core.tracing as _tracing  # noqa: E402
+from hachi.core.config import EventsSettings, ObservabilitySettings  # noqa: E402
 from hachi.core.obs import metrics as _metrics  # noqa: E402
-from hachi.core.settings import EventsSettings, ObservabilitySettings  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

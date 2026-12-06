@@ -54,7 +54,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
     skill_file.write_text(content, encoding="utf-8")
 
     # Patch get_hachi_paths so _resolve_authoring_target_path sees our temp dir.
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     fake_paths = MagicMock(spec=HachiPaths)
     fake_paths.skills_dir = tmp_path

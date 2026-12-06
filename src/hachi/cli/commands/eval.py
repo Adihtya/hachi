@@ -235,11 +235,11 @@ def eval_snapshot(
     """
     from pathlib import Path as _Path
 
+    from hachi.core.config import get_hachi_paths
     from hachi.core.eval.scheduled_report import (
         generate_failure_report_artifact,
         write_last_report_at,
     )
-    from hachi.core.paths import get_hachi_paths
 
     paths = get_hachi_paths()
     out_dir = _Path(out) if out is not None else paths.state_dir / "eval-reports"

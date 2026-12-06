@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
-from hachi.core.paths import get_hachi_paths
+from hachi.core.config import get_hachi_paths
 from hachi.gateway.orchestrator import boot_agent
 from hachi.jobs.scheduler import Scheduler, ScheduleStore
 

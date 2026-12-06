@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-import hachi.core.config_loader
-import hachi.core.paths
+import hachi.core.config._loader
+import hachi.core.config._paths
+from hachi.core.config import HachiPaths
 from hachi.core.llm import LLMResponse, ToolCall
 from hachi.core.memory import MemoryRecords
-from hachi.core.paths import HachiPaths
 from hachi.core.runtime.job_handlers import build_job_context, handle_extract_fact
 
 
@@ -21,7 +21,7 @@ def _configure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str) ->
         cache_dir=tmp_path / "cache",
         state_dir=tmp_path / "state",
     )
-    for module in (hachi.core.paths, hachi.core.config_loader):
+    for module in (hachi.core.config._paths, hachi.core.config._loader):
         monkeypatch.setattr(module, "get_hachi_paths", lambda: paths)
     paths.config_dir.mkdir(parents=True)
     paths.global_config_toml.write_text(f'[memory]\nbackend = "{backend}"\n', encoding="utf-8")
@@ -69,7 +69,7 @@ def test_extraction_keeps_flagged_nodes_out_of_the_memory_files(
     )
 
     assert result == "extracted_typed:1"
-    paths = hachi.core.paths.get_hachi_paths()
+    paths = hachi.core.config._paths.get_hachi_paths()
     written = "".join(p.read_text(encoding="utf-8") for p in paths.memory_dir.rglob("*.og"))
     assert "Deploys go out on Thursdays." in written
     assert INJECTION not in written

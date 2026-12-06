@@ -490,7 +490,7 @@ def session_retitle(
     existing title. Falls back to a truncation of the first message when no model
     provider is configured.
     """
-    from hachi.core.config_loader import load_effective_config
+    from hachi.core.config import load_effective_config
     from hachi.core.llm import create_llm_client
     from hachi.core.secret_store import create_default_secret_store
     from hachi.core.sessions import SessionStore, generate_title

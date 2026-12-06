@@ -923,7 +923,7 @@ def create_gateway_app(
         if not attachment_ids:
             return prompt
         try:
-            from hachi.core.paths import get_hachi_paths
+            from hachi.core.config import get_hachi_paths
             from hachi.core.storage import FileMetaStore, LocalStorageProvider
 
             paths = get_hachi_paths()
@@ -985,7 +985,7 @@ def create_gateway_app(
             model_name: str
             provider_kind: str
             try:
-                from hachi.core.config_loader import load_effective_config as _load_cfg
+                from hachi.core.config import load_effective_config as _load_cfg
 
                 cfg = _load_cfg()
                 model_name = cfg.provider.model
@@ -2394,7 +2394,7 @@ def create_gateway_app(
             # in registry.py; we only persist the TOML value here.
             if connector_id == "tavily":
                 try:
-                    from hachi.core.config_loader import (
+                    from hachi.core.config import (
                         load_effective_config,
                         write_global_config,
                     )
@@ -2737,7 +2737,7 @@ def create_gateway_app(
     # Max upload size guard: read from [files] settings, fallback 50 MB.
     def _files_max_bytes() -> int:
         try:
-            from hachi.core.config_loader import load_effective_config
+            from hachi.core.config import load_effective_config
 
             return int(load_effective_config().files.max_size_bytes)
         except Exception:
@@ -2745,7 +2745,7 @@ def create_gateway_app(
 
     def _files_allowed_types() -> set[str]:
         try:
-            from hachi.core.config_loader import load_effective_config
+            from hachi.core.config import load_effective_config
 
             return set(load_effective_config().files.allowed_types)
         except Exception:
@@ -2753,7 +2753,7 @@ def create_gateway_app(
 
     def _get_file_pipeline() -> Any:
         """Build a FilePipeline from paths (one per request; lightweight)."""
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
         from hachi.core.storage import (
             FileMetaStore,
             FilePipeline,
@@ -2773,13 +2773,13 @@ def create_gateway_app(
         )
 
     def _get_file_meta_store() -> Any:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
         from hachi.core.storage import FileMetaStore
 
         return FileMetaStore(get_hachi_paths().files_db)
 
     def _get_file_storage() -> Any:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
         from hachi.core.storage import LocalStorageProvider
 
         return LocalStorageProvider(get_hachi_paths().blobs_dir)
@@ -2881,7 +2881,7 @@ def create_gateway_app(
         if meta.status == "quarantined":
             raise HTTPException(status_code=404, detail="File is not available")
 
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
 
         blob_path = get_hachi_paths().blobs_dir / file_id
         if not blob_path.exists():

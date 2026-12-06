@@ -47,7 +47,7 @@ class TestUpdatePermissionsRegeneratesOg:
         fake_paths, rt = _build_runtime(tmp_path)
 
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
             patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
         ):
@@ -71,7 +71,7 @@ class TestUpdatePermissionsRegeneratesOg:
 
         fake_paths, rt = _build_runtime(tmp_path)
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
             patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
         ):
@@ -88,7 +88,7 @@ class TestUpdatePermissionsRegeneratesOg:
 
         fake_paths, rt = _build_runtime(tmp_path)
         with (
-            patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=tmp_path / "skills"),
             patch("hachi.cli.main.get_permissions_file", return_value=permissions_og),
         ):

@@ -17,8 +17,8 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import ResolvedConfig, default_config
+from hachi.core.config import HachiPaths
+from hachi.core.config._settings import ResolvedConfig, default_config
 
 runner = CliRunner()
 
@@ -216,7 +216,7 @@ class TestConfigRoundTrip:
         paths = _tmp_paths(tmp_path)
         with (
             patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
             patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "session_cost_cap_usd", "2.5"])
@@ -236,7 +236,7 @@ class TestConfigRoundTrip:
         paths = _tmp_paths(tmp_path)
         with (
             patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
             patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "safety_tier", "sandbox"])
@@ -257,7 +257,7 @@ class TestConfigRoundTrip:
         paths = _tmp_paths(tmp_path)
         with (
             patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
             patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "provider.model", "claude-opus-4-8"])

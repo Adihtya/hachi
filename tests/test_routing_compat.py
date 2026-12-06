@@ -14,10 +14,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from hachi.core.config import ResolvedConfig
 from hachi.core.llm import AnthropicClient, BaseLLMClient, LLMResponse, TokenUsage
 from hachi.core.routing.capability import Capability
 from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.settings import ResolvedConfig
 
 # ---------------------------------------------------------------------------
 # GATE-COMPAT: RoutingPolicy back-compat synthesis

@@ -256,6 +256,10 @@ ignore_imports = [
     # hachi.jobs. og_engine itself never imports the job queue.
     "hachi.core.events._bus -> hachi.jobs",
     "hachi.core.memory._session -> hachi.jobs.queue",
+    # The onboarding seam listed in the gateway contract below. og_engine imports
+    # only get_hachi_paths from hachi.core.config, and _onboarding never loads, but
+    # this contract reads the package's TYPE_CHECKING imports as one unit.
+    "hachi.core.config._onboarding -> hachi.gateway.workspace",
 ]
 
 [[tool.importlinter.contracts]]
@@ -295,7 +299,7 @@ ignore_imports = [
     # SEAMS: these reach up into the gateway for shared-session/workspace services
     # that have no engine-level home yet. All lazy except onboarding. Burn down by
     # introducing a GatewayControlPlane protocol owned by core.
-    "hachi.core.onboarding -> hachi.gateway.workspace",
+    "hachi.core.config._onboarding -> hachi.gateway.workspace",
     "hachi.core.cost -> hachi.gateway.shared_services",
     "hachi.core.runtime.resume -> hachi.gateway.shared_services",
     "hachi.tools.config_tools -> hachi.gateway.workspace",
@@ -324,6 +328,12 @@ name = "code outside hachi.core.storage imports only its public names"
 type = "protected"
 protected_modules = ["hachi.core.storage.*"]
 allowed_importers = ["hachi.core.storage"]
+
+[[tool.importlinter.contracts]]
+name = "code outside hachi.core.config imports only its public names"
+type = "protected"
+protected_modules = ["hachi.core.config.*"]
+allowed_importers = ["hachi.core.config"]
 
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is

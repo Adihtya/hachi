@@ -206,7 +206,7 @@ def test_new_env_read_outside_the_settings_layer_fails() -> None:
         [_modified("src/hachi/core/a.py", before, after)], "env", env_counts, describe_env
     )
     assert _rules(findings) == ["env"]
-    allowed = _modified("src/hachi/core/config_loader.py", before, after)
+    allowed = _modified("src/hachi/core/config/_loader.py", before, after)
     assert counted_findings([allowed], "env", env_counts, describe_env) == []
 
 

@@ -19,7 +19,7 @@ def test_memoir_empty_memory_dir(tmp_path: Path, monkeypatch) -> None:
     """With an empty memory dir, memoir exits cleanly (no crash, prints message)."""
     import hachi.cli.main as cli_main
     from hachi.cli.main import app
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     # memory_dir intentionally NOT created, to simulate a missing dir
     fake_paths = HachiPaths(
@@ -42,7 +42,7 @@ def test_memoir_json_output_contains_year(tmp_path: Path, monkeypatch) -> None:
     """With seeded memory dir, --json output contains the target year."""
     import hachi.cli.main as cli_main
     from hachi.cli.main import app
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     # Create memory dir with a journal file containing nodes for 2025
     memory_dir = tmp_path / "data" / "memory"
@@ -103,7 +103,7 @@ def test_memoir_output_writes_file(tmp_path: Path, monkeypatch) -> None:
     """--output flag writes the memoir to a file."""
     import hachi.cli.main as cli_main
     from hachi.cli.main import app
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     memory_dir = tmp_path / "data" / "memory"
     memory_dir.mkdir(parents=True)

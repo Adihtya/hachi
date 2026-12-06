@@ -177,7 +177,7 @@ def count_prompt_tokens(
         Dict with ``system_tokens``, ``tool_tokens``, ``user_tokens``, ``total_tokens``,
         ``core_tool_count``, and ``method`` (always ``"offline"``) fields.
     """
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     if brain_content is None:
         brain_file = get_hachi_paths().brain_file
@@ -212,7 +212,7 @@ def count_prompt_tokens(
 
 def _load_config_env() -> None:
     """Load creds from config_dir/.env at call time (BB-8)."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     env_path = get_hachi_paths().config_dir / ".env"
     if not env_path.exists():
@@ -235,11 +235,10 @@ def measure_live() -> dict[str, Any]:
     """
     _load_config_env()
 
-    from hachi.core.config_loader import load_effective_config
+    from hachi.core.config import get_hachi_paths, load_effective_config
     from hachi.core.cost import CostTracker
     from hachi.core.llm import create_llm_client
     from hachi.core.loop import ExecutionLoop
-    from hachi.core.paths import get_hachi_paths
     from hachi.core.sub_agent import SubAgentMemory
 
     config = load_effective_config()

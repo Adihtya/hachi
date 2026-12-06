@@ -94,7 +94,7 @@ class RetryPolicy(BaseModel):
 
     @classmethod
     def from_config(cls, config: Any) -> RetryPolicy:
-        """Extract ``[routing.resilience]`` from a :class:`~hachi.core.settings.ResolvedConfig`.
+        """Extract ``[routing.resilience]`` from a :class:`~hachi.core.config.ResolvedConfig`.
 
         Falls back to defaults when the section is absent.
         """
@@ -320,7 +320,7 @@ def resilient_call(
 # ---------------------------------------------------------------------------
 
 
-class ResilientClient(BaseLLMClient):  # type: ignore[misc]
+class ResilientClient(BaseLLMClient):
     """Decorates any :class:`~hachi.core.llm.BaseLLMClient` with retry and circuit-breaker.
 
     ``ResilientClient`` IS a ``BaseLLMClient``, so it is a drop-in replacement
@@ -353,10 +353,10 @@ class ResilientClient(BaseLLMClient):  # type: ignore[misc]
 
     def _call_with_chain(
         self,
-        fn_builder: Callable[[BaseLLMClient], Callable[[], Any]],
+        fn_builder: Callable[[BaseLLMClient], Callable[[], LLMResponse]],
         *,
         include_primary: bool = True,
-    ) -> Any:
+    ) -> LLMResponse:
         """Drive the fallback chain for a given operation.
 
         Args:
@@ -450,7 +450,7 @@ class ResilientClient(BaseLLMClient):  # type: ignore[misc]
                 try:
                     chunk = next(inner_gen)
                 except StopIteration as stop:
-                    response = stop.value
+                    response: LLMResponse = stop.value
                     break
                 emitted = True
                 try:

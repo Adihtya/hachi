@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from hachi.core.paths import get_hachi_paths
+from hachi.core.config import get_hachi_paths
 
 # ==========================================
 # Data Models (Immutable)

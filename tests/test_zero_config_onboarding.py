@@ -11,8 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest import mock
 
-from hachi.core.onboarding import OnboardingService
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths, OnboardingService
 
 # ---------------------------------------------------------------------------
 # Fixtures

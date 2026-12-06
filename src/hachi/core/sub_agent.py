@@ -34,6 +34,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.config import get_hachi_paths
 from hachi.core.llm import AnthropicClient, BaseLLMClient, Message
 from hachi.core.loop import (
     INCOMPLETE_RESULT_PREFIX,
@@ -41,7 +42,6 @@ from hachi.core.loop import (
     ExecutionLoop,
     ToolRegistry,
 )
-from hachi.core.paths import get_hachi_paths
 from hachi.og_engine.parser import OGFile, parse_og_file
 
 if TYPE_CHECKING:

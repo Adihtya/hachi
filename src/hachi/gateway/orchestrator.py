@@ -30,6 +30,7 @@ from hachi.core.approvals import (
     RegistryApprover,
     get_approval_registry,
 )
+from hachi.core.config import get_hachi_paths
 from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
 from hachi.core.credential_vault import CredentialVault
 from hachi.core.events import (
@@ -75,7 +76,6 @@ from hachi.core.memory import (
 )
 from hachi.core.obs.trace import TraceContext
 from hachi.core.obs.trace import bind as _bind_trace_ctx
-from hachi.core.paths import get_hachi_paths
 from hachi.core.permissions import (
     InteractivePermissionGate,
     PermissionDecision,
@@ -411,15 +411,15 @@ def _register_search_tools_for(
         config:        The resolved config whose ``search`` section sets the cache and
                        rate limits; read from the settings files when omitted.
     """
+    from hachi.core.config import SearchSettings
     from hachi.core.rate_limit import OutboundRateLimiter
     from hachi.core.search_cache import SearchCache
-    from hachi.core.settings import SearchSettings
 
     _search_settings = SearchSettings()
     try:
         _raw_cfg = config
         if _raw_cfg is None:
-            from hachi.core.config_loader import load_effective_config
+            from hachi.core.config import load_effective_config
 
             _raw_cfg = load_effective_config()  # BB-165
         if _raw_cfg is not None and hasattr(_raw_cfg, "search"):
@@ -639,7 +639,7 @@ class AgentSession:
         if self._secret_store is None:
             return False
         try:
-            from hachi.core.config_loader import load_effective_config
+            from hachi.core.config import load_effective_config
             from hachi.core.providers.registry import ProviderRegistry
 
             cfg = load_effective_config()
@@ -1575,8 +1575,8 @@ class AgentSession:
         #     broad try/except so a graph failure never breaks a turn.
         if self._graph_recall:
             try:
+                from hachi.core.config import get_hachi_paths
                 from hachi.core.memory import build_graph_recall_section
-                from hachi.core.paths import get_hachi_paths
 
                 _graph_section = build_graph_recall_section(
                     user_input=user_input,
@@ -2136,8 +2136,8 @@ def _start_eval_report_scheduler(
     Args:
         store:    :class:`~hachi.core.sessions.SessionStore` already open
                   in the calling ``boot_agent`` scope.
-        paths:    :class:`~hachi.core.paths.HachiPaths` from ``get_hachi_paths()``.
-        settings: :class:`~hachi.core.settings.EvalReportSettings` validated from
+        paths:    :class:`~hachi.core.config.HachiPaths` from ``get_hachi_paths()``.
+        settings: :class:`~hachi.core.config.EvalReportSettings` validated from
                   config.
         emit:     The ``emit_runtime_event`` callable already in scope in
                   ``boot_agent``.
@@ -2606,7 +2606,7 @@ def boot_agent(
     # consumers as the direct-call path, registered in the same order, so
     # SSE/TUI output is byte-identical by construction.
     # ------------------------------------------------------------------
-    from hachi.core.settings import (
+    from hachi.core.config import (
         EvalReportSettings,
         EventsSettings,
         JobsSettings,
@@ -2617,7 +2617,7 @@ def boot_agent(
     _jobs_cfg = JobsSettings.model_validate(config.get("jobs", {}))
 
     # BB-73: wire [observability] config into tracing + metrics.
-    from hachi.core.settings import ObservabilitySettings as _ObsSettings
+    from hachi.core.config import ObservabilitySettings as _ObsSettings
 
     _obs_cfg = _ObsSettings.model_validate(config.get("observability", {}))
     _apply_observability_settings(_obs_cfg, _events_cfg)
@@ -2796,12 +2796,12 @@ def boot_agent(
     _model_router = None
     _provider_registry = None
     try:
+        from hachi.core.config import ResolvedConfig
         from hachi.core.providers.registry import ProviderRegistry
         from hachi.core.resilience import RetryPolicy
         from hachi.core.routing.policy import RoutingPolicy
         from hachi.core.routing.registry import ModelRegistry
         from hachi.core.routing.router import ModelRouter
-        from hachi.core.settings import ResolvedConfig
 
         _resolved_cfg = ResolvedConfig.model_validate(config)
         _provider_registry = ProviderRegistry.from_config(_resolved_cfg, secret_store)
@@ -2907,7 +2907,7 @@ def boot_agent(
 
     # Long-term memory (backend-selectable): backend="sqlite" (default) or "fts5_only"
     # keep it in the .og memory files; backend="in_memory" keeps it in the process.
-    from hachi.core.settings import MemorySettings
+    from hachi.core.config import MemorySettings
 
     _raw_memory = config.get("memory", {})
     _memory_settings = MemorySettings.model_validate(_raw_memory)

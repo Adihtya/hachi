@@ -407,7 +407,7 @@ class TestGraphRecallSetting:
     """MemorySettings.graph_recall defaults True; False disables graph section."""
 
     def test_graph_recall_defaults_true(self) -> None:
-        from hachi.core.settings import MemorySettings
+        from hachi.core.config import MemorySettings
 
         s = MemorySettings()
         assert s.graph_recall is True
@@ -423,7 +423,7 @@ class TestGraphRecallSetting:
         og_file = tmp_path / "core_memory.og"
         _write_og(og_file, [node_a])
 
-        from hachi.core.settings import MemorySettings
+        from hachi.core.config import MemorySettings
 
         settings = MemorySettings(graph_recall=False)
         assert settings.graph_recall is False
@@ -437,7 +437,7 @@ class TestGraphRecallSetting:
 
     def test_graph_recall_toml_roundtrip(self) -> None:
         """graph_recall survives model_dump → model_validate (TOML round-trip proxy)."""
-        from hachi.core.settings import MemorySettings
+        from hachi.core.config import MemorySettings
 
         s = MemorySettings(graph_recall=False)
         dumped = s.model_dump()

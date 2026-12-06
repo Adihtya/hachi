@@ -35,16 +35,17 @@ from hachi.cli.commands.pack import ogpack_app
 from hachi.cli.commands.schedule import schedule_app
 from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.credential_vault import CredentialVault
-from hachi.core.memory import MEMORY_FOLDER, RECORDS_FILE, back_up_memory, describe_backend
-from hachi.core.onboarding import (
+from hachi.core.config import (
     OnboardingService,
     default_api_key_env_for,
+    get_hachi_paths,
+    load_effective_config,
     looks_like_env_var_name,
     persist_provider_api_key,
+    write_global_config,
 )
-from hachi.core.paths import get_hachi_paths
+from hachi.core.credential_vault import CredentialVault
+from hachi.core.memory import MEMORY_FOLDER, RECORDS_FILE, back_up_memory, describe_backend
 from hachi.core.permissions import PermissionGate
 from hachi.core.secret_scanner import redact_secrets
 from hachi.core.secret_store import create_default_secret_store
@@ -142,7 +143,7 @@ _load_dotenv_into_environ(Path.cwd() / ".env")
 # but never loaded on the next run (the loader only read cwd/.env), so Google and other
 # integrations reported "not configured" despite being set. cwd/.env above wins on conflicts.
 try:
-    from hachi.core.paths import get_hachi_paths as _get_hachi_paths
+    from hachi.core.config import get_hachi_paths as _get_hachi_paths
 
     _load_dotenv_into_environ(_get_hachi_paths().config_dir / ".env")
 except Exception:
@@ -628,7 +629,7 @@ class _InProcessGatewayRuntime:
         if kind is not None:
             from typing import get_args
 
-            from hachi.core.settings import ProviderKind
+            from hachi.core.config import ProviderKind
 
             kind_text = str(kind)
             _valid_kinds = set(get_args(ProviderKind))
@@ -642,7 +643,7 @@ class _InProcessGatewayRuntime:
             model_text = str(model).strip()
             if not model_text:
                 raise GatewayProtocolError("provider.model cannot be empty")
-            from hachi.core.onboarding import resolve_provider_model
+            from hachi.core.config import resolve_provider_model
 
             config.provider.model = resolve_provider_model(
                 str(config.provider.kind),
@@ -651,7 +652,7 @@ class _InProcessGatewayRuntime:
                 previous_model=current_provider_model,
             )
         elif kind is not None and str(config.provider.kind).strip() != current_provider_kind:
-            from hachi.core.onboarding import resolve_provider_model
+            from hachi.core.config import resolve_provider_model
 
             config.provider.model = resolve_provider_model(
                 str(config.provider.kind),
@@ -708,7 +709,7 @@ class _InProcessGatewayRuntime:
 
         from typing import get_args
 
-        from hachi.core.settings import ProviderKind
+        from hachi.core.config import ProviderKind
 
         _valid_kinds = set(get_args(ProviderKind))
         if kind not in _valid_kinds:
@@ -1010,7 +1011,7 @@ class _InProcessGatewayRuntime:
         if cached is not None:
             return cached
         try:
-            from hachi.core.paths import get_hachi_paths
+            from hachi.core.config import get_hachi_paths
             from hachi.og_engine.engine import SkillEngine
 
             engine = SkillEngine(agent_role="orchestrator")
@@ -1820,7 +1821,7 @@ class _InProcessGatewayRuntime:
         """
         import tomlkit as _tomlkit
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         req = request.strip()
         act = action.strip()
@@ -1888,8 +1889,8 @@ class _InProcessGatewayRuntime:
         """
         import tomlkit as _tomlkit
 
+        from hachi.core.config import get_hachi_paths as _get_paths
         from hachi.core.mcp_client import MCPServerConfig as _MCPServerConfig
-        from hachi.core.paths import get_hachi_paths as _get_paths
 
         env_vars = env_vars or {}
         headers = headers or {}
@@ -2029,7 +2030,7 @@ class _InProcessGatewayRuntime:
         import tomlkit as _tomlkit
         from fastapi import HTTPException as _HTTPException
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         config_toml = _get_paths().global_config_toml
         if config_toml.exists():
@@ -2099,7 +2100,7 @@ class _InProcessGatewayRuntime:
 
         import tomlkit as _tomlkit
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         # 1. Tear down the live connection + tools so the inventory drops it now.
         removed_live = False
@@ -2403,7 +2404,7 @@ class _InProcessGatewayRuntime:
         Returns:
             New routing snapshot.
         """
-        from hachi.core.config_loader import load_effective_config
+        from hachi.core.config import load_effective_config
         from hachi.core.resilience import RetryPolicy
         from hachi.core.routing.policy import RoutingPolicy
         from hachi.core.routing.registry import ModelRegistry
@@ -2991,7 +2992,7 @@ def _build_gateway_control_plane(
 def _apply_quick_setup_if_needed() -> None:
     """Silently apply a sensible default config on first run.
 
-    Uses :meth:`~hachi.core.onboarding.OnboardingService.best_provider_from_env`
+    Uses :meth:`~hachi.core.config.OnboardingService.best_provider_from_env`
     to pick the highest-priority provider whose credentials are present. Falls
     back to anthropic (the key may be missing; ``_pre_flight_check`` surfaces that).
     """
@@ -4136,7 +4137,7 @@ def setup(
 
     # Post-setup suggestion chips: starter prompts for the first session.
     try:
-        from hachi.core.suggestion_chips import chips_for_context, render_chips_text
+        from hachi.core.config import chips_for_context, render_chips_text
 
         chips = chips_for_context(max_chips=4, prioritise_composer=True)
         header = "Start here. Paste any prompt into the agent:"
@@ -4187,7 +4188,7 @@ def config_validate(
     """
     import tomllib
 
-    from hachi.core.config_validate import validate_config
+    from hachi.core.config import validate_config
 
     paths = get_hachi_paths()
     checks: list[dict] = []
@@ -4675,7 +4676,7 @@ def doctor(
     live_probe_msg: str | None = None
     live_probe_ok: bool | None = None
     if live:
-        from hachi.core.onboarding import probe_provider_connection
+        from hachi.core.config import probe_provider_connection
 
         probe = probe_provider_connection(
             kind=cfg.provider.kind,

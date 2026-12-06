@@ -38,8 +38,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from hachi.core.config import MemorySettings
     from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryWriter
-    from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     ``memory.backend`` and ``brain_dir``.  All other
     per-session config keys are irrelevant to the singleton.
     """
-    from hachi.core.settings import MemorySettings
+    from hachi.core.config import MemorySettings
 
     memory = config.get("memory", {}) if isinstance(config.get("memory"), dict) else {}
     # The backend a config gets, so a config that names the default matches one that
@@ -263,10 +263,9 @@ class ProcessSharedServices:
         cls, config: dict[str, Any], brain_dir: str, *, fingerprint: str = ""
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
+        from hachi.core.config import MemorySettings, get_hachi_paths
         from hachi.core.mcp_client import MCPManager
         from hachi.core.memory import resolve_provider
-        from hachi.core.paths import get_hachi_paths
-        from hachi.core.settings import MemorySettings
         from hachi.og_engine.engine import SkillEngine
 
         paths = get_hachi_paths()
