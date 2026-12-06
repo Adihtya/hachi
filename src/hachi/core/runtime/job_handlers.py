@@ -207,7 +207,7 @@ def handle_generate_title(
     Replaces the former ``func=`` closure in orchestrator.py so title jobs survive restart.
 
     The durable path does NOT have an LLM client in the serializable payload, so
-    it uses :func:`~hachi.core.session_titler.fallback_title` (deterministic
+    it uses :func:`~hachi.core.sessions.fallback_title` (deterministic
     truncation of the first user message line) rather than an LLM call.  This is
     an acceptable degradation: the goal is a non-empty title on restart, not a
     perfect one.  If an LLM-generated title was produced and stored *before* the
@@ -222,8 +222,7 @@ def handle_generate_title(
         logger.debug("handle_generate_title: missing session_id or user_message; skipping")
         return "skipped"
     try:
-        from hachi.core.session_store import SessionStore
-        from hachi.core.session_titler import fallback_title
+        from hachi.core.sessions import SessionStore, fallback_title
 
         # Durable context: no LLM client available; use deterministic fallback.
         title = fallback_title(user_message)

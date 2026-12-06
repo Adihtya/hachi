@@ -9,7 +9,7 @@ Verifies:
 
 import pytest
 
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 
 @pytest.fixture()

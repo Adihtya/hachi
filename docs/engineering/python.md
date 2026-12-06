@@ -163,10 +163,10 @@ The engine is synchronous, and asyncio runs only in the gateway and channels.
 
 Hachi stores data in SQLite through the standard `sqlite3` module.
 
-- SQL lives only in stores, one per database, such as `src/hachi/core/session_store.py`.
+- SQL lives only in stores, one per database, such as `src/hachi/core/sessions/_store.py`.
   A store returns typed dataclasses, not rows or dicts.
   When a store would pass the size limit, make it a package with one module per table or concern.
-  Stores already over the limit, such as `src/hachi/core/session_store.py` and `src/hachi/jobs/queue.py`, become packages in their cleanups; until then, put new queries in a new module next to the store that the store calls.
+  Stores already over the limit, such as `src/hachi/core/sessions/_store.py` and `src/hachi/jobs/queue.py`, become packages in their cleanups; until then, put new queries in a new module next to the store that the store calls.
 - Pass values as query parameters.
   Never format a value into an SQL string.
 - Every schema change is a numbered migration with a test that upgrades a database from the previous version.

@@ -214,7 +214,7 @@ def memory_import(
     from pathlib import Path
 
     from hachi.core.memory import ImportResult, ingest, parse_file
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     path = Path(file)
     if not path.exists():

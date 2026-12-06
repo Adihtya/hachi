@@ -572,7 +572,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   No periodic sweep wires it in, and no equivalent retention logic exists at all for `daily_spend` or `CheckpointManager`'s edit-undo snapshots (`src/hachi/core/checkpoints.py` has no age/expiry concept whatsoever).
 - Root cause: `delete_session`/`delete_sessions_before` were written when `messages` was the only child table of `sessions`; `interaction_log` and `idempotency_keys` were added later (by two earlier audit fixes) without updating the delete paths to cascade to them.
   There is no `FOREIGN KEY ... ON DELETE CASCADE` on either table (SQLite requires `PRAGMA foreign_keys=ON` and an explicit `ON DELETE CASCADE` clause, and neither table declares one), so nothing enforces this at the schema level; it's a manual multi-DELETE responsibility that silently drifted out of sync.
-- Fix: `SessionStore.delete_session` and `SessionStore.delete_sessions_before` (both in `src/hachi/core/session_store.py`) now also `DELETE FROM interaction_log WHERE session_id = ...` and `DELETE FROM idempotency_keys WHERE session_id = ...` inside the same transaction, before the `sessions` row(s) are removed.
+- Fix: `SessionStore.delete_session` and `SessionStore.delete_sessions_before` (both in `src/hachi/core/sessions/_store.py`) now also `DELETE FROM interaction_log WHERE session_id = ...` and `DELETE FROM idempotency_keys WHERE session_id = ...` inside the same transaction, before the `sessions` row(s) are removed.
   Retention-sweep follow-up: investigated wiring `cleanup_completed()` into the worker idle loop (`_start_timeout_sweep`/`_start_eval_report_scheduler` in `src/hachi/gateway/orchestrator.py`, both daemon-thread sweep patterns already called from `boot_agent`) but did not wire it in this pass.
   `orchestrator.py` had substantial unrelated uncommitted WIP (a concurrent BB-45 scheduler-sharing fix) in the exact function body the new call would land in, and forcing an edit into actively-changing shared code risked a bad merge for that other in-flight task.
   Left un-wired; tracked as follow-up, not silently dropped.
@@ -984,7 +984,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   The `ResidentWorkerThread._run()` loop only called `execute_one()` on idle and had no periodic maintenance step.
   Session-store tables had no cleanup methods at all; `CheckpointManager` had no prune method.
 - Fix:
-  - Added `SessionStore.cleanup_idempotency_keys()`, `cleanup_interaction_log()`, and `cleanup_daily_spend()` (`core/session_store.py`).
+  - Added `SessionStore.cleanup_idempotency_keys()`, `cleanup_interaction_log()`, and `cleanup_daily_spend()` (`core/sessions/_store.py`).
   - Added `CheckpointManager.prune_old_snapshots()` (`core/checkpoints.py`).
   - Added `RetentionSettings` to `core/settings.py` (maps to `[retention]` in `settings.toml`; conservative defaults: jobs 24 h, interaction_log 90 d, idempotency keys 48 h, daily_spend 365 d, checkpoints 30 d, sweep every 3600 s).
   - Extended `ResidentWorkerThread.__init__` with optional `session_store`, `checkpoint_manager`, and retention-TTL params; added `_maybe_sweep()` / `_do_sweep()` called on every idle poll cycle.

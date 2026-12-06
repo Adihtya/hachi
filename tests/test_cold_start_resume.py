@@ -30,7 +30,7 @@ from hachi.core.events import now_iso
 from hachi.core.runtime.resume import HonestResumeError, resume_run
 from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
 from hachi.core.runtime.store import RunStateStore  # noqa: F401 (used in monkeypatch target)
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 # ---------------------------------------------------------------------------
 # Scripted agent stub

@@ -10,7 +10,7 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
   If it doesn't exist yet, add the module at the top of `hachi.core`, named for its domain, and its cleanup moves it later.
 - Don't create one of those subpackages, or move modules into it, inside a feature or a fix.
   Each subpackage is created by its cleanup issue under #238.
-- Several modules here are over the 600-line limit, including `loop.py`, `memory/_session.py`, `mcp_client.py`, `permissions.py`, `llm.py`, `onboarding.py`, and `session_store.py`.
+- Several modules here are over the 600-line limit, including `loop.py`, `memory/_session.py`, `mcp_client.py`, `permissions.py`, `llm.py`, `onboarding.py`, and `sessions/_store.py`.
   Don't make them bigger, except for up to 10 lines for an import, a call into new code, or a registration line.
   Put new code in a new module and call it from there.
 - Shared fakes for core protocols go in `testing.py`, which only tests import.
@@ -35,7 +35,7 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
   Never load `.env` here (BB-2).
 - Don't print or use Rich here.
   Log through `logging.getLogger(__name__)`, and let the CLI or TUI format output.
-- SQL lives only in stores such as `session_store.py`, with parameters for every value.
+- SQL lives only in stores such as `sessions/_store.py`, with parameters for every value.
   A store over the size limit becomes a package in its cleanup; until then, put new queries in a new module next to it that the store calls.
   A schema change needs a migration through `apply_migrations` in `migrations.py` and a test that upgrades an existing database.
 - Every exception derives from `HachiError` in `errors.py`.

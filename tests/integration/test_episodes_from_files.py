@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryManager, MemoryWriter
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.orchestrator import AgentSession
 
 

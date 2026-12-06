@@ -98,7 +98,7 @@ def test_record_background_usage_writes_to_daily_ledger(tmp_path) -> None:
     # outside the per-session CostTracker. Its spend must still hit the durable daily
     # ledger so /spend and the daily spend cap (which read this ledger) account for it.
     from hachi.core.cost import record_background_usage, today_utc_str
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     store = SessionStore(db_path=str(tmp_path / "sessions.db"))
     # haiku $1/M in, $5/M out: 1000 in + 100 out = $0.001 + $0.0005 = $0.0015
@@ -270,7 +270,7 @@ def test_record_background_usage_closes_fallback_store_connection(monkeypatch, t
     import sqlite3
 
     from hachi.core.cost import record_background_usage
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     created: list[SessionStore] = []
     real_init = SessionStore.__init__
@@ -299,7 +299,7 @@ def test_record_voice_usage_closes_fallback_store_connection(monkeypatch, tmp_pa
     import sqlite3
 
     from hachi.core.cost import record_voice_usage
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     created: list[SessionStore] = []
     real_init = SessionStore.__init__
@@ -380,7 +380,7 @@ def test_record_background_usage_keys_daily_ledger_by_utc_date(monkeypatch, tmp_
 
     from hachi.core import cost as cost_mod
     from hachi.core.cost import record_background_usage
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     fixed_utc = real_datetime.datetime(2026, 7, 4, 23, 30, tzinfo=real_datetime.UTC)
 

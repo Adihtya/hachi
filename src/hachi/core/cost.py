@@ -214,7 +214,7 @@ def record_voice_usage(
         if cost > 0:
             # Record into the same daily ledger used by LLM turns.
             # Import lazily to avoid a circular import at module load time.
-            from hachi.core.session_store import SessionStore
+            from hachi.core.sessions import SessionStore
 
             # BB-56: key the daily ledger on UTC, not the host's local date.
             date_str = today_utc_str()
@@ -261,8 +261,7 @@ def record_background_usage(
     store: Any = None,
     feature: str | None = None,
 ) -> float:
-    """Record a background (non-session) LLM call's spend into the durable daily
-    ledger and return its estimated cost.
+    """Record a background LLM call's spend in the durable daily ledger and return its cost.
 
     Background work (fact extraction, durable session titling, recall summarization)
     runs outside the per-session :class:`CostTracker`, so without this its spend is
@@ -272,7 +271,7 @@ def record_background_usage(
     Args:
         model:   Model id the background call used (priced via :func:`pricing_for`).
         usage:   Token usage from the call's ``LLMResponse``.
-        store:   Optional :class:`~hachi.core.session_store.SessionStore` (mainly for
+        store:   Optional :class:`~hachi.core.sessions.SessionStore` (mainly for
             tests). When ``None`` the shared gateway store is used, else a short-lived
             one is opened.
         feature: Optional feature label for per-feature attribution (R10).
@@ -304,7 +303,7 @@ def record_background_usage(
         if shared is not None:
             shared.record_daily_cost(date_str, cost)
         else:
-            from hachi.core.session_store import SessionStore
+            from hachi.core.sessions import SessionStore
 
             # BB-42: this short-lived store is never shared, so it must be shut
             # down here. Otherwise its sqlite3/WAL connection leaks for the
@@ -531,8 +530,10 @@ class CostTracker:
             facc[5] += 1
 
     def cache_metrics(self, model: str, usage: TokenUsage) -> dict[str, float | int | str]:
-        """Per-call cache/cost breakdown for observability: hit-rate, fresh-vs-cached
-        cost split, and what this call would cost with no cache / a full cache.
+        """Return one call's cache hit rate and cost breakdown, for observability.
+
+        The breakdown splits the cost into fresh and cached input, and gives what the
+        call would cost with no cache and with a full cache.
 
         Used by the execution loop to emit a ``cache_metrics`` event after each
         generation so cache effectiveness is visible per request instead of only in

@@ -68,7 +68,7 @@ The target layout splits it into these subpackages, and each cleanup issue under
 | `core.llm` | Model clients, providers, routing, and cost. | `llm.py`, `unofficial_providers.py`, `cost.py`, `cache_observability.py`, and the `providers` and `routing` subpackages |
 | `core.memory` | Storing, indexing, and recalling memory. | Done in #255: the former `memory.py` (now `_session.py`), the `memory_*.py` modules except `memory_guard.py`, `conversation_memory.py`, `graph_recall.py`, and `user_profile.py` |
 | `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, `rate_limit.py` |
-| `core.sessions` | Session persistence and titles. | `session_store.py`, `session_titler.py` |
+| `core.sessions` | Session persistence and titles. | Done in #257: `session_store.py` (now `_store.py`) and `session_titler.py` (now `_titler.py`) |
 | `core.config` | Settings, paths, and first-run setup. | `settings.py`, `config_loader.py`, `config_validate.py`, `paths.py`, `timezones.py`, `onboarding.py`, `suggestion_chips.py` |
 | `core.skills` | `.og` packs, their index, and their history. | `og_pack.py`, `pack_index.py`, `bundled_packs.py`, `community_packs.py`, `skill_packs.py`, `og_history.py`, `assertion_eval.py`, `models.py`, `constants.py` |
 | `core.events` | The event taxonomy, the event bus, and the read models built from events. | Done in #260: `event_bus.py` (now `_bus.py`), `runtime_events.py` (now `_taxonomy.py`), and `runtime_read_models.py` (now `_read_models.py`) |

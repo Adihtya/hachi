@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 # ---------------------------------------------------------------------------
 # Helpers

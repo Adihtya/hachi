@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from hachi.core.cost import today_utc_str
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.orchestrator import AgentSession
 
 # ---------------------------------------------------------------------------

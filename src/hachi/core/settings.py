@@ -266,7 +266,7 @@ class EvalReportSettings(BaseModel):
 
     When ``enabled=True`` the gateway boots a resident daemon thread that wakes
     every ``interval_seconds`` (default: one week), reads the interaction_log via
-    the live :class:`~hachi.core.session_store.SessionStore`, builds a failure
+    the live :class:`~hachi.core.sessions.SessionStore`, builds a failure
     report, and writes both ``eval-report-<stamp>.md`` and
     ``eval-report-<stamp>.json`` to ``state_dir/eval-reports/``.
 
