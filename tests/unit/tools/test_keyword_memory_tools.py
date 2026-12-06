@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from hachi.core.agent import ToolRegistry
 from hachi.core.llm import ToolCall
-from hachi.core.loop import ToolRegistry
 from hachi.core.memory import PROFILE_LIMIT, FTS5MemoryProvider, MemoryIndex, MemoryWriter
 from hachi.tools.keyword_memory_tools import use_keyword_memory
 from hachi.tools.memory_tools import register_memory_tools

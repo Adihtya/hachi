@@ -246,7 +246,7 @@ def test_interrupt_sets_cancel_event_on_real_loop() -> None:
     """interrupt_session sets the threading.Event inside a real ExecutionLoop."""
     from unittest.mock import MagicMock
 
-    from hachi.core.loop import ExecutionLoop, ToolRegistry
+    from hachi.core.agent import ExecutionLoop, ToolRegistry
 
     registry = ToolRegistry()
     llm = MagicMock()

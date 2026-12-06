@@ -84,7 +84,7 @@ class TestPromotedConstants:
         import pathlib
 
         loop_src = (
-            pathlib.Path(__file__).parent.parent / "src" / "hachi" / "core" / "loop.py"
+            pathlib.Path(__file__).parent.parent / "src" / "hachi" / "core" / "agent" / "_loop.py"
         ).read_text(encoding="utf-8")
         tree = ast.parse(loop_src)
 
@@ -120,7 +120,7 @@ class TestPromotedConstants:
         import pathlib
 
         loop_src = (
-            pathlib.Path(__file__).parent.parent / "src" / "hachi" / "core" / "loop.py"
+            pathlib.Path(__file__).parent.parent / "src" / "hachi" / "core" / "agent" / "_loop.py"
         ).read_text(encoding="utf-8")
 
         for bad in ('"llm_retry"', '"budget_exceeded"', '"session_time_limit"'):
@@ -144,9 +144,8 @@ class TestPromotedConstants:
         """
         from unittest.mock import MagicMock
 
+        from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
         from hachi.core.llm._cost import CostSnapshot, CostTracker
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
-        from hachi.core.sub_agent import SubAgentMemory
 
         events: list[tuple[str, dict[str, Any]]] = []
         registry = ToolRegistry()

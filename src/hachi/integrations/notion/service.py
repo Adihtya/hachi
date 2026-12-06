@@ -5,7 +5,7 @@ Provides the core HTTP client wrapper and authentication headers for the Notion 
 
 import httpx
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 
 class NotionService:

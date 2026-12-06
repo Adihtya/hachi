@@ -5,7 +5,7 @@ Handles creating, reading, and updating pages in the Notion workspace.
 
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.notion.service import NotionService
 
 

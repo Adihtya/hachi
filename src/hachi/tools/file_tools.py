@@ -237,7 +237,7 @@ def register_file_tools(registry: Any, gate: Any) -> None:
     """Register file attachment tools into *registry*, gated by *gate*.
 
     Args:
-        registry: :class:`~hachi.core.loop.ToolRegistry` instance.
+        registry: :class:`~hachi.core.agent.ToolRegistry` instance.
         gate:     :class:`~hachi.core.security.PermissionGate` instance.
     """
 

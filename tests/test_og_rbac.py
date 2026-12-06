@@ -22,7 +22,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.og_engine.engine import SkillEngine
 from hachi.og_engine.parser import OGNode
 from hachi.tools.delegation_tools import (

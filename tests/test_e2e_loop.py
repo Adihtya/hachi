@@ -22,10 +22,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
-from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.memory import MemoryManager
-from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
 # Harness primitives, reused by all scenarios
@@ -742,7 +741,7 @@ def test_last_tool_calls_resets_each_run() -> None:
 
 
 def test_last_suspend_records_wait_condition_on_suspend() -> None:
-    from hachi.core.loop import SuspendWorkflow
+    from hachi.core.agent import SuspendWorkflow
 
     reg = ToolRegistry()
 

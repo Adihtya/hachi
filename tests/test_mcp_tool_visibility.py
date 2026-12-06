@@ -14,7 +14,7 @@ Fix:
 
 from __future__ import annotations
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 
 class TestMcpToolVisibility:

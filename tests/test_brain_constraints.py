@@ -50,7 +50,7 @@ def _composed_brain_prompt() -> str:
     (``parse_og_file`` → ``_render_brain_prompt`` → ``build_stable_base``),
     ensuring the full composition stack is exercised.
     """
-    from hachi.core.prompt_composer import build_stable_base
+    from hachi.core.agent import build_stable_base
     from hachi.gateway.workspace import _render_brain_prompt
     from hachi.og_engine.parser import parse_og_file
 

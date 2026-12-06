@@ -1,9 +1,9 @@
 """Thin metrics facade: counters and histograms for Hachi's key signals.
 
-``setup_from_config(kind, endpoint)`` mirrors
-the tracing API; call sites in ``loop.py`` / ``cost.py`` / ``boot_agent``
-record real data.  All calls are no-ops when OTel metrics is not configured
-so there is zero overhead in the default deployment.
+``setup_from_config(kind, endpoint)`` mirrors the tracing API, and
+``_apply_observability_settings`` in ``gateway/orchestrator.py`` calls it. Nothing
+records metrics through this facade yet. All calls are no-ops when OTel metrics is
+not configured, so there is zero overhead in the default deployment.
 
 Layering note
 -------------

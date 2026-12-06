@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.idempotency import IdempotencyGuard
+from hachi.core.agent import IdempotencyGuard
 from hachi.integrations.google.client import GoogleHTTPClient
 from hachi.integrations.google.gmail import GmailService
 

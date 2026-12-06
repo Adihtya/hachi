@@ -5,9 +5,8 @@ from __future__ import annotations
 import datetime
 import zoneinfo
 
+from hachi.core.agent import ToolRegistry, make_idempotency_key
 from hachi.core.config import DEFAULT_TIMEZONE, resolve_timezone_name, resolve_tzinfo
-from hachi.core.idempotency import make_idempotency_key
-from hachi.core.loop import ToolRegistry
 from hachi.core.validators import (
     validate_emails,
     validate_iso_datetime,

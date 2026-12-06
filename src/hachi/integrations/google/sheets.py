@@ -2,7 +2,7 @@
 Google Sheets Service Plugin
 """
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.validators import validate_a1_range
 from hachi.integrations.google.service import GoogleService
 

@@ -15,7 +15,7 @@ Benefits:
 import datetime
 from dataclasses import dataclass
 
-from hachi.core.prompt_composer import compose as _compose_prompt
+from hachi.core.agent._prompt_composer import compose as _compose_prompt
 
 
 # CPython 3.14 note: frozen+slots dataclasses raise TypeError (not FrozenInstanceError)

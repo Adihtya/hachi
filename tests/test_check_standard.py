@@ -50,7 +50,7 @@ def _rules(findings: list[object]) -> list[str]:
 
 
 def test_size_limit_covers_package_python_and_frontend_source() -> None:
-    assert is_sized("src/hachi/core/loop.py")
+    assert is_sized("src/hachi/core/agent/_loop.py")
     assert is_sized("frontend/src/routes/work.tsx")
     assert is_sized("frontend/src/lib/data/client.ts")
     assert not is_sized("frontend/src/lib/data/schema.d.ts")

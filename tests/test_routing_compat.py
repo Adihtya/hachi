@@ -40,7 +40,7 @@ class TestRoutingPolicyBackCompat:
 
     def test_loop_without_router_uses_direct_client(self) -> None:
         """ExecutionLoop with no router= must behave identically to today."""
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
+        from hachi.core.agent import ExecutionLoop, ToolRegistry
 
         class _DummyClient(BaseLLMClient):
             model = "dummy"
@@ -64,7 +64,7 @@ class TestRoutingPolicyBackCompat:
         assert loop.router is None
 
     def test_loop_with_router_stores_router(self) -> None:
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
+        from hachi.core.agent import ExecutionLoop, ToolRegistry
 
         class _DummyClient(BaseLLMClient):
             model = "dummy"
@@ -96,7 +96,7 @@ class TestSubAgentD2Regression:
 
     def test_anthropic_session_builds_anthropic_client(self, monkeypatch) -> None:
         """Anthropic session preserved: _create_client returns AnthropicClient."""
-        from hachi.core.sub_agent import SubAgentRuntime
+        from hachi.core.agent import SubAgentRuntime
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-test-key")
 
@@ -109,8 +109,8 @@ class TestSubAgentD2Regression:
 
     def test_openai_session_builds_openai_compat_client(self) -> None:
         """OpenAI-compatible session → OpenAICompatibleClient."""
+        from hachi.core.agent import SubAgentRuntime
         from hachi.core.llm import OpenAICompatibleClient
-        from hachi.core.sub_agent import SubAgentRuntime
 
         fake_oai = OpenAICompatibleClient(
             base_url="http://localhost:11434/v1",
@@ -128,7 +128,7 @@ class TestSubAgentD2Regression:
         Unsets the API key so the client constructor raises a predictable error,
         proving we attempted to build an AnthropicClient (not a silently null client).
         """
-        from hachi.core.sub_agent import SubAgentRuntime
+        from hachi.core.agent import SubAgentRuntime
 
         # Ensure no API key so the AnthropicClient constructor raises ValueError.
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -139,8 +139,8 @@ class TestSubAgentD2Regression:
 
     def test_explicit_model_override_preserves_openai_provider(self) -> None:
         """Explicit model= override with an OpenAI session reuses OpenAI provider."""
+        from hachi.core.agent import SubAgentRuntime
         from hachi.core.llm import OpenAICompatibleClient
-        from hachi.core.sub_agent import SubAgentRuntime
 
         fake_oai = OpenAICompatibleClient(
             base_url="http://groq.internal/v1",

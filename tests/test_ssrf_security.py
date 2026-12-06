@@ -16,8 +16,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from hachi.core.agent import ToolRegistry
 from hachi.core.browser import BrowserController, BrowserUnavailable
-from hachi.core.loop import ToolRegistry
 from hachi.core.security import ValidationResult, validate_outbound_url
 from hachi.tools.browser_tools import _make_browse_web
 

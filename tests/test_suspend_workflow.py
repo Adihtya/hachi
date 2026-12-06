@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hachi.core.loop import SuspendWorkflow
+from hachi.core.agent import SuspendWorkflow
 from hachi.tools.workflow_tools import register_workflow_tools
 
 # ---------------------------------------------------------------------------

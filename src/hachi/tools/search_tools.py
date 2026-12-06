@@ -208,7 +208,7 @@ def register_search_tools(
     """Register ``web_search`` and ``extract_url`` tools onto *registry*.
 
     Args:
-        registry: A :class:`~hachi.core.loop.ToolRegistry` instance.
+        registry: A :class:`~hachi.core.agent.ToolRegistry` instance.
         provider: A :class:`~hachi.core.providers.search.SearchProvider`
                   implementation (e.g. ``TavilySearchProvider``).
         cache:    A :class:`~hachi.core.search_cache.SearchCache` instance.

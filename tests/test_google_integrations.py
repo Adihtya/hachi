@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.calendar import CalendarService
 from hachi.integrations.google.gmail import GmailService
 

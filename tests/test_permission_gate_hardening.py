@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.security._permissions import (
     _DEFAULT_BLOCKED,
     PermissionGate,

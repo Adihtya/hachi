@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.rest_adapter import (
     _MAX_REST_RESPONSE_CHARS,
     UniversalRestAdapter,

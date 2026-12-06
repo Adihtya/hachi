@@ -17,12 +17,11 @@ from typing import Any
 
 import pytest
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.llm import Capability, classify_turn_capability
 from hachi.core.llm._client import LLMResponse, TokenUsage
 from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 from hachi.core.llm._routing.router import NoRouteError, ResolvedModel
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
 # Test doubles, reused across all scenarios
@@ -413,7 +412,7 @@ class TestNoRouteErrorFallback:
             base_system_prompt="test",
             router=raising_router,
         )
-        with caplog.at_level(logging.WARNING, logger="hachi.core.loop"):
+        with caplog.at_level(logging.WARNING, logger="hachi.core.agent._loop"):
             loop.run()
 
         assert any("routing" in r.getMessage().lower() for r in caplog.records), (
@@ -440,7 +439,7 @@ class TestNoRouteErrorFallback:
             base_system_prompt="test",
             router=_BrokenRouter(),
         )
-        with caplog.at_level(logging.WARNING, logger="hachi.core.loop"):
+        with caplog.at_level(logging.WARNING, logger="hachi.core.agent._loop"):
             loop.run()
 
         assert any("routing" in r.getMessage().lower() for r in caplog.records), (

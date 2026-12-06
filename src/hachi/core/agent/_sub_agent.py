@@ -1,5 +1,4 @@
-"""
-Sub-Agent Runtime: Isolated Execution Engine for Delegated Tasks
+"""Sub-agent runtime: an isolated execution engine for delegated tasks.
 
 This module implements the core Sub-Agent Runtime for the Hachi Delegation
 Architecture. It enables the Main Orchestrator to spawn fire-and-forget sub-agents
@@ -34,14 +33,14 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from hachi.core.config import get_hachi_paths
-from hachi.core.llm import AnthropicClient, BaseLLMClient, Message
-from hachi.core.loop import (
+from hachi.core.agent._loop import (
     INCOMPLETE_RESULT_PREFIX,
     AgentException,
     ExecutionLoop,
     ToolRegistry,
 )
+from hachi.core.config import get_hachi_paths
+from hachi.core.llm import AnthropicClient, BaseLLMClient, Message
 from hachi.og_engine.parser import OGFile, parse_og_file
 
 if TYPE_CHECKING:
@@ -446,7 +445,7 @@ class RoleResolver:
         self._legacy_roles_dir: Path | None = (
             Path.home() / ".hachi" / "skills" / ROLES_DIRECTORY_NAME if _using_default else None
         )
-        self._builtin_dir = Path(__file__).parent.parent / "default_skills" / ROLES_DIRECTORY_NAME
+        self._builtin_dir = Path(__file__).parents[2] / "default_skills" / ROLES_DIRECTORY_NAME
 
     def resolve(self, role: str) -> Path:
         """Resolve a role name to its absolute .og file path.
@@ -579,6 +578,10 @@ class SubAgentRuntime:
             timeout_seconds:  Wall-clock timeout in seconds.
             workspace_dir:    Path to ~/.hachi/ (auto-resolved if None).
             on_event:         Optional callback for execution progress events.
+            cost_tracker:     The parent session's cost tracker, which records the
+                              sub-agent's spend. ``None`` records nothing and also
+                              turns off the cost and token caps below and the token
+                              safety ceiling.
             max_cost_usd:         Per-session cost cap passed straight through to the
                                   sub-agent's own ExecutionLoop.  Callers (delegate_task)
                                   should default this to the PARENT session's configured

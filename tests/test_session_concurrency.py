@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from unittest.mock import MagicMock
 
-from hachi.core.loop import ExecutionLoop
+from hachi.core.agent import ExecutionLoop
 from hachi.core.memory import MemoryManager
 from hachi.gateway.orchestrator import AgentSession
 

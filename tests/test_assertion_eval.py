@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.core.skills._assertion_eval import (
     AssertionReport,
     evaluate_assertion,

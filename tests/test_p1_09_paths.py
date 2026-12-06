@@ -48,7 +48,7 @@ def test_skill_engine_uses_platformdirs_state_dir(tmp_path, monkeypatch):
 
 def test_role_resolver_uses_platformdirs_data_dir(tmp_path, monkeypatch):
     """RoleResolver._roles_dir is under data_dir/skills/roles."""
-    import hachi.core.sub_agent as sub_agent_mod
+    import hachi.core.agent._sub_agent as sub_agent_mod
 
     mock_paths = _mock_paths(tmp_path)
     monkeypatch.setattr(sub_agent_mod, "get_hachi_paths", lambda: mock_paths)
@@ -59,7 +59,7 @@ def test_role_resolver_uses_platformdirs_data_dir(tmp_path, monkeypatch):
 
 def test_role_resolver_resolves_builtin_role(tmp_path, monkeypatch):
     """Built-in roles (default_skills/roles/) still resolve after the path change."""
-    import hachi.core.sub_agent as sub_agent_mod
+    import hachi.core.agent._sub_agent as sub_agent_mod
 
     mock_paths = _mock_paths(tmp_path)
     monkeypatch.setattr(sub_agent_mod, "get_hachi_paths", lambda: mock_paths)
@@ -73,7 +73,7 @@ def test_role_resolver_resolves_builtin_role(tmp_path, monkeypatch):
 
 def test_role_resolver_falls_back_to_legacy_roles(tmp_path, monkeypatch):
     """If a role exists only in the legacy dir, it is found via the legacy shim."""
-    import hachi.core.sub_agent as sub_agent_mod
+    import hachi.core.agent._sub_agent as sub_agent_mod
 
     mock_paths = _mock_paths(tmp_path)
     monkeypatch.setattr(sub_agent_mod, "get_hachi_paths", lambda: mock_paths)
@@ -94,7 +94,7 @@ def test_role_resolver_falls_back_to_legacy_roles(tmp_path, monkeypatch):
 
 def test_role_resolver_explicit_workspace_dir_disables_legacy_shim(tmp_path):
     """When workspace_dir is passed explicitly, the legacy shim is not applied."""
-    from hachi.core.sub_agent import RoleResolver
+    from hachi.core.agent import RoleResolver
 
     resolver = RoleResolver(workspace_dir=tmp_path)
     assert resolver._legacy_roles_dir is None
@@ -103,7 +103,7 @@ def test_role_resolver_explicit_workspace_dir_disables_legacy_shim(tmp_path):
 @pytest.mark.parametrize("role", ["analyst", "coder", "researcher"])
 def test_role_resolver_lists_builtin_roles(tmp_path, monkeypatch, role):
     """list_available_roles() includes all shipped roles."""
-    import hachi.core.sub_agent as sub_agent_mod
+    import hachi.core.agent._sub_agent as sub_agent_mod
 
     mock_paths = _mock_paths(tmp_path)
     monkeypatch.setattr(sub_agent_mod, "get_hachi_paths", lambda: mock_paths)

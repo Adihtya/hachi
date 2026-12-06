@@ -9,8 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from hachi.core.idempotency import make_idempotency_key
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry, make_idempotency_key
 from hachi.core.security import guard_untrusted
 from hachi.core.validators import validate_email, validate_emails
 from hachi.integrations.google.service import GoogleService

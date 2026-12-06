@@ -492,8 +492,8 @@ def _build_real_registry(
     ~/.hachi/settings.toml is touched.  MCP-management tools are wired to
     ``tmp_path`` when provided.
     """
+    from hachi.core.agent import ToolRegistry
     from hachi.core.config import ResolvedConfig
-    from hachi.core.loop import ToolRegistry
     from hachi.tools.config_tools import (
         GET_AGENT_CONFIG_SCHEMA,
         SET_AGENT_CONFIG_SCHEMA,
@@ -625,9 +625,9 @@ class TestToolCallableIntegration:
 
     def test_set_then_get_round_trip(self) -> None:
         """set_agent_config followed by get_agent_config reflects the written value."""
+        from hachi.core.agent import ToolRegistry
         from hachi.core.config._settings import AgentSettings, ResolvedConfig
         from hachi.core.llm import ToolCall
-        from hachi.core.loop import ToolRegistry
         from hachi.tools.config_tools import (
             GET_AGENT_CONFIG_SCHEMA,
             SET_AGENT_CONFIG_SCHEMA,

@@ -117,7 +117,7 @@ def build_core_registry():  # noqa: ANN201 (avoids circular import in type hint)
     The schemas are identical to what the real boot sequence registers, so token
     counts are accurate.
     """
-    from hachi.core.loop import ToolRegistry
+    from hachi.core.agent import ToolRegistry
     from hachi.gateway.orchestrator import _CORE_TOOL_NAMES, _GROUP_BY_TOOL_NAME
     from hachi.tools.memory_tools import register_memory_tools, register_session_tools
     from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools, register_og_tools
@@ -235,10 +235,9 @@ def measure_live() -> dict[str, Any]:
     """
     _load_config_env()
 
+    from hachi.core.agent import ExecutionLoop, SubAgentMemory
     from hachi.core.config import get_hachi_paths, load_effective_config
     from hachi.core.llm import CostTracker, create_llm_client
-    from hachi.core.loop import ExecutionLoop
-    from hachi.core.sub_agent import SubAgentMemory
 
     config = load_effective_config()
     raw = config.model_dump(mode="python")

@@ -24,7 +24,7 @@ User input
                        │ run()
                        ▼
           ┌────────────────────────┐
-          │  ExecutionLoop (ReAct) │  src/hachi/core/loop.py
+          │  ExecutionLoop (ReAct) │  src/hachi/core/agent/_loop.py
           │  tool calls ↔ LLM     │
           └────────────┬───────────┘
               ┌────────┴────────┐
@@ -41,15 +41,15 @@ User input
 |------|------|
 | `src/hachi/cli/main.py` | Typer CLI + in-process gateway runtime |
 | `src/hachi/gateway/orchestrator.py` | Session boot: wires workspace, tools, LLM, memory |
-| `src/hachi/core/loop.py` | ReAct execution loop; drives tool calling |
-| `src/hachi/core/turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |
+| `src/hachi/core/agent/_loop.py` | ReAct execution loop; drives tool calling |
+| `src/hachi/core/agent/_turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |
 | `src/hachi/og_engine/` | ObjectGraph (`.og`) parser and skill indexer |
 | `src/hachi/tools/` | All LLM-callable tool implementations |
 | `src/hachi/tui/cockpit/app.py` | Textual UI ("Hachi Cockpit") |
 | `src/hachi/gateway/fastapi_app.py` | FastAPI control plane (REST + SSE) |
 | `src/hachi/core/events/_taxonomy.py` | Typed event contract consumed by TUI and gateway |
 
-## Core loop (`src/hachi/core/loop.py`)
+## Core loop (`src/hachi/core/agent/_loop.py`)
 
 The loop implements the ReAct (reason + act) pattern:
 
@@ -109,7 +109,7 @@ Failed writes surface in the `jobs/failed` read-model (visible in the TUI badge)
 `PermissionGate` wraps every OS-touching tool call and checks the gate at call time, not as a prompt.
 Denials emit `tool.call.denied` runtime events.
 
-## Sub-agent delegation (`src/hachi/core/sub_agent.py`)
+## Sub-agent delegation (`src/hachi/core/agent/_sub_agent.py`)
 
 `delegate_task(role="...", task="...")` creates a scoped `ToolRegistry`, loads the matching `brain-<role>.og` via `RoleResolver`, and runs a child `ExecutionLoop` in isolation.
 Results return via `delegation_log` in `MemoryVault`.
