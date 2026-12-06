@@ -198,7 +198,7 @@ Registry tables are tuples or frozen mappings, not lists that code appends to at
 |:--|:--|:--|:--|
 | Model provider | `AIProvider` in `src/hachi/core/providers/base.py` | `ProviderRegistry` in `src/hachi/core/providers/registry.py` | one module in `providers` |
 | Integration | none yet; `ConnectorDef` in `src/hachi/integrations/connector_registry.py` describes the connection | the `CONNECTORS` list in the same module | one folder, such as `src/hachi/integrations/notion` |
-| Tool | the schema and function pair that `ToolRegistry` in `src/hachi/core/agent/_loop.py` registers | the `TOOL_SPECS` table in `src/hachi/tools/registration.py` | one module in `src/hachi/tools` |
+| Tool | the schema and function pair that `ToolRegistry` in `src/hachi/core/agent/_loop.py` registers | the `TOOL_SPECS` table in `src/hachi/tools/catalog.py` | one module in `src/hachi/tools` |
 | Channel | `ChannelAdapter` in `src/hachi/channels/base.py`, an abstract base class | none yet; `src/hachi/cli/commands/channel.py` builds the Telegram and WhatsApp adapters | one module in `src/hachi/channels` |
 
 Adding one means adding its module or folder, with its own tests, and one registration line.
