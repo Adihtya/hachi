@@ -147,6 +147,31 @@ def test_findings_that_move_with_code_still_count_as_existing() -> None:
     assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
 
 
+def test_a_moved_module_does_not_turn_an_import_used_for_typing_into_a_new_finding() -> None:
+    # BB-164: ruff calls a typing-only import TC002 (third-party) when its module
+    # doesn't resolve, as the old path of a moved module doesn't, and TC001 when it does.
+    body = "\n\ndef f(e: HachiError) -> None:\n    return None\n"
+    before = "from __future__ import annotations\n\nfrom hachi.core.moved_away import HachiError\n"
+    after = "from __future__ import annotations\n\nfrom hachi.core.errors import HachiError\n"
+    versions = [_modified("src/hachi/core/a.py", before + body, after + body)]
+
+    assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
+
+
+def test_a_new_import_used_only_for_typing_is_still_a_new_finding() -> None:
+    body = "\n\ndef f(e: HachiError) -> None:\n    return None\n"
+    before = "from __future__ import annotations\n" + body.replace("HachiError", "object")
+    after = (
+        "from __future__ import annotations\n\nfrom hachi.core.errors import HachiError\n" + body
+    )
+    versions = [_modified("src/hachi/core/a.py", before, after)]
+
+    findings = counted_findings(versions, "ruff", rule_counts, describe_rule)
+
+    assert len(findings) == 1
+    assert "TC001" in str(findings[0])
+
+
 def test_pragma_comments_are_not_commented_out_code() -> None:
     source = "# prose: off\nTEXT = 'x'\n# prose: on\n"
     assert rule_counts(source, "src/hachi/core/a.py")["ERA001"] == 0
