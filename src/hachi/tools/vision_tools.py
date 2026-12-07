@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import base64
 import io
-import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -33,6 +32,7 @@ from urllib.parse import urlparse
 import httpx
 
 from hachi.core.agent import ToolResultBlocks
+from hachi.core.config import read_env
 from hachi.core.security import validate_outbound_url
 from hachi.tools.os_tools import _normalize_user_path
 
@@ -136,7 +136,7 @@ def _tier_blocked(gate: Any | None) -> str | None:
 
 
 def _allow_private() -> bool:
-    return os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
+    return read_env("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
         "1",
         "true",
         "yes",
