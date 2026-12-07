@@ -50,6 +50,7 @@ from hachi.gateway.control_plane import (
 )
 from hachi.gateway.routes.og import build_og_router
 from hachi.gateway.routes.setup import build_setup_router
+from hachi.gateway.routes.spend import build_spend_router
 from hachi.gateway.slash_commands import remember_reply
 
 _APPROVALS_AVAILABLE = True
@@ -2029,7 +2030,7 @@ def create_gateway_app(
     authoring_router = APIRouter(
         prefix="/authoring", tags=["authoring"], dependencies=protected_dependencies
     )
-    spend_router = APIRouter(tags=["spend"], dependencies=protected_dependencies)
+    spend_router = build_spend_router(control_plane, protected_dependencies)
 
     @skills_router.get("/skills")
     async def get_skills() -> Any:
@@ -2139,16 +2140,6 @@ def create_gateway_app(
         return await anyio.to_thread.run_sync(
             lambda: control_plane.authoring_save_source(name, content)
         )
-
-    @spend_router.get("/spend")
-    async def get_spend(session_id: str | None = Query(default=None)) -> Any:
-        """Return per-turn token/cost rows, compaction events, and model totals."""
-        return control_plane.spend(session_id=session_id)
-
-    @spend_router.get("/spend/daily")
-    async def get_spend_daily() -> Any:
-        """Return today's accumulated spend from the daily ledger plus configured caps."""
-        return control_plane.spend_daily()
 
     @system.put("/capabilities/{cap_id}/enabled")
     async def put_capability_enabled(
