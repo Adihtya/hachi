@@ -44,6 +44,12 @@ from hachi.gateway.control_plane import (
     SessionExpiredError,
 )
 from hachi.gateway.errors import error_response
+from hachi.gateway.openai_chat import (
+    ChatTurn,
+    completion_body,
+    stream_chat_turn,
+    unrecognized_model_error,
+)
 from hachi.gateway.routes.approvals import build_approvals_router
 from hachi.gateway.routes.authoring import build_authoring_router
 from hachi.gateway.routes.channels import build_channels_router
@@ -1102,189 +1108,31 @@ def create_gateway_app(
         if not openai_limiter.allow(rate_key):
             raise HTTPException(status_code=429, detail="rate limit exceeded; slow down")
 
-        # BB-58: validate (not silently ignore) the requested model. When the
-        # control plane has allowlist data (list_all_models, the same data that
-        # powers GET /config/models/all), reject unrecognized model ids instead
-        # of silently substituting a default. When no allowlist data is wired
-        # (handler not attached), fail open because there is nothing to validate against.
+        # BB-58: validate (not silently ignore) the requested model.
         requested_model = (payload.model or "").strip()
         if requested_model:
-            try:
-                all_models = await anyio.to_thread.run_sync(control_plane.list_all_models)
-            except Exception:
-                all_models = {}
-            known_models: set[str] = set()
-            if isinstance(all_models, dict):
-                for ids in all_models.values():
-                    if isinstance(ids, list):
-                        known_models.update(str(i) for i in ids)
-            if known_models and requested_model not in known_models:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"model '{requested_model}' is not recognized or allowed",
-                )
+            model_error = await unrecognized_model_error(control_plane, requested_model)
+            if model_error is not None:
+                raise HTTPException(status_code=400, detail=model_error)
 
-        chat_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
-        created_ts = int(time.time())
-        model_name = payload.model or "hachi"
+        turn = ChatTurn(
+            chat_id=f"chatcmpl-{uuid.uuid4().hex[:24]}",
+            created=int(time.time()),
+            model=payload.model or "hachi",
+            prompt=prompt,
+            caller_hash=caller_hash,
+        )
 
         if not payload.stream:
             # Full agent turn is synchronous; run it in a thread so the event loop stays free.
             result = await anyio.to_thread.run_sync(
                 lambda: control_plane.complete_chat(prompt, owner_token_hash=caller_hash)
             )
-            reply = result.get("response", "")
-            return {
-                "id": chat_id,
-                "object": "chat.completion",
-                "created": created_ts,
-                "model": model_name,
-                "choices": [
-                    {
-                        "index": 0,
-                        "message": {"role": "assistant", "content": reply},
-                        "finish_reason": "stop",
-                    }
-                ],
-                "usage": {
-                    "prompt_tokens": 0,
-                    "completion_tokens": 0,
-                    "total_tokens": 0,
-                },
-            }
+            return completion_body(turn, result.get("response", ""))
 
         # Streaming path: forward text.stream.delta events as OpenAI SSE chunks.
-        # Each chunk carries one text fragment so clients can render incrementally.
-        async def _openai_event_stream() -> AsyncIterator[str]:
-            # Create/get the session before starting the turn so we can read its events.
-            session_key = f"openai-{chat_id}"
-            session_id: str = await anyio.to_thread.run_sync(
-                lambda: control_plane.get_or_create_session(
-                    session_key, owner_token_hash=caller_hash
-                )
-            )
-
-            # Snapshot the event cursor so only events from THIS turn are forwarded.
-            initial = control_plane.read_session_events(session_id=session_id, after=0, limit=10000)
-            cursor = max((e["sequence"] for e in initial.get("events", [])), default=0)
-
-            # OpenAI streaming: role chunk first, then content deltas.
-            yield (
-                "data: "
-                + json.dumps(
-                    {
-                        "id": chat_id,
-                        "object": "chat.completion.chunk",
-                        "created": created_ts,
-                        "model": model_name,
-                        "choices": [
-                            {
-                                "index": 0,
-                                "delta": {"role": "assistant"},
-                                "finish_reason": None,
-                            }
-                        ],
-                    }
-                )
-                + "\n\n"
-            )
-
-            # Run the full agent turn in a background task.
-            turn_done: asyncio.Event = asyncio.Event()
-
-            async def _run_turn() -> None:
-                try:
-                    await anyio.to_thread.run_sync(
-                        lambda: control_plane.send_message(session_id=session_id, prompt=prompt)
-                    )
-                finally:
-                    turn_done.set()
-
-            turn_task: asyncio.Task[None] = asyncio.create_task(_run_turn())
-            # Event-driven wake instead of a fixed 0.05 s busy-poll.
-            _sse_wake = asyncio.Event()
-            _sse_wake.set()  # fire immediately on first iteration
-
-            async def _sse_trigger() -> None:
-                while True:
-                    await asyncio.sleep(0.05)
-                    _sse_wake.set()
-
-            _sse_trigger_task: asyncio.Task[None] = asyncio.create_task(_sse_trigger())
-            try:
-                while True:
-                    await _sse_wake.wait()
-                    _sse_wake.clear()
-
-                    if await request.is_disconnected():
-                        turn_task.cancel()
-                        # Cancel the worker thread as well as the coroutine.
-                        control_plane.interrupt(session_id)
-                        return
-
-                    batch = control_plane.read_session_events(
-                        session_id=session_id, after=cursor, limit=200
-                    )
-                    events = batch.get("events", [])
-
-                    for event in events:
-                        cursor = event["sequence"]
-                        if event.get("event_type") == "text.stream.delta":
-                            text = (event.get("payload") or {}).get("text", "")
-                            if text:
-                                yield (
-                                    "data: "
-                                    + json.dumps(
-                                        {
-                                            "id": chat_id,
-                                            "object": "chat.completion.chunk",
-                                            "created": created_ts,
-                                            "model": model_name,
-                                            "choices": [
-                                                {
-                                                    "index": 0,
-                                                    "delta": {"content": text},
-                                                    "finish_reason": None,
-                                                }
-                                            ],
-                                        }
-                                    )
-                                    + "\n\n"
-                                )
-
-                    if turn_done.is_set() and not events:
-                        break
-            finally:
-                _sse_trigger_task.cancel()
-                try:
-                    await _sse_trigger_task
-                except asyncio.CancelledError:
-                    pass
-                if not turn_task.done():
-                    turn_task.cancel()
-                    try:
-                        await turn_task
-                    except asyncio.CancelledError:
-                        pass
-
-            # Finish chunk signals end of stream.
-            yield (
-                "data: "
-                + json.dumps(
-                    {
-                        "id": chat_id,
-                        "object": "chat.completion.chunk",
-                        "created": created_ts,
-                        "model": model_name,
-                        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-                    }
-                )
-                + "\n\n"
-            )
-            yield "data: [DONE]\n\n"
-
         return StreamingResponse(
-            _openai_event_stream(),
+            stream_chat_turn(control_plane, request, turn),
             media_type="text/event-stream",
             headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
         )
