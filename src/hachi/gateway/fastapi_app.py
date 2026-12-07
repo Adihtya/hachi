@@ -58,6 +58,7 @@ from hachi.gateway.routes.setup import build_setup_router
 from hachi.gateway.routes.skills import build_skills_router
 from hachi.gateway.routes.spend import build_spend_router
 from hachi.gateway.routes.voice import build_voice_router
+from hachi.gateway.shared_services import resolve_session_store
 from hachi.gateway.slash_commands import remember_reply
 
 _log = logging.getLogger(__name__)
@@ -308,27 +309,6 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _thread_cap = int(os.environ.get(_GATEWAY_THREAD_LIMITER_ENV, str(_DEFAULT_THREAD_LIMITER)))
     anyio.to_thread.current_default_thread_limiter().total_tokens = _thread_cap
     yield
-
-
-def _resolve_session_store() -> Any:
-    """Return the process-wide ``SessionStore`` (preferred) or a fresh fallback, else None.
-
-    Mirrors the ``ProcessSharedServices`` access pattern used elsewhere in this module so
-    durable ingress idempotency reads/writes the same database the rest of the
-    gateway uses. Patched in tests to point at an isolated DB.
-    """
-    try:
-        from hachi.gateway.shared_services import ProcessSharedServices
-
-        shared = ProcessSharedServices.instance()
-        store = getattr(shared, "session_store", None) if shared is not None else None
-        if store is not None:
-            return store
-        from hachi.core.sessions import SessionStore
-
-        return SessionStore()
-    except Exception:  # pragma: no cover - store is best-effort; never break the turn
-        return None
 
 
 class _SPAStaticFiles(StaticFiles):
@@ -896,7 +876,7 @@ def create_gateway_app(
         # response instead of re-running the whole turn (no double spend, no duplicate
         # side effects). The header wins over the body field; an absent key disables it.
         idem_key = (request.headers.get("Idempotency-Key") or payload.idempotency_key or "").strip()
-        store = _resolve_session_store() if idem_key else None
+        store = resolve_session_store() if idem_key else None
         if store is not None:
             prior = store.get_idempotent_response(session_id, idem_key)
             if prior is not None:
@@ -2067,7 +2047,7 @@ def create_gateway_app(
             limit: Maximum rows to return (1–500; default 100).
         """
         caller_hash = _require_auth(request)
-        store = _resolve_session_store()
+        store = resolve_session_store()
         if store is None:
             raise HTTPException(status_code=503, detail="session store unavailable")
 
@@ -2103,7 +2083,7 @@ def create_gateway_app(
         Returns 404 if ``interaction_id`` does not exist.
         """
         caller_hash = _require_auth(request)
-        store = _resolve_session_store()
+        store = resolve_session_store()
         if store is None:
             raise HTTPException(status_code=503, detail="session store unavailable")
 

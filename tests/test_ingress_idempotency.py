@@ -89,7 +89,7 @@ def _client_and_session(tmp_path: Path, chat: _CountingChat) -> tuple[TestClient
 def test_duplicate_post_with_same_key_replays_without_rerunning(tmp_path: Path) -> None:
     store = SessionStore(db_path=str(tmp_path / "s.db"))
     chat = _CountingChat()
-    with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+    with patch("hachi.gateway.fastapi_app.resolve_session_store", return_value=store):
         client, session_id = _client_and_session(tmp_path, chat)
         headers = {"Idempotency-Key": "abc-123"}
         first = client.post(
@@ -108,7 +108,7 @@ def test_duplicate_post_with_same_key_replays_without_rerunning(tmp_path: Path) 
 def test_different_keys_run_independently(tmp_path: Path) -> None:
     store = SessionStore(db_path=str(tmp_path / "s.db"))
     chat = _CountingChat()
-    with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+    with patch("hachi.gateway.fastapi_app.resolve_session_store", return_value=store):
         client, session_id = _client_and_session(tmp_path, chat)
         client.post(
             f"/sessions/{session_id}/messages",
@@ -127,7 +127,7 @@ def test_different_keys_run_independently(tmp_path: Path) -> None:
 def test_no_key_means_no_idempotency(tmp_path: Path) -> None:
     store = SessionStore(db_path=str(tmp_path / "s.db"))
     chat = _CountingChat()
-    with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+    with patch("hachi.gateway.fastapi_app.resolve_session_store", return_value=store):
         client, session_id = _client_and_session(tmp_path, chat)
         client.post(f"/sessions/{session_id}/messages", json={"prompt": "hi"})
         client.post(f"/sessions/{session_id}/messages", json={"prompt": "hi"})
@@ -137,7 +137,7 @@ def test_no_key_means_no_idempotency(tmp_path: Path) -> None:
 def test_body_field_key_is_honored_as_fallback(tmp_path: Path) -> None:
     store = SessionStore(db_path=str(tmp_path / "s.db"))
     chat = _CountingChat()
-    with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+    with patch("hachi.gateway.fastapi_app.resolve_session_store", return_value=store):
         client, session_id = _client_and_session(tmp_path, chat)
         body = {"prompt": "hi", "idempotency_key": "body-key"}
         first = client.post(f"/sessions/{session_id}/messages", json=body)
