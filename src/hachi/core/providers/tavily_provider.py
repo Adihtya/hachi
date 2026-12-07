@@ -11,9 +11,9 @@ Design doc 17 §3.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from hachi.core.config import read_env
 from hachi.core.llm import Capability
 from hachi.core.providers.search import ExtractResult, SearchResult
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
@@ -50,7 +50,7 @@ def _resolve_api_key(secret_store: Any | None) -> str | None:
                 val = None
             if val:
                 return val
-    env_val = os.environ.get(_TAVILY_KEY_ENV)
+    env_val = read_env(_TAVILY_KEY_ENV)
     return env_val if env_val else None
 
 
@@ -171,7 +171,7 @@ class TavilySearchProvider:
                 )
             return results
 
-        return resilient_call(_call, self._policy, self._recorder)  # type: ignore[no-any-return]
+        return resilient_call(_call, self._policy, self._recorder)  # type: ignore[no-any-return, unused-ignore]
 
     def extract(self, url: str) -> ExtractResult:
         """Fetch and extract readable content from *url* via Tavily.

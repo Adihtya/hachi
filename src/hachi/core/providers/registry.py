@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from hachi.core.config import read_env
 from hachi.core.llm import Capability
 from hachi.core.providers.base import (
     AIProvider,
@@ -241,8 +242,6 @@ class ProviderRegistry:
         # The provider itself resolves the key lazily at call time; we only decide
         # here whether to register the adapter (defensively, no network call).
         try:
-            import os as _os
-
             _search_cfg = getattr(config, "search", None)
             _search_provider_name = (
                 getattr(_search_cfg, "provider", None) if _search_cfg is not None else None
@@ -252,7 +251,7 @@ class ProviderRegistry:
             )
 
             # Resolve key availability without triggering a network round-trip.
-            _tavily_env_key = bool(_os.environ.get("TAVILY_API_KEY", "").strip())
+            _tavily_env_key = bool((read_env("TAVILY_API_KEY") or "").strip())
             _tavily_store_key = False
             if not _tavily_env_key and secret_store is not None:
                 # The integrations UI stores the key namespaced as
