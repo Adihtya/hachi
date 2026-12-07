@@ -44,6 +44,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- The TUI opens on the chat with a focused composer and starter prompts at 80x24, instead of a dashboard with no text box and a demo transcript.
 - Pasting an API key in `hachi quickstart` no longer waits on a locked macOS Keychain: the key is checked with the provider first, the keychain write is bounded, a store that does not answer falls back to the `0600` `config_dir/.env` file, and `HACHI_SECRET_STORE=dotenv` skips the keychain entirely.
 - Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.
 - `hachi backup` and `hachi restore` cover the memory files and the memory records; before, a backup held no long-term memory on the default backend.

@@ -28,9 +28,10 @@ The screen reads ``self.app.cockpit_data`` if present; otherwise it constructs
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.screen import Screen
 from textual.timer import Timer
 from textual.widget import Widget
@@ -46,10 +47,15 @@ from hachi.tui.cockpit.views import VIEW_REGISTRY
 from hachi.tui.theme import BRAND, NAVY
 
 if TYPE_CHECKING:
+    from textual.binding import BindingType
+
     from hachi.tui.cockpit.data import CockpitData
 
-# Default starting view
-_DEFAULT_VIEW = "dashboard"
+# Chat is the default Focus altitude of the design spec, so a fresh launch
+# lands on a composer instead of a read-only dashboard.
+_DEFAULT_VIEW = "chat"
+# The cockpit home that ⌃O returns to from chat.
+_COCKPIT_HOME = "dashboard"
 # How long the g-prefix window stays open (seconds)
 _G_PREFIX_TIMEOUT = 0.9
 
@@ -64,13 +70,16 @@ class CockpitScreen(Screen[None]):
     CockpitFooter (bottom, height 1)
     """
 
-    # Disable auto-focus on mount. The chat view's composer Input is the first
-    # focusable widget in the ContentSwitcher; with auto-focus it would grab
-    # focus and swallow the cockpit's navigation keys (g-prefix, j/k, …).
-    # NOTE: "" disables auto-focus; None would *inherit* the App's AUTO_FOCUS
-    # ("*") and still focus the Input. The composer is focused explicitly via
-    # ChatView.activate_selected() when the user enters chat and presses Enter.
+    # Focus is set per view by _focus_current_view(): the chat composer takes it,
+    # data views release it. Turning auto-focus off keeps Textual from grabbing
+    # whatever focusable widget a data view happens to compose first.
     AUTO_FOCUS = ""
+
+    # ⌃K is bound by Input (delete to end of line), so the cockpit chord needs
+    # priority to reach the screen while the composer holds focus.
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("ctrl+k", "palette", "palette", show=False, priority=True),
+    ]
 
     DEFAULT_CSS = """
     CockpitScreen {
@@ -88,7 +97,7 @@ class CockpitScreen(Screen[None]):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._current_view: str = _DEFAULT_VIEW
-        self._last_cockpit: str = _DEFAULT_VIEW
+        self._last_cockpit: str = _COCKPIT_HOME
         self._g_prefix: bool = False
         self._g_timer: Timer | None = None
         self._inspector_open: bool = True
@@ -100,7 +109,9 @@ class CockpitScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         """Yield TrustBar → ContentSwitcher (all 12 views) → CockpitFooter."""
         yield TrustBar(id="cockpit-trust-bar")
-        with ContentSwitcher(initial=_DEFAULT_VIEW, id="cockpit-switcher"):
+        # The switcher matches children by widget id (view-<view_id>), so the
+        # initial value needs the view- prefix too; without it no pane is active.
+        with ContentSwitcher(initial=f"view-{_DEFAULT_VIEW}", id="cockpit-switcher"):
             for meta in VIEWS:
                 view_cls = VIEW_REGISTRY[meta.view_id]
                 yield view_cls(id=f"view-{meta.view_id}")
@@ -115,6 +126,7 @@ class CockpitScreen(Screen[None]):
         self._refresh_trust_bar()
         self._populate_current_view()
         self._update_footer()
+        self._focus_current_view()
         self.set_interval(3.0, self._cockpit_auto_refresh)
 
     def _cockpit_auto_refresh(self) -> None:
@@ -142,10 +154,10 @@ class CockpitScreen(Screen[None]):
         """Return CockpitData from the app, or construct an offline instance."""
         if hasattr(self.app, "cockpit_data"):
             # self.app is typed as App; cockpit_data is a custom attr we add in CockpitApp.
-            app: Any = self.app
-            return app.cockpit_data
+            return cast("CockpitData", self.app.cockpit_data)
         # Lazy offline fallback
         from hachi.tui.cockpit.data import CockpitData
+
         return CockpitData(None)
 
     # ------------------------------------------------------------------
@@ -165,11 +177,6 @@ class CockpitScreen(Screen[None]):
             self._last_cockpit = view_id
         self._current_view = view_id
 
-        # Release focus on every switch so a previously-focused composer (chat)
-        # doesn't keep swallowing keys from a now-hidden pane. The chat composer
-        # re-focuses only on demand via ChatView.activate_selected().
-        self.set_focus(None)
-
         # Switch the content pane
         switcher = self.query_one("#cockpit-switcher", ContentSwitcher)
         switcher.current = f"view-{view_id}"
@@ -178,6 +185,7 @@ class CockpitScreen(Screen[None]):
         self._refresh_trust_bar()
         self._update_footer()
         self._populate_current_view()
+        self._focus_current_view()
 
     def toggle_altitude(self) -> None:
         """Toggle between chat (focus) and the last cockpit view."""
@@ -185,6 +193,10 @@ class CockpitScreen(Screen[None]):
             self.go(self._last_cockpit)
         else:
             self.go("chat")
+
+    def action_palette(self) -> None:
+        """Open the command palette from the ⌃K binding."""
+        self.open_palette()
 
     def open_palette(self) -> None:
         """Open the command palette overlay.
@@ -243,13 +255,9 @@ class CockpitScreen(Screen[None]):
             event.prevent_default()
             return
 
-        # ctrl chords
+        # ctrl chords (⌃K is a priority binding, so it never reaches here)
         if event.is_printable is False or key.startswith("ctrl+"):
             ctrl_char = key.replace("ctrl+", "")
-            if ctrl_char == "k":
-                self.open_palette()
-                event.prevent_default()
-                return
             if ctrl_char == "o":
                 self.toggle_altitude()
                 event.prevent_default()
@@ -292,6 +300,11 @@ class CockpitScreen(Screen[None]):
                 if active is not None and hasattr(active, "activate_selected"):
                     active.activate_selected()
                 event.prevent_default()
+                return
+            if key == "escape":
+                # Blurring the composer hands the keyboard back to the operator
+                # keymap, where the g prefix and the hotkeys are live.
+                self.set_focus(None)
                 return
             if key == "a":
                 self.open_approval_modal()
@@ -406,8 +419,13 @@ class CockpitScreen(Screen[None]):
                 self._handle_decide_top(active, "deny")
                 event.prevent_default()
                 return
-            dash_map = {"a": "approvals", "p": "approvals", "t": "tasks",
-                        "r": "resources", "l": "audit"}
+            dash_map = {
+                "a": "approvals",
+                "p": "approvals",
+                "t": "tasks",
+                "r": "resources",
+                "l": "audit",
+            }
             if key in dash_map:
                 self.go(dash_map[key])
                 event.prevent_default()
@@ -429,9 +447,19 @@ class CockpitScreen(Screen[None]):
         except Exception:
             return None
 
-    def _dispatch_optional(
-        self, widget: Widget | None, method: str, *args: Any
-    ) -> None:
+    def _focus_current_view(self) -> None:
+        """Focus the chat composer, or release focus on a cockpit data view.
+
+        The keymap follows focus (design spec, "Navigation & focus"): a focused
+        text input types printable keys, so the g prefix and the single-key
+        hotkeys are live only once no input holds focus.
+        """
+        if self._current_view == "chat":
+            self._dispatch_optional(self._active_view(), "activate_selected")
+            return
+        self.set_focus(None)
+
+    def _dispatch_optional(self, widget: Widget | None, method: str, *args: Any) -> None:
         """Call *method* on *widget* if it exists, silently skipping if absent."""
         if widget is None:
             return
