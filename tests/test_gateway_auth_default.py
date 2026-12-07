@@ -356,18 +356,18 @@ class TestApprovalsEndpoints:
         fake_registry.resolve.return_value = resolve_returns
 
         cp = GatewayControlPlane()
-        # Patch get_approval_registry and _APPROVALS_AVAILABLE inside fastapi_app.
+        # Patch get_approval_registry and _APPROVALS_AVAILABLE in the approvals routes module.
         with (
             patch(
-                "hachi.gateway.fastapi_app._APPROVALS_AVAILABLE",
+                "hachi.gateway.routes.approvals._APPROVALS_AVAILABLE",
                 True,
             ),
             patch(
-                "hachi.gateway.fastapi_app.get_approval_registry",
+                "hachi.gateway.routes.approvals.get_approval_registry",
                 return_value=fake_registry,
             ),
             patch(
-                "hachi.gateway.fastapi_app.PermissionDecision",
+                "hachi.gateway.routes.approvals.PermissionDecision",
                 side_effect=lambda action, rationale="": SimpleNamespace(
                     action=action, rationale=rationale
                 ),
@@ -399,9 +399,9 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.list_pending.return_value = pending
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
 
@@ -421,14 +421,14 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         # PermissionDecision is a frozen dataclass; patch with a simple stub.
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -452,13 +452,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -478,13 +478,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -505,13 +505,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = False  # unknown id
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -529,13 +529,13 @@ class TestApprovalsEndpoints:
     def test_post_approval_invalid_action_returns_422(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: MagicMock(),
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -555,7 +555,7 @@ class TestApprovalsEndpoints:
         # The patch must be active when the request is processed, not only when
         # create_gateway_app is called, because the route handler reads the global
         # _APPROVALS_AVAILABLE at handler-call time.
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", False)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", False)
 
         cp = GatewayControlPlane()
         app = create_gateway_app(cp, auth_token=_TOKEN)
