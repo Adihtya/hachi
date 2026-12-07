@@ -18,6 +18,7 @@ __all__ = ["resolve_frontend_dist"]
 
 _DIST_DIRECTORY = "dist"
 _FRONTEND_DIRECTORY = "frontend"
+_INDEX_HTML = "index.html"
 
 
 def resolve_frontend_dist(
@@ -39,15 +40,17 @@ def resolve_frontend_dist(
         working_directory: The directory ``hachi serve`` was started from.
 
     Returns:
-        A directory that contains ``index.html``, or None when no build is present.
+        A directory whose ``index.html`` is a file, or None when no build is present.
     """
+    # Only a directory with an entry document is a build. An interrupted or stale
+    # build leaves the directory behind, and mounting it 404s every app route.
     bundled = package_root.joinpath(_DIST_DIRECTORY)
-    if bundled.is_dir():
+    if bundled.joinpath(_INDEX_HTML).is_file():
         # A wheel installs unpacked, so the package resource is a real directory
         # that the static file mount can serve.
         return Path(str(bundled))
     for root in (checkout_root, working_directory):
         build = root / _FRONTEND_DIRECTORY / _DIST_DIRECTORY
-        if build.is_dir():
+        if build.joinpath(_INDEX_HTML).is_file():
             return build
     return None

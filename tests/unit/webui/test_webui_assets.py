@@ -42,6 +42,12 @@ def _empty_directory(parent: Path, name: str) -> Path:
     return directory
 
 
+def _dist_without_index_html(directory: Path) -> Path:
+    """Create a ``dist`` directory that holds no ``index.html`` and return it."""
+    (directory / "assets").mkdir(parents=True)
+    return directory
+
+
 def test_an_installed_wheel_resolves_the_web_ui_from_package_data(tmp_path: Path) -> None:
     """BB-170: the bundled build wins when there is no checkout to fall back to."""
     site_packages = tmp_path / "site-packages" / "hachi" / "webui"
@@ -54,6 +60,40 @@ def test_an_installed_wheel_resolves_the_web_ui_from_package_data(tmp_path: Path
     )
 
     assert resolved == bundled
+
+
+def test_a_dist_without_index_html_falls_through_to_the_next_candidate(tmp_path: Path) -> None:
+    """BB-170: a directory without ``index.html`` is not a build, so it never wins."""
+    site_packages = tmp_path / "site-packages" / "hachi" / "webui"
+    _dist_without_index_html(site_packages / "dist")
+    checkout = _empty_directory(tmp_path, "checkout")
+    built = _write_web_ui(checkout / "frontend" / "dist")
+
+    resolved = resolve_frontend_dist(
+        site_packages,
+        checkout_root=checkout,
+        working_directory=_empty_directory(tmp_path, "shell"),
+    )
+
+    assert resolved == built
+
+
+def test_dist_directories_without_index_html_resolve_to_none(tmp_path: Path) -> None:
+    """BB-170: a candidate can exist and still hold no web UI to mount."""
+    site_packages = tmp_path / "site-packages" / "hachi" / "webui"
+    _dist_without_index_html(site_packages / "dist")
+    checkout = _empty_directory(tmp_path, "checkout")
+    _dist_without_index_html(checkout / "frontend" / "dist")
+    shell = _empty_directory(tmp_path, "shell")
+    _dist_without_index_html(shell / "frontend" / "dist")
+
+    resolved = resolve_frontend_dist(
+        site_packages,
+        checkout_root=checkout,
+        working_directory=shell,
+    )
+
+    assert resolved is None
 
 
 def test_a_checkout_without_a_bundle_still_serves_frontend_dist(tmp_path: Path) -> None:
