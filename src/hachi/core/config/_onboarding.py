@@ -233,7 +233,7 @@ def persist_provider_api_key_with_fallback(
                 storage="keyring",
                 location="OS secret store (keyring)",
             )
-    except security.SecretStoreTimeout:
+    except security.SecretStoreTimeoutError:
         logger.warning(
             "secret_store: %s did not answer in time; using %s",
             env_name,

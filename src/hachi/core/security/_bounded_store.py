@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import TYPE_CHECKING
 
 from hachi.core.errors import HachiError
-from hachi.core.security._secret_store import SecretStore
+
+if TYPE_CHECKING:
+    from hachi.core.security._secret_store import SecretStore
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +20,7 @@ logger = logging.getLogger(__name__)
 SECRET_STORE_TIMEOUT_S: float = 5.0
 
 
-class SecretStoreTimeout(HachiError):
+class SecretStoreTimeoutError(HachiError):
     """The secret store did not answer within the timeout."""
 
 
@@ -46,7 +49,7 @@ def set_secret_with_timeout(
         Whether reading *name* back returned *value*.
 
     Raises:
-        SecretStoreTimeout: The store was still busy after *timeout_s*.
+        SecretStoreTimeoutError: The store was still busy after *timeout_s*.
         Exception: Whatever the store raised, re-raised in the caller's thread.
     """
     outcome: list[bool] = []
@@ -66,7 +69,7 @@ def set_secret_with_timeout(
     worker.join(timeout_s)
     if worker.is_alive():
         logger.warning("secret_store: %s did not answer within %.1fs", name, timeout_s)
-        raise SecretStoreTimeout(f"the secret store did not answer within {timeout_s:.1f}s")
+        raise SecretStoreTimeoutError(f"the secret store did not answer within {timeout_s:.1f}s")
     if failure:
         raise failure[0]
     return bool(outcome) and outcome[0]

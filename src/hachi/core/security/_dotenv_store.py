@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import logging
 import sys
 from contextlib import suppress
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from hachi.core.security._secret_store import SecretMetadata, _MetadataStore
+if TYPE_CHECKING:
+    from pathlib import Path
 
-logger = logging.getLogger(__name__)
+    from hachi.core.security._secret_store import SecretMetadata, _MetadataStore
 
 
 def read_dotenv_value(env_file: Path, name: str) -> str | None:

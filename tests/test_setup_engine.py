@@ -35,7 +35,7 @@ from hachi.core.config import (
 )
 from hachi.core.errors import ConfigError
 from hachi.core.security import (
-    SecretStoreTimeout,
+    SecretStoreTimeoutError,
     _bounded_store,
     create_default_secret_store,
     read_secret_store_backend,
@@ -300,7 +300,7 @@ def test_a_secret_store_write_times_out_instead_of_hanging() -> None:
 
     started = time.monotonic()
     try:
-        with pytest.raises(SecretStoreTimeout):
+        with pytest.raises(SecretStoreTimeoutError):
             set_secret_with_timeout(
                 fake_store,
                 "ANTHROPIC_API_KEY",

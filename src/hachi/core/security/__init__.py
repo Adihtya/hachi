@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from hachi.core.security._archive_safety import ArchiveSecurityError, safe_extract
     from hachi.core.security._bounded_store import (
         SECRET_STORE_TIMEOUT_S,
-        SecretStoreTimeout,
+        SecretStoreTimeoutError,
         set_secret_with_timeout,
     )
     from hachi.core.security._credential_vault import CredentialVault
@@ -64,7 +64,7 @@ _EXPORTS = {
     "ArchiveSecurityError": "_archive_safety",
     "safe_extract": "_archive_safety",
     "SECRET_STORE_TIMEOUT_S": "_bounded_store",
-    "SecretStoreTimeout": "_bounded_store",
+    "SecretStoreTimeoutError": "_bounded_store",
     "set_secret_with_timeout": "_bounded_store",
     "CredentialVault": "_credential_vault",
     "remove_dotenv_value": "_dotenv_store",
@@ -117,7 +117,7 @@ __all__ = [
     "RegistryApprover",
     "SandboxBackend",
     "SecretStore",
-    "SecretStoreTimeout",
+    "SecretStoreTimeoutError",
     "TreeScanError",
     "ValidationResult",
     "container_backend_available",
