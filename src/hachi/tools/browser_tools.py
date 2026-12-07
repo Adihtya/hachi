@@ -10,11 +10,11 @@ raised, so the agent can recover or report it.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import Any
 
 from hachi.core.agent import ToolRegistry
+from hachi.core.config import read_env
 from hachi.core.devices import BrowserController, BrowserUnavailable
 from hachi.core.security import guard_untrusted, validate_outbound_url
 
@@ -32,7 +32,7 @@ def _tier_blocked(gate: Any | None) -> str | None:
 
 
 def _allow_private() -> bool:
-    return os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
+    return read_env("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
         "1",
         "true",
         "yes",

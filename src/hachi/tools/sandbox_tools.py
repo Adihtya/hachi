@@ -1,9 +1,8 @@
-"""
-Hachi Sandbox Tools
+"""Hachi Sandbox Tools.
 
 Exposes the Ephemeral Python Sandbox to the LLM orchestration engine.
 
-WARNING:
+Warning:
     The python_sandbox tool provides process-isolation only. It does NOT enforce
     network egress restrictions, filesystem namespace isolation, or syscall filtering.
     It must NOT be exposed in production deployments unless the operator has explicitly
@@ -15,9 +14,9 @@ WARNING:
 
 import ast
 import logging
-import os
 
 from hachi.core.agent import ToolRegistry
+from hachi.core.config import read_env
 from hachi.core.security import PermissionGate
 
 logger = logging.getLogger(__name__)
@@ -84,7 +83,7 @@ def _ast_scan_for_sensitive_paths(script_content: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 
-def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) -> None:
+def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate | None = None) -> None:
     """Registers the python_sandbox tool.
 
     The tool is only registered when HACHI_SANDBOX_PRODUCTION=1 is set in the
@@ -96,7 +95,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
         gateway token environment variables.
     """
     # Explicit operator opt-in required to expose the sandbox tool.
-    sandbox_enabled = os.environ.get("HACHI_SANDBOX_PRODUCTION", "").strip() == "1"
+    sandbox_enabled = read_env("HACHI_SANDBOX_PRODUCTION", "").strip() == "1"
     if not sandbox_enabled:
         logger.debug(
             "python_sandbox tool NOT registered: "
@@ -105,7 +104,7 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
         )
         return
 
-    _active_backend = os.environ.get("HACHI_SANDBOX_BACKEND", "process").strip().lower()
+    _active_backend = read_env("HACHI_SANDBOX_BACKEND", "process").strip().lower()
     if _active_backend == "container":
         logger.warning(
             "HACHI_SANDBOX_PRODUCTION=1 is set: python_sandbox tool is ACTIVE "
@@ -127,9 +126,8 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
 
     _executor: list[SandboxBackend] = []
 
-    def run_python_sandbox(script_content: str, dependencies: list = None) -> str:
-        """
-        Execute Python code in an ephemeral environment.
+    def run_python_sandbox(script_content: str, dependencies: list[str] | None = None) -> str:
+        """Execute Python code in an ephemeral environment.
 
         The sandbox backend is selected by HACHI_SANDBOX_BACKEND (default: process).
         With the process backend this tool provides process-isolation only; it is
@@ -174,7 +172,8 @@ def register_sandbox_tools(registry: ToolRegistry, gate: PermissionGate = None) 
                     )
                 _executor.append(backend)
             result = _executor[0].execute(script_content, dependencies)
-            return result.formatted_output
+            output: str = result.formatted_output
+            return output
         except OSError as e:
             return str(e)
         except Exception as e:
