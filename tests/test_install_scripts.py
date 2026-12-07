@@ -16,6 +16,7 @@ regress:
 
 from __future__ import annotations
 
+import os
 import shutil
 import stat
 import subprocess
@@ -30,23 +31,54 @@ INSTALL_PS1 = REPO_ROOT / "install.ps1"
 SHIM = REPO_ROOT / "hachi"
 
 
-def _working_bash() -> str | None:
-    """Return a bash that can run a command, or None.
+# ── bash discovery (portable across Git Bash / cmd / PowerShell / WSL hosts) ──
 
-    On Windows, `bash` on PATH can be the WSL launcher with no Linux distro
-    installed: it exists but fails every command, so finding it isn't enough.
+
+def _find_bash() -> str | None:
+    """Return a bash that can natively run install.sh, or None (tests skip).
+
+    On Windows, ``shutil.which("bash")`` from cmd/PowerShell frequently returns
+    ``C:\\Windows\\System32\\bash.exe`` : the WSL launcher, which cannot read
+    Windows paths or inherit our environment. Skip that one, prefer Git for
+    Windows' bash, and verify the candidate actually works before using it.
     """
-    bash = shutil.which("bash")
-    if bash is None:
-        return None
-    try:
-        ok = subprocess.run([bash, "-c", "exit 0"], capture_output=True, timeout=20).returncode
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return bash if ok == 0 else None
+    candidates: list[str] = []
+    found = shutil.which("bash")
+    if found:
+        candidates.append(found)
+
+    if sys.platform == "win32":
+        git = shutil.which("git")
+        if git:  # <git root>/cmd/git.exe -> <git root>/bin/bash.exe
+            candidates.append(str(Path(git).resolve().parent.parent / "bin" / "bash.exe"))
+        for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            base = os.environ.get(var)
+            if base:
+                candidates.append(str(Path(base) / "Git" / "bin" / "bash.exe"))
+
+    for candidate in candidates:
+        low = candidate.lower().replace("/", "\\")
+        if "\\windows\\system32\\" in low or "\\windowsapps\\" in low:
+            continue  # WSL launcher, not a native bash
+        if not Path(candidate).exists():
+            continue
+        try:
+            probe = subprocess.run(
+                [candidate, "-c", "echo ok"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0 and probe.stdout.strip() == "ok":
+            return candidate
+    return None
 
 
-BASH = _working_bash()
+BASH = _find_bash()
+needs_bash = pytest.mark.skipif(BASH is None, reason="no usable (non-WSL) bash available")
 
 
 # ── install.sh ───────────────────────────────────────────────────────────────
@@ -110,12 +142,14 @@ def test_shell_installer_supports_pypi_and_source_fallback_and_no_setup() -> Non
     assert "HACHI_VERSION" in text
 
 
+@needs_bash
 def test_shell_installer_has_valid_bash_syntax() -> None:
-    import subprocess
-
-    if BASH is None:
-        pytest.skip("no working bash on this machine")
-    res = subprocess.run([BASH, "-n", str(INSTALL_SH)], capture_output=True, text=True, check=False)
+    res = subprocess.run(
+        [BASH, "-n", INSTALL_SH.as_posix()],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert res.returncode == 0, f"install.sh syntax error: {res.stderr}"
 
 
@@ -137,11 +171,26 @@ exit 0
 """
 
 
-@pytest.mark.skipif(BASH is None, reason="no working bash on this machine")
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="builds a POSIX PATH (/usr/bin:/bin) that has no git under Git Bash on Windows",
-)
+def _installer_path(stub_dir: Path) -> str:
+    """Return a PATH with the stub uv first and only the tools install.sh needs.
+
+    The test passes no other host state, so a developer's own uv, hachi, or
+    HACHI_* settings can't change what the installer does.
+    """
+    if sys.platform != "win32":
+        return f"{stub_dir}:/usr/bin:/bin:/usr/sbin:/sbin"
+    # Git Bash maps /usr/bin to its own folder, but git itself lives elsewhere.
+    dirs = [str(stub_dir), str(Path(BASH or "").parent)]
+    usr_bin = Path(BASH or "").parent.parent / "usr" / "bin"
+    if usr_bin.is_dir():
+        dirs.append(str(usr_bin))
+    git = shutil.which("git")
+    if git:
+        dirs.append(str(Path(git).parent))
+    return os.pathsep.join(dirs)
+
+
+@needs_bash
 def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
     tmp_path: Path,
 ) -> None:
@@ -155,25 +204,33 @@ def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
     stub_dir = tmp_path / "stub"
     stub_dir.mkdir()
     uv = stub_dir / "uv"
-    uv.write_text(_UV_STUB, encoding="utf-8")
+    # write_bytes, not write_text: on Windows text mode would translate "\n" to
+    # "\r\n" and bash would choke on the stub's shebang line.
+    uv.write_bytes(_UV_STUB.encode("utf-8"))
     uv.chmod(0o755)
 
     home = tmp_path / "home"
     home.mkdir()
     env = {
-        "HOME": str(home),
-        "PATH": f"{stub_dir}:/usr/bin:/bin:/usr/sbin:/sbin",
+        "HOME": home.as_posix(),
+        "PATH": _installer_path(stub_dir),
         "SHELL": "/bin/zsh",
         "TERM": "dumb",
     }
+    if sys.platform == "win32":
+        # A Windows process needs these to start; nothing else from the host leaks in.
+        env.update({k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP") if k in os.environ})
+
     result = subprocess.run(
-        [BASH, str(INSTALL_SH)],
+        [BASH, INSTALL_SH.as_posix()],
         env=env,
         stdin=subprocess.DEVNULL,  # no TTY: step 4 must report, not prompt
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=180,
-        start_new_session=True,
+        start_new_session=(sys.platform != "win32"),  # POSIX-only; ignored on Windows
         check=False,
     )
 
@@ -295,8 +352,6 @@ def test_posix_launcher_actually_runs() -> None:
     has no POSIX execute bit. The Windows launcher is `hachi.bat`, covered
     separately. Without this guard the assertion fails with WinError 193.
     """
-    import subprocess
-
     result = subprocess.run(
         [str(SHIM), "--version"],
         capture_output=True,
