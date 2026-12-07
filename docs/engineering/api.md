@@ -22,6 +22,7 @@ npm run --prefix frontend generate:api
 - Each API area has one router module and one schema module, under `gateway/routes/` and `gateway/schemas/`, named after the area: `sessions`, `config`, `setup`, `approvals`, `skills`, `channels`, and so on.
 - A router module defines an `APIRouter` and its handlers, and nothing else.
   Its `build_<area>_router` function takes what the handlers need from `create_gateway_app`, such as the control plane, and returns the router.
+  A large area adds its routes through `_add_<group>_routes` functions that the builder calls in order, so each function stays within the complexity limits.
 - A schema module holds the Pydantic request and response models for its area.
 - `create_gateway_app` builds the app, adds middleware and error handlers, and includes the routers.
 
