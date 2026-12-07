@@ -53,7 +53,7 @@ def test_openrouter_provider_supported(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     # Stub the secret store so real keyring entries don't interfere with this test.
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(get=lambda _n: None),
     )
     ok, _msg = service.validate_provider(kind="openrouter")
