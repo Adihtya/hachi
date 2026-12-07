@@ -133,6 +133,7 @@ Today that is `src/hachi/core/config/_loader.py`, which maps variables onto the 
 Everything else receives typed settings as arguments.
 
 For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config`.
+`read_env(name, default)` returns what `os.environ.get(name, default)` would.
 
 The code reads the environment in 194 other places today, many of them credential lookups.
 `scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config/_loader.py`.
