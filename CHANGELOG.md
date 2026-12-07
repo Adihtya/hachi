@@ -6,8 +6,11 @@ Until 1.0, a minor version can include breaking changes.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-08
+
 ### Added
 
+- The published wheel bundles the built web UI at `hachi/webui/dist`, so `hachi serve` works from a PyPI install without Node or a source checkout.
 - `hachi serve --open` opens the web UI in your browser once the gateway answers readiness, and the guided setup hands off to it.
 - `hachi serve` hands the gateway bearer token to the web UI in the URL fragment, and the page keeps it in `sessionStorage` for the tab and removes it from the address bar, so the UI can call protected routes without a proxy injecting the header.
 - The web UI calls the gateway through the `/api` prefix under `hachi serve`: the gateway strips it in-process, as the Vite dev and nginx proxies do.
@@ -46,6 +49,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- `hachi serve` waits for the gateway to answer readiness with a configurable 30 second budget, and reports an occupied port as its own error instead of a five second timeout.
 - Under `hachi serve`, every call the web UI made to `/api/<route>` answers from the gateway instead of 404, and a missing API route answers 404 instead of the web app.
 - The TUI opens on the chat with a focused composer and starter prompts at 80x24, instead of a dashboard with no text box and a demo transcript.
 - Pasting an API key in `hachi quickstart` no longer waits on a locked macOS Keychain: the key is checked with the provider first, the keychain write is bounded, a store that does not answer falls back to the `0600` `config_dir/.env` file, and `HACHI_SECRET_STORE=dotenv` skips the keychain entirely.
