@@ -15,10 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from hachi.webui import resolve_frontend_dist
 
 from hachi.gateway.control_plane import GatewayControlPlane
 from hachi.gateway.fastapi_app import create_gateway_app
+from hachi.webui import resolve_frontend_dist
 
 SPA_MARKER = "<!--SPA-ROOT-MARKER-->"
 ASSET_NAME = "index-B0a1C2d3.js"
