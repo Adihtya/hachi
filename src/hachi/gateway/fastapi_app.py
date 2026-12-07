@@ -48,6 +48,7 @@ from hachi.gateway.control_plane import (
     GatewayUnavailableError,
     SessionExpiredError,
 )
+from hachi.gateway.routes.og import build_og_router
 from hachi.gateway.slash_commands import remember_reply
 
 _APPROVALS_AVAILABLE = True
@@ -2037,7 +2038,7 @@ def create_gateway_app(
     memory_router = APIRouter(
         prefix="/memory", tags=["memory"], dependencies=protected_dependencies
     )
-    og_router = APIRouter(prefix="/og", tags=["og"], dependencies=protected_dependencies)
+    og_router = build_og_router(control_plane, protected_dependencies)
     authoring_router = APIRouter(
         prefix="/authoring", tags=["authoring"], dependencies=protected_dependencies
     )
@@ -2092,11 +2093,6 @@ def create_gateway_app(
         Returns: ``{"ok": true}``
         """
         return control_plane.delete_memory_fact(fact_id=fact_id)
-
-    @og_router.get("/graph")
-    async def get_og_graph() -> Any:
-        """Return the ObjectGraph node graph with per-pass token estimates."""
-        return control_plane.og_graph()
 
     @authoring_router.get("/targets")
     async def get_authoring_targets() -> Any:
