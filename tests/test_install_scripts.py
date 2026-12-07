@@ -171,6 +171,25 @@ exit 0
 """
 
 
+def _installer_path(stub_dir: Path) -> str:
+    """Return a PATH with the stub uv first and only the tools install.sh needs.
+
+    The test passes no other host state, so a developer's own uv, hachi, or
+    HACHI_* settings can't change what the installer does.
+    """
+    if sys.platform != "win32":
+        return f"{stub_dir}:/usr/bin:/bin:/usr/sbin:/sbin"
+    # Git Bash maps /usr/bin to its own folder, but git itself lives elsewhere.
+    dirs = [str(stub_dir), str(Path(BASH or "").parent)]
+    usr_bin = Path(BASH or "").parent.parent / "usr" / "bin"
+    if usr_bin.is_dir():
+        dirs.append(str(usr_bin))
+    git = shutil.which("git")
+    if git:
+        dirs.append(str(Path(git).parent))
+    return os.pathsep.join(dirs)
+
+
 @needs_bash
 def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
     tmp_path: Path,
@@ -192,15 +211,15 @@ def test_shell_installer_does_not_mistake_its_own_path_export_for_user_config(
 
     home = tmp_path / "home"
     home.mkdir()
-    env = os.environ.copy()
-    env.update(
-        {
-            "HOME": home.as_posix(),
-            "PATH": f"{stub_dir}{os.pathsep}{env['PATH']}",
-            "SHELL": "/bin/zsh",
-            "TERM": "dumb",
-        }
-    )
+    env = {
+        "HOME": home.as_posix(),
+        "PATH": _installer_path(stub_dir),
+        "SHELL": "/bin/zsh",
+        "TERM": "dumb",
+    }
+    if sys.platform == "win32":
+        # A Windows process needs these to start; nothing else from the host leaks in.
+        env.update({k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP") if k in os.environ})
 
     result = subprocess.run(
         [BASH, INSTALL_SH.as_posix()],
