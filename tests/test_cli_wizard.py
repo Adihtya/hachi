@@ -830,13 +830,13 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
 
-# ── BB-170 / issue #494: a key is stored only after the provider accepts it ──
+# ── BB-171 / issue #494: a key is stored only after the provider accepts it ──
 
 
 def test_a_rejected_key_is_never_written_to_a_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BB-170: the wizard must verify a key before it persists it anywhere.
+    """BB-171: the wizard must verify a key before it persists it anywhere.
 
     Writing to the OS keyring on paste is what froze the wizard on macOS: a locked
     Keychain opens a prompt inside a blocking OS call, and the masked prompt gives
@@ -888,7 +888,7 @@ def test_a_rejected_key_is_never_written_to_a_store(
 def test_an_empty_hidden_paste_offers_a_visible_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BB-170: a paste the terminal drops must not look like an empty Enter.
+    """BB-171: a paste the terminal drops must not look like an empty Enter.
 
     The paste prompt is masked, so nothing on screen tells the user whether the
     key arrived. An empty read now offers one retry where the key is visible.
@@ -932,7 +932,7 @@ def test_an_empty_hidden_paste_offers_a_visible_retry(
 def test_the_wizard_confirms_a_received_key_and_where_it_went(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BB-170: the user sees that the paste arrived, and where the key was stored."""
+    """BB-171: the user sees that the paste arrived, and where the key was stored."""
     paths = _paths(tmp_path)
     console, out = _console()
     stored: dict[str, str] = {}

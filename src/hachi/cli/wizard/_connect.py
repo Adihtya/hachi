@@ -341,7 +341,7 @@ class _ConnectionAttempt:
         # also reads the OS keyring, so a rejected key left there makes the
         # next iteration report "API key found (keyring)" and skip the prompt,
         # and the user can't recover inside quickstart (issue #196).
-        # BB-170: nothing is written before the probe, so the rejected key may
+        # BB-171: nothing is written before the probe, so the rejected key may
         # only ever have existed on this attempt.
         entered = bool(self._raw_key)
         self._raw_key = None

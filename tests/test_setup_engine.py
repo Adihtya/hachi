@@ -192,7 +192,7 @@ def test_persist_key_falls_back_to_dotenv_when_keyring_fails(
 def test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BB-170: a locked OS keychain must not hold the setup wizard hostage.
+    """BB-171: a locked OS keychain must not hold the setup wizard hostage.
 
     macOS opens its unlock prompt inside the Security framework call, where Python
     cannot interrupt it, so the store write and its read-back run in a bounded
@@ -294,7 +294,7 @@ def test_an_unknown_secret_store_override_names_the_variable(
 
 
 def test_a_secret_store_write_times_out_instead_of_hanging() -> None:
-    """BB-170: the store write itself reports the timeout to its caller."""
+    """BB-171: the store write itself reports the timeout to its caller."""
     release = threading.Event()
     fake_store = SimpleNamespace(set=lambda _n, _v: release.wait(5.0), get=lambda _n: None)
 

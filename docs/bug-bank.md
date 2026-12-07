@@ -2062,7 +2062,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
-### BB-170: A pasted API key froze setup on a locked OS keychain
+### BB-171: A pasted API key froze setup on a locked OS keychain
 
 - Symptom: in `hachi quickstart`, pasting a key for a custom or OpenAI-compatible provider looked like a freeze or a lost key on macOS, the masked prompt gave no sign that the key arrived, and a key the provider rejected could stay in a store.
 - Root cause: `persist_provider_api_key_with_fallback` called `keyring.set_password` with no timeout before the live probe ran, and that call blocks inside the Security framework while a locked keychain shows its unlock prompt, so the terminal could neither redraw nor read more input.
