@@ -8,6 +8,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Added
 
+- `hachi serve --open` opens the web UI in your browser once the gateway answers readiness, and the guided setup hands off to it.
+- `HACHI_NO_BROWSER=1` keeps the browser closed: `hachi serve --open` and the quickstart hand-off print the URL and keep serving.
 - On the `sqlite` and `fts5_only` memory backends, the Memory screen lists the user profile, Hachi's directives, and the workspace facts from the memory files.
 - On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with a limit of 25 facts per profile.
 - On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files.
@@ -27,6 +29,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Changed
 
+- The last step of `hachi quickstart` offers "Open web UI" first and defaults to it when a build exists.
+  With no build it offers "Start Hachi TUI now" first, so a new install never points the browser at a URL that serves nothing.
 - Semantic memory runs on SQLite: `memory.backend` defaults to `sqlite`, which needs the `memory` extra (`pip install 'hachi-og[memory]'`, or `uv sync --extra memory`).
   Without it, Hachi uses keyword search over the `.og` memory files, and `hachi doctor` says so.
   A settings file that still names `chroma` reads as `sqlite`.
