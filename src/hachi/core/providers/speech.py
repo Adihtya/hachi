@@ -23,9 +23,9 @@ for free without touching :mod:`~hachi.core.devices`.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from hachi.core.config import read_env
 from hachi.core.llm import Capability
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
 
@@ -244,32 +244,28 @@ class OpenAICompatibleSpeechProvider:
             key_env_field = cfg_key.replace("_api_key", "_api_key_env")
             key_env_name = cfg.get(key_env_field)
             if key_env_name:
-                val = os.environ.get(key_env_name)
+                val = read_env(key_env_name)
                 if val:
                     return val
             if cfg.get(cfg_key):
                 return str(cfg[cfg_key])
-            env_val = os.environ.get(env_key)
+            env_val = read_env(env_key)
             if env_val:
                 return env_val
-            return os.environ.get(fallback_env)
+            return read_env(fallback_env)
 
         stt_api_key = _resolve_key("stt_api_key", "HACHI_STT_API_KEY", "OPENAI_API_KEY")
         stt_base_url = (
-            cfg.get("stt_base_url")
-            or os.environ.get("HACHI_STT_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
+            cfg.get("stt_base_url") or read_env("HACHI_STT_BASE_URL") or read_env("OPENAI_BASE_URL")
         )
-        stt_model = cfg.get("stt_model") or os.environ.get("HACHI_STT_MODEL")
+        stt_model = cfg.get("stt_model") or read_env("HACHI_STT_MODEL")
 
         tts_api_key = _resolve_key("tts_api_key", "HACHI_TTS_API_KEY", "OPENAI_API_KEY")
         tts_base_url = (
-            cfg.get("tts_base_url")
-            or os.environ.get("HACHI_TTS_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
+            cfg.get("tts_base_url") or read_env("HACHI_TTS_BASE_URL") or read_env("OPENAI_BASE_URL")
         )
-        tts_model = cfg.get("tts_model") or os.environ.get("HACHI_TTS_MODEL")
-        tts_voice = cfg.get("tts_voice") or os.environ.get("HACHI_TTS_VOICE")
+        tts_model = cfg.get("tts_model") or read_env("HACHI_TTS_MODEL")
+        tts_voice = cfg.get("tts_voice") or read_env("HACHI_TTS_VOICE")
 
         stt = SpeechToText(
             api_key=stt_api_key,
@@ -476,18 +472,18 @@ class ElevenLabsSpeechProvider:
         key_env_name: str | None = cfg.get("elevenlabs_api_key_env")
         api_key: str | None = None
         if key_env_name:
-            api_key = os.environ.get(key_env_name)
+            api_key = read_env(key_env_name)
         if not api_key:
-            api_key = os.environ.get("HACHI_TTS_API_KEY") or os.environ.get("ELEVENLABS_API_KEY")
+            api_key = read_env("HACHI_TTS_API_KEY") or read_env("ELEVENLABS_API_KEY")
 
-        voice_id: str | None = cfg.get("elevenlabs_voice_id") or os.environ.get(
+        voice_id: str | None = cfg.get("elevenlabs_voice_id") or read_env(
             "HACHI_ELEVENLABS_VOICE_ID"
         )
         # Model: read from config field (contract C-VOICECFG), fallback to default.
         model_id: str | None = (
             cfg.get("elevenlabs_model")
             or getattr(voice_cfg, "elevenlabs_model", None)
-            or os.environ.get("HACHI_ELEVENLABS_MODEL")
+            or read_env("HACHI_ELEVENLABS_MODEL")
         )
 
         return cls(api_key=api_key, voice_id=voice_id, model_id=model_id, retry_policy=retry_policy)
@@ -533,23 +529,21 @@ def build_stt_provider(
         key_env_field = cfg_key.replace("_api_key", "_api_key_env")
         key_env_name = cfg.get(key_env_field)
         if key_env_name:
-            val = os.environ.get(key_env_name)
+            val = read_env(key_env_name)
             if val:
                 return val
         if cfg.get(cfg_key):
             return str(cfg[cfg_key])
-        env_val = os.environ.get(env_key)
+        env_val = read_env(env_key)
         if env_val:
             return env_val
-        return os.environ.get(fallback_env)
+        return read_env(fallback_env)
 
     stt_api_key = _resolve_key("stt_api_key", "HACHI_STT_API_KEY", "OPENAI_API_KEY")
     stt_base_url = (
-        cfg.get("stt_base_url")
-        or os.environ.get("HACHI_STT_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
+        cfg.get("stt_base_url") or read_env("HACHI_STT_BASE_URL") or read_env("OPENAI_BASE_URL")
     )
-    stt_model = cfg.get("stt_model") or os.environ.get("HACHI_STT_MODEL")
+    stt_model = cfg.get("stt_model") or read_env("HACHI_STT_MODEL")
     stt = SpeechToText(api_key=stt_api_key, base_url=stt_base_url, model=stt_model)
     return OpenAICompatibleSpeechProvider(stt=stt, tts=None, retry_policy=retry_policy)
 
@@ -610,24 +604,22 @@ def build_tts_provider(
         key_env_field = cfg_key.replace("_api_key", "_api_key_env")
         key_env_name = cfg.get(key_env_field)
         if key_env_name:
-            val = os.environ.get(key_env_name)
+            val = read_env(key_env_name)
             if val:
                 return val
         if cfg.get(cfg_key):
             return str(cfg[cfg_key])
-        env_val = os.environ.get(env_key)
+        env_val = read_env(env_key)
         if env_val:
             return env_val
-        return os.environ.get(fallback_env)
+        return read_env(fallback_env)
 
     tts_api_key = _resolve_key("tts_api_key", "HACHI_TTS_API_KEY", "OPENAI_API_KEY")
     tts_base_url = (
-        cfg.get("tts_base_url")
-        or os.environ.get("HACHI_TTS_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
+        cfg.get("tts_base_url") or read_env("HACHI_TTS_BASE_URL") or read_env("OPENAI_BASE_URL")
     )
-    tts_model = cfg.get("tts_model") or os.environ.get("HACHI_TTS_MODEL")
-    tts_voice = cfg.get("tts_voice") or os.environ.get("HACHI_TTS_VOICE")
+    tts_model = cfg.get("tts_model") or read_env("HACHI_TTS_MODEL")
+    tts_voice = cfg.get("tts_voice") or read_env("HACHI_TTS_VOICE")
     tts = TextToSpeech(api_key=tts_api_key, base_url=tts_base_url, model=tts_model, voice=tts_voice)
     return OpenAICompatibleSpeechProvider(stt=None, tts=tts, retry_policy=retry_policy)
 
