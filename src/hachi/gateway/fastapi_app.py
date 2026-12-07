@@ -313,11 +313,11 @@ def create_gateway_app(
         # storing or comparing the raw bearer value.
         return hashlib.sha256(raw_token.encode()).hexdigest()
 
+    app.exception_handler(StarletteHTTPException)(http_exception_handler)
+
     # Issue 1: SessionExpiredError must be registered BEFORE GatewayProtocolError
     # (it is a subclass).  HTTP 410 Gone tells the frontend the session existed but
     # is no longer active, and the client should create a new session.
-    app.exception_handler(StarletteHTTPException)(http_exception_handler)
-
     @app.exception_handler(SessionExpiredError)
     async def _session_expired_handler(_request: Request, exc: SessionExpiredError) -> JSONResponse:
         return error_response(

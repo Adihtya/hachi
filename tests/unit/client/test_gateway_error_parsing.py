@@ -60,7 +60,7 @@ def test_gateway_client_surfaces_error_response_message(
     payload: object,
     expected_text: str,
 ) -> None:
-    """BB-170: GatewayError keeps the gateway's message (and falls back to detail)."""
+    """BB-176: GatewayError keeps the gateway's message (and falls back to detail)."""
     _patch_transport(monkeypatch, 404, payload)
     gc = GatewayClient("http://127.0.0.1:8787")
     with pytest.raises(GatewayError) as exc_info:

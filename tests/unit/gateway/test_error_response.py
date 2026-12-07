@@ -32,7 +32,7 @@ def test_an_error_response_includes_structured_details() -> None:
 
 
 def test_http_exception_handler_formats_error_response_and_keeps_headers() -> None:
-    """BB-170: HTTPException produces ErrorResponse with status code and headers."""
+    """BB-176: HTTPException produces ErrorResponse with status code and headers."""
     request = Request({"type": "http", "method": "GET", "path": "/x", "headers": []})
     exc = StarletteHTTPException(
         status_code=429,
@@ -52,7 +52,7 @@ def test_http_exception_handler_formats_error_response_and_keeps_headers() -> No
 
 
 def test_http_exception_handler_handles_dict_and_empty_detail() -> None:
-    """BB-170: dict detail sets details and empty detail uses the HTTP phrase."""
+    """BB-176: dict detail sets details and empty detail uses the HTTP phrase."""
     request = Request({"type": "http", "method": "GET", "path": "/x", "headers": []})
 
     dict_exc = StarletteHTTPException(
@@ -76,7 +76,7 @@ def test_http_exception_handler_handles_dict_and_empty_detail() -> None:
 
 
 def test_gateway_http_exception_returns_error_response_shape() -> None:
-    """BB-170: routes raising HTTPException return ErrorResponse, not FastAPI detail."""
+    """BB-176: routes raising HTTPException return ErrorResponse, not FastAPI detail."""
     client = TestClient(create_gateway_app(GatewayControlPlane()))
 
     missing_file = client.get("/files/not-valid..id")
