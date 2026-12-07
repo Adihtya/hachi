@@ -38,11 +38,12 @@ def active_runtime() -> _RuntimeBase | None:
     return _ACTIVE_RUNTIME
 
 
-def set_active_runtime(runtime: _RuntimeBase) -> None:
+def set_active_runtime(runtime: _RuntimeBase | None) -> None:
     """Record the runtime the gateway serves, for cold-start resume.
 
     Args:
-        runtime: The runtime the gateway just started serving.
+        runtime: The runtime the gateway just started serving, or None to clear it
+            once that runtime has shut down.
     """
     global _ACTIVE_RUNTIME  # noqa: PLW0603
     _ACTIVE_RUNTIME = runtime

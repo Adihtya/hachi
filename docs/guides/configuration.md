@@ -455,6 +455,7 @@ max_session_tokens = 500000
 | `HACHI_GATEWAY_MAX_SESSIONS` | `100` | Max concurrent sessions. |
 | `HACHI_GATEWAY_MAX_PROMPT_CHARS` | `100000` | Max characters per prompt. |
 | `HACHI_CORS_ORIGINS` | `localhost:5173,4173` | Comma list of allowed CORS origins (`*` for any). |
+| `HACHI_NO_BROWSER` | unset | Set to `1` so `hachi serve --open` and the quickstart hand-off print the URL instead of opening a browser. |
 
 ## Channels & outbound calls
 
@@ -500,6 +501,7 @@ They authenticate over `httpx` (a base dependency) via OAuth (Google) or pasted 
 |----------|---------|---------|
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | unset | OAuth client for Google Workspace integration. |
 | `HACHI_SECRET_PASSPHRASE` | unset | Passphrase for the encrypted secret-store fallback (when no OS keyring). |
+| `HACHI_SECRET_STORE` | `keyring` | Where provider keys are kept: `keyring` uses the OS keychain, and `dotenv` uses the `0600` `.env` file in `config_dir` and never touches the keychain. Set `dotenv` when the keychain is locked, prompts for access, or is missing. Setup also falls back to that `.env` file when a keychain write does not answer within 5 seconds. |
 
 ## Install script overrides
 

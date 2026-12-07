@@ -132,6 +132,7 @@ class _ConnectionAttempt:
                     )
                 ):
                     continue
+                self._persist_key(env_name)
                 return
 
             with inputs.console.status(f"[cyan]Testing connection to {self._kind}...[/cyan]"):
@@ -145,6 +146,7 @@ class _ConnectionAttempt:
             if probe.ok:
                 self._verified = True
                 inputs.console.print(f"  [green]✓[/green] {probe.message}")
+                self._persist_key(env_name)
                 self._choose_server_model(probe.models)
                 return
 
@@ -190,7 +192,7 @@ class _ConnectionAttempt:
                     console=console,
                 ).strip()
                 if entered:
-                    self._save_key(env_name, entered)
+                    self._take_key(env_name, entered)
         else:
             self._collect_api_key(env_name)
 
@@ -231,17 +233,37 @@ class _ConnectionAttempt:
             default="",
             console=console,
         ).strip()
+        if not entered:
+            # A hidden prompt shows nothing, so a paste the terminal dropped looks
+            # exactly like an empty Enter. Offer one retry with the key visible
+            # before treating the key as skipped.
+            entered = Prompt.ask(
+                f"  No key seen. Paste [bold]{env_name}[/bold] "
+                "[dim](shown as you type; Enter to skip)[/dim]",
+                default="",
+                console=console,
+            ).strip()
         if entered:
-            self._save_key(env_name, entered)
+            self._take_key(env_name, entered)
         else:
             console.print(
                 f"  [yellow]⚠[/yellow] Skipped key entry. You can set it later with "
                 f"[bold]hachi secrets --set {env_name}=<key>[/bold]"
             )
 
-    def _save_key(self, env_name: str, key: str) -> None:
-        """Persist a key the user entered and report where it went."""
+    def _take_key(self, env_name: str, key: str) -> None:
+        """Keep the key on this attempt, and say it arrived without echoing it."""
         self._raw_key = key
+        self._inputs.console.print(
+            f"  [green]✓[/green] Received [bold]{env_name}[/bold] "
+            f"[dim]({len(key)} characters, hidden)[/dim]. Checking it before saving."
+        )
+
+    def _persist_key(self, env_name: str) -> None:
+        """Store the key the provider accepted, and report where it went."""
+        key = self._raw_key
+        if not key:
+            return
         persist_res = persist_provider_api_key_with_fallback(
             self._kind,
             key,
@@ -319,15 +341,22 @@ class _ConnectionAttempt:
         # also reads the OS keyring, so a rejected key left there makes the
         # next iteration report "API key found (keyring)" and skip the prompt,
         # and the user can't recover inside quickstart (issue #196).
-        if env_name:
-            cleared = forget_provider_api_key(
-                self._kind, api_key_env=env_name, paths=self._inputs.paths
+        # BB-171: nothing is written before the probe, so the rejected key may
+        # only ever have existed on this attempt.
+        entered = bool(self._raw_key)
+        self._raw_key = None
+        cleared = (
+            forget_provider_api_key(self._kind, api_key_env=env_name, paths=self._inputs.paths)
+            if env_name
+            else []
+        )
+        if entered:
+            cleared.insert(0, "this attempt")
+        if cleared:
+            self._inputs.console.print(
+                f"  [dim]Cleared the rejected [bold]{env_name}[/bold] from "
+                f"{', '.join(cleared)}.[/dim]"
             )
-            if cleared:
-                self._inputs.console.print(
-                    f"  [dim]Cleared the rejected [bold]{env_name}[/bold] from "
-                    f"{', '.join(cleared)}.[/dim]"
-                )
         self._key_storage = "none"
         self._force_key_prompt = True
 

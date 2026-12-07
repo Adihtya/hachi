@@ -2062,6 +2062,47 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
+### BB-170: The published wheel carried no web UI, so `hachi serve` was gateway-only
+
+- Symptom: `uv tool install hachi-og` printed `Warning: frontend/dist not found` and served the gateway alone.
+  A wheel built from `main` had 385 entries and none of them held `frontend/dist` or `index.html`.
+- Root cause: the release workflow ran `uv build` without building the frontend, and the Hatch configuration never named the build, so the wheel carried Python and `.og` skills only.
+  `hachi serve` looked for the UI in the source checkout (`Path(__file__).resolve().parents[4] / "frontend" / "dist"`) and in the current directory, and an installed wheel has neither.
+  `scripts/verify_dist.py` checked Python files and skills, so the missing UI passed every guard.
+- Fix: `hatch_build.py` maps `frontend/dist` into the wheel as `hachi/webui/dist` and keeps it in the sdist, because `uv build` builds the wheel from the sdist.
+  `hachi.webui` `resolve_frontend_dist` reads the packaged copy through `importlib.resources` and falls back to a checkout, the release workflow runs `npm ci` and `npm run build --prefix frontend` before `uv build`, and `scripts/verify_dist.py` fails an artifact without `index.html` or a content-hashed asset.
+  The Docker image copies `hatch_build.py` beside `pyproject.toml`, because hatchling stops with "Build script does not exist" when a configured build hook is missing from the context.
+- Avoid: an installed package has to find its data through package data, not through a path relative to the source tree.
+  When generated assets ship in a wheel, have the build step produce them and assert that the artifact contains them, because "Successfully built" says nothing about the contents (BB-94).
+- Locked by: `tests/unit/webui/test_webui_assets.py` (a wheel-like package layout with no `frontend/` anywhere resolves, and `GET /` serves the SPA from it), `tests/test_verify_dist.py` (a wheel or sdist without the UI, or without a hashed asset, fails verification), and `tests/test_docker_assets.py` (the image copies the build hook that `pyproject.toml` names).
+
+### BB-171: A pasted API key froze setup on a locked OS keychain
+
+- Symptom: in `hachi quickstart`, pasting a key for a custom or OpenAI-compatible provider looked like a freeze or a lost key on macOS, the masked prompt gave no sign that the key arrived, and a key the provider rejected could stay in a store.
+- Root cause: `persist_provider_api_key_with_fallback` called `keyring.set_password` with no timeout before the live probe ran, and that call blocks inside the Security framework while a locked keychain shows its unlock prompt, so the terminal could neither redraw nor read more input.
+- Avoid: verify a credential before persisting it, bound every OS keyring call, and keep `HACHI_SECRET_STORE=keyring|dotenv` with the `0600` `config_dir/.env` fallback so a keychain that will not unlock is never the only path.
+  A store write goes through `set_secret_with_timeout`, and a timeout or backend error falls back to the `.env` file and logs the failure without the key.
+- Locked by: `tests/test_cli_wizard.py::test_a_rejected_key_is_never_written_to_a_store`, `tests/test_cli_wizard.py::test_an_empty_hidden_paste_offers_a_visible_retry`, `tests/test_cli_wizard.py::test_the_wizard_confirms_a_received_key_and_where_it_went`, `tests/test_setup_engine.py::test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs`, `tests/test_setup_engine.py::test_a_dotenv_override_never_touches_the_os_keyring`, `tests/test_setup_engine.py::test_the_dotenv_backend_is_a_store_that_never_asks_the_keyring`, `tests/test_setup_engine.py::test_an_unknown_secret_store_override_names_the_variable`, `tests/test_setup_engine.py::test_a_secret_store_write_times_out_instead_of_hanging`.
+
+### BB-172: A fresh cockpit launch opened on a dashboard with no way to type
+
+- Symptom: launching `hachi` landed on the cockpit dashboard with no text box anywhere on screen, so a new user concluded the TUI could not take a message.
+  The chat view also opened with two hardcoded demo messages and a five-step demo plan, so reaching it showed a conversation the user never had.
+- Root cause: `CockpitScreen` started on `dashboard` instead of the design spec's chat-first Focus altitude, passed that bare id to `ContentSwitcher(initial=...)` although the panes are keyed `view-<view_id>` (so no pane was active at all), and disabled auto-focus without focusing the composer itself.
+  `ChatView` seeded its transcript and the rail plan from module-level literals.
+- Avoid: take the default view from the design spec, give `ContentSwitcher` the `view-` prefixed child id it matches, and open a text surface with the composer focused and visibly cued.
+  A first run shows an empty state with starter prompts, never a fabricated transcript.
+- Locked by: `tests/unit/tui/cockpit/test_chat_default_view.py`.
+
+### BB-173: `hachi serve` gave up on a startup that took longer than five seconds
+
+- Symptom: `hachi serve` exited with `Failed to start gateway: Gateway server failed to start within timeout`, more often on the first run of a checkout, while the server was still coming up.
+- Root cause: `GatewayHTTPServer.start` in `src/hachi/gateway/control_plane.py` polled uvicorn's `Server.started` flag every 10 ms against a fixed five second deadline, and a first start has to import the application, build the control plane, set up the workspace, open the secret store, and run the lifespan hook before that flag flips, so a slow start was abandoned mid-flight.
+  Uvicorn also turns a bind failure into `sys.exit` inside its own thread, so an occupied port reached the caller as the same timeout instead of the bind error.
+- Avoid: one event carries the startup result, either the bound port or the exception, and the budget is a constant that `HACHI_GATEWAY_STARTUP_TIMEOUT` raises for a slow machine.
+  Bind the listening socket in the calling thread so an occupied port fails there with its own message, and wait for the app to answer its readiness route before printing the URL.
+- Locked by: `tests/test_gateway_startup.py` and `tests/test_cli_gateway_command.py::test_serve_waits_for_readiness_before_it_prints_the_url`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

@@ -78,8 +78,14 @@ For a production build that `hachi serve` hosts:
 
 ```bash
 cd frontend && npm ci && npm run build
-cd .. && uv run hachi serve                   # http://127.0.0.1:8787
+cd ..
+uv run hachi serve          # http://127.0.0.1:8787
+uv run hachi serve --open   # the same server, then the UI in your browser
 ```
+
+`hachi serve --open` opens the browser only after the gateway answers readiness, so the page is never a dead tab.
+Set `HACHI_NO_BROWSER=1` to print the URL instead, for a machine with no display.
+`hachi quickstart` offers the same hand-off as its first option when it finds a build.
 
 Use `npm ci` rather than `npm install`, so `package-lock.json` doesn't change.
 
