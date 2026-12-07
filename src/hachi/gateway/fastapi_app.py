@@ -12,7 +12,6 @@ from typing import Any
 
 import anyio
 from fastapi import (
-    APIRouter,
     Depends,
     FastAPI,
     HTTPException,
@@ -21,8 +20,8 @@ from fastapi import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
@@ -58,6 +57,7 @@ from hachi.gateway.routes.sessions import build_sessions_router
 from hachi.gateway.routes.setup import build_setup_router
 from hachi.gateway.routes.skills import build_skills_router
 from hachi.gateway.routes.spend import build_spend_router
+from hachi.gateway.routes.system import build_system_router
 from hachi.gateway.routes.voice import build_voice_router
 
 _log = logging.getLogger(__name__)
@@ -79,26 +79,6 @@ def _parse_allowlist(raw: str | None) -> set[str]:
     return {item.strip() for item in raw.split(",")} - {""} if raw else set()
 
 
-class HealthResponse(BaseModel):
-    """Liveness: the service is up, with its protocol version and the server time."""
-
-    status: str
-    service: str
-    protocol_version: str
-    time: str
-
-
-class ReadinessResponse(BaseModel):
-    """Readiness: whether the gateway can serve requests, and what blocks it if not."""
-
-    status: str
-    ready: bool
-    blockers: list[str]
-    checks: dict[str, str] = Field(default_factory=dict)
-    active_connections: int
-    time: str
-
-
 class RuntimeEventsResponseItem(BaseModel):
     """One runtime event; its fields depend on the event type."""
 
@@ -115,12 +95,6 @@ class MemoryFactDeleteResponse(BaseModel):
     """Response for DELETE /memory/facts/{fact_id}."""
 
     ok: bool
-
-
-class CapabilityToggleRequest(BaseModel):
-    """Body for PUT /capabilities/{id}/enabled."""
-
-    enabled: bool
 
 
 # Request models for the config, permissions, MCP, skills, and authoring routes
@@ -445,57 +419,12 @@ def create_gateway_app(
     # populated by the CLI layer.
     protected_dependencies = [Depends(_require_auth)]
 
-    system = APIRouter(tags=["system"])
+    system = build_system_router(
+        control_plane, frontend_dist, _require_auth, protected_dependencies
+    )
     runtime_ops = build_runtime_router(control_plane, protected_dependencies)
     config = build_config_router(control_plane, protected_dependencies)
     setup = build_setup_router(control_plane, protected_dependencies)
-
-    def _service_descriptor() -> dict[str, Any]:
-        return {
-            "service": "Hachi Gateway",
-            "version": "1.0.0",
-            "health": "/health",
-            "readiness": "/readiness",
-            "docs": "/docs",
-        }
-
-    @system.get("/status")
-    async def get_status() -> Any:
-        """Stable home for the service descriptor.
-
-        "/" belongs to the web UI whenever a frontend is mounted, because the URL
-        `hachi serve` prints is the web UI, and a browser there must not get raw JSON.
-        """
-        return _service_descriptor()
-
-    @system.get("/")
-    async def get_root() -> Any:
-        # P-32: with a frontend mounted, "/" is the web UI. This route is
-        # registered before the static mount, so it previously won the match and
-        # every user following the printed "Web UI: http://…" URL got JSON.
-        if frontend_dist is not None:
-            _index = Path(frontend_dist) / "index.html"
-            if _index.is_file():
-                return FileResponse(str(_index))
-        return _service_descriptor()
-
-    @system.get("/health", response_model=HealthResponse)
-    async def get_health() -> Any:
-        return control_plane.health()
-
-    @system.get("/readiness", response_model=ReadinessResponse)
-    async def get_readiness() -> JSONResponse:
-        readiness = control_plane.readiness()
-        status = 200 if readiness["ready"] else 503
-        return JSONResponse(status_code=status, content=readiness)
-
-    @system.get("/capabilities", dependencies=protected_dependencies)
-    async def get_capabilities() -> Any:
-        return control_plane.capabilities()
-
-    @system.get("/models", dependencies=protected_dependencies)
-    async def get_models() -> Any:
-        return control_plane.models()
 
     def _check_session_ownership(session_id: str, caller_hash: str | None) -> None:
         """Enforce C1 session-ownership policy.
@@ -557,15 +486,6 @@ def create_gateway_app(
     og_router = build_og_router(control_plane, protected_dependencies)
     authoring_router = build_authoring_router(control_plane, protected_dependencies)
     spend_router = build_spend_router(control_plane, protected_dependencies)
-
-    @system.put("/capabilities/{cap_id}/enabled")
-    async def put_capability_enabled(
-        cap_id: str,
-        payload: CapabilityToggleRequest,
-        _auth: None = Depends(_require_auth),
-    ) -> Any:
-        """Toggle a capability on/off and persist to global config."""
-        return control_plane.set_capability_enabled(cap_id, payload.enabled)
 
     # ==========================================
     # OAuth 2.0 integration routes

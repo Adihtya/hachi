@@ -26,9 +26,8 @@ npm run --prefix frontend generate:api
 - A schema module holds the Pydantic request and response models for its area.
 - `create_gateway_app` builds the app, adds middleware and error handlers, and includes the routers.
 
-Most routes and their models still live in `fastapi_app.py`, a file of over 3,000 lines; the areas already moved are in `gateway/routes/`.
-The gateway cleanup issue under #238 moves them out one area at a time.
-A move changes no behavior: the paths, request bodies, response bodies, and status codes stay the same, so callers see no difference.
+`fastapi_app.py` holds no routes.
+A new route goes into its area's router module, and its models into the area's schema module.
 
 ## Handlers stay thin
 

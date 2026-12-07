@@ -5,13 +5,12 @@ They cover the code in `src/hachi/gateway`, the REST service that the web UI, th
 
 ## Routes
 
-- `fastapi_app.py` still holds most routes and is over 3,000 lines; the areas already moved are in `routes/`.
-  Don't make it bigger.
+- `fastapi_app.py` builds the app: auth, middleware, exception handlers, and the frontend mount.
+  It holds no routes; every route lives in a router module in `routes/`.
 - A new API area gets its own router module and schema module, included from `create_gateway_app`.
 - A new tool registers with one entry in the `TOOL_SPECS` table in `src/hachi/tools/catalog.py`, so adding a tool doesn't edit the gateway.
   Put the tool itself in `src/hachi/tools`, and a value it needs from `boot_agent` in a `BootDeps` field.
-- To add a route to an area that still lives in `fastapi_app.py`, move that area into its own router module first, in a separate pull request.
-  The move changes no behavior: same paths, bodies, and status codes.
+- A new route goes into its area's router module, and its models into the area's schema module.
 - Handlers stay thin: parse the request, call the engine or a gateway service, return a response model.
 - A new route declares a response model, and its request body is a Pydantic model that forbids unknown fields.
 - Errors are raised as typed exceptions and turned into the shared `ErrorResponse` shape by an exception handler.
