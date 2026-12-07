@@ -49,6 +49,7 @@ from hachi.gateway.control_plane import (
     SessionExpiredError,
 )
 from hachi.gateway.routes.og import build_og_router
+from hachi.gateway.routes.setup import build_setup_router
 from hachi.gateway.slash_commands import remember_reply
 
 _APPROVALS_AVAILABLE = True
@@ -378,12 +379,6 @@ def _last_user_text(messages: list[OpenAIMessage]) -> str:
             ]
             return " ".join(parts).strip()
     return ""
-
-
-class SetupApplyRequest(BaseModel):
-    """A setup plan to apply."""
-
-    plan: dict[str, Any]
 
 
 class ApprovalActionRequest(BaseModel):
@@ -787,7 +782,7 @@ def create_gateway_app(
     sessions = APIRouter(prefix="/sessions", tags=["sessions"], dependencies=protected_dependencies)
     runtime_ops = APIRouter(tags=["runtime"], dependencies=protected_dependencies)
     config = APIRouter(prefix="/config", tags=["config"], dependencies=protected_dependencies)
-    setup = APIRouter(prefix="/setup", tags=["setup"], dependencies=protected_dependencies)
+    setup = build_setup_router(control_plane, protected_dependencies)
 
     def _service_descriptor() -> dict[str, Any]:
         return {
@@ -1672,14 +1667,6 @@ def create_gateway_app(
     async def get_models_all() -> Any:
         """Return model ids per configured provider."""
         return await anyio.to_thread.run_sync(lambda: control_plane.list_all_models())
-
-    @setup.get("")
-    async def get_setup() -> Any:
-        return control_plane.setup_state()
-
-    @setup.post("/apply")
-    async def post_setup_apply(payload: SetupApplyRequest) -> Any:
-        return control_plane.apply_setup(payload.model_dump(mode="python"))
 
     # OpenAI-compatible facade: lets users point Open WebUI / LibreChat / any
     # OpenAI client at Hachi. Maps the latest user message to an auto-managed
