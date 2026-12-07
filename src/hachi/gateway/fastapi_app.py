@@ -50,6 +50,7 @@ from hachi.gateway.control_plane import (
 )
 from hachi.gateway.routes.og import build_og_router
 from hachi.gateway.routes.setup import build_setup_router
+from hachi.gateway.routes.skills import build_skills_router
 from hachi.gateway.routes.spend import build_spend_router
 from hachi.gateway.slash_commands import remember_reply
 
@@ -344,12 +345,6 @@ class McpRegisterRequest(BaseModel):
     # sse / http fields
     url: str = ""
     headers: dict[str, str] = Field(default_factory=dict)
-
-
-class SkillAddRequest(BaseModel):
-    """Body for POST /skills/add (G1-T6)."""
-
-    kennel_id: str
 
 
 class AuthoringGenerateRequest(BaseModel):
@@ -2022,7 +2017,7 @@ def create_gateway_app(
     # Web UI routes (#1–#6)
     # ==========================================
 
-    skills_router = APIRouter(tags=["skills"], dependencies=protected_dependencies)
+    skills_router = build_skills_router(control_plane, protected_dependencies)
     memory_router = APIRouter(
         prefix="/memory", tags=["memory"], dependencies=protected_dependencies
     )
@@ -2031,26 +2026,6 @@ def create_gateway_app(
         prefix="/authoring", tags=["authoring"], dependencies=protected_dependencies
     )
     spend_router = build_spend_router(control_plane, protected_dependencies)
-
-    @skills_router.get("/skills")
-    async def get_skills() -> Any:
-        """Return the .og skill inventory list."""
-        return control_plane.skills()
-
-    # GET /skills/kennel (available skills to install)
-    @skills_router.get("/skills/kennel")
-    async def get_kennel() -> Any:
-        """Return the available skills catalog (kennel) for browsing and installation."""
-        return control_plane.kennel()
-
-    # POST /skills/add (install a skill)
-    @skills_router.post("/skills/add")
-    async def post_skill_add(payload: SkillAddRequest) -> Any:
-        """Install a skill from the kennel by id.
-
-        Body: ``{"kennel_id": "..."}``
-        """
-        return control_plane.add_skill(payload.kennel_id)
 
     @memory_router.get("")
     async def get_memory() -> Any:
