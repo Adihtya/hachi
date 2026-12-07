@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from hachi.core.config._loader import load_effective_config, write_global_config
+from hachi.core.config._loader import load_effective_config, read_env, write_global_config
 from hachi.core.config._paths import (
     HachiPaths,
     ensure_directories,
@@ -350,7 +350,7 @@ def persist_provider_api_key(
 
 
 def _normalize_ollama_root(base_url: str | None) -> str:
-    raw = (base_url or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").strip()
+    raw = (base_url or read_env("OLLAMA_HOST") or "http://127.0.0.1:11434").strip()
     raw = raw.rstrip("/")
     if raw.endswith("/v1"):
         raw = raw[:-3]
@@ -467,7 +467,7 @@ def probe_provider_connection(
 
     # Cloud / OpenAI-compatible / Anthropic providers require a key.
     env_name = (api_key_env or default_api_key_env_for(kind_n)).strip()
-    env_val = os.environ.get(env_name, "").strip() if env_name else ""
+    env_val = read_env(env_name, "").strip() if env_name else ""
     resolved_key = (api_key or "").strip() or env_val
     if not resolved_key and env_name:
         try:
@@ -628,15 +628,13 @@ class OnboardingService:
         Ollama is detected by CLI presence (no key needed).
         """
         return {
-            "anthropic_env": bool(os.environ.get("ANTHROPIC_API_KEY")),
-            "openai_env": bool(os.environ.get("OPENAI_API_KEY")),
-            "groq_env": bool(os.environ.get("GROQ_API_KEY")),
-            "together_env": bool(os.environ.get("TOGETHER_API_KEY")),
-            "deepseek_env": bool(os.environ.get("DEEPSEEK_API_KEY")),
-            "openrouter_env": bool(os.environ.get("OPENROUTER_API_KEY")),
-            "gemini_env": bool(
-                os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_API_KEY")
-            ),
+            "anthropic_env": bool(read_env("ANTHROPIC_API_KEY")),
+            "openai_env": bool(read_env("OPENAI_API_KEY")),
+            "groq_env": bool(read_env("GROQ_API_KEY")),
+            "together_env": bool(read_env("TOGETHER_API_KEY")),
+            "deepseek_env": bool(read_env("DEEPSEEK_API_KEY")),
+            "openrouter_env": bool(read_env("OPENROUTER_API_KEY")),
+            "gemini_env": bool(read_env("GEMINI_API_KEY") or read_env("GOOGLE_AI_API_KEY")),
             "ollama_cli": shutil.which("ollama") is not None,
             "project_dir": str(project_dir) if project_dir else None,
         }
@@ -686,9 +684,7 @@ class OnboardingService:
                 "api_key_env": "OPENROUTER_API_KEY",
             }
         if detected["gemini_env"]:
-            api_key_env = (
-                "GEMINI_API_KEY" if os.environ.get("GEMINI_API_KEY") else "GOOGLE_AI_API_KEY"
-            )
+            api_key_env = "GEMINI_API_KEY" if read_env("GEMINI_API_KEY") else "GOOGLE_AI_API_KEY"
             return {
                 "kind": "gemini",
                 "model": _PROVIDER_DEFAULTS["gemini"]["model"],
@@ -729,7 +725,7 @@ class OnboardingService:
             return True, "Local provider. No API key required."
 
         env_name = (api_key_env or default_api_key_env_for(kind_n)).strip()
-        resolved = api_key or (os.environ.get(env_name) if env_name else None)
+        resolved = api_key or (read_env(env_name) if env_name else None)
         # Also check the secret store (keyring): a key pasted during a prior
         # setup run is stored there and does not reappear in os.environ after a
         # restart, but the LLM client can still use it.
@@ -746,7 +742,7 @@ class OnboardingService:
                 f"  export {env_name or 'YOUR_API_KEY_ENV'}=sk-...\n"
                 "then re-run setup."
             )
-        source = "keyring" if not os.environ.get(env_name) else env_name
+        source = "keyring" if not read_env(env_name) else env_name
         return True, f"API key found ({source})."
 
     def quick_setup(
@@ -807,7 +803,7 @@ class OnboardingService:
             env_name = (config.provider.api_key_env or default_api_key_env_for(kind) or "").strip()
             api_key_ref = (config.provider.api_key_ref or "").strip()
 
-            resolved: str | None = os.environ.get(env_name) if env_name else None
+            resolved: str | None = read_env(env_name) if env_name else None
             if not resolved:
                 lookup = api_key_ref or env_name
                 if lookup:

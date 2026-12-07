@@ -9,7 +9,6 @@ can recover or report it.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import Any
 
@@ -19,6 +18,7 @@ from hachi.channels.discord import DiscordError, DiscordSender
 from hachi.channels.slack import SlackError, SlackSender
 from hachi.channels.whatsapp import WhatsAppError, WhatsAppSender
 from hachi.core.agent import IdempotencyGuard, ToolRegistry, make_idempotency_key
+from hachi.core.config import read_env
 from hachi.core.security import redact_outbound
 
 # ---------------------------------------------------------------------------
@@ -239,8 +239,8 @@ def _make_send_telegram(
 ) -> Callable[[str, str], str]:
     def send_telegram_message(text: str, chat_id: str = "") -> str:
         text, guard_note = _guard_outbound(text)
-        token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-        target = chat_id or os.environ.get("TELEGRAM_CHAT_ID", "")
+        token = read_env("TELEGRAM_BOT_TOKEN", "")
+        target = chat_id or read_env("TELEGRAM_CHAT_ID", "")
         if not token:
             return (
                 "Telegram is not configured. Set TELEGRAM_BOT_TOKEN and optionally "

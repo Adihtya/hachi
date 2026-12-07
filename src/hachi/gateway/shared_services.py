@@ -354,3 +354,22 @@ class ProcessSharedServices:
         provider = resolve_provider(memory_settings)
         provider.initialize(brain_dir=self.brain_dir)
         return provider
+
+
+def resolve_session_store() -> Any:
+    """Return the process-wide ``SessionStore`` (preferred) or a fresh fallback, else None.
+
+    Durable ingress idempotency and the interactions routes read and write through it,
+    so they use the same database as the rest of the gateway. Tests patch it to point
+    at an isolated database.
+    """
+    try:
+        shared = ProcessSharedServices.instance()
+        store = getattr(shared, "session_store", None) if shared is not None else None
+        if store is not None:
+            return store
+        from hachi.core.sessions import SessionStore
+
+        return SessionStore()
+    except Exception:  # pragma: no cover - store is best-effort; never break the turn
+        return None

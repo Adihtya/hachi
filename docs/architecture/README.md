@@ -131,6 +131,8 @@ The TUI and gateway consume these via `RuntimeReadModels`, so there is no direct
 
 ## Gateway / REST API (`src/hachi/gateway/fastapi_app.py`)
 
+`create_gateway_app` builds the app and includes one router per API area from `src/hachi/gateway/routes/`, with their models in `src/hachi/gateway/schemas/`.
+
 FastAPI control plane exposing:
 
 - `POST /sessions`: create a session (lazy-boots the agent)

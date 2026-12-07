@@ -141,7 +141,9 @@ def _settings_timezone() -> str | None:
 
 def _env_timezone() -> str | None:
     """Return the raw ``HACHI_TIMEZONE`` value (validated by the caller)."""
-    return os.environ.get(TIMEZONE_ENV_VAR)
+    from hachi.core.config._loader import read_env
+
+    return read_env(TIMEZONE_ENV_VAR)
 
 
 def _offset_matched_timezone() -> str | None:

@@ -8,13 +8,13 @@ These dynamic functions are registered directly into the agent's ToolRegistry.
 """
 
 import json
-import os
 import re
 from typing import Any
 
 import httpx
 
 from hachi.core.agent import ToolRegistry
+from hachi.core.config import read_env
 from hachi.core.security import (
     CredentialVault,
     ValidationResult,
@@ -111,13 +111,11 @@ class UniversalRestAdapter:
         self.registry = registry
         self.vault = vault
         self.allowed_hosts = allowed_hosts or self._load_allowed_hosts_from_env()
-        self._allow_private_egress = (
-            os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").lower() == "true"
-        )
+        self._allow_private_egress = read_env("HACHI_REST_ALLOW_PRIVATE", "false").lower() == "true"
 
     @staticmethod
     def _load_allowed_hosts_from_env() -> list[str]:
-        raw = os.environ.get("HACHI_REST_ALLOWLIST", "")
+        raw = read_env("HACHI_REST_ALLOWLIST", "")
         return [entry.strip().lower() for entry in raw.split(",") if entry.strip()]
 
     @staticmethod
@@ -187,9 +185,7 @@ class UniversalRestAdapter:
         for tool_name, api_def in node.api_defs.items():
             self._register_single_api(tool_name, api_def, node.name)
 
-    def _register_single_api(
-        self, tool_name: str, api_def: dict[str, str], node_name: str
-    ) -> None:
+    def _register_single_api(self, tool_name: str, api_def: dict[str, str], node_name: str) -> None:
         method = api_def.get("method", "GET").upper()
         endpoint = api_def.get("endpoint", "")
         base_desc = api_def.get("description", f"Execute {method} request to {endpoint}")

@@ -167,3 +167,11 @@ def test_read_env_returns_the_value_or_none(monkeypatch) -> None:
 
     assert read_env("HACHI_TEST_READ_ENV") == "value"
     assert read_env("HACHI_TEST_READ_ENV_MISSING") is None
+
+
+def test_read_env_returns_the_default_only_when_the_variable_is_unset(monkeypatch) -> None:
+    monkeypatch.setenv("HACHI_TEST_READ_ENV_EMPTY", "")
+    monkeypatch.delenv("HACHI_TEST_READ_ENV_MISSING", raising=False)
+
+    assert read_env("HACHI_TEST_READ_ENV_MISSING", "fallback") == "fallback"
+    assert read_env("HACHI_TEST_READ_ENV_EMPTY", "fallback") == ""
