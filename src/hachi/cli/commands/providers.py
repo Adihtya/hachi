@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 
-from hachi.core.config import load_effective_config
+from hachi.core.config import load_effective_config, read_env
 from hachi.core.security import create_default_secret_store
 
 if TYPE_CHECKING:
@@ -32,9 +32,7 @@ def google_auth(
     Requires GOOGLE_CLIENT_ID (and optionally GOOGLE_CLIENT_SECRET) to be set
     in your environment.  Run ``hachi doctor`` to check the current status.
     """
-    import os
-
-    client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
+    client_id = read_env("GOOGLE_CLIENT_ID", "")
     if not client_id:
         msg = (
             "GOOGLE_CLIENT_ID is not set.  "

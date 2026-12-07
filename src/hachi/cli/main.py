@@ -39,6 +39,7 @@ from hachi.cli.commands.schedule import schedule_app
 from hachi.cli.commands.session import session_app
 from hachi.cli.commands.skill import skill_app
 from hachi.cli.launch import _launch_assistant
+from hachi.core.config import read_env
 
 app = typer.Typer(
     help="Hachi - The Autonomous Agent Engine powered by ObjectGraph",
@@ -88,7 +89,7 @@ def _load_dotenv_into_environ(dotenv_path: Path) -> None:
     import-time skipif guards on live-gateway tests (flaky, order-dependent) and
     leaked real secrets into the test process.
     """
-    if os.environ.get("HACHI_DISABLE_DOTENV_AUTOLOAD", "").strip() == "1":
+    if read_env("HACHI_DISABLE_DOTENV_AUTOLOAD", "").strip() == "1":
         return
     if not dotenv_path.exists():
         return
@@ -100,8 +101,8 @@ def _load_dotenv_into_environ(dotenv_path: Path) -> None:
             key, value = stripped.split("=", 1)
             key = key.strip()
             value = value.strip().strip('"').strip("'")
-            if key and key not in os.environ:
-                os.environ[key] = value
+            if key and key not in os.environ:  # standard: ignore[env] .env load (BB-2)
+                os.environ[key] = value  # standard: ignore[env] .env load (BB-2)
     except Exception:
         pass  # .env parse errors must never abort the CLI
 
