@@ -21,7 +21,7 @@ def _build_fake_wheel(dest: Path, *, empty: bool = False, leak_anvaya: bool = Fa
         )
         if not empty:
             zf.writestr("hachi/cli/main.py", "# main\n" + ("x" * 210_000))
-            zf.writestr("hachi/cli/wizard.py", "# wizard\n")
+            zf.writestr("hachi/cli/wizard/__init__.py", "# wizard\n")
             for i in range(105):
                 zf.writestr(f"hachi/core/mod_{i}.py", f"# mod {i}\n")
             zf.writestr("hachi/default_skills/brain.og", "::meta\n")

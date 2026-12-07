@@ -1745,7 +1745,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: on Python 3.11, `hachi quickstart` always showed the numbered prompt instead of the arrow-key menu, and the terminal stayed in cbreak mode afterward.
   `tests/test_cli_wizard.py::test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu` failed on Linux; it can't run on Windows, and CI ran no tests, so nothing reported it.
-- Root cause: `_menu_mode` in `src/hachi/cli/wizard.py` kept the return value of `tty.setcbreak` to restore the terminal, but `tty.setcbreak` returns the old settings only from Python 3.12 on.
+- Root cause: `_menu_mode` in `src/hachi/cli/wizard/_menu.py` kept the return value of `tty.setcbreak` to restore the terminal, but `tty.setcbreak` returns the old settings only from Python 3.12 on.
   On 3.11 it returns `None`, restoring raised `TypeError`, and the `except Exception` in `select_option` hid it by falling back to the numbered prompt.
 - Avoid: save terminal settings with `termios.tcgetattr` before changing them, and check the Python version that added a return value before relying on it.
   A catch-all that falls back silently hides bugs like this one.
