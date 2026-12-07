@@ -39,7 +39,10 @@ User input
 
 | Path | Role |
 |------|------|
-| `src/hachi/cli/main.py` | Typer CLI |
+| `src/hachi/cli/main.py` | Builds the Typer app and registers the command groups |
+| `src/hachi/cli/commands/` | One module per command group, each with a `register(app)` or a Typer sub-app |
+| `src/hachi/cli/launch.py` | Starts a session in the terminal: the Textual TUI, the Rich REPL, or one task |
+| `src/hachi/cli/gateway_server.py` | Runs the gateway HTTP server for `hachi gateway`, `hachi serve`, and the TUI |
 | `src/hachi/cli/gateway_runtime/` | In-process gateway runtime: one mixin per API area |
 | `src/hachi/gateway/orchestrator.py` | Session boot: wires workspace, tools, LLM, memory |
 | `src/hachi/core/agent/_loop.py` | ReAct execution loop; drives tool calling |
