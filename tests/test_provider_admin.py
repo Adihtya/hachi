@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 from hachi.core.config import ProviderSettings, ResolvedConfig
@@ -507,27 +508,17 @@ def test_connection_uses_httpx() -> None:
     )
     ctx_load, ctx_write, _ = _patch_config(cfg)
 
-    class _Resp:
-        status_code = 200
+    real_client = httpx.Client
 
-    class _Client:
-        def __init__(self, *args: object, **kwargs: object) -> None:
-            pass
-
-        def __enter__(self) -> _Client:
-            return self
-
-        def __exit__(self, *args: object) -> bool:
-            return False
-
-        def get(self, url: str, headers: dict[str, str] | None = None) -> _Resp:
-            return _Resp()
+    def _client(*args: Any, **kwargs: Any) -> httpx.Client:
+        transport = httpx.MockTransport(lambda _request: httpx.Response(200))
+        return real_client(*args, transport=transport, **kwargs)
 
     with (
         ctx_load,
         ctx_write,
         patch("hachi.gateway._net_guard.is_safe_outbound_url", return_value=True),
-        patch("hachi.gateway.provider_admin.httpx.Client", _Client),
+        patch("hachi.gateway.provider_admin.httpx.Client", _client),
     ):
         result = test_connection("__primary__")
     assert result["ok"] is True

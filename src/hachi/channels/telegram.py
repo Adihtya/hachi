@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from hachi.core.errors import HachiError
 
 if TYPE_CHECKING:
     from hachi.channels.telegram_commands import TelegramCommandRegistry
@@ -31,6 +32,33 @@ logger = logging.getLogger(__name__)
 _API = "https://api.telegram.org/bot{token}/{method}"
 # Safe URL template for logging; the token placeholder is never filled with the real value.
 _API_LOG = "https://api.telegram.org/bot<redacted>/{method}"
+
+
+class TelegramError(HachiError):
+    """Raised when the Telegram Bot API rejects a call."""
+
+
+def raise_for_telegram_status(response: httpx.Response, method: str) -> None:
+    """Raise :class:`TelegramError` for an error response.
+
+    httpx puts the request URL in its error message, and the URL holds the bot
+    token, so the error names only the method and the status.
+
+    Args:
+        response: The Bot API response.
+        method: The Bot API method that was called, such as ``getUpdates``.
+
+    Raises:
+        TelegramError: The response status isn't 2xx.
+    """
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        rejected = exc.response
+        raise TelegramError(
+            f"Telegram API {method} failed: "
+            f"HTTP Error {rejected.status_code}: {rejected.reason_phrase}"
+        ) from None
 
 
 def parse_updates(updates: list[dict[str, Any]]) -> list[InboundMessage]:
@@ -93,7 +121,7 @@ class TelegramAdapter(ChannelAdapter):
         logger.debug("Telegram API call: %s", _API_LOG.format(method=method))
         with httpx.Client(timeout=self._timeout + 5, follow_redirects=False) as client:
             response = client.post(url, json=params, headers={"Content-Type": "application/json"})
-            response.raise_for_status()
+            raise_for_telegram_status(response, method)
             result = response.json()
         return result if isinstance(result, dict) else {}
 

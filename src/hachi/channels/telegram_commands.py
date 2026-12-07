@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from hachi.channels.base import InboundMessage
+from hachi.channels.telegram import raise_for_telegram_status
 from hachi.core.config import get_hachi_paths
 from hachi.og_engine.engine import SkillEngine
 
@@ -241,7 +242,7 @@ class TelegramCommandRegistry:
         url = _TG_API.format(token=self._token, method=method)
         with httpx.Client(timeout=15.0, follow_redirects=False) as client:
             resp = client.post(url, json=params, headers={"Content-Type": "application/json"})
-            resp.raise_for_status()
+            raise_for_telegram_status(resp, method)
             result = resp.json()
         return result if isinstance(result, dict) else {}
 

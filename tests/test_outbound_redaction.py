@@ -3,6 +3,8 @@ scheduler's webhook delivery."""
 
 from __future__ import annotations
 
+import httpx
+
 from hachi.cli.commands.schedule import _deliver_schedule_result
 from hachi.core.security import redact_outbound
 
@@ -51,8 +53,11 @@ def _capture(monkeypatch) -> dict:
         def __exit__(self, *args: object) -> bool:
             return False
 
-        def post(self, url: str, json: dict | None = None, headers: dict | None = None) -> None:
+        def post(
+            self, url: str, json: dict | None = None, headers: dict | None = None
+        ) -> httpx.Response:
             captured["json"] = json
+            return httpx.Response(200)
 
     monkeypatch.setattr("httpx.Client", _FakeClient)
     return captured

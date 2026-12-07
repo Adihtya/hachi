@@ -35,17 +35,18 @@ class IntegrationRuntime:
     from integration nodes, and registers live tool handlers.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._env: dict[str, str] = {}  # Flat key-value credential store
         self._connections: dict[str, Any] = {}  # integration_name -> live connection object
-        self._handlers: dict[str, Callable] = {}  # integration_name -> callable tool function
+        # integration_name -> callable tool function
+        self._handlers: dict[str, Callable[..., str]] = {}
         self._integration_nodes: dict[str, OGNode] = {}
 
     # ==========================================
     # Credential Loading
     # ==========================================
 
-    def load_env_node(self, node: OGNode):
+    def load_env_node(self, node: OGNode) -> None:
         """Ingest credentials from a role=env node's ::dense block.
 
         Parses key=value pairs and merges them into the flat credential store.
@@ -102,7 +103,7 @@ class IntegrationRuntime:
             print(f"  [integration] Failed to setup {node.name}: {e}")
             return False
 
-    def register_tools(self, registry: ToolRegistry):
+    def register_tools(self, registry: ToolRegistry) -> None:
         """Register all active integration handlers as real tools in the ToolRegistry.
 
         Args:
@@ -117,7 +118,7 @@ class IntegrationRuntime:
             if schema:
                 registry.register(schema, self._handlers[name])
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         """Gracefully close all persistent connections."""
         for _name, conn in self._connections.items():
             try:
@@ -183,7 +184,7 @@ class IntegrationRuntime:
                 msg.attach(MIMEText(body, "plain"))
 
                 # Reconnect if the connection dropped
-                conn = self._connections.get(node.name)
+                conn: Any = self._connections.get(node.name)
                 try:
                     conn.noop()
                 except Exception:

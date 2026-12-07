@@ -161,15 +161,20 @@ def gateway_status(
     url = f"http://{host}:{port}/health"
     result: dict[str, Any] = {"host": host, "port": port, "url": url}
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
             resp = client.get(url, headers={"Accept": "application/json"})
-            body = resp.text
-            result["status"] = "reachable"
-            result["http_status"] = resp.status_code
-            try:
-                result["detail"] = json.loads(body)
-            except Exception:
-                result["detail"] = body[:200]
+            if not 200 <= resp.status_code < 300:
+                # A gateway that answers /health with an error isn't serving.
+                result["status"] = "unreachable"
+                result["error"] = resp.reason_phrase
+            else:
+                body = resp.text
+                result["status"] = "reachable"
+                result["http_status"] = resp.status_code
+                try:
+                    result["detail"] = json.loads(body)
+                except Exception:
+                    result["detail"] = body[:200]
     except httpx.RequestError as exc:
         result["status"] = "unreachable"
         result["error"] = str(exc)
