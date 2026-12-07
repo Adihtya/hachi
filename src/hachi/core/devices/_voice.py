@@ -31,7 +31,6 @@ friendly response rather than an error.
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -41,6 +40,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from hachi.core.config import read_env
 from hachi.core.security import validate_outbound_url
 
 # (url, file_bytes, filename, form_data, headers) -> (status_code, response_text)
@@ -335,11 +335,11 @@ class SpeechToText:
     def from_env(cls, transcriber: Transcriber | None = None) -> SpeechToText:
         """Build from environment: HACHI_STT_* overrides, else OpenAI defaults."""
         return cls(
-            api_key=os.environ.get("HACHI_STT_API_KEY") or os.environ.get("OPENAI_API_KEY"),
-            base_url=os.environ.get("HACHI_STT_BASE_URL") or os.environ.get("OPENAI_BASE_URL"),
-            model=os.environ.get("HACHI_STT_MODEL"),
+            api_key=read_env("HACHI_STT_API_KEY") or read_env("OPENAI_API_KEY"),
+            base_url=read_env("HACHI_STT_BASE_URL") or read_env("OPENAI_BASE_URL"),
+            model=read_env("HACHI_STT_MODEL"),
             transcriber=transcriber,
-            allow_private=os.environ.get("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
+            allow_private=read_env("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
             in {"1", "true", "yes"},
         )
 
@@ -428,12 +428,12 @@ class TextToSpeech:
     def from_env(cls, synthesizer: Synthesizer | None = None) -> TextToSpeech:
         """Build from environment: HACHI_TTS_* overrides, else OpenAI defaults."""
         return cls(
-            api_key=os.environ.get("HACHI_TTS_API_KEY") or os.environ.get("OPENAI_API_KEY"),
-            base_url=os.environ.get("HACHI_TTS_BASE_URL") or os.environ.get("OPENAI_BASE_URL"),
-            model=os.environ.get("HACHI_TTS_MODEL"),
-            voice=os.environ.get("HACHI_TTS_VOICE"),
+            api_key=read_env("HACHI_TTS_API_KEY") or read_env("OPENAI_API_KEY"),
+            base_url=read_env("HACHI_TTS_BASE_URL") or read_env("OPENAI_BASE_URL"),
+            model=read_env("HACHI_TTS_MODEL"),
+            voice=read_env("HACHI_TTS_VOICE"),
             synthesizer=synthesizer,
-            allow_private=os.environ.get("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
+            allow_private=read_env("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
             in {"1", "true", "yes"},
         )
 

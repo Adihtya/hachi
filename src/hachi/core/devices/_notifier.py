@@ -28,6 +28,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
+from hachi.core.config import read_env
+
 # ---------------------------------------------------------------------------
 # Desktop notifier
 # ---------------------------------------------------------------------------
@@ -44,13 +46,13 @@ def _default_runner(cmd: list[str], **kwargs: Any) -> Any:
 
 
 def _applescript_literal(value: str) -> str:
-    """Encode *value* as an AppleScript double-quoted string literal.
+    r"""Encode *value* as an AppleScript double-quoted string literal.
 
     AppleScript string literals are inert with respect to shell-style expansion
     (``$VAR``, ``$(...)`` subexpressions and backticks have no special meaning to
     AppleScript), so JSON double-quote encoding is an injection-safe representation
     here. ``ensure_ascii=False`` keeps Unicode (emoji, accents) literal instead of
-    emitting ``\\uXXXX`` escapes that AppleScript would not decode; ``\\n``/``\\t``
+    emitting ``\uXXXX`` escapes that AppleScript would not decode; ``\n``/``\t``
     survive as AppleScript-recognized escapes (rendered as newline/tab).
     """
     return json.dumps(value, ensure_ascii=False)
@@ -201,7 +203,7 @@ class DesktopNotifier:
         import threading
 
         env = {
-            **os.environ,
+            **os.environ,  # standard: ignore[env] the PowerShell child inherits the environment
             _WIN_NOTIFY_TITLE_ENV: title,
             _WIN_NOTIFY_BODY_ENV: body,
         }
@@ -276,7 +278,7 @@ class EmailNotifier:
 
     def is_configured(self) -> bool:
         """Return True when SMTP credentials (user AND password) are available."""
-        return bool(os.environ.get("HACHI_SMTP_USER") and os.environ.get("HACHI_SMTP_PASSWORD"))
+        return bool(read_env("HACHI_SMTP_USER") and read_env("HACHI_SMTP_PASSWORD"))
 
     def send(self, subject: str, body: str, to: str = "") -> dict[str, str]:
         """Send an email notification.
@@ -297,16 +299,16 @@ class EmailNotifier:
                 "Email notifications are not configured. "
                 "Set HACHI_SMTP_USER and HACHI_SMTP_PASSWORD."
             )
-        host = os.environ.get("HACHI_SMTP_HOST", "smtp.gmail.com")
-        _raw_port = os.environ.get("HACHI_SMTP_PORT", "587")
+        host = read_env("HACHI_SMTP_HOST", "smtp.gmail.com")
+        _raw_port = read_env("HACHI_SMTP_PORT", "587")
         try:
             port = int(_raw_port)
         except ValueError:
             raise RuntimeError(f"HACHI_SMTP_PORT must be an integer, got: {_raw_port!r}") from None
-        user = os.environ.get("HACHI_SMTP_USER", "")
-        password = os.environ.get("HACHI_SMTP_PASSWORD", "")
-        from_addr = os.environ.get("HACHI_SMTP_FROM") or user
-        to_addr = to or os.environ.get("HACHI_SMTP_TO", "")
+        user = read_env("HACHI_SMTP_USER", "")
+        password = read_env("HACHI_SMTP_PASSWORD", "")
+        from_addr = read_env("HACHI_SMTP_FROM") or user
+        to_addr = to or read_env("HACHI_SMTP_TO", "")
 
         if not to_addr:
             raise RuntimeError("No recipient address. Pass `to` or set HACHI_SMTP_TO.")
