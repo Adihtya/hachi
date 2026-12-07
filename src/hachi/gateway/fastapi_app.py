@@ -36,6 +36,13 @@ from starlette.staticfiles import StaticFiles
 from hachi.core.security import (
     RateLimiter,
 )
+from hachi.gateway.connector_credentials import (
+    checked_apikey_fields,
+    lookup_connector,
+    probe_connector_credentials,
+    search_fallback_active,
+    store_apikey_fields,
+)
 from hachi.gateway.control_plane import (
     PROTOCOL_VERSION,
     GatewayControlPlane,
@@ -1496,80 +1503,16 @@ def create_gateway_app(
         Returns HTTP 404 for unknown connectors.
         Returns HTTP 422 for undeclared field keys or empty values.
         """
-        import re
+        from hachi.integrations.oauth_flow import connector_status
 
-        from hachi.integrations.connector_registry import get_connector
-        from hachi.integrations.oauth_flow import (
-            connector_status,
-            store_apikey_credential,
-        )
+        connector = lookup_connector(connector_id)
+        if isinstance(connector, JSONResponse):
+            return connector
+        fields = checked_apikey_fields(connector, connector_id, payload.get("fields"))
+        if isinstance(fields, JSONResponse):
+            return fields
 
-        if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return error_response(400, "invalid_connector_id", "Connector id is not valid")
-
-        connector = get_connector(connector_id)
-        if connector is None:
-            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
-
-        if connector.auth_type != "apikey":
-            return error_response(
-                422,
-                "wrong_auth_type",
-                f"Connector {connector_id!r} uses {connector.auth_type!r} auth, not apikey",
-            )
-
-        fields_payload = payload.get("fields")
-        if not isinstance(fields_payload, dict):
-            return error_response(422, "invalid_payload", 'Body must be {"fields": {...}}')
-
-        allowed_keys = {f["key"] for f in connector.credential_fields}
-        for key, value in fields_payload.items():
-            if key not in allowed_keys:
-                return error_response(
-                    422,
-                    "unknown_field",
-                    f"Field key {key!r} is not declared for connector {connector_id!r}. "
-                    f"Allowed keys: {sorted(allowed_keys)}",
-                )
-            if not isinstance(value, str) or not value.strip():
-                return error_response(
-                    422,
-                    "empty_value",
-                    f"Value for field {key!r} must be a non-empty string",
-                )
-
-        def _store_all() -> None:
-            for key, value in fields_payload.items():
-                store_apikey_credential(connector_id, key, value.strip())
-            # Tavily-first: when the Tavily connector is configured via the UI,
-            # also persist [search] provider = "tavily" to settings.toml so the search
-            # provider activates at next boot without manual config edits.
-            # Contract C-SEARCHFALLBACK: the search.provider field drives auto-registration
-            # in registry.py; we only persist the TOML value here.
-            if connector_id == "tavily":
-                try:
-                    from hachi.core.config import (
-                        load_effective_config,
-                        write_global_config,
-                    )
-
-                    _cfg = load_effective_config()
-                    if _cfg.search.provider != "tavily":
-                        _new_search = _cfg.search.model_copy(update={"provider": "tavily"})
-                        _new_cfg = _cfg.model_copy(update={"search": _new_search})
-                        write_global_config(_new_cfg)
-                        _log.info(
-                            "post_credentials: persisted [search] provider='tavily'"
-                            " to settings.toml"
-                        )
-                except Exception:
-                    # Non-fatal: credential is stored, TOML update is best-effort.
-                    _log.warning(
-                        "post_credentials: failed to persist [search] provider for tavily",
-                        exc_info=True,
-                    )
-
-        await anyio.to_thread.run_sync(_store_all)
+        await anyio.to_thread.run_sync(lambda: store_apikey_fields(connector_id, fields))
 
         # BB-11: live-reload search tools when Tavily credentials are stored so the
         # web_search tool activates in the CURRENT session without a restart.
@@ -1580,22 +1523,7 @@ def create_gateway_app(
                 pass  # non-fatal; tools activate on next boot regardless
 
         # Expose search fallback status for the UI (contract C-SEARCHFALLBACK).
-        # ``fallback_active=True`` means no SearchProvider is registered and browse_web
-        # (Playwright) is the current fallback.  The frontend uses this to show a
-        # "web search unavailable" badge on the Tavily integration card.
-        _fallback_active = True
-        try:
-            from hachi.gateway.shared_services import ProcessSharedServices
-
-            _shared = ProcessSharedServices.instance()
-            if _shared is not None:
-                # A ProviderRegistry on the shared services has a registered search
-                # provider when Tavily is active; absence means fallback is in use.
-                _pr = getattr(_shared, "provider_registry", None)
-                if _pr is not None and hasattr(_pr, "get_search"):
-                    _fallback_active = _pr.get_search() is None
-        except Exception:
-            pass
+        _fallback_active = search_fallback_active()
 
         status_info = await anyio.to_thread.run_sync(lambda: connector_status(connector_id))
         return {
@@ -1616,94 +1544,10 @@ def create_gateway_app(
         "stored; live test not available" message, so the UI still confirms the
         credential was saved.
         """
-        import re
-
-        from hachi.integrations.connector_registry import get_connector
-
-        if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return error_response(400, "invalid_connector_id", "Connector id is not valid")
-        connector = get_connector(connector_id)
-        if connector is None:
-            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
-
-        def _resolve_secret(*names: str) -> str | None:
-            # Vault first, then environment (canonical + UPPER). Never logged.
-            try:
-                from hachi.core.security import CredentialVault
-
-                _v = CredentialVault()
-                for n in names:
-                    val = _v.get_token(n)
-                    if val:
-                        return str(val)
-            except Exception:
-                pass
-            for n in names:
-                val = os.environ.get(n) or os.environ.get(n.upper())
-                if val:
-                    return val
-            return None
-
-        def _probe() -> dict[str, Any]:
-            try:
-                if connector_id == "tavily":
-                    # BB-14: the credential dialog stores under the namespaced key
-                    # "apikey.tavily.tavily_api_key"; check it first, then the bare
-                    # name and env. (Reading only "tavily_api_key" made Test
-                    # Connection always report "No Tavily API key stored" even
-                    # right after the key was saved.)
-                    key = _resolve_secret("apikey.tavily.tavily_api_key", "tavily_api_key")
-                    if not key:
-                        return {"ok": False, "message": "No Tavily API key stored."}
-                    import httpx
-
-                    resp = httpx.post(
-                        "https://api.tavily.com/search",
-                        json={"api_key": key, "query": "ping", "max_results": 1},
-                        timeout=8.0,
-                    )
-                    if resp.status_code == 200:
-                        return {
-                            "ok": True,
-                            "message": "Tavily reachable. API key is valid.",
-                        }
-                    if resp.status_code in (401, 403):
-                        return {"ok": False, "message": "Tavily rejected the API key."}
-                    return {
-                        "ok": False,
-                        "message": f"Tavily returned HTTP {resp.status_code}.",
-                    }
-                if connector_id == "telegram":
-                    token = _resolve_secret("telegram_bot_token")
-                    if not token:
-                        return {"ok": False, "message": "No Telegram bot token stored."}
-                    import httpx
-
-                    resp = httpx.get(f"https://api.telegram.org/bot{token}/getMe", timeout=8.0)
-                    if resp.status_code == 200 and resp.json().get("ok"):
-                        name = resp.json().get("result", {}).get("username", "bot")
-                        return {
-                            "ok": True,
-                            "message": f"Telegram bot @{name} reachable.",
-                        }
-                    return {"ok": False, "message": "Telegram rejected the bot token."}
-                # Generic: confirm a credential is present; no live probe available.
-                from hachi.integrations.oauth_flow import connector_status
-
-                st = connector_status(connector_id)
-                if st.get("status") in {"connected", "configured"}:
-                    return {
-                        "ok": True,
-                        "message": "Credential stored; live test not available for this connector.",
-                    }
-                return {
-                    "ok": False,
-                    "message": "No credential configured for this connector.",
-                }
-            except Exception as exc:  # never leak secrets or stack traces to the client
-                return {"ok": False, "message": f"Test failed: {type(exc).__name__}"}
-
-        return await anyio.to_thread.run_sync(_probe)
+        connector = lookup_connector(connector_id)
+        if isinstance(connector, JSONResponse):
+            return connector
+        return await anyio.to_thread.run_sync(lambda: probe_connector_credentials(connector_id))
 
     @integrations_router.delete("/{connector_id}/credentials")
     async def delete_credentials(connector_id: str) -> Any:
