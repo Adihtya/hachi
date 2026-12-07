@@ -1,4 +1,4 @@
-"""The gateway HTTP server's startup handshake, its budget, and its stop path (BB-170).
+"""The gateway HTTP server's startup handshake, its budget, and its stop path (BB-173).
 
 `hachi serve` used to give startup a fixed five second deadline and poll uvicorn's
 `Server.started` flag every 10 ms, so a cold start that did real work before the flag
@@ -74,7 +74,7 @@ def _server(port: int = 0) -> GatewayHTTPServer:
 
 
 def test_start_waits_for_a_cold_startup_that_outlasts_five_seconds(monkeypatch) -> None:
-    """BB-170: startup work past the old five second deadline still succeeds."""
+    """BB-173: startup work past the old five second deadline still succeeds."""
     started = time.monotonic()
     monkeypatch.setattr("hachi.gateway.fastapi_app.create_gateway_app", _slow_app_factory(5.2))
     server = _server()

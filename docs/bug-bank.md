@@ -2062,7 +2062,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
-### BB-170: `hachi serve` gave up on a startup that took longer than five seconds
+### BB-173: `hachi serve` gave up on a startup that took longer than five seconds
 
 - Symptom: `hachi serve` exited with `Failed to start gateway: Gateway server failed to start within timeout`, more often on the first run of a checkout, while the server was still coming up.
 - Root cause: `GatewayHTTPServer.start` in `src/hachi/gateway/control_plane.py` polled uvicorn's `Server.started` flag every 10 ms against a fixed five second deadline, and a first start has to import the application, build the control plane, set up the workspace, open the secret store, and run the lifespan hook before that flag flips, so a slow start was abandoned mid-flight.
