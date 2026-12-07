@@ -6,7 +6,6 @@ import json
 import logging
 import os
 import secrets
-import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -44,12 +43,6 @@ from hachi.gateway.control_plane import (
     SessionExpiredError,
 )
 from hachi.gateway.errors import error_response
-from hachi.gateway.openai_chat import (
-    ChatTurn,
-    completion_body,
-    stream_chat_turn,
-    unrecognized_model_error,
-)
 from hachi.gateway.routes.approvals import build_approvals_router
 from hachi.gateway.routes.authoring import build_authoring_router
 from hachi.gateway.routes.channels import build_channels_router
@@ -62,6 +55,7 @@ from hachi.gateway.routes.integrations import (
 from hachi.gateway.routes.interactions import build_interactions_router
 from hachi.gateway.routes.memory import build_memory_router
 from hachi.gateway.routes.og import build_og_router
+from hachi.gateway.routes.openai import build_openai_router
 from hachi.gateway.routes.runs import build_runs_router
 from hachi.gateway.routes.runtime import build_runtime_router
 from hachi.gateway.routes.setup import build_setup_router
@@ -200,23 +194,6 @@ class MemoryFactDeleteResponse(BaseModel):
     ok: bool
 
 
-class OpenAIMessage(BaseModel):
-    """One chat message in the OpenAI-compatible format."""
-
-    model_config = ConfigDict(extra="allow")
-    role: str
-    content: Any = None  # string or list of content blocks
-
-
-class OpenAIChatRequest(BaseModel):
-    """A chat completion request in the OpenAI-compatible format."""
-
-    model_config = ConfigDict(extra="allow")
-    messages: list[OpenAIMessage]
-    model: str | None = None
-    stream: bool = False
-
-
 class CapabilityToggleRequest(BaseModel):
     """Body for PUT /capabilities/{id}/enabled."""
 
@@ -231,24 +208,6 @@ class AlwaysAllowRequest(BaseModel):
 
     request: str
     action: str
-
-
-def _last_user_text(messages: list[OpenAIMessage]) -> str:
-    """Extract the latest user message text from an OpenAI-style message list."""
-    for message in reversed(messages):
-        if message.role != "user":
-            continue
-        content = message.content
-        if isinstance(content, str):
-            return content.strip()
-        if isinstance(content, list):
-            parts = [
-                str(block.get("text", ""))
-                for block in content
-                if isinstance(block, dict) and block.get("type") == "text"
-            ]
-            return " ".join(parts).strip()
-    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -1085,72 +1044,10 @@ def create_gateway_app(
 
     # ---- Multi-provider + routing admin routes ----
 
-    # OpenAI-compatible facade: lets users point Open WebUI / LibreChat / any
-    # OpenAI client at Hachi. Maps the latest user message to an auto-managed
-    # agent session (the agent keeps its own conversation memory).
-    openai_compat = APIRouter(tags=["openai"], dependencies=protected_dependencies)
     openai_limiter = RateLimiter(_int_env("HACHI_OPENAI_RATE_LIMIT", 60), 60.0)
-
-    @openai_compat.post("/v1/chat/completions")
-    async def openai_chat_completions(payload: OpenAIChatRequest, request: Request) -> Any:
-        # H6: resolve the caller's identity so a facade session created below is
-        # stamped with an owner, same as the normal POST /sessions route.
-        caller_hash = _require_auth(request)
-        prompt = _last_user_text(payload.messages)
-        if not prompt:
-            raise HTTPException(status_code=400, detail="no user message content")
-        # BB-58: key the rate limiter per-principal (the same caller_hash H6 uses
-        # for session ownership) instead of one shared global bucket. Otherwise
-        # one caller exhausting the limit locks out every other caller too.
-        # ``caller_hash`` is None in no-auth mode; fall back to a fixed key there
-        # since there is no notion of distinct principals without auth.
-        rate_key = caller_hash or "anonymous"
-        if not openai_limiter.allow(rate_key):
-            raise HTTPException(status_code=429, detail="rate limit exceeded; slow down")
-
-        # BB-58: validate (not silently ignore) the requested model.
-        requested_model = (payload.model or "").strip()
-        if requested_model:
-            model_error = await unrecognized_model_error(control_plane, requested_model)
-            if model_error is not None:
-                raise HTTPException(status_code=400, detail=model_error)
-
-        turn = ChatTurn(
-            chat_id=f"chatcmpl-{uuid.uuid4().hex[:24]}",
-            created=int(time.time()),
-            model=payload.model or "hachi",
-            prompt=prompt,
-            caller_hash=caller_hash,
-        )
-
-        if not payload.stream:
-            # Full agent turn is synchronous; run it in a thread so the event loop stays free.
-            result = await anyio.to_thread.run_sync(
-                lambda: control_plane.complete_chat(prompt, owner_token_hash=caller_hash)
-            )
-            return completion_body(turn, result.get("response", ""))
-
-        # Streaming path: forward text.stream.delta events as OpenAI SSE chunks.
-        return StreamingResponse(
-            stream_chat_turn(control_plane, request, turn),
-            media_type="text/event-stream",
-            headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
-        )
-
-    @openai_compat.get("/v1/models")
-    async def openai_models() -> Any:
-        data: list[dict[str, Any]] = []
-        try:
-            models = control_plane.models()
-            for item in models if isinstance(models, list) else []:
-                model_id = item.get("id") if isinstance(item, dict) else str(item)
-                if model_id:
-                    data.append({"id": model_id, "object": "model", "owned_by": "hachi"})
-        except Exception:
-            pass
-        if not data:
-            data = [{"id": "hachi", "object": "model", "owned_by": "hachi"}]
-        return {"object": "list", "data": data}
+    openai_compat = build_openai_router(
+        control_plane, _require_auth, protected_dependencies, openai_limiter
+    )
 
     # Per-sender abuse protection for the externally-reachable webhook.
     channel_limiter = RateLimiter(_int_env("HACHI_CHANNEL_RATE_LIMIT", 30), 60.0)
