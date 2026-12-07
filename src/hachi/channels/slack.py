@@ -13,11 +13,11 @@ Credentials are read from the environment at call time (never at import/boot):
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable
 from typing import Any
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from hachi.core.config import read_env
 from hachi.core.security import validate_outbound_url
 
 # (url, json_payload, headers) -> (status_code, response_text)
@@ -77,10 +77,10 @@ class SlackSender:
     @classmethod
     def from_env(cls, poster: Poster | None = None) -> SlackSender:
         return cls(
-            bot_token=os.environ.get("SLACK_BOT_TOKEN"),
-            webhook_url=os.environ.get("SLACK_WEBHOOK_URL"),
+            bot_token=read_env("SLACK_BOT_TOKEN"),
+            webhook_url=read_env("SLACK_WEBHOOK_URL"),
             poster=poster,
-            allow_private=os.environ.get("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
+            allow_private=read_env("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
             in {"1", "true", "yes"},
         )
 

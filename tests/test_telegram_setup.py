@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
 from typer.testing import CliRunner
 
 from hachi.channels import telegram_setup as ts
@@ -115,6 +116,10 @@ class TestResolveToken:
 
     def test_strips_whitespace(self) -> None:
         assert ts.resolve_token("  tok  ", vault=_FakeVault(), env={}) == "tok"
+
+    def test_reads_process_env_when_env_not_passed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(ts.TELEGRAM_TOKEN_ENV, "  proc-tok  ")
+        assert ts.resolve_token(None, vault=_FakeVault()) == "proc-tok"
 
 
 # --------------------------------------------------------------------------- #
