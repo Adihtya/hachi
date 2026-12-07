@@ -664,7 +664,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `_handle_slash_command`'s reply shape (`{"response": str, session_id: str|None}`; see `SessionMessageResponse`) has no mechanism for triggering client-side navigation/state changes (opening a session picker, a settings panel, starting a new session), so commands like `/clear`, `/new`, `/settings`, `/setup`, `/quit` could never be implemented as slash commands in this handler's shape at all.
   They are inherently client-side UI actions, not "send text, get text back" round-trips.
 - Fix (a per-command implement or delete decision: implement only clear 1:1 wins backed by an existing endpoint, and delete the rest rather than half-implement, per CLAUDE.md):
-  - Implemented (`src/hachi/gateway/fastapi_app.py`'s `_handle_slash_command`): `/memory <query>` now calls the same `control_plane.memory_recall()` backing `GET /memory/recall` and renders the hits as text; `/remember <fact>` now calls the same `control_plane.add_memory_fact(group="user_profile", ...)` backing `POST /memory/facts`.
+  - Implemented (`handle_slash_command` in `src/hachi/gateway/slash_commands.py`): `/memory <query>` now calls the same `control_plane.memory_recall()` backing `GET /memory/recall` and renders the hits as text; `/remember <fact>` now calls the same `control_plane.add_memory_fact(group="user_profile", ...)` backing `POST /memory/facts`.
     Both return a usage hint when called with no argument instead of silently no-op'ing.
     `_SLASH_HELP_TEXT` updated to list them.
   - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/components/conversation/ConversationComposer.tsx`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
@@ -676,7 +676,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   - Kept (already real, verified not fake): `/model` (display-only, real), `/help` (real), `/sessions` in the frontend list (real: a client-side `handleSlashPick` special-case that opens the session picker without hitting the backend at all).
 - Avoid: when a slash-command / chat-meta-command handler returns a fixed `{"response": str}` shape with no side-channel for UI navigation, any "command" that needs to open a panel, switch screens, or start a new session cannot be implemented server-side in that handler at all.
   It must be a client-side interception (like `/sessions`) or it doesn't belong in that vocabulary.
-  Before advertising a slash command anywhere (README, help text, frontend composer list), grep the actual handler for a matching `elif word ==` branch.
+  Before advertising a slash command anywhere (README, help text, frontend composer list), check `handle_slash_command` in `src/hachi/gateway/slash_commands.py` for a branch that matches the word.
   Three independent vocabularies (README, `_SLASH_HELP_TEXT`, frontend `SLASH_ITEMS`) drifting out of sync with the real implementation and with each other is how this shipped unnoticed for 11 of 13 commands.
 - Locked by: `tests/test_gateway_new_endpoints.py` (`test_slash_memory_returns_recall_results`, `test_slash_memory_without_query_returns_usage_hint`, `test_slash_remember_adds_a_fact`, `test_slash_remember_without_fact_returns_usage_hint`).
   Each was confirmed to fail against the pre-fix code (returned `"Unknown command"` instead of calling `memory_recall`/`add_memory_fact`).

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import json
 import logging
 import os
 import secrets
@@ -62,8 +60,9 @@ from hachi.gateway.routes.setup import build_setup_router
 from hachi.gateway.routes.skills import build_skills_router
 from hachi.gateway.routes.spend import build_spend_router
 from hachi.gateway.routes.voice import build_voice_router
+from hachi.gateway.session_stream import StreamWindow, session_event_stream
 from hachi.gateway.shared_services import resolve_session_store
-from hachi.gateway.slash_commands import remember_reply
+from hachi.gateway.slash_commands import handle_slash_command
 
 _log = logging.getLogger(__name__)
 
@@ -656,17 +655,6 @@ def create_gateway_app(
         _check_session_ownership(session_id, _require_auth(request))
         return control_plane.session_state(session_id)
 
-    # Minimal slash-command handler.
-    # Intercepts messages whose text starts with '/' BEFORE the LLM sees them
-    # so that simple meta-commands work even when no agent is booted yet.
-    _SLASH_HELP_TEXT = (
-        "Available slash commands:\n"
-        "  /model: Show the current model and how to change it\n"
-        "  /memory <query>: Search long-term memory\n"
-        "  /remember <fact>: Save a fact to long-term memory\n"
-        "  /help: Show this help text"
-    )
-
     def _build_augmented_prompt(prompt: str, attachment_ids: list[str]) -> str:
         """Append file-attachment context blocks to *prompt* (graceful: errors skipped)."""
         if not attachment_ids:
@@ -714,76 +702,6 @@ def create_gateway_app(
         except Exception:
             return prompt
 
-    def _handle_slash_command(session_id: str, prompt: str) -> dict[str, Any] | None:
-        """Return a synthetic assistant response for leading-slash commands, or None.
-
-        Returns None when ``prompt`` is NOT a slash command so the caller can
-        fall through to the normal LLM path unaffected.
-        """
-        stripped = prompt.strip()
-        if not stripped.startswith("/"):
-            return None
-        # Extract the command word (everything up to first whitespace) and the
-        # remainder of the line as the command's argument text.
-        rest = stripped[1:]
-        parts = rest.split(maxsplit=1)
-        word = parts[0].lower() if rest.strip() else ""
-        arg = parts[1].strip() if len(parts) > 1 else ""
-
-        if word == "model":
-            model_name: str
-            provider_kind: str
-            try:
-                from hachi.core.config import load_effective_config as _load_cfg
-
-                cfg = _load_cfg()
-                model_name = cfg.provider.model
-                provider_kind = cfg.provider.kind
-            except Exception:
-                model_name = "unknown"
-                provider_kind = "unknown"
-            reply = (
-                f"Current model: **{model_name}** (provider: {provider_kind})\n\n"
-                "To change the model, go to **Settings → Provider** in the web UI, "
-                "or run `hachi setup --tier lightning` and select a different model."
-            )
-        elif word == "memory":
-            # /memory <query>: real semantic recall, wired to GET /memory/recall's
-            # backing handler so this behaves identically to that endpoint.
-            if not arg:
-                reply = "Usage: `/memory <query>` searches long-term memory for a query."
-            else:
-                try:
-                    hits = control_plane.memory_recall(query=arg, top_k=5)
-                except Exception:
-                    hits = []
-                if not hits:
-                    reply = f"No memory found for “{arg}”."
-                else:
-                    lines = [f"Memory results for “{arg}”:"]
-                    for hit in hits:
-                        content = (
-                            hit.get("content") or hit.get("raw_content") or ""
-                            if isinstance(hit, dict)
-                            else str(hit)
-                        )
-                        if content:
-                            lines.append(f"- {content}")
-                    reply = "\n".join(lines)
-        elif word == "remember":
-            # /remember <fact>: real write, wired to POST /memory/facts' backing
-            # handler (stored in the user_profile collection, like the UI's memory tool).
-            if not arg:
-                reply = "Usage: `/remember <fact>` saves a fact to long-term memory."
-            else:
-                reply = remember_reply(control_plane, arg)
-        elif word == "help":
-            reply = _SLASH_HELP_TEXT
-        else:
-            reply = f"Unknown command `/{word}`. Try /help to see available commands."
-
-        return {"response": reply}
-
     @sessions.post(
         "/{session_id}/messages",
         response_model=SessionMessageResponse,
@@ -802,7 +720,7 @@ def create_gateway_app(
             if prior is not None:
                 return prior
         # Intercept slash commands before the LLM.
-        slash_result = _handle_slash_command(session_id, payload.prompt)
+        slash_result = handle_slash_command(control_plane, payload.prompt)
         if slash_result is not None:
             return slash_result
         augmented = _build_augmented_prompt(payload.prompt, payload.attachment_ids)
@@ -966,73 +884,11 @@ def create_gateway_app(
         # HTTP errors instead of mid-stream failures.
         control_plane.read_session_events(session_id=session_id, after=after, limit=1)
 
-        async def event_stream() -> AsyncIterator[str]:
-            cursor = after
-            idle = 0
-            # Use asyncio.Event to avoid busy-polling.  The event is set
-            # by a short-interval background task that acts as an adaptive timer
-            # rather than a fixed sleep.  When the session just produced events we
-            # wait only 50 ms (tight loop for incremental text); when idle we wait
-            # up to poll_interval seconds, waking early if new events arrive.
-            _wake = asyncio.Event()
-            _wake.set()  # fire immediately on first iteration
-
-            async def _poll_trigger() -> None:
-                """Signal _wake whenever the session has events or at poll_interval."""
-                while True:
-                    await asyncio.sleep(0.05)
-                    _wake.set()
-
-            _trigger_task: asyncio.Task[None] = asyncio.create_task(_poll_trigger())
-
-            yield ": connected\n\n"
-            try:
-                while True:
-                    # Wait for wake signal (set either on first tick or by trigger task).
-                    await _wake.wait()
-                    _wake.clear()
-
-                    if await request.is_disconnected():
-                        # On browser disconnect also cancel the server-side turn so the
-                        # worker thread stops as well as the coroutine awaiting it.
-                        control_plane.interrupt(session_id)
-                        break
-                    try:
-                        batch = control_plane.read_session_events(
-                            session_id=session_id, after=cursor, limit=100
-                        )
-                    except (GatewayProtocolError, GatewayUnavailableError):
-                        # Session was closed (or the runtime detached) mid-stream. The
-                        # response has already started, so end gracefully instead of
-                        # letting the exception abort the connection.
-                        yield "event: closed\ndata: {}\n\n"
-                        break
-                    events = batch.get("events", [])
-                    if events:
-                        idle = 0
-                        for event in events:
-                            cursor = event["sequence"]
-                            yield (
-                                f"id: {event['sequence']}\n"
-                                f"event: {event['event_type']}\n"
-                                f"data: {json.dumps(event)}\n\n"
-                            )
-                    else:
-                        idle += 1
-                        if idle >= max_idle_cycles:
-                            break
-                        yield ": keepalive\n\n"
-                        # Slow down the trigger task when idle to save CPU.
-                        await asyncio.sleep(max(0.0, poll_interval - 0.05))
-            finally:
-                _trigger_task.cancel()
-                try:
-                    await _trigger_task
-                except asyncio.CancelledError:
-                    pass
-
+        window = StreamWindow(
+            after=after, poll_interval=poll_interval, max_idle_cycles=max_idle_cycles
+        )
         return StreamingResponse(
-            event_stream(),
+            session_event_stream(control_plane, request, session_id, window),
             media_type="text/event-stream",
             headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
         )
