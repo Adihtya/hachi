@@ -44,11 +44,18 @@ def test_provider_defaults() -> None:
 
 
 def test_openrouter_provider_supported(tmp_path: Path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
     assert default_model_for("openrouter") == "openai/gpt-4o-mini"
     assert default_api_key_env_for("openrouter") == "OPENROUTER_API_KEY"
 
     service = _service(tmp_path)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    # Stub the secret store so real keyring entries don't interfere with this test.
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(get=lambda _n: None),
+    )
     ok, _msg = service.validate_provider(kind="openrouter")
     assert not ok  # needs a key
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
