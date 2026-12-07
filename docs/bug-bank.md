@@ -2062,6 +2062,19 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
+### BB-170: The published wheel carried no web UI, so `hachi serve` was gateway-only
+
+- Symptom: `uv tool install hachi-og` printed `Warning: frontend/dist not found` and served the gateway alone.
+  A wheel built from `main` had 385 entries and none of them held `frontend/dist` or `index.html`.
+- Root cause: the release workflow ran `uv build` without building the frontend, and the Hatch configuration never named the build, so the wheel carried Python and `.og` skills only.
+  `hachi serve` looked for the UI in the source checkout (`Path(__file__).resolve().parents[4] / "frontend" / "dist"`) and in the current directory, and an installed wheel has neither.
+  `scripts/verify_dist.py` checked Python files and skills, so the missing UI passed every guard.
+- Fix: `hatch_build.py` maps `frontend/dist` into the wheel as `hachi/webui/dist` and keeps it in the sdist, because `uv build` builds the wheel from the sdist.
+  `hachi.webui` `resolve_frontend_dist` reads the packaged copy through `importlib.resources` and falls back to a checkout, the release workflow runs `npm ci` and `npm run build --prefix frontend` before `uv build`, and `scripts/verify_dist.py` fails an artifact without `index.html` or a content-hashed asset.
+- Avoid: an installed package has to find its data through package data, not through a path relative to the source tree.
+  When generated assets ship in a wheel, have the build step produce them and assert that the artifact contains them, because "Successfully built" says nothing about the contents (BB-94).
+- Locked by: `tests/unit/webui/test_webui_assets.py` (a wheel-like package layout with no `frontend/` anywhere resolves, and `GET /` serves the SPA from it) and `tests/test_verify_dist.py` (a wheel or sdist without the UI, or without a hashed asset, fails verification).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
