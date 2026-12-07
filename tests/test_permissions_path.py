@@ -6,7 +6,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-from hachi.cli import main as cli_main
+from hachi.cli.commands import onboarding
 from hachi.core.config import HachiPaths
 from hachi.core.security import _permissions as permissions
 
@@ -18,7 +18,7 @@ def _write_perms(tmp_path: Path, value: str) -> Path:
 
 
 def test_substring_path_is_not_falsely_deduped(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(cli_main, "show_current_permissions", lambda _c: None)
+    monkeypatch.setattr(onboarding, "show_current_permissions", lambda _c: None)
     abc = tmp_path / "abc"
     ab = tmp_path / "ab"
     abc.mkdir()
@@ -26,7 +26,7 @@ def test_substring_path_is_not_falsely_deduped(tmp_path: Path, monkeypatch) -> N
     pfile = _write_perms(tmp_path, str(abc.resolve()))
 
     # 'ab' is a path-prefix substring of 'abc' but must still be added.
-    cli_main._modify_permissions_path(pfile, "allowed_paths", str(ab), "add", Console())
+    onboarding._modify_permissions_path(pfile, "allowed_paths", str(ab), "add", Console())
 
     tokens = [
         t.strip()
@@ -37,12 +37,12 @@ def test_substring_path_is_not_falsely_deduped(tmp_path: Path, monkeypatch) -> N
 
 
 def test_exact_duplicate_is_rejected(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(cli_main, "show_current_permissions", lambda _c: None)
+    monkeypatch.setattr(onboarding, "show_current_permissions", lambda _c: None)
     d = tmp_path / "d"
     d.mkdir()
     pfile = _write_perms(tmp_path, str(d.resolve()))
 
-    cli_main._modify_permissions_path(pfile, "allowed_paths", str(d), "add", Console())
+    onboarding._modify_permissions_path(pfile, "allowed_paths", str(d), "add", Console())
     content = pfile.read_text(encoding="utf-8")
     assert content.count(str(d.resolve())) == 1  # not duplicated
 
