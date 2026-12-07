@@ -15,7 +15,7 @@ from hachi.cli.commands.gateway import (
     serve,
 )
 from hachi.cli.launch import _launch_assistant
-from hachi.core.config import get_hachi_paths
+from hachi.core.config import OnboardingService, get_hachi_paths
 from hachi.core.security import CredentialVault
 from hachi.gateway.workspace import (
     ensure_workspace,
@@ -311,6 +311,80 @@ def reauth() -> None:
         console.print("[yellow]No credentials vault found. You're already starting fresh.[/yellow]")
 
 
+def setup(
+    tier: str = typer.Option(
+        "lightning", "--tier", help="Setup tier: lightning, recommended, enhanced, power."
+    ),
+    permission_tier: str = typer.Option(
+        "guided", "--permission-tier", help="Permission tier: sandbox, guided, unrestricted."
+    ),
+) -> None:
+    """Run or resume setup without launching a session."""
+    ensure_workspace()
+
+    service = OnboardingService()
+    detected = service.detect_environment()
+
+    provider: dict[str, str] = {
+        "kind": "anthropic",
+        "api_key_env": "ANTHROPIC_API_KEY",
+        "model": "claude-haiku-4-5",
+    }
+
+    if detected.get("ollama_cli"):
+        provider = {
+            "kind": "ollama",
+            "base_url": "http://127.0.0.1:11434/v1",
+            "model": "llama3.1:8b",
+        }
+    elif detected.get("openai_env"):
+        provider = {
+            "kind": "openai-compatible",
+            "api_key_env": "OPENAI_API_KEY",
+            "model": "gpt-4o-mini",
+        }
+
+    plan = service.build_tier_plan(
+        tier,
+        {
+            "provider": provider,
+            "permission_tier": permission_tier,
+        },
+    )
+    service.apply_setup(plan)
+
+    # Validate the API key immediately after saving. Surface missing keys now,
+    # not cryptically at boot time.
+    key_ok, key_msg = service.validate_provider(
+        kind=provider["kind"], api_key_env=provider.get("api_key_env")
+    )
+    key_status = "[green]✓ API key found.[/green]" if key_ok else f"[yellow]⚠ {key_msg}[/yellow]"
+
+    console.print(
+        Panel(
+            "[bold green]Setup saved.[/bold green]\n\n"
+            f"Tier: [cyan]{tier}[/cyan]\n"
+            f"Provider: [cyan]{provider['kind']}[/cyan]\n"
+            f"Permission tier: [cyan]{permission_tier}[/cyan]\n"
+            f"{key_status}\n\n"
+            "You can rerun setup anytime with [bold]hachi setup[/bold].",
+            title="Onboarding",
+        )
+    )
+
+    # Post-setup suggestion chips: starter prompts for the first session.
+    try:
+        from hachi.core.config import chips_for_context, render_chips_text
+
+        chips = chips_for_context(max_chips=4, prioritise_composer=True)
+        header = "Start here. Paste any prompt into the agent:"
+        chips_text = render_chips_text(chips, header=header)
+        console.print(f"\n[dim]{chips_text}[/dim]")
+        console.print("\n[dim]Run [bold]hachi run[/bold] to open the agent.[/dim]")
+    except Exception:
+        pass  # Chips are cosmetic; never block setup completion.
+
+
 def register(app: typer.Typer) -> None:
     """Add the onboarding commands to the CLI app."""
     app.command()(onboard)
@@ -318,3 +392,8 @@ def register(app: typer.Typer) -> None:
     app.command("init")(init_command)
     app.command()(permissions)
     app.command()(reauth)
+
+
+def register_setup(app: typer.Typer) -> None:
+    """Add the setup command to the CLI app, after the gateway commands."""
+    app.command()(setup)
