@@ -31,6 +31,20 @@ jobs:
             exit 1
           fi
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # Keep in lockstep with CI and frontend/Dockerfile's build stage (node:22-alpine).
+          node-version: "22"
+
+      # hatch_build.py bundles frontend/dist into the wheel as hachi/webui/dist,
+      # so the UI has to exist before `uv build` runs. Without this step the
+      # published wheel serves the gateway alone, and nothing failed (BB-170).
+      - name: Build the web UI
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+
       - name: Build sdist + wheel
         run: uv build
 

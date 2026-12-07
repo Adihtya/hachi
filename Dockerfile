@@ -23,7 +23,11 @@ WORKDIR /app
 
 # Install the package as root (pip needs write access to site-packages), then
 # hand ownership of the working directory to the non-root user.
-COPY pyproject.toml README.md /app/
+#
+# hatch_build.py is part of the build: pyproject.toml names it as the Hatch build
+# hook, and hatchling refuses to build when the file is missing. It adds the web UI
+# only when frontend/dist exists, and .dockerignore keeps that out of this context.
+COPY pyproject.toml README.md hatch_build.py /app/
 COPY src /app/src
 # Optional extras, such as "[memory]" for semantic memory (ADR-0009):
 #   docker build --build-arg HACHI_EXTRAS="[memory]" .
