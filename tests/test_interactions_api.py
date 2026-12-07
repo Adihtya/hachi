@@ -1,7 +1,7 @@
 """Tests for GET /interactions and PUT /interactions/{id}/rating (the eval loop).
 
 Harness pattern mirrors test_ingress_idempotency.py:
-  - patch ``hachi.gateway.fastapi_app._resolve_session_store`` to point at a real
+  - patch ``hachi.gateway.routes.interactions.resolve_session_store`` to point at a real
     ``SessionStore`` backed by a tmp_path sqlite DB.
   - Use ``TestClient(create_gateway_app(cp))`` for HTTP.
   - Seed rows via ``store.log_interaction`` (the real write path) so round-trips
@@ -80,7 +80,7 @@ class TestGetInteractionsWithSessionId:
         _seed_interaction(store, session_id="sess-b", user_input="other", agent_output="stuff")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"session_id": "sess-a"})
 
@@ -100,7 +100,7 @@ class TestGetInteractionsWithSessionId:
         _seed_interaction(store, session_id="sess-y", user_input="unrelated", agent_output="nope")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"session_id": "sess-x"})
 
@@ -111,7 +111,7 @@ class TestGetInteractionsWithSessionId:
     def test_returns_empty_list_for_unknown_session(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"session_id": "does-not-exist"})
 
@@ -128,7 +128,7 @@ class TestGetInteractionsWithSessionId:
         )
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"session_id": "sess-z"})
 
@@ -157,7 +157,7 @@ class TestGetInteractionsWithoutSessionId:
         _seed_interaction(store, session_id="s3")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions")
 
@@ -174,7 +174,7 @@ class TestGetInteractionsWithoutSessionId:
             _seed_interaction(store, session_id="sess", user_input=f"q{i}", agent_output="a")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"limit": 3})
 
@@ -183,7 +183,7 @@ class TestGetInteractionsWithoutSessionId:
     def test_limit_too_high_returns_422(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions", params={"limit": 9999})
 
@@ -192,7 +192,7 @@ class TestGetInteractionsWithoutSessionId:
     def test_empty_store_returns_empty_list(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.get("/interactions")
 
@@ -213,7 +213,7 @@ class TestRatingRoundTrip:
         row_id = _seed_interaction(store, session_id="sess-r", user_input="q", agent_output="a")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 put_resp = client.put(
                     f"/interactions/{row_id}/rating",
@@ -232,7 +232,7 @@ class TestRatingRoundTrip:
         row_id = _seed_interaction(store, session_id="sess-r")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 client.put(f"/interactions/{row_id}/rating", json={"rating": "down"})
 
@@ -244,7 +244,7 @@ class TestRatingRoundTrip:
         row_id = _seed_interaction(store, session_id="sess-notes")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 client.put(
                     f"/interactions/{row_id}/rating",
@@ -260,7 +260,7 @@ class TestRatingRoundTrip:
         row_id = _seed_interaction(store, session_id="sess-rt")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 client.put(f"/interactions/{row_id}/rating", json={"rating": "up"})
                 list_resp = client.get("/interactions", params={"session_id": "sess-rt"})
@@ -280,7 +280,7 @@ class TestRating404:
     def test_unknown_id_returns_404(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.put(
                     "/interactions/no-such-id/rating",
@@ -292,7 +292,7 @@ class TestRating404:
     def test_404_detail_mentions_interaction_id(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.put(
                     "/interactions/ghost-row/rating",
@@ -318,7 +318,7 @@ class TestRatingValidation:
         row_id = _seed_interaction(store, session_id="sess-val")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.put(
                     f"/interactions/{row_id}/rating",
@@ -334,7 +334,7 @@ class TestRatingValidation:
         row_id = _seed_interaction(store, session_id="sess-missing")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.put(f"/interactions/{row_id}/rating", json={})
 
@@ -346,7 +346,7 @@ class TestRatingValidation:
         row_id = _seed_interaction(store, session_id="sess-good")
 
         cp = GatewayControlPlane()
-        with patch("hachi.gateway.fastapi_app._resolve_session_store", return_value=store):
+        with patch("hachi.gateway.routes.interactions.resolve_session_store", return_value=store):
             with _make_client(cp) as client:
                 resp = client.put(
                     f"/interactions/{row_id}/rating",
