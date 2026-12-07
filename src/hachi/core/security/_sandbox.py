@@ -1,5 +1,4 @@
-"""
-Hachi Ephemeral Sandbox Execution Engine
+"""Hachi Ephemeral Sandbox Execution Engine.
 
 Backend options:
     - ``process`` (default): working-directory confinement via ``uv run`` subprocess.
@@ -32,6 +31,8 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
+
+from hachi.core.config import read_env
 
 
 @dataclass
@@ -133,8 +134,7 @@ class SandboxBackend(ABC):
 
 
 class SandboxExecutor(SandboxBackend):
-    """
-    Manages ephemeral execution of Python scripts using `uv`.
+    """Manages ephemeral execution of Python scripts using `uv`.
 
     Security note:
         This backend is intentionally classified as development-only.
@@ -144,8 +144,7 @@ class SandboxExecutor(SandboxBackend):
     is_hardened = False
 
     def __init__(self, sandbox_root: str | None = None):
-        """
-        Initializes the Sandbox Executor.
+        """Initializes the Sandbox Executor.
 
         Args:
             sandbox_root: The directory where ephemeral environments will be built.
@@ -160,8 +159,8 @@ class SandboxExecutor(SandboxBackend):
         self._uv_path = self._resolve_uv()
 
     def _resolve_uv(self) -> str:
-        """
-        Locates the `uv` executable.
+        """Locates the `uv` executable.
+
         Raises EnvironmentError if `uv` is not installed on the system.
         """
         import sys
@@ -183,8 +182,7 @@ class SandboxExecutor(SandboxBackend):
         )
 
     def _validate_dependencies(self, dependencies: list[str]) -> None:
-        """
-        Rejects dependency names that contain shell metacharacters or path separators.
+        """Rejects dependency names that contain shell metacharacters or path separators.
 
         Delegates to the module-level ``validate_dependencies`` function so the
         container backend reuses the same validation logic.
@@ -202,8 +200,7 @@ class SandboxExecutor(SandboxBackend):
     def execute(
         self, script_content: str, dependencies: list[str] | None = None, timeout: int = 120
     ) -> SandboxResult:
-        """
-        Executes arbitrary Python code in an isolated, ephemeral environment.
+        """Executes arbitrary Python code in an isolated, ephemeral environment.
 
         Args:
             script_content: The raw Python code to execute.
@@ -247,10 +244,10 @@ class SandboxExecutor(SandboxBackend):
                 timeout=timeout,
                 # Minimal environment to reduce credential/path leakage.
                 env={
-                    "PATH": os.environ.get("PATH", ""),
-                    "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),  # Needed on Windows
-                    "TMP": os.environ.get("TMP", ""),
-                    "TEMP": os.environ.get("TEMP", ""),
+                    "PATH": read_env("PATH", ""),
+                    "SYSTEMROOT": read_env("SYSTEMROOT", ""),  # Needed on Windows
+                    "TMP": read_env("TMP", ""),
+                    "TEMP": read_env("TEMP", ""),
                 },
             )
 
@@ -319,12 +316,12 @@ class ContainerSandboxExecutor(SandboxBackend):
             sandbox_root: Host scratch directory for per-execution script files.
                           Defaults to ``~/.hachi/sandbox``.
         """
-        self._image = os.environ.get("HACHI_SANDBOX_IMAGE", "python:3.12-slim")
-        self._memory = os.environ.get("HACHI_SANDBOX_MEMORY", "512m")
-        self._pids = os.environ.get("HACHI_SANDBOX_PIDS", "256")
-        self._cpus = os.environ.get("HACHI_SANDBOX_CPUS", "1.0")
-        self._network = os.environ.get("HACHI_SANDBOX_NETWORK", "none")
-        self._user = os.environ.get("HACHI_SANDBOX_USER", "65534:65534")
+        self._image = read_env("HACHI_SANDBOX_IMAGE", "python:3.12-slim")
+        self._memory = read_env("HACHI_SANDBOX_MEMORY", "512m")
+        self._pids = read_env("HACHI_SANDBOX_PIDS", "256")
+        self._cpus = read_env("HACHI_SANDBOX_CPUS", "1.0")
+        self._network = read_env("HACHI_SANDBOX_NETWORK", "none")
+        self._user = read_env("HACHI_SANDBOX_USER", "65534:65534")
 
         if sandbox_root is None:
             self.sandbox_root = Path.home() / ".hachi" / "sandbox"
@@ -519,7 +516,7 @@ def create_sandbox_backend(
             would be a security surprise.
         ValueError: For unknown backend names.
     """
-    resolved = (backend or os.environ.get("HACHI_SANDBOX_BACKEND", "process")).strip().lower()
+    resolved = (backend or read_env("HACHI_SANDBOX_BACKEND", "process")).strip().lower()
 
     if resolved == "process":
         return SandboxExecutor(sandbox_root=sandbox_root)
