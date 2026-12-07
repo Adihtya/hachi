@@ -6,7 +6,7 @@ import stat
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 import tomlkit
 
@@ -20,8 +20,16 @@ from hachi.core.config._settings import ResolvedConfig, default_config
 logger = logging.getLogger(__name__)
 
 
-def read_env(name: str) -> str | None:
-    """Return the value of one environment variable, or None if it isn't set.
+@overload
+def read_env(name: str) -> str | None: ...
+
+
+@overload
+def read_env(name: str, default: str) -> str: ...
+
+
+def read_env(name: str, default: str | None = None) -> str | None:
+    """Return the value of one environment variable, or a default if it isn't set.
 
     The settings layer is the only code that reads the environment, so
     `scripts/check_standard.py` can tell when a change adds a read elsewhere.
@@ -30,11 +38,13 @@ def read_env(name: str) -> str | None:
 
     Args:
         name: The variable name, such as ``ANTHROPIC_API_KEY``.
+        default: The value to return when the variable isn't set. A variable
+            set to an empty string returns the empty string.
 
     Returns:
-        The value, or None when the variable isn't set.
+        The value, or ``default`` when the variable isn't set.
     """
-    return os.environ.get(name)
+    return os.environ.get(name, default)
 
 
 # ---------------------------------------------------------------------------
