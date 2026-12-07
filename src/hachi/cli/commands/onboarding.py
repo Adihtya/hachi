@@ -90,6 +90,7 @@ def _run_quickstart_wizard(
             host=_SERVE_DEFAULT_HOST,
             port=_SERVE_DEFAULT_PORT,
             no_frontend=_SERVE_DEFAULT_NO_FRONTEND,
+            open_browser=True,
         )
 
 

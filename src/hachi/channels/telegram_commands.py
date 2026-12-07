@@ -15,14 +15,15 @@ prior context in the current session).
 
 from __future__ import annotations
 
-import json
 import logging
 import re
-import urllib.request
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from hachi.channels.base import InboundMessage
+from hachi.channels.telegram import raise_for_telegram_status
 from hachi.core.config import get_hachi_paths
 from hachi.og_engine.engine import SkillEngine
 
@@ -239,10 +240,10 @@ class TelegramCommandRegistry:
 
     def _tg_call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         url = _TG_API.format(token=self._token, method=method)
-        data = json.dumps(params).encode("utf-8")
-        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
-            result = json.loads(resp.read().decode("utf-8"))
+        with httpx.Client(timeout=15.0, follow_redirects=False) as client:
+            resp = client.post(url, json=params, headers={"Content-Type": "application/json"})
+            raise_for_telegram_status(resp, method)
+            result = resp.json()
         return result if isinstance(result, dict) else {}
 
     def _sync_commands_to_telegram(self) -> None:

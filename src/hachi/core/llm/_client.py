@@ -9,7 +9,6 @@ model-agnostic, allowing swapping between Anthropic, OpenAI, or local execution
 import abc
 import json
 import logging
-import os
 import uuid
 from collections.abc import Generator
 from pathlib import Path
@@ -19,6 +18,7 @@ import anthropic
 import httpx
 from pydantic import BaseModel, Field
 
+from hachi.core.config import read_env
 from hachi.core.security import SecretStore
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ def _resolve_api_key(api_key_env: str | None, explicit_api_key: str | None = Non
         return None
 
     env_name = str(api_key_env)
-    from_env = os.environ.get(env_name)
+    from_env = read_env(env_name)
     if from_env:
         return from_env
 
@@ -312,7 +312,7 @@ class AnthropicClient(BaseLLMClient):
             max_tokens: The maximum number of tokens to generate.
             timeout: Per-request timeout in seconds. None uses the SDK default (600s).
         """
-        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+        self.api_key = api_key or read_env("ANTHROPIC_API_KEY")
         if not self.api_key:
             raise ValueError("ANTHROPIC_API_KEY must be provided or set in the environment.")
 
@@ -940,9 +940,7 @@ def create_llm_client(
         return AnthropicClient(api_key=kind_key, model=model, max_tokens=max_tokens)
 
     if kind == "ollama":
-        resolved_base = str(
-            base_url or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434/v1"
-        )
+        resolved_base = str(base_url or read_env("OLLAMA_HOST") or "http://127.0.0.1:11434/v1")
         return OpenAICompatibleClient(
             base_url=resolved_base,
             model=model,
@@ -971,7 +969,7 @@ def create_llm_client(
     if kind == "chatgpt-web":
         # Unofficial ChatGPT web-session provider (opt-in only).
         # Requires HACHI_UNOFFICIAL=1 (see `pip install hachi-og[unofficial]`).
-        if os.environ.get("HACHI_UNOFFICIAL") not in ("1", "true", "yes"):
+        if read_env("HACHI_UNOFFICIAL") not in ("1", "true", "yes"):
             raise ValueError(
                 "The chatgpt-web provider uses a reverse-engineered ChatGPT web API "
                 "that may violate OpenAI's Terms of Service and risk account suspension.\n\n"
@@ -1012,9 +1010,7 @@ def create_llm_client(
         # it speaks the same wire protocol as "openai-compatible", just defaulting to
         # the canonical OpenAI base URL. Without this, routing to gpt-4o-mini raised
         # "Unsupported provider kind: openai" and silently fell back to the primary model.
-        resolved_base = str(
-            base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
-        )
+        resolved_base = str(base_url or read_env("OPENAI_BASE_URL") or "https://api.openai.com/v1")
         return OpenAICompatibleClient(
             base_url=resolved_base,
             model=model,

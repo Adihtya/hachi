@@ -38,6 +38,7 @@ from hachi.gateway.control_plane import (
     SessionExpiredError,
 )
 from hachi.gateway.errors import error_response, http_exception_handler
+from hachi.gateway.middleware.api_prefix import API_PREFIXED_SCOPE_KEY, ApiPrefixMiddleware
 from hachi.gateway.routes.approvals import build_approvals_router
 from hachi.gateway.routes.authoring import build_authoring_router
 from hachi.gateway.routes.channels import build_channels_router
@@ -144,7 +145,10 @@ class _SPAStaticFiles(StaticFiles):
             # Starlette hands over the path with OS separators, so on Windows an API
             # path arrives as "api\..." and must be normalized before the check (BB-125).
             posix_path = path.replace("\\", "/")
-            if exc.status_code != 404 or posix_path.startswith(self._NON_SPA_PREFIXES):
+            is_api = posix_path.startswith(self._NON_SPA_PREFIXES) or bool(
+                scope.get(API_PREFIXED_SCOPE_KEY)
+            )
+            if exc.status_code != 404 or is_api:
                 raise
             return await super().get_response("index.html", scope)
 
@@ -587,6 +591,8 @@ def create_gateway_app(
         _dist = Path(frontend_dist)
         if _dist.is_dir():
             app.mount("/", _SPAStaticFiles(directory=str(_dist), html=True), name="frontend")
+            # The UI always calls "/api", so the gateway strips it when it serves the UI.
+            app.add_middleware(ApiPrefixMiddleware)
             _log.info("Frontend mounted from %s", _dist)
         else:
             _log.warning("frontend_dist '%s' is not a directory; skipping static mount", _dist)

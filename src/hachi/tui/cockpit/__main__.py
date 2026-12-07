@@ -14,8 +14,8 @@ the self-contained entry point.
 from __future__ import annotations
 
 import argparse
-import os
 
+from hachi.core.config import read_env
 from hachi.tui.cockpit.app import CockpitApp
 
 
@@ -27,13 +27,13 @@ def main() -> None:
     )
     parser.add_argument(
         "--base-url",
-        default=os.environ.get("HACHI_GATEWAY_URL"),
+        default=read_env("HACHI_GATEWAY_URL"),
         help="Gateway base URL (e.g. http://127.0.0.1:8787). "
         "Falls back to $HACHI_GATEWAY_URL; omit for offline placeholder mode.",
     )
     parser.add_argument(
         "--token",
-        default=os.environ.get("HACHI_GATEWAY_TOKEN"),
+        default=read_env("HACHI_GATEWAY_TOKEN"),
         help="Bearer token for the gateway. Falls back to $HACHI_GATEWAY_TOKEN.",
     )
     args = parser.parse_args()

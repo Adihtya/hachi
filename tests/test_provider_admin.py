@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 from hachi.core.config import ProviderSettings, ResolvedConfig
@@ -496,3 +497,29 @@ class TestNetGuard:
 
         # The raw key must NOT appear in os.environ under the vault key name
         assert os.environ.get(vault_key) != raw_key, "API key was leaked into os.environ"
+
+
+def test_connection_uses_httpx() -> None:
+    from hachi.gateway.provider_admin import test_connection
+
+    cfg = _make_config()
+    cfg.provider = ProviderSettings(
+        kind="ollama", model="llama3", base_url="http://localhost:11434"
+    )
+    ctx_load, ctx_write, _ = _patch_config(cfg)
+
+    real_client = httpx.Client
+
+    def _client(*args: Any, **kwargs: Any) -> httpx.Client:
+        transport = httpx.MockTransport(lambda _request: httpx.Response(200))
+        return real_client(*args, transport=transport, **kwargs)
+
+    with (
+        ctx_load,
+        ctx_write,
+        patch("hachi.gateway._net_guard.is_safe_outbound_url", return_value=True),
+        patch("hachi.gateway.provider_admin.httpx.Client", _client),
+    ):
+        result = test_connection("__primary__")
+    assert result["ok"] is True
+    assert "200" in result["detail"]

@@ -3,7 +3,7 @@ scheduler's webhook delivery."""
 
 from __future__ import annotations
 
-import urllib.request
+import httpx
 
 from hachi.cli.commands.schedule import _deliver_schedule_result
 from hachi.core.security import redact_outbound
@@ -43,11 +43,23 @@ def _capture(monkeypatch) -> dict:
         "hachi.core.security._net_guard.validate_outbound_url", lambda *_a, **_k: (True, "")
     )
 
-    def fake_urlopen(req, timeout=15):
-        captured["data"] = req.data
-        return None
+    class _FakeClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        def __enter__(self) -> _FakeClient:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def post(
+            self, url: str, json: dict | None = None, headers: dict | None = None
+        ) -> httpx.Response:
+            captured["json"] = json
+            return httpx.Response(200)
+
+    monkeypatch.setattr("httpx.Client", _FakeClient)
     return captured
 
 
@@ -55,7 +67,7 @@ def test_webhook_payload_redacts_secret(monkeypatch) -> None:
     monkeypatch.delenv("HACHI_ALLOW_OUTBOUND_SECRETS", raising=False)
     captured = _capture(monkeypatch)
     _deliver_schedule_result(_Sched("https://example.com/hook"), f"task done. key={_SECRET}")
-    body = captured["data"].decode("utf-8")
+    body = str(captured["json"])
     assert "[REDACTED SECRET]" in body and "sk-ant-" not in body
 
 
@@ -63,5 +75,5 @@ def test_webhook_opt_out_keeps_secret(monkeypatch) -> None:
     monkeypatch.setenv("HACHI_ALLOW_OUTBOUND_SECRETS", "true")
     captured = _capture(monkeypatch)
     _deliver_schedule_result(_Sched("https://example.com/hook"), f"key={_SECRET}")
-    body = captured["data"].decode("utf-8")
+    body = str(captured["json"])
     assert _SECRET in body

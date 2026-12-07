@@ -327,3 +327,64 @@ def test_ogpack_index_subapp_registered():
 
     group_names = {g.name for g in ogpack_app.registered_groups}
     assert "index" in group_names
+
+
+def test_download_returns_body_via_httpx(monkeypatch):
+    from hachi.core.skills._pack_index import _download
+
+    monkeypatch.setattr(
+        "hachi.core.skills._pack_index.validate_outbound_url", lambda url: (True, "")
+    )
+
+    class _Resp:
+        is_redirect = False
+        content = b"index-bytes"
+
+        def raise_for_status(self) -> None:
+            return None
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def get(self, url: str) -> _Resp:
+            return _Resp()
+
+    monkeypatch.setattr("hachi.core.skills._pack_index.httpx.Client", _Client)
+    assert _download("https://example.com/index.toml") == b"index-bytes"
+
+
+def test_download_refuses_redirect(monkeypatch):
+    from hachi.core.skills._pack_index import _download
+
+    monkeypatch.setattr(
+        "hachi.core.skills._pack_index.validate_outbound_url", lambda url: (True, "")
+    )
+
+    class _Resp:
+        is_redirect = True
+        status_code = 302
+        headers = {"location": "http://127.0.0.1/secret"}
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def get(self, url: str) -> _Resp:
+            return _Resp()
+
+    monkeypatch.setattr("hachi.core.skills._pack_index.httpx.Client", _Client)
+    with pytest.raises(RuntimeError, match="refused HTTP redirect"):
+        _download("https://example.com/index.toml")

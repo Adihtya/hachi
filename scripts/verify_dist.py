@@ -2,8 +2,8 @@
 """Verify built PyPI artifacts (wheel + sdist) before publishing.
 
 Guards against BB-94 (a silently empty 15 KB wheel that exited 0 with no ``src/``
-and no bundled ``.og`` skills) as well as broken package metadata or missing
-console entry points.
+and no bundled ``.og`` skills), BB-170 (a wheel that shipped without the built web
+UI), and broken package metadata or missing console entry points.
 
 Usage:
     uv run python scripts/verify_dist.py dist/
@@ -12,14 +12,52 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 MIN_WHEEL_BYTES = 200_000
 MIN_PYTHON_FILES = 100
 MIN_OG_SKILLS = 20
+
+#: A Vite content-hashed file, such as ``assets/index-B0a1C2d3.js``. The hash is
+#: what lets the browser cache an asset forever, so a build without one is not a
+#: Vite build. Vite writes eight characters; six is the floor that rules out a
+#: hand-written ``index.js``.
+_HASHED_ASSET = re.compile(r"assets/[^/]+-[A-Za-z0-9_-]{6,}\.[A-Za-z0-9]+$")
+
+
+def _web_ui_errors(names: Sequence[str], artifact_name: str, dist_dir: str) -> list[str]:
+    """Return why *names* lack a complete web UI build, or an empty list.
+
+    Args:
+        names: The artifact's member names.
+        artifact_name: The artifact file name, used in each message.
+        dist_dir: The directory inside the artifact that holds the build, relative
+            to the artifact root and ending with a slash.
+
+    Returns:
+        A message for a missing ``index.html`` or a missing hashed asset, and an
+        empty list when the build is complete.
+    """
+    index_html = f"{dist_dir}index.html"
+    if not any(name == index_html or name.endswith(f"/{index_html}") for name in names):
+        return [
+            f"{artifact_name}: missing the built web UI ({index_html}); "
+            "run `npm run build --prefix frontend` before packaging (BB-170)"
+        ]
+    if not any(_HASHED_ASSET.search(name) and dist_dir in name for name in names):
+        return [
+            f"{artifact_name}: the web UI under {dist_dir} has no hashed asset, "
+            "so it is not a complete build (BB-170)"
+        ]
+    return []
 
 
 def verify_wheel(wheel_path: Path) -> list[str]:
@@ -50,9 +88,12 @@ def verify_wheel(wheel_path: Path) -> list[str]:
             "hachi/cli/main.py",
             "hachi/cli/wizard/__init__.py",
             "hachi/default_skills/brain.og",
+            # `hachi serve` resolves the web UI through this package.
+            "hachi/webui/__init__.py",
         ):
             if required not in names:
                 errors.append(f"{wheel_path.name}: missing required file {required}")
+        errors.extend(_web_ui_errors(names, wheel_path.name, "hachi/webui/dist/"))
 
         ep_files = [n for n in names if n.endswith(".dist-info/entry_points.txt")]
         if not ep_files:
@@ -85,6 +126,9 @@ def verify_sdist(sdist_path: Path) -> list[str]:
                 f"{sdist_path.name}: only {len(og_files)} .og skills under "
                 f"src/hachi/default_skills/ (expected >= {MIN_OG_SKILLS})"
             )
+        # A wheel built from the sdist takes the UI from here, so an sdist without
+        # it produces a wheel without it.
+        errors.extend(_web_ui_errors(names, sdist_path.name, "frontend/dist/"))
         if any(".anvaya" in n for n in names):
             errors.append(f"{sdist_path.name}: leaked .anvaya/ scratch files into sdist")
     return errors

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import os
-
 import typer
 from rich.console import Console
 
+from hachi.core.config import read_env
 from hachi.core.security import CredentialVault
 
 console = Console()
@@ -161,7 +160,7 @@ def cred_list_keys() -> None:
         shown.add(key)
         # Check vault first
         vault_has: bool = key in vault_keys_present
-        env_has: bool = key in os.environ
+        env_has: bool = read_env(key) is not None
 
         if vault_has:
             status = "[green]SET (vault)[/green]"
@@ -199,7 +198,7 @@ def cred_unset(
     except Exception as exc:
         console.print(f"[yellow]Warning:[/yellow] could not remove {key!r} from vault: {exc}")
 
-    if key in os.environ:
+    if read_env(key) is not None:
         console.print(
             f"[yellow]Note:[/yellow] environment variable [cyan]{key}[/cyan] is still set "
             "in the current shell session and will continue to shadow the vault entry "

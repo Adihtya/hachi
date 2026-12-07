@@ -152,3 +152,40 @@ def test_telegram_log_url_does_not_contain_token() -> None:
     import re
 
     assert not re.search(r"bot\d+:[A-Za-z0-9_-]{35}", _API_LOG)
+
+
+def test_telegram_call_posts_json_via_httpx(monkeypatch) -> None:
+    """TelegramAdapter._call uses httpx, not urllib.request."""
+    from hachi.channels.telegram import TelegramAdapter
+
+    captured: dict = {}
+
+    class _Resp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"ok": True, "result": []}
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            captured["timeout"] = kwargs.get("timeout")
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def post(self, url: str, json: dict | None = None, headers: dict | None = None) -> _Resp:
+            captured["url"] = url
+            captured["json"] = json
+            captured["headers"] = headers
+            return _Resp()
+
+    monkeypatch.setattr("hachi.channels.telegram.httpx.Client", _Client)
+    result = TelegramAdapter("secret-token", timeout=30)._call("getUpdates", {"offset": 1})
+    assert result == {"ok": True, "result": []}
+    assert captured["json"] == {"offset": 1}
+    assert "secret-token" in str(captured["url"])
+    assert captured["timeout"] == 35
