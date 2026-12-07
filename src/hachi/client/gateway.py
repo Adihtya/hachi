@@ -1,5 +1,4 @@
-"""
-Hachi Cockpit synchronous HTTP gateway client.
+"""Hachi Cockpit synchronous HTTP gateway client.
 
 Built on ``httpx.Client`` (already a project dependency).  Construction is
 lazy: no network calls are made until the first method is called.  Every
@@ -64,9 +63,22 @@ class GatewayError(Exception):
         self.message = message
 
 
+def _http_status_error(method: str, path: str, exc: httpx.HTTPStatusError) -> GatewayError:
+    """Build a GatewayError carrying the server message, or detail for legacy callers."""
+    summary = f"{method} {path} → {exc.response.status_code}"
+    try:
+        body: Any = exc.response.json()
+    except ValueError:
+        return GatewayError(summary, exc.response.status_code)
+    if isinstance(body, dict):
+        msg = body.get("message") or body.get("detail")
+        if isinstance(msg, str) and msg:
+            return GatewayError(f"{summary}: {msg}", exc.response.status_code)
+    return GatewayError(summary, exc.response.status_code)
+
+
 class GatewayClient:
-    """
-    Synchronous REST client for the Hachi gateway.
+    """Synchronous REST client for the Hachi gateway.
 
     Thread-safe via an internal ``threading.Lock``; an ``httpx.Client``
     is created lazily on the first request and reused across calls.
@@ -125,9 +137,7 @@ class GatewayClient:
             resp = client.get(path, params=clean_params)
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise GatewayError(
-                f"GET {path} → {exc.response.status_code}", exc.response.status_code
-            ) from exc
+            raise _http_status_error("GET", path, exc) from exc
         except httpx.TransportError as exc:
             raise GatewayError(f"GET {path} transport error: {exc}") from exc
         return resp.json() if resp.content else None
@@ -139,9 +149,7 @@ class GatewayClient:
             resp = client.post(path, json=body or {})
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise GatewayError(
-                f"POST {path} → {exc.response.status_code}", exc.response.status_code
-            ) from exc
+            raise _http_status_error("POST", path, exc) from exc
         except httpx.TransportError as exc:
             raise GatewayError(f"POST {path} transport error: {exc}") from exc
         return resp.json() if resp.content else None
@@ -153,9 +161,7 @@ class GatewayClient:
             resp = client.put(path, json=body)
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise GatewayError(
-                f"PUT {path} → {exc.response.status_code}", exc.response.status_code
-            ) from exc
+            raise _http_status_error("PUT", path, exc) from exc
         except httpx.TransportError as exc:
             raise GatewayError(f"PUT {path} transport error: {exc}") from exc
         return resp.json() if resp.content else None
@@ -210,9 +216,7 @@ class GatewayClient:
             resp = client.delete(path)
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise GatewayError(
-                f"DELETE {path} → {exc.response.status_code}", exc.response.status_code
-            ) from exc
+            raise _http_status_error("DELETE", path, exc) from exc
         except httpx.TransportError as exc:
             raise GatewayError(f"DELETE {path} transport error: {exc}") from exc
         return resp.json() if resp.content else {}
@@ -237,8 +241,7 @@ class GatewayClient:
         return [AuthTarget.from_api(t) for t in (raw or [])]
 
     def get_authoring_target(self, name: str) -> tuple[str, list[DiffLine]]:
-        """
-        GET /authoring/targets/{name} → (source_text, diff_lines).
+        """GET /authoring/targets/{name} → (source_text, diff_lines).
 
         Returns the raw source string and a list of neutral DiffLine tuples.
         """
@@ -350,10 +353,7 @@ class GatewayClient:
             resp = client.delete(f"/schedules/{schedule_id}")
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise GatewayError(
-                f"DELETE /schedules/{schedule_id} → {exc.response.status_code}",
-                exc.response.status_code,
-            ) from exc
+            raise _http_status_error("DELETE", f"/schedules/{schedule_id}", exc) from exc
         except httpx.TransportError as exc:
             raise GatewayError(f"DELETE /schedules/{schedule_id} transport error: {exc}") from exc
         return resp.json() if resp.content else {}
@@ -426,8 +426,7 @@ class GatewayClient:
     def runtime_events(
         self, session_id: str | None = None, limit: int = 100
     ) -> tuple[list[ActivityEvent], list[ToolCallRow]]:
-        """
-        GET /runtime/events → (activity_events, tool_calls).
+        """GET /runtime/events → (activity_events, tool_calls).
 
         Derives ``ToolCallRow`` from paired started/completed events, matching
         the TypeScript operator domain adapter logic.

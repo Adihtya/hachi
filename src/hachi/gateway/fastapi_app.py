@@ -37,7 +37,7 @@ from hachi.gateway.control_plane import (
     GatewayUnavailableError,
     SessionExpiredError,
 )
-from hachi.gateway.errors import error_response
+from hachi.gateway.errors import error_response, http_exception_handler
 from hachi.gateway.routes.approvals import build_approvals_router
 from hachi.gateway.routes.authoring import build_authoring_router
 from hachi.gateway.routes.channels import build_channels_router
@@ -312,6 +312,8 @@ def create_gateway_app(
     # Issue 1: SessionExpiredError must be registered BEFORE GatewayProtocolError
     # (it is a subclass).  HTTP 410 Gone tells the frontend the session existed but
     # is no longer active, and the client should create a new session.
+    app.exception_handler(StarletteHTTPException)(http_exception_handler)
+
     @app.exception_handler(SessionExpiredError)
     async def _session_expired_handler(_request: Request, exc: SessionExpiredError) -> JSONResponse:
         return error_response(

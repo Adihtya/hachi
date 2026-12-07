@@ -2062,6 +2062,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
+### BB-170: Gateway HTTPException responses returned FastAPI's detail shape
+
+- Symptom: routes raising `HTTPException` returned `{"detail": "..."}` instead of the shared `ErrorResponse` (`{"code", "message", "details"}`), so `parseError` in the web UI showed a generic status fallback instead of the error reason.
+- Root cause: `create_gateway_app` registered handlers for domain exceptions and `RequestValidationError` but not for `StarletteHTTPException`, leaving FastAPI's default `detail` handler active, while `GatewayClient` ignored JSON error messages when raising `GatewayError`.
+- Avoid: register one app-level handler on `StarletteHTTPException` so every HTTP error uses `ErrorResponse`, and read `message` with a fallback to `detail` in clients.
+- Locked by: `tests/unit/gateway/test_error_response.py::test_gateway_http_exception_returns_error_response_shape` and `tests/unit/client/test_gateway_error_parsing.py::test_gateway_client_surfaces_error_response_message`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
