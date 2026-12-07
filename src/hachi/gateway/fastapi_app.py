@@ -46,6 +46,7 @@ from hachi.gateway.control_plane import (
     GatewayUnavailableError,
     SessionExpiredError,
 )
+from hachi.gateway.errors import error_response
 from hachi.gateway.routes.approvals import build_approvals_router
 from hachi.gateway.routes.authoring import build_authoring_router
 from hachi.gateway.routes.config import build_config_router
@@ -74,14 +75,6 @@ def _int_env(name: str, default: int) -> int:
 
 def _parse_allowlist(raw: str | None) -> set[str]:
     return {item.strip() for item in raw.split(",")} - {""} if raw else set()
-
-
-class ErrorResponse(BaseModel):
-    """The body of an error response: a stable code, a message, and optional details."""
-
-    code: str
-    message: str
-    details: dict[str, Any] | None = None
 
 
 class HealthResponse(BaseModel):
@@ -327,15 +320,6 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def _error_response(
-    status_code: int, code: str, message: str, details: dict[str, Any] | None = None
-) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content=ErrorResponse(code=code, message=message, details=details).model_dump(mode="json"),
-    )
-
-
 def _resolve_session_store() -> Any:
     """Return the process-wide ``SessionStore`` (preferred) or a fresh fallback, else None.
 
@@ -493,7 +477,7 @@ def create_gateway_app(
 
     @app.exception_handler(_AuthRequired)
     async def _auth_required_handler(_request: Request, _exc: _AuthRequired) -> JSONResponse:
-        return _error_response(
+        return error_response(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="unauthorized",
             message="Missing or invalid bearer token",
@@ -549,7 +533,7 @@ def create_gateway_app(
     # is no longer active, and the client should create a new session.
     @app.exception_handler(SessionExpiredError)
     async def _session_expired_handler(_request: Request, exc: SessionExpiredError) -> JSONResponse:
-        return _error_response(
+        return error_response(
             status_code=410,
             code=exc.code,
             message=str(exc),
@@ -558,7 +542,7 @@ def create_gateway_app(
 
     @app.exception_handler(GatewayProtocolError)
     async def _protocol_error_handler(_request: Request, exc: GatewayProtocolError) -> JSONResponse:
-        return _error_response(
+        return error_response(
             status_code=400,
             code=getattr(exc, "code", "protocol_error"),
             message=str(exc),
@@ -568,7 +552,7 @@ def create_gateway_app(
     async def _unavailable_error_handler(
         _request: Request, exc: GatewayUnavailableError
     ) -> JSONResponse:
-        return _error_response(status_code=503, code="service_unavailable", message=str(exc))
+        return error_response(status_code=503, code="service_unavailable", message=str(exc))
 
     # Provider (LLM) errors: surface the upstream provider's actionable message
     # (e.g. "credit balance too low", auth failure, rate limit) instead of masking
@@ -603,13 +587,13 @@ def create_gateway_app(
             # surface the actionable message under a stable provider_error code so the
             # UI can show it (and the user can fix billing / key / model).
             if status in (500, 502, 503, 504, 529):
-                return _error_response(
+                return error_response(
                     status_code=503,
                     code="provider_unavailable",
                     message=f"AI provider temporarily unavailable: {message}",
                 )
             client_status = status if status in (400, 401, 403, 404, 409, 422, 429) else 400
-            return _error_response(
+            return error_response(
                 status_code=client_status,
                 code="provider_error",
                 message=message,
@@ -619,7 +603,7 @@ def create_gateway_app(
     async def _validation_error_handler(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        return _error_response(
+        return error_response(
             status_code=422,
             code="validation_error",
             message="Request validation failed",
@@ -642,7 +626,7 @@ def create_gateway_app(
             exc,
             _traceback.format_exc(),
         )
-        return _error_response(
+        return error_response(
             status_code=500,
             code="internal_error",
             message="An unexpected error occurred.",
@@ -1525,14 +1509,14 @@ def create_gateway_app(
         from hachi.integrations.oauth_flow import oauth_start
 
         if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return _error_response(400, "invalid_connector_id", "Connector id is not valid")
+            return error_response(400, "invalid_connector_id", "Connector id is not valid")
 
         try:
             result = oauth_start(connector_id)
         except ValueError as exc:
-            return _error_response(404, "unknown_connector", str(exc))
+            return error_response(404, "unknown_connector", str(exc))
         except LookupError as exc:
-            return _error_response(
+            return error_response(
                 409,
                 "credentials_not_configured",
                 str(exc),
@@ -1610,11 +1594,11 @@ def create_gateway_app(
         from hachi.integrations.oauth_flow import connector_status, oauth_disconnect
 
         if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return _error_response(400, "invalid_connector_id", "Connector id is not valid")
+            return error_response(400, "invalid_connector_id", "Connector id is not valid")
 
         connector = get_connector(connector_id)
         if connector is None:
-            return _error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
+            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
 
         result = await anyio.to_thread.run_sync(lambda: oauth_disconnect(connector_id))
         status_info = connector_status(connector_id)
@@ -1643,14 +1627,14 @@ def create_gateway_app(
         )
 
         if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return _error_response(400, "invalid_connector_id", "Connector id is not valid")
+            return error_response(400, "invalid_connector_id", "Connector id is not valid")
 
         connector = get_connector(connector_id)
         if connector is None:
-            return _error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
+            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
 
         if connector.auth_type != "apikey":
-            return _error_response(
+            return error_response(
                 422,
                 "wrong_auth_type",
                 f"Connector {connector_id!r} uses {connector.auth_type!r} auth, not apikey",
@@ -1658,19 +1642,19 @@ def create_gateway_app(
 
         fields_payload = payload.get("fields")
         if not isinstance(fields_payload, dict):
-            return _error_response(422, "invalid_payload", 'Body must be {"fields": {...}}')
+            return error_response(422, "invalid_payload", 'Body must be {"fields": {...}}')
 
         allowed_keys = {f["key"] for f in connector.credential_fields}
         for key, value in fields_payload.items():
             if key not in allowed_keys:
-                return _error_response(
+                return error_response(
                     422,
                     "unknown_field",
                     f"Field key {key!r} is not declared for connector {connector_id!r}. "
                     f"Allowed keys: {sorted(allowed_keys)}",
                 )
             if not isinstance(value, str) or not value.strip():
-                return _error_response(
+                return error_response(
                     422,
                     "empty_value",
                     f"Value for field {key!r} must be a non-empty string",
@@ -1759,10 +1743,10 @@ def create_gateway_app(
         from hachi.integrations.connector_registry import get_connector
 
         if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return _error_response(400, "invalid_connector_id", "Connector id is not valid")
+            return error_response(400, "invalid_connector_id", "Connector id is not valid")
         connector = get_connector(connector_id)
         if connector is None:
-            return _error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
+            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
 
         def _resolve_secret(*names: str) -> str | None:
             # Vault first, then environment (canonical + UPPER). Never logged.
@@ -1862,14 +1846,14 @@ def create_gateway_app(
         )
 
         if not re.match(r"^[a-z0-9_-]+$", connector_id):
-            return _error_response(400, "invalid_connector_id", "Connector id is not valid")
+            return error_response(400, "invalid_connector_id", "Connector id is not valid")
 
         connector = get_connector(connector_id)
         if connector is None:
-            return _error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
+            return error_response(404, "unknown_connector", f"Unknown connector: {connector_id!r}")
 
         if connector.auth_type != "apikey":
-            return _error_response(
+            return error_response(
                 422,
                 "wrong_auth_type",
                 f"Connector {connector_id!r} uses {connector.auth_type!r} auth, not apikey",
@@ -2223,10 +2207,10 @@ def create_gateway_app(
                 )
             )
         except VoiceConfigError as exc:
-            return _error_response(503, "voice_not_configured", str(exc))
+            return error_response(503, "voice_not_configured", str(exc))
         except Exception as exc:  # noqa: BLE001
             _log.warning("STT transcription failed: %s", exc)
-            return _error_response(
+            return error_response(
                 500,
                 "transcription_error",
                 "Transcription failed, check voice provider configuration",
@@ -2253,10 +2237,10 @@ def create_gateway_app(
                 )
             )
         except VoiceConfigError as exc:
-            return _error_response(503, "voice_not_configured", str(exc))
+            return error_response(503, "voice_not_configured", str(exc))
         except Exception as exc:  # noqa: BLE001
             _log.warning("TTS synthesis failed: %s", exc)
-            return _error_response(
+            return error_response(
                 500,
                 "synthesis_error",
                 "Synthesis failed, check voice provider configuration",
@@ -2278,7 +2262,7 @@ def create_gateway_app(
         try:
             return await anyio.to_thread.run_sync(lambda: _voice_set_config(patch))
         except Exception as exc:  # noqa: BLE001
-            return _error_response(500, "config_write_error", str(exc))
+            return error_response(500, "config_write_error", str(exc))
 
     # ==========================================
     # Eval loop: interaction read and rating
