@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from importlib import resources
+import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from hachi.cli.first_run import _apply_quick_setup_if_needed, _pre_flight_check
+from hachi.cli.frontend_build import find_frontend_dist
 from hachi.cli.gateway_runtime import _InProcessGatewayRuntime, set_active_runtime
 from hachi.cli.gateway_server import (
     _build_gateway_control_plane,
@@ -22,10 +23,10 @@ from hachi.cli.gateway_server import (
     _wait_for_gateway_readiness,
     _wait_until_interrupted,
 )
+from hachi.core.config import read_env
 from hachi.gateway._startup import startup_timeout_seconds
 from hachi.gateway.control_plane import GatewayHTTPServer
 from hachi.gateway.workspace import ensure_workspace
-from hachi.webui import resolve_frontend_dist
 
 console = Console()
 
@@ -54,6 +55,11 @@ def gateway(
 _SERVE_DEFAULT_HOST = "127.0.0.1"
 _SERVE_DEFAULT_PORT = 8787
 _SERVE_DEFAULT_NO_FRONTEND = False
+_SERVE_DEFAULT_OPEN_BROWSER = False
+
+#: Setting this stops Hachi from opening a browser, for a machine with no display.
+_BROWSER_OPT_OUT = "HACHI_NO_BROWSER"
+_BROWSER_OPT_OUT_VALUES = frozenset({"1", "true", "yes"})
 
 
 def _start_serve_gateway(
@@ -95,6 +101,30 @@ def _start_serve_gateway(
     return server, base_url, runtime
 
 
+def _open_web_ui(base_url: str) -> None:
+    """Open the mounted web UI in the default browser, or say how to reach it.
+
+    The browser is a convenience, so a machine with no display keeps serving instead of
+    failing the command.
+
+    Args:
+        base_url: The URL that serves the web UI.
+    """
+    if read_env(_BROWSER_OPT_OUT, "").strip().lower() in _BROWSER_OPT_OUT_VALUES:
+        console.print(
+            f"[dim]Skipped opening a browser ({_BROWSER_OPT_OUT} is set). "
+            f"Open [cyan]{base_url}[/cyan] yourself.[/dim]"
+        )
+        return
+    try:
+        opened = webbrowser.open(base_url)
+    except Exception as exc:  # noqa: BLE001 - a browser that fails must not stop the server
+        opened = False
+        console.print(f"[yellow]The browser did not open:[/] {exc}")
+    if not opened:
+        console.print(f"[yellow]Open[/] [cyan]{base_url}[/cyan] [yellow]in your browser.[/yellow]")
+
+
 def serve(
     host: str = typer.Option(_SERVE_DEFAULT_HOST, "--host", help="Gateway bind address."),
     port: int = typer.Option(
@@ -104,6 +134,11 @@ def serve(
         _SERVE_DEFAULT_NO_FRONTEND,
         "--no-frontend",
         help="Serve the API only, without mounting the web UI.",
+    ),
+    open_browser: bool = typer.Option(
+        _SERVE_DEFAULT_OPEN_BROWSER,
+        "--open/--no-open",
+        help="Open the web UI in your browser once the gateway answers readiness.",
     ),
 ) -> None:
     """Start the Hachi gateway AND serve the pre-built web frontend in one command.
@@ -117,6 +152,7 @@ def serve(
     This is the recommended single-terminal way to run Hachi:
 
         hachi serve            # http://127.0.0.1:8787
+        hachi serve --open     # and open it in the browser once it is ready
 
     Use ``hachi gateway`` if you want the backend API without the frontend.
     """
@@ -127,11 +163,7 @@ def serve(
     # Locate the built web UI: the copy in the installed package, then a checkout.
     _frontend_dist: Path | None = None
     if not no_frontend:
-        _frontend_dist = resolve_frontend_dist(
-            resources.files("hachi.webui"),
-            checkout_root=Path(__file__).resolve().parents[4],
-            working_directory=Path.cwd(),
-        )
+        _frontend_dist = find_frontend_dist()
         if _frontend_dist is None:
             console.print(
                 "[yellow]Warning: no web UI found. This install bundles none and "
@@ -152,6 +184,10 @@ def serve(
     except OSError as exc:
         console.print(f"[bold red]Failed to start gateway:[/] {exc}")
         raise typer.Exit(1) from exc
+
+    # The gateway answers readiness by now, so the browser lands on a working page.
+    if open_browser and _frontend_dist is not None:
+        _open_web_ui(base_url)
 
     frontend_line = f"Web UI:     [cyan]{base_url}[/cyan]\n" if _frontend_dist else ""
     console.print(
