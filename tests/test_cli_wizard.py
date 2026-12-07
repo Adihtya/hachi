@@ -15,9 +15,10 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
-from hachi.cli import wizard
 from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
+from hachi.cli.wizard import _menu as wizard_menu
+from hachi.cli.wizard import _providers as wizard_providers
 from hachi.core.config import (
     HachiPaths,
     MemorySettings,
@@ -70,12 +71,12 @@ def _read_key_from(payload: bytes, monkeypatch: pytest.MonkeyPatch) -> str:
         }
         keys = iter(windows_keys[payload])
         monkeypatch.setattr(msvcrt, "getwch", lambda: next(keys))
-        return wizard._read_key(0)
+        return wizard_menu._read_key(0)
 
     read_fd, write_fd = os.pipe()
     try:
         os.write(write_fd, payload)
-        return wizard._read_key(read_fd)
+        return wizard_menu._read_key(read_fd)
     finally:
         os.close(read_fd)
         os.close(write_fd)
@@ -132,7 +133,7 @@ def test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu(
 
         monkeypatch.setattr(tty, name, counting)
 
-    monkeypatch.setattr(wizard, "_stdin_fd", lambda: slave)
+    monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: slave)
     monkeypatch.setattr(sys, "stdout", io.StringIO())
     options = [
         SelectOption("a", "Alpha"),
@@ -182,7 +183,7 @@ def test_windows_arrow_menu_reads_console_keys_and_selects_option(
     keys = iter(["\xe0", "P", "\xe0", "P", "\r"])
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(msvcrt, "getwch", lambda: next(keys))
-    monkeypatch.setattr(wizard, "_stdin_fd", lambda: 0)
+    monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: 0)
     monkeypatch.setattr(sys, "stdout", io.StringIO())
 
     options = [
@@ -203,16 +204,22 @@ def test_windows_arrow_menu_reads_console_keys_and_selects_option(
 
 
 def test_normalize_base_url_accepts_http_and_bare_hosts() -> None:
-    assert wizard._normalize_base_url("http://127.0.0.1:1234/v1") == "http://127.0.0.1:1234/v1"
-    assert wizard._normalize_base_url("https://llm.internal/v1/") == "https://llm.internal/v1"
+    assert (
+        wizard_providers._normalize_base_url("http://127.0.0.1:1234/v1")
+        == "http://127.0.0.1:1234/v1"
+    )
+    assert (
+        wizard_providers._normalize_base_url("https://llm.internal/v1/")
+        == "https://llm.internal/v1"
+    )
     # A bare host:port is what people paste; default it to http for local use.
-    assert wizard._normalize_base_url("127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
+    assert wizard_providers._normalize_base_url("127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
 
 
 @pytest.mark.parametrize("bad", ["file:///etc/passwd", "ftp://example.com/v1", "gopher://x", ""])
 def test_normalize_base_url_rejects_non_http_schemes(bad: str) -> None:
     with pytest.raises(ValueError):
-        wizard._normalize_base_url(bad)
+        wizard_providers._normalize_base_url(bad)
 
 
 def test_custom_provider_entry_is_in_step_one() -> None:
@@ -233,7 +240,7 @@ def test_run_guided_setup_custom_endpoint_over_http_without_a_key(
     # 1 provider menu, 2 base URL, 3 model id, 4 API key (blank),
     # 5 safety tier (guided), 6 folders (defaults), 7 spend cap (none)
     answers = iter([custom_index, "http://127.0.0.1:1234/v1", "local-model", "", "2", "", ""])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     probed: list[dict[str, object]] = []
 
@@ -311,7 +318,7 @@ def test_quickstart_offers_to_keep_an_already_configured_provider(
     # 1 provider menu (keep current), 2 safety tier (guided), 3 folders
     # (defaults), 4 spend cap (unlimited).
     answers = iter(["1", "2", "", ""])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     def _unexpected_probe(**_kwargs: object) -> ProviderProbeResult:
         raise AssertionError("keeping the current provider must not re-probe the endpoint")
@@ -360,11 +367,11 @@ def test_arrow_menu_collapses_itself_when_cancelled(
         import msvcrt
 
         monkeypatch.setattr(msvcrt, "getwch", lambda: "\x03")
-        monkeypatch.setattr(wizard, "_stdin_fd", lambda: 0)
+        monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: 0)
     else:
         # A pipe avoids terminal line-discipline handling of Ctrl+C.
         read_fd, write_fd = os.pipe()
-        monkeypatch.setattr(wizard, "_stdin_fd", lambda: read_fd)
+        monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: read_fd)
         os.write(write_fd, b"\x03")
     try:
         with pytest.raises(KeyboardInterrupt):
@@ -395,7 +402,7 @@ def test_arrow_menu_collapses_itself_when_cancelled(
 
 def test_select_option_numbered_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     console, buf = _console()
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: "2")
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: "2")
 
     picked = select_option(
         console,
@@ -461,7 +468,7 @@ def test_run_guided_setup_interactive_pastes_key_probes_and_saves_cap(
     # 4. allowed folders -> "" (defaults)
     # 5. session spend cap -> "$2.50"
     answers = iter(["3", "gm-live-key-test", "2", "", "$2.50"])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     probed: list[dict[str, object]] = []
 
@@ -523,7 +530,7 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
     # 5. Ollama probe returns 2 local models -> pick "2" (qwen2.5:7b)
     # 6. Pick safety tier "1" (sandbox)
     answers = iter(["1", "sk-bad-key", "2", ollama_index, "2", "1"])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     def _fake_probe(**kwargs: object) -> ProviderProbeResult:
         if kwargs.get("kind") == "anthropic":
@@ -556,7 +563,7 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
 def test_cli_quickstart_custom_provider_scripted(tmp_path: Path, monkeypatch) -> None:
     """The scripted path: --provider custom --base-url ... --model ... --yes."""
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
     monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(
@@ -585,7 +592,7 @@ def test_cli_quickstart_custom_provider_scripted(tmp_path: Path, monkeypatch) ->
 
 def test_cli_quickstart_custom_provider_requires_an_endpoint(tmp_path: Path, monkeypatch) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
     monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(app, ["quickstart", "--provider", "custom", "--yes"])
@@ -595,7 +602,7 @@ def test_cli_quickstart_custom_provider_requires_an_endpoint(tmp_path: Path, mon
 
 def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypatch) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
     monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(
@@ -633,7 +640,7 @@ def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
     from hachi.cli.wizard import WizardResult
 
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
     monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
     monkeypatch.setattr(
         "hachi.cli.wizard.run_guided_setup",
@@ -667,7 +674,7 @@ def test_cli_init_and_quickstart_non_interactive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
     monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     for cmd in ("quickstart", "init"):
@@ -778,7 +785,7 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
         asked.append(str(prompt))
         return next(answers)
 
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", _ask)
+    monkeypatch.setattr("rich.prompt.Prompt.ask", _ask)
 
     probes: list[str | None] = []
 

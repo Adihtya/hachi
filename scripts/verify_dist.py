@@ -48,7 +48,7 @@ def verify_wheel(wheel_path: Path) -> list[str]:
             )
         for required in (
             "hachi/cli/main.py",
-            "hachi/cli/wizard.py",
+            "hachi/cli/wizard/__init__.py",
             "hachi/default_skills/brain.og",
         ):
             if required not in names:
