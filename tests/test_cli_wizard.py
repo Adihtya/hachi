@@ -717,17 +717,17 @@ def test_cli_doctor_fix_triggers_wizard_when_setup_needed(
             return {"anthropic_env": False}
 
     called = {"wizard": 0}
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store",
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
         lambda paths=None: SimpleNamespace(
             healthcheck=lambda: {"backend": "memory", "status": "ok"}
         ),
     )
     monkeypatch.setattr(
-        "hachi.cli.main._run_quickstart_wizard",
+        "hachi.cli.commands.diagnostics._run_quickstart_wizard",
         lambda **_kw: called.__setitem__("wizard", called["wizard"] + 1),
     )
 
