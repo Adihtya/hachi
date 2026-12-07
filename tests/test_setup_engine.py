@@ -33,6 +33,14 @@ from hachi.core.config import (
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
 )
+from hachi.core.errors import ConfigError
+from hachi.core.security import (
+    SecretStoreTimeout,
+    _bounded_store,
+    create_default_secret_store,
+    read_secret_store_backend,
+    set_secret_with_timeout,
+)
 
 
 def _paths(tmp_path: Path) -> HachiPaths:
@@ -190,8 +198,6 @@ def test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs(
     cannot interrupt it, so the store write and its read-back run in a bounded
     worker and the key goes to the 0600 .env fallback when the worker is too slow.
     """
-    from hachi.core.security import _bounded_store
-
     paths = _paths(tmp_path)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(_bounded_store, "SECRET_STORE_TIMEOUT_S", 0.2)
@@ -259,8 +265,6 @@ def test_the_dotenv_backend_is_a_store_that_never_asks_the_keyring(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The default store honors the override, so every reader sees the .env file."""
-    from hachi.core.security import create_default_secret_store
-
     paths = _paths(tmp_path)
     monkeypatch.setenv("HACHI_SECRET_STORE", "dotenv")
     monkeypatch.setattr(
@@ -283,9 +287,6 @@ def test_an_unknown_secret_store_override_names_the_variable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A typo in the override fails with the variable name, not a quiet keyring write."""
-    from hachi.core.errors import ConfigError
-    from hachi.core.security import read_secret_store_backend
-
     monkeypatch.setenv("HACHI_SECRET_STORE", "keychain")
 
     with pytest.raises(ConfigError, match="HACHI_SECRET_STORE"):
@@ -294,8 +295,6 @@ def test_an_unknown_secret_store_override_names_the_variable(
 
 def test_a_secret_store_write_times_out_instead_of_hanging() -> None:
     """BB-170: the store write itself reports the timeout to its caller."""
-    from hachi.core.security import SecretStoreTimeout, set_secret_with_timeout
-
     release = threading.Event()
     fake_store = SimpleNamespace(set=lambda _n, _v: release.wait(5.0), get=lambda _n: None)
 
