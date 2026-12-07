@@ -9,6 +9,8 @@ Until 1.0, a minor version can include breaking changes.
 ### Added
 
 - `hachi serve --open` opens the web UI in your browser once the gateway answers readiness, and the guided setup hands off to it.
+- `hachi serve` hands the gateway bearer token to the web UI in the URL fragment, and the page keeps it in `sessionStorage` for the tab and removes it from the address bar, so the UI can call protected routes without a proxy injecting the header.
+- The web UI calls the gateway through the `/api` prefix under `hachi serve`: the gateway strips it in-process, as the Vite dev and nginx proxies do.
 - `HACHI_NO_BROWSER=1` keeps the browser closed: `hachi serve --open` and the quickstart hand-off print the URL and keep serving.
 - On the `sqlite` and `fts5_only` memory backends, the Memory screen lists the user profile, Hachi's directives, and the workspace facts from the memory files.
 - On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with a limit of 25 facts per profile.
@@ -44,6 +46,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- Under `hachi serve`, every call the web UI made to `/api/<route>` answers from the gateway instead of 404, and a missing API route answers 404 instead of the web app.
 - The TUI opens on the chat with a focused composer and starter prompts at 80x24, instead of a dashboard with no text box and a demo transcript.
 - Pasting an API key in `hachi quickstart` no longer waits on a locked macOS Keychain: the key is checked with the provider first, the keychain write is bounded, a store that does not answer falls back to the `0600` `config_dir/.env` file, and `HACHI_SECRET_STORE=dotenv` skips the keychain entirely.
 - Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.

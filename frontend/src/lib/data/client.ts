@@ -13,6 +13,10 @@
 // In prod / direct mode, set VITE_HACHI_GATEWAY_URL to the gateway origin and
 // optionally VITE_HACHI_TOKEN to attach the bearer header from the browser.
 //
+// `hachi serve` hosts the UI on the gateway itself, so no proxy injects the
+// header there. It opens the page at `#token=<token>` instead, and
+// captureTokenFromUrlHash() stores that token for the tab and drops the fragment.
+//
 // Mocks
 // -----
 // VITE_HACHI_USE_MOCKS=true forces every wired domain to keep its seeded
@@ -31,6 +35,39 @@ export const USE_MOCKS: boolean = String(env.VITE_HACHI_USE_MOCKS).toLowerCase()
 
 /** Optional bearer token for direct (non-proxied) mode. Dev proxy injects its own. */
 const DIRECT_TOKEN: string | undefined = env.VITE_HACHI_TOKEN || undefined;
+
+/** sessionStorage key for the token `hachi serve` handed to the page. */
+const TOKEN_STORAGE_KEY = 'hachi.gatewayToken';
+
+/** Read the token captured from the URL fragment, if this tab has one. */
+function storedToken(): string | undefined {
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? undefined;
+  } catch {
+    // Private browsing or storage disabled: the tab runs without a token.
+    return undefined;
+  }
+}
+
+/**
+ * Take the gateway bearer token out of the URL fragment, once, at startup.
+ *
+ * `hachi serve` opens the UI at `#token=<token>`. A fragment is never sent to the
+ * server or in the `Referer` header, and removing it here keeps the token out of
+ * the address bar and out of the history entry the page was opened with.
+ */
+export function captureTokenFromUrlHash(): void {
+  const fragment = window.location.hash.replace(/^#/, '');
+  if (!fragment) return;
+  const token = new URLSearchParams(fragment).get('token');
+  if (!token) return;
+  try {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Private browsing or storage disabled: the tab runs without a token.
+  }
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
 
 /**
  * Domains the UI renders but the gateway does not yet expose. These screens
@@ -94,9 +131,11 @@ function buildUrl(path: string, params?: Record<string, unknown>): string {
 export function authHeaders(extra?: HeadersInit): HeadersInit {
   const headers: Record<string, string> = {};
   if (extra) Object.assign(headers, extra as Record<string, string>);
-  // Direct mode only: the dev proxy injects auth server-side.
-  if (DIRECT_TOKEN && !('Authorization' in headers)) {
-    headers.Authorization = `Bearer ${DIRECT_TOKEN}`;
+  // Direct mode only: the dev proxy injects auth server-side. The token from the
+  // URL fragment wins, because it is the one the running gateway issued.
+  const token = storedToken() ?? DIRECT_TOKEN;
+  if (token && !('Authorization' in headers)) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
 }

@@ -2103,6 +2103,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Bind the listening socket in the calling thread so an occupied port fails there with its own message, and wait for the app to answer its readiness route before printing the URL.
 - Locked by: `tests/test_gateway_startup.py` and `tests/test_cli_gateway_command.py::test_serve_waits_for_readiness_before_it_prints_the_url`.
 
+### BB-174: Under `hachi serve`, every call the web UI made answered 404
+
+- Symptom: `hachi serve` served the web UI, but no screen filled with data.
+  Each call the UI made to `/api/<route>` returned 404, and a missing `/api` route returned `index.html`.
+- Root cause: the UI calls `/api/<route>`, and only a front proxy strips that prefix: `server.proxy['/api']` in `frontend/vite.config.ts` and `location /api/` in `frontend/nginx.conf.template`.
+  `hachi serve` mounts the built UI on the gateway itself, on one port, with no proxy in front, and the gateway's routes have no prefix.
+- Fix: `ApiPrefixMiddleware` in `src/hachi/gateway/middleware/api_prefix.py` strips `/api` before routing and flags the ASGI scope, so the SPA fallback raises the 404 instead of answering with the app.
+  It is registered only when a frontend is mounted, and it never adds or replaces an `Authorization` header.
+- Avoid: when the gateway serves the UI itself, strip the same prefix the dev and Docker proxies strip, and test a real `/api/<route>` call through the app that is actually served, not only a static asset or a route that cannot exist.
+- Locked by: `tests/unit/gateway/test_api_prefix_middleware.py`, `tests/integration/test_serve_api_prefix.py`, and `tests/test_serve_frontend_routing.py::test_unknown_api_prefix_does_not_get_html`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
