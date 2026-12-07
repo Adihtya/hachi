@@ -457,20 +457,20 @@ class TestMcpRegisterRequestValidation:
 
 class TestMcpRegisterRequestModel:
     def test_default_transport_is_stdio(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(name="s", command="npx", args="-y pkg")
         assert req.transport == "stdio"
 
     def test_sse_transport_accepted(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(name="s", transport="sse", url="http://x.com")
         assert req.transport == "sse"
         assert req.url == "http://x.com"
 
     def test_headers_field_available(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(
             name="s", transport="http", url="http://x.com", headers={"X-Key": "v"}
