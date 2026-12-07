@@ -30,7 +30,7 @@ from hachi.core.agent import (
     TurnContext,
     build_stable_base,
 )
-from hachi.core.config import get_hachi_paths
+from hachi.core.config import get_hachi_paths, read_env
 from hachi.core.events import (
     BOOT_COMPLETE,
     BOOT_PROGRESS,
@@ -2840,19 +2840,19 @@ def boot_agent(
     # configured for the parent session.
     limits_cfg = config.get("limits", {}) if isinstance(config.get("limits"), dict) else {}
     max_daily_cost_usd = _coerce_float(
-        limits_cfg.get("max_daily_cost_usd"), os.environ.get("HACHI_MAX_DAILY_COST_USD")
+        limits_cfg.get("max_daily_cost_usd"), read_env("HACHI_MAX_DAILY_COST_USD")
     )
     max_session_cost_usd = _coerce_float(
-        limits_cfg.get("max_session_cost_usd"), os.environ.get("HACHI_MAX_SESSION_COST_USD")
+        limits_cfg.get("max_session_cost_usd"), read_env("HACHI_MAX_SESSION_COST_USD")
     )
     max_session_tokens = _coerce_int(
-        limits_cfg.get("max_session_tokens"), os.environ.get("HACHI_MAX_SESSION_TOKENS")
+        limits_cfg.get("max_session_tokens"), read_env("HACHI_MAX_SESSION_TOKENS")
     )
     max_turn_cost_usd = _coerce_float(
-        limits_cfg.get("max_turn_cost_usd"), os.environ.get("HACHI_MAX_TURN_COST_USD")
+        limits_cfg.get("max_turn_cost_usd"), read_env("HACHI_MAX_TURN_COST_USD")
     )
     max_turn_tokens = _coerce_int(
-        limits_cfg.get("max_turn_tokens"), os.environ.get("HACHI_MAX_TURN_TOKENS")
+        limits_cfg.get("max_turn_tokens"), read_env("HACHI_MAX_TURN_TOKENS")
     )
 
     def _make_deps() -> BootDeps:

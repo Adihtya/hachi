@@ -21,10 +21,10 @@ CGNAT would silently lock out the self-hosted deployments this project targets.
 
 from __future__ import annotations
 
-import os
 import socket
 from urllib.parse import urlparse
 
+from hachi.core.config import read_env
 from hachi.core.security import ip_is_public
 
 _ALLOWED_SCHEMES = {"http", "https"}
@@ -32,7 +32,7 @@ _ALLOWED_SCHEMES = {"http", "https"}
 
 def _env_allow_private() -> bool:
     """Read the documented opt-in, matching the channel senders' parsing."""
-    return os.environ.get("HACHI_REST_ALLOW_PRIVATE", "").strip().lower() in {"1", "true", "yes"}
+    return (read_env("HACHI_REST_ALLOW_PRIVATE") or "").strip().lower() in {"1", "true", "yes"}
 
 
 def is_safe_outbound_url(

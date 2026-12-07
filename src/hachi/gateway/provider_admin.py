@@ -20,6 +20,7 @@ from hachi.core.config import (
     RoutingSettings,
     default_api_key_env_for,
     load_effective_config,
+    read_env,
     write_global_config,
 )
 from hachi.core.llm import BUNDLED_MODEL_DEFAULTS, Capability, RoutingPolicy
@@ -540,12 +541,10 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _resolve_key(ps: ProviderSettings) -> str | None:
     """Resolve the API key for a ProviderSettings from vault or env, or None."""
-    import os
-
     # api_key_ref may point to the vault OR be an env-var name
     ref = ps.api_key_ref or ps.api_key_env or ""
     if ref:
-        val = os.environ.get(ref)
+        val = read_env(ref)
         if val:
             return val
         # Try vault
@@ -582,9 +581,7 @@ def _preset_base(kind: str) -> str:
 
 def _resolve_key_env(env_name: str) -> str | None:
     """Read an API key directly from the environment by var name."""
-    import os
-
-    return os.environ.get(env_name) or None
+    return read_env(env_name) or None
 
 
 def _resolve_saved_key(name: str) -> str | None:

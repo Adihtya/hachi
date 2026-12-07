@@ -22,6 +22,7 @@ import logging
 from collections.abc import Iterator
 from typing import Any, Literal
 
+from hachi.core.config import read_env
 from hachi.core.providers.speech import build_stt_provider, build_tts_provider
 
 logger = logging.getLogger(__name__)
@@ -68,25 +69,23 @@ def _load_voice_cfg() -> Any | None:
 
 def _is_voice_configured(voice_cfg: Any | None) -> bool:
     """Return True when at least one of STT or TTS has a resolvable API key."""
-    import os
-
     if voice_cfg is None:
         # Fall back: any OPENAI_API_KEY / HACHI_STT_API_KEY / HACHI_TTS_API_KEY is enough.
         return bool(
-            os.environ.get("OPENAI_API_KEY")
-            or os.environ.get("HACHI_STT_API_KEY")
-            or os.environ.get("HACHI_TTS_API_KEY")
+            read_env("OPENAI_API_KEY")
+            or read_env("HACHI_STT_API_KEY")
+            or read_env("HACHI_TTS_API_KEY")
         )
     # Check env var indirection fields.
     for attr in ("stt_api_key_env", "tts_api_key_env", "elevenlabs_api_key_env"):
         env_name = getattr(voice_cfg, attr, None)
-        if env_name and os.environ.get(env_name):
+        if env_name and read_env(env_name):
             return True
     return bool(
-        os.environ.get("OPENAI_API_KEY")
-        or os.environ.get("HACHI_STT_API_KEY")
-        or os.environ.get("HACHI_TTS_API_KEY")
-        or os.environ.get("ELEVENLABS_API_KEY")
+        read_env("OPENAI_API_KEY")
+        or read_env("HACHI_STT_API_KEY")
+        or read_env("HACHI_TTS_API_KEY")
+        or read_env("ELEVENLABS_API_KEY")
     )
 
 
