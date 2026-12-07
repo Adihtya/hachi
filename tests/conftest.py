@@ -31,6 +31,11 @@ import pytest
 # HACHI_DISABLE_DOTENV_AUTOLOAD=0 to opt back in for a local debugging run.
 os.environ.setdefault("HACHI_DISABLE_DOTENV_AUTOLOAD", "1")
 
+# Test hermeticity: HACHI_SECRET_STORE selects the secret-store backend. Pin it to
+# the default so a developer who exported it does not change which store the suite
+# exercises; a test that wants the .env backend sets it with monkeypatch.setenv.
+os.environ["HACHI_SECRET_STORE"] = ""
+
 # Test hermeticity: no test may write to the developer's REAL Hachi config dir.
 # Several tests reach get_hachi_paths() / ensure_workspace() without passing
 # explicit paths, so a plain `uv run pytest` used to create and mutate

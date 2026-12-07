@@ -2076,6 +2076,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   When generated assets ship in a wheel, have the build step produce them and assert that the artifact contains them, because "Successfully built" says nothing about the contents (BB-94).
 - Locked by: `tests/unit/webui/test_webui_assets.py` (a wheel-like package layout with no `frontend/` anywhere resolves, and `GET /` serves the SPA from it), `tests/test_verify_dist.py` (a wheel or sdist without the UI, or without a hashed asset, fails verification), and `tests/test_docker_assets.py` (the image copies the build hook that `pyproject.toml` names).
 
+### BB-171: A pasted API key froze setup on a locked OS keychain
+
+- Symptom: in `hachi quickstart`, pasting a key for a custom or OpenAI-compatible provider looked like a freeze or a lost key on macOS, the masked prompt gave no sign that the key arrived, and a key the provider rejected could stay in a store.
+- Root cause: `persist_provider_api_key_with_fallback` called `keyring.set_password` with no timeout before the live probe ran, and that call blocks inside the Security framework while a locked keychain shows its unlock prompt, so the terminal could neither redraw nor read more input.
+- Avoid: verify a credential before persisting it, bound every OS keyring call, and keep `HACHI_SECRET_STORE=keyring|dotenv` with the `0600` `config_dir/.env` fallback so a keychain that will not unlock is never the only path.
+  A store write goes through `set_secret_with_timeout`, and a timeout or backend error falls back to the `.env` file and logs the failure without the key.
+- Locked by: `tests/test_cli_wizard.py::test_a_rejected_key_is_never_written_to_a_store`, `tests/test_cli_wizard.py::test_an_empty_hidden_paste_offers_a_visible_retry`, `tests/test_cli_wizard.py::test_the_wizard_confirms_a_received_key_and_where_it_went`, `tests/test_setup_engine.py::test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs`, `tests/test_setup_engine.py::test_a_dotenv_override_never_touches_the_os_keyring`, `tests/test_setup_engine.py::test_the_dotenv_backend_is_a_store_that_never_asks_the_keyring`, `tests/test_setup_engine.py::test_an_unknown_secret_store_override_names_the_variable`, `tests/test_setup_engine.py::test_a_secret_store_write_times_out_instead_of_hanging`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
