@@ -2094,6 +2094,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A first run shows an empty state with starter prompts, never a fabricated transcript.
 - Locked by: `tests/unit/tui/cockpit/test_chat_default_view.py`.
 
+### BB-173: `hachi serve` gave up on a startup that took longer than five seconds
+
+- Symptom: `hachi serve` exited with `Failed to start gateway: Gateway server failed to start within timeout`, more often on the first run of a checkout, while the server was still coming up.
+- Root cause: `GatewayHTTPServer.start` in `src/hachi/gateway/control_plane.py` polled uvicorn's `Server.started` flag every 10 ms against a fixed five second deadline, and a first start has to import the application, build the control plane, set up the workspace, open the secret store, and run the lifespan hook before that flag flips, so a slow start was abandoned mid-flight.
+  Uvicorn also turns a bind failure into `sys.exit` inside its own thread, so an occupied port reached the caller as the same timeout instead of the bind error.
+- Avoid: one event carries the startup result, either the bound port or the exception, and the budget is a constant that `HACHI_GATEWAY_STARTUP_TIMEOUT` raises for a slow machine.
+  Bind the listening socket in the calling thread so an occupied port fails there with its own message, and wait for the app to answer its readiness route before printing the URL.
+- Locked by: `tests/test_gateway_startup.py` and `tests/test_cli_gateway_command.py::test_serve_waits_for_readiness_before_it_prints_the_url`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

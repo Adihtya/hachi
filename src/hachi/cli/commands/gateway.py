@@ -19,8 +19,10 @@ from hachi.cli.gateway_server import (
     _default_gateway_token_path,
     _resolve_gateway_auth_token,
     _run_gateway_http_server,
+    _wait_for_gateway_readiness,
     _wait_until_interrupted,
 )
+from hachi.gateway._startup import startup_timeout_seconds
 from hachi.gateway.control_plane import GatewayHTTPServer
 from hachi.gateway.workspace import ensure_workspace
 from hachi.webui import resolve_frontend_dist
@@ -52,6 +54,45 @@ def gateway(
 _SERVE_DEFAULT_HOST = "127.0.0.1"
 _SERVE_DEFAULT_PORT = 8787
 _SERVE_DEFAULT_NO_FRONTEND = False
+
+
+def _start_serve_gateway(
+    host: str, port: int, frontend_dist: Path | None
+) -> tuple[GatewayHTTPServer, str, _InProcessGatewayRuntime]:
+    """Start the server `hachi serve` prints the URL for, and wait until it answers.
+
+    Args:
+        host: The interface to bind.
+        port: The port to bind, or 0 to let the OS pick one.
+        frontend_dist: The built web UI to mount, or None to serve the API only.
+
+    Returns:
+        The running server, its base URL, and the in-process runtime it serves.
+
+    Raises:
+        OSError: If the server cannot start or does not answer the readiness route.
+    """
+    auth_token = _resolve_gateway_auth_token(host)
+    runtime = _InProcessGatewayRuntime()
+    # Publish the active runtime so resume.py can rehydrate cold-start sessions.
+    set_active_runtime(runtime)
+
+    server = GatewayHTTPServer(
+        _build_gateway_control_plane(runtime=runtime, support=runtime),
+        host=host,
+        port=port,
+        auth_token=auth_token,
+        frontend_dist=frontend_dist,
+    )
+    try:
+        base_url = f"http://{host}:{server.start()}"
+        _wait_for_gateway_readiness(base_url, startup_timeout_seconds())
+    except OSError:
+        server.stop()
+        runtime.shutdown()
+        set_active_runtime(None)
+        raise
+    return server, base_url, runtime
 
 
 def serve(
@@ -107,20 +148,7 @@ def serve(
     runtime: _InProcessGatewayRuntime | None = None
     server: GatewayHTTPServer | None = None
     try:
-        auth_token = _resolve_gateway_auth_token(host)
-        runtime = _InProcessGatewayRuntime()
-        # Publish the active runtime so resume.py can rehydrate cold-start sessions.
-        set_active_runtime(runtime)
-
-        server = GatewayHTTPServer(
-            _build_gateway_control_plane(runtime=runtime, support=runtime),
-            host=host,
-            port=port,
-            auth_token=auth_token,
-            frontend_dist=_frontend_dist,
-        )
-        bound_port = server.start()
-        base_url = f"http://{host}:{bound_port}"
+        server, base_url, runtime = _start_serve_gateway(host, port, _frontend_dist)
     except OSError as exc:
         console.print(f"[bold red]Failed to start gateway:[/] {exc}")
         raise typer.Exit(1) from exc
