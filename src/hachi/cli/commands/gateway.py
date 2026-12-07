@@ -242,24 +242,28 @@ def gateway_status(
     timeout: float = typer.Option(2.0, "--timeout", help="Connection timeout in seconds."),
 ) -> None:
     """Check whether a local Hachi gateway is reachable and healthy."""
-    import urllib.error
-    import urllib.request
+    import httpx
 
     url = f"http://{host}:{port}/health"
     result: dict[str, Any] = {"host": host, "port": port, "url": url}
     try:
-        req = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            body = resp.read().decode("utf-8", errors="replace")
-            result["status"] = "reachable"
-            result["http_status"] = resp.status
-            try:
-                result["detail"] = json.loads(body)
-            except Exception:
-                result["detail"] = body[:200]
-    except urllib.error.URLError as exc:
+        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+            resp = client.get(url, headers={"Accept": "application/json"})
+            if not 200 <= resp.status_code < 300:
+                # A gateway that answers /health with an error isn't serving.
+                result["status"] = "unreachable"
+                result["error"] = resp.reason_phrase
+            else:
+                body = resp.text
+                result["status"] = "reachable"
+                result["http_status"] = resp.status_code
+                try:
+                    result["detail"] = json.loads(body)
+                except Exception:
+                    result["detail"] = body[:200]
+    except httpx.RequestError as exc:
         result["status"] = "unreachable"
-        result["error"] = str(exc.reason)
+        result["error"] = str(exc)
     except Exception as exc:
         result["status"] = "error"
         result["error"] = str(exc)
