@@ -383,6 +383,12 @@ type = "protected"
 protected_modules = ["hachi.cli.wizard.*"]
 allowed_importers = ["hachi.cli.wizard"]
 
+[[tool.importlinter.contracts]]
+name = "code outside hachi.cli.commands.skill imports only its public names"
+type = "protected"
+protected_modules = ["hachi.cli.commands.skill.*"]
+allowed_importers = ["hachi.cli.commands.skill"]
+
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that
