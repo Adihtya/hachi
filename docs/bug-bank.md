@@ -2114,6 +2114,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when the gateway serves the UI itself, strip the same prefix the dev and Docker proxies strip, and test a real `/api/<route>` call through the app that is actually served, not only a static asset or a route that cannot exist.
 - Locked by: `tests/unit/gateway/test_api_prefix_middleware.py`, `tests/integration/test_serve_api_prefix.py`, and `tests/test_serve_frontend_routing.py::test_unknown_api_prefix_does_not_get_html`.
 
+### BB-175: On Windows, an occupied port was reported as an access error
+
+- Symptom: on Windows, `hachi serve` on a port another program already held failed with `Cannot bind 127.0.0.1:<port>: [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions`, instead of the message BB-173 added: `Port <port> on 127.0.0.1 is already in use`.
+  `tests/test_gateway_startup.py::test_start_reports_an_occupied_port_with_an_actionable_error` failed on Windows while CI, which runs on Linux, passed.
+- Root cause: `bind_listening_socket` in `src/hachi/gateway/_startup.py` set `SO_REUSEADDR` before binding.
+  On Linux that only allows rebinding a port left in `TIME_WAIT`, but on Windows a bind with `SO_REUSEADDR` to a port in use fails with `WSAEACCES` (10013), whether the holder took the port exclusively or not, so the `EADDRINUSE` check never matched.
+  Without that option, or with `SO_EXCLUSIVEADDRUSE`, the same bind fails with `WSAEADDRINUSE` (10048), which is `errno.EADDRINUSE` on Windows.
+- Fix: on Windows the socket sets `SO_EXCLUSIVEADDRUSE` instead, and a port freed by a server that just stopped can still be bound at once; other platforms keep `SO_REUSEADDR`.
+- Avoid: socket options mean different things on Windows; check what an error looks like there before matching on its `errno`, and run a socket test on Windows as well as on Linux.
+- Locked by: `tests/test_gateway_startup.py::test_start_reports_an_occupied_port_with_an_actionable_error` and `tests/test_gateway_startup.py::test_start_reports_a_port_held_by_an_ordinary_listener_as_in_use`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
