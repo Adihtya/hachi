@@ -35,6 +35,8 @@ import logging
 import time
 from typing import Any
 
+from hachi.core.config import read_env
+
 logger = logging.getLogger(__name__)
 
 _meter: Any = None
@@ -159,14 +161,12 @@ def setup_from_config(exporter_kind: str | None, endpoint: str | None = None) ->
     kind = exporter_kind.lower()
     if kind == "otlp":
         try:
-            import os
-
             from opentelemetry.exporter.otlp.proto.http.metric_exporter import (
                 OTLPMetricExporter,
             )
 
             kwargs: dict[str, Any] = {}
-            ep = endpoint or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+            ep = endpoint or read_env("OTEL_EXPORTER_OTLP_ENDPOINT")
             if ep:
                 kwargs["endpoint"] = ep
             return setup_metrics(exporter=OTLPMetricExporter(**kwargs))

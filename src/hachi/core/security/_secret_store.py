@@ -6,17 +6,45 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Protocol, TypedDict
+from typing import Literal, Protocol, TypedDict, cast
 
 import keyring
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from hachi.core.config import HachiPaths, ensure_directories, get_hachi_paths
+from hachi.core.config import HachiPaths, ensure_directories, get_hachi_paths, read_env
+from hachi.core.errors import ConfigError
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 
 logger = logging.getLogger(__name__)
+
+SecretStoreBackend = Literal["keyring", "dotenv"]
+"""Where a secret is kept: the OS keychain, or Hachi's own ``config_dir/.env`` file."""
+
+
+def read_secret_store_backend() -> SecretStoreBackend:
+    """Return the store ``HACHI_SECRET_STORE`` selects, defaulting to the OS keyring.
+
+    The override exists so a locked or prompting Keychain is never the only place a
+    credential can live: ``dotenv`` keeps every store operation on the ``0600``
+    ``config_dir/.env`` file, which the CLI loads at startup.
+
+    Returns:
+        ``"keyring"`` when the variable is unset or says so, else ``"dotenv"``.
+
+    Raises:
+        ConfigError: The variable holds a value other than those two.
+    """
+    requested = read_env("HACHI_SECRET_STORE", "").strip().lower()
+    if not requested or requested == "keyring":
+        return "keyring"
+    if requested == "dotenv":
+        return "dotenv"
+    raise ConfigError(
+        f"HACHI_SECRET_STORE is {requested!r}; set it to 'keyring' or 'dotenv', "
+        "or unset it to use the OS keyring."
+    )
 
 
 class SecretMetadata(TypedDict, total=False):
@@ -72,7 +100,7 @@ class _MetadataStore:
         payload = self._load()
         rows: list[SecretMetadata] = []
         for key, value in payload.items():
-            item = dict(value)
+            item = cast("SecretMetadata", dict(value))
             item.setdefault("name", key)
             rows.append(item)
         return rows
@@ -305,7 +333,8 @@ class EncryptedFileSecretStore:
         if not self._file_path.exists():
             return {"salt": "", "payload": ""}
         try:
-            return json.loads(self._file_path.read_text(encoding="utf-8"))
+            blob: dict[str, str] = json.loads(self._file_path.read_text(encoding="utf-8"))
+            return blob
         except Exception:
             # BB-51: quarantine the unparseable blob BEFORE returning the empty
             # default, so the next _encrypt_all() can't silently clobber it.
@@ -483,14 +512,20 @@ class CompositeSecretStore:
 
 
 def create_default_secret_store(paths: HachiPaths | None = None) -> SecretStore:
+    """Build the secret store for this machine, honoring ``HACHI_SECRET_STORE``."""
     paths = paths or get_hachi_paths()
     ensure_directories(paths)
 
     metadata = _MetadataStore(paths.secrets_metadata_file)
+    if read_secret_store_backend() == "dotenv":
+        # Imported here because the dotenv store imports this module for SecretMetadata.
+        from hachi.core.security._dotenv_store import DotenvSecretStore
+
+        return DotenvSecretStore(paths.config_dir / ".env", metadata_store=metadata)
     keyring_store = KeyringSecretStore(service_name="hachi", metadata_store=metadata)
     fallback = EncryptedFileSecretStore(
         file_path=paths.secrets_fallback_file,
-        passphrase=os.environ.get("HACHI_SECRET_PASSPHRASE"),
+        passphrase=read_env("HACHI_SECRET_PASSPHRASE"),
         metadata_store=metadata,
     )
     return CompositeSecretStore(keyring_store, fallback)

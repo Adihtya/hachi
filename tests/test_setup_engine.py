@@ -17,6 +17,8 @@ from __future__ import annotations
 import os
 import stat
 import sys
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +32,14 @@ from hachi.core.config import (
     load_effective_config,
     persist_provider_api_key_with_fallback,
     probe_provider_connection,
+)
+from hachi.core.errors import ConfigError
+from hachi.core.security import (
+    SecretStoreTimeoutError,
+    _bounded_store,
+    create_default_secret_store,
+    read_secret_store_backend,
+    set_secret_with_timeout,
 )
 
 
@@ -177,6 +187,130 @@ def test_persist_key_falls_back_to_dotenv_when_keyring_fails(
         mode = stat.S_IMODE(env_file.stat().st_mode)
         assert mode == 0o600
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+
+def test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-171: a locked OS keychain must not hold the setup wizard hostage.
+
+    macOS opens its unlock prompt inside the Security framework call, where Python
+    cannot interrupt it, so the store write and its read-back run in a bounded
+    worker and the key goes to the 0600 .env fallback when the worker is too slow.
+    """
+    paths = _paths(tmp_path)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(_bounded_store, "SECRET_STORE_TIMEOUT_S", 0.2)
+
+    release = threading.Event()
+
+    def _hang(_name: str, _value: str) -> None:
+        release.wait(5.0)
+
+    fake_store = SimpleNamespace(set=_hang, get=lambda _name: None)
+
+    started = time.monotonic()
+    try:
+        result = persist_provider_api_key_with_fallback(
+            "groq",
+            "gsk_hang_test_key",
+            paths=paths,
+            secret_store=fake_store,
+        )
+    finally:
+        release.set()
+    elapsed = time.monotonic() - started
+
+    assert result.storage == "dotenv", "a store that never answers must fall back to .env"
+    assert elapsed < 2.0, f"the caller waited {elapsed:.1f}s for a store that never answered"
+    env_file = paths.config_dir / ".env"
+    assert "GROQ_API_KEY=gsk_hang_test_key" in env_file.read_text(encoding="utf-8")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+
+def test_a_dotenv_override_never_touches_the_os_keyring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``HACHI_SECRET_STORE=dotenv`` bypasses the keyring completely."""
+    paths = _paths(tmp_path)
+    monkeypatch.setenv("HACHI_SECRET_STORE", "dotenv")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    touched: list[str] = []
+
+    def _record(name: str, _value: str) -> None:
+        touched.append(name)
+
+    def _read(name: str) -> str | None:
+        touched.append(name)
+        return None
+
+    fake_store = SimpleNamespace(set=_record, get=_read)
+
+    result = persist_provider_api_key_with_fallback(
+        "anthropic",
+        "sk-ant-dotenv-only",
+        paths=paths,
+        secret_store=fake_store,
+    )
+
+    assert result.storage == "dotenv"
+    assert touched == [], f"the keyring was used despite the override: {touched}"
+    env_file = paths.config_dir / ".env"
+    assert "ANTHROPIC_API_KEY=sk-ant-dotenv-only" in env_file.read_text(encoding="utf-8")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+def test_the_dotenv_backend_is_a_store_that_never_asks_the_keyring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The default store honors the override, so every reader sees the .env file."""
+    paths = _paths(tmp_path)
+    monkeypatch.setenv("HACHI_SECRET_STORE", "dotenv")
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.keyring.set_password",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("keyring write")),
+    )
+
+    store = create_default_secret_store(paths=paths)
+    store.set("ANTHROPIC_API_KEY", "sk-ant-store-only")
+
+    assert store.get("ANTHROPIC_API_KEY") == "sk-ant-store-only"
+    assert store.healthcheck()["backend"] == "dotenv"
+    env_file = paths.config_dir / ".env"
+    assert "ANTHROPIC_API_KEY=sk-ant-store-only" in env_file.read_text(encoding="utf-8")
+    if sys.platform != "win32":
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+
+
+def test_an_unknown_secret_store_override_names_the_variable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A typo in the override fails with the variable name, not a quiet keyring write."""
+    monkeypatch.setenv("HACHI_SECRET_STORE", "keychain")
+
+    with pytest.raises(ConfigError, match="HACHI_SECRET_STORE"):
+        read_secret_store_backend()
+
+
+def test_a_secret_store_write_times_out_instead_of_hanging() -> None:
+    """BB-171: the store write itself reports the timeout to its caller."""
+    release = threading.Event()
+    fake_store = SimpleNamespace(set=lambda _n, _v: release.wait(5.0), get=lambda _n: None)
+
+    started = time.monotonic()
+    try:
+        with pytest.raises(SecretStoreTimeoutError):
+            set_secret_with_timeout(
+                fake_store,
+                "ANTHROPIC_API_KEY",
+                "sk-ant-slow",
+                timeout_s=0.2,
+            )
+    finally:
+        release.set()
+
+    assert time.monotonic() - started < 2.0
 
 
 # ── Live provider connectivity probes ────────────────────────────────────────

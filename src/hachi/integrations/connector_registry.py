@@ -69,8 +69,9 @@ API-key connectors (field_key.upper() is already the conventional env var):
 
 from __future__ import annotations
 
-import os
 from typing import Any, Literal
+
+from hachi.core.config import read_env
 
 # ---------------------------------------------------------------------------
 # Types
@@ -194,14 +195,14 @@ class ConnectorDef:
         2. Legacy alias from :data:`OAUTH2_CLIENT_ID_ALIASES` (e.g. ``GOOGLE_CLIENT_ID``).
         """
         if self.client_id_env:
-            val = os.environ.get(self.client_id_env) or None
+            val = read_env(self.client_id_env) or None
             if val:
                 return val
         alias_pair = OAUTH2_CLIENT_ID_ALIASES.get(self.id)
         if alias_pair:
             alias_env = alias_pair[0]
             if alias_env:
-                return os.environ.get(alias_env) or None
+                return read_env(alias_env) or None
         return None
 
     def client_secret(self) -> str | None:
@@ -212,14 +213,14 @@ class ConnectorDef:
         2. Legacy alias from :data:`OAUTH2_CLIENT_ID_ALIASES` (e.g. ``GOOGLE_CLIENT_SECRET``).
         """
         if self.client_secret_env:
-            val = os.environ.get(self.client_secret_env) or None
+            val = read_env(self.client_secret_env) or None
             if val:
                 return val
         alias_pair = OAUTH2_CLIENT_ID_ALIASES.get(self.id)
         if alias_pair:
             alias_env = alias_pair[1]
             if alias_env:
-                return os.environ.get(alias_env) or None
+                return read_env(alias_env) or None
         return None
 
     def is_configured(self) -> bool:

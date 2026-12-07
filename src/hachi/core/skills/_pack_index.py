@@ -24,11 +24,11 @@ from __future__ import annotations
 
 import hashlib
 import tomllib
-import urllib.error
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from hachi.core.security import validate_outbound_url
 
@@ -173,27 +173,20 @@ def _download(url: str) -> bytes:
     if not ok:
         raise RuntimeError(f"Pack index URL blocked by security policy: {reason}")
 
-    class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-        """Refuse all HTTP redirects to prevent SSRF via open redirect."""
-
-        def redirect_request(  # type: ignore[override]
-            self,
-            req: urllib.request.Request,
-            fp: object,
-            code: int,
-            msg: str,
-            headers: object,
-            newurl: str,
-        ) -> None:
+    with httpx.Client(
+        timeout=10.0,
+        follow_redirects=False,
+        headers={"User-Agent": "hachi/pack-index"},
+    ) as client:
+        resp = client.get(url)
+        if resp.is_redirect:
+            location = resp.headers.get("location", "")
             raise RuntimeError(
-                f"Pack index fetch refused HTTP redirect (code {code}) to {newurl!r}. "
-                "Supply a direct URL without redirects."
+                f"Pack index fetch refused HTTP redirect (code {resp.status_code}) "
+                f"to {location!r}. Supply a direct URL without redirects."
             )
-
-    opener = urllib.request.build_opener(_NoRedirectHandler)
-    req = urllib.request.Request(url, headers={"User-Agent": "hachi/pack-index"})
-    with opener.open(req, timeout=10) as resp:  # noqa: S310
-        return resp.read()
+        resp.raise_for_status()
+        return resp.content
 
 
 def load_cached_index(state_dir: Path) -> PackIndex | None:

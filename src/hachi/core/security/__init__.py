@@ -13,7 +13,13 @@ if TYPE_CHECKING:
         get_approval_registry,
     )
     from hachi.core.security._archive_safety import ArchiveSecurityError, safe_extract
+    from hachi.core.security._bounded_store import (
+        SECRET_STORE_TIMEOUT_S,
+        SecretStoreTimeoutError,
+        set_secret_with_timeout,
+    )
     from hachi.core.security._credential_vault import CredentialVault
+    from hachi.core.security._dotenv_store import remove_dotenv_value, write_dotenv_value
     from hachi.core.security._memory_guard import scan
     from hachi.core.security._net_guard import ValidationResult, ip_is_public, validate_outbound_url
     from hachi.core.security._permissions import (
@@ -42,7 +48,11 @@ if TYPE_CHECKING:
         scan_tree,
         secret_fingerprint,
     )
-    from hachi.core.security._secret_store import SecretStore, create_default_secret_store
+    from hachi.core.security._secret_store import (
+        SecretStore,
+        create_default_secret_store,
+        read_secret_store_backend,
+    )
     from hachi.core.security._untrusted_content import guard_untrusted
 
 _EXPORTS = {
@@ -53,7 +63,12 @@ _EXPORTS = {
     "get_approval_registry": "_approvals",
     "ArchiveSecurityError": "_archive_safety",
     "safe_extract": "_archive_safety",
+    "SECRET_STORE_TIMEOUT_S": "_bounded_store",
+    "SecretStoreTimeoutError": "_bounded_store",
+    "set_secret_with_timeout": "_bounded_store",
     "CredentialVault": "_credential_vault",
+    "remove_dotenv_value": "_dotenv_store",
+    "write_dotenv_value": "_dotenv_store",
     "scan": "_memory_guard",
     "ValidationResult": "_net_guard",
     "ip_is_public": "_net_guard",
@@ -81,11 +96,13 @@ _EXPORTS = {
     "secret_fingerprint": "_secret_scanner",
     "SecretStore": "_secret_store",
     "create_default_secret_store": "_secret_store",
+    "read_secret_store_backend": "_secret_store",
     "guard_untrusted": "_untrusted_content",
 }
 
 __all__ = [
     "ALLOWLIST_FILENAME",
+    "SECRET_STORE_TIMEOUT_S",
     "ActionApprover",
     "ArchiveSecurityError",
     "CredentialVault",
@@ -100,6 +117,7 @@ __all__ = [
     "RegistryApprover",
     "SandboxBackend",
     "SecretStore",
+    "SecretStoreTimeoutError",
     "TreeScanError",
     "ValidationResult",
     "container_backend_available",
@@ -112,15 +130,19 @@ __all__ = [
     "load_allowlist",
     "outbound_redaction_disabled",
     "permissions_hint",
+    "read_secret_store_backend",
     "redact_outbound",
     "redact_secrets",
     "redact_structure",
+    "remove_dotenv_value",
     "safe_extract",
     "sandbox_audit_finding",
     "scan",
     "scan_tree",
     "secret_fingerprint",
+    "set_secret_with_timeout",
     "validate_outbound_url",
+    "write_dotenv_value",
 ]
 
 if not TYPE_CHECKING:

@@ -54,7 +54,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import secrets
 import time
 import urllib.parse
@@ -62,6 +61,7 @@ from typing import Any
 
 import httpx
 
+from hachi.core.config import read_env
 from hachi.core.security import CredentialVault, SecretStore, create_default_secret_store
 from hachi.integrations.connector_registry import (
     OAUTH2_CLIENT_ID_ALIASES,
@@ -83,7 +83,7 @@ _STATE_TTL_SECONDS = 600  # 10 minutes
 
 def _redirect_base() -> str:
     """Return the configured redirect base URL (no trailing slash)."""
-    base = os.environ.get("HACHI_OAUTH_REDIRECT_BASE", _DEFAULT_REDIRECT_BASE).rstrip("/")
+    base = read_env("HACHI_OAUTH_REDIRECT_BASE", _DEFAULT_REDIRECT_BASE).rstrip("/")
     return base
 
 
@@ -327,7 +327,7 @@ def _env_value_for_field(connector_id: str, field_key: str) -> str | None:
         The env var value, or ``None`` if not set.
     """
     env_var = field_key.upper()
-    return os.environ.get(env_var) or None
+    return read_env(env_var) or None
 
 
 def _oauth2_credential_source(connector: ConnectorDef) -> str | None:
@@ -343,10 +343,10 @@ def _oauth2_credential_source(connector: ConnectorDef) -> str | None:
         ``"env"`` when a client id is found in any env var, ``None`` otherwise.
         (OAuth2 credentials never live in the vault; they come only from env.)
     """
-    if connector.client_id_env and os.environ.get(connector.client_id_env):
+    if connector.client_id_env and read_env(connector.client_id_env):
         return "env"
     alias_pair = OAUTH2_CLIENT_ID_ALIASES.get(connector.id)
-    if alias_pair and alias_pair[0] and os.environ.get(alias_pair[0]):
+    if alias_pair and alias_pair[0] and read_env(alias_pair[0]):
         return "env"
     return None
 

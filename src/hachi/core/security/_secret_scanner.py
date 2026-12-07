@@ -29,6 +29,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
+from hachi.core.config import read_env
+
 REDACTION_PLACEHOLDER = "[REDACTED SECRET]"
 
 # (kind, compiled pattern). Order matters: the multi-line PEM block runs first so
@@ -105,7 +107,7 @@ def outbound_redaction_disabled() -> bool:
     Controlled by ``HACHI_ALLOW_OUTBOUND_SECRETS``, the single env var honored by
     every outbound surface (messaging, REST, scheduled-webhook delivery).
     """
-    return os.environ.get("HACHI_ALLOW_OUTBOUND_SECRETS", "").lower() in {"1", "true", "yes"}
+    return read_env("HACHI_ALLOW_OUTBOUND_SECRETS", "").lower() in {"1", "true", "yes"}
 
 
 def redact_outbound(text: str) -> tuple[str, int]:

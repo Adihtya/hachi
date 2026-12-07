@@ -24,9 +24,10 @@ never blocks the turn thread (Gate-C amendment A5).
 from __future__ import annotations
 
 import contextlib
-import os
 from collections.abc import Iterator
 from typing import Any
+
+from hachi.core.config import read_env
 
 try:  # pragma: no cover - import guard
     from opentelemetry.sdk.resources import Resource
@@ -96,7 +97,7 @@ def configure_from_env() -> bool:
     Called during gateway boot. A no-op when the env flag is unset or the SDK is
     missing, so the default experience is unchanged.
     """
-    if os.environ.get("HACHI_TRACING", "").lower() not in {"1", "true", "yes"}:
+    if read_env("HACHI_TRACING", "").lower() not in {"1", "true", "yes"}:
         return False
     if not _OTEL_AVAILABLE:
         return False
@@ -135,7 +136,7 @@ def setup_from_config(exporter_kind: str, endpoint: str | None = None) -> bool:
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
             kwargs: dict[str, Any] = {}
-            ep = endpoint or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+            ep = endpoint or read_env("OTEL_EXPORTER_OTLP_ENDPOINT")
             if ep:
                 kwargs["endpoint"] = ep
             return setup_tracing(exporter=OTLPSpanExporter(**kwargs), batch=True, force=True)

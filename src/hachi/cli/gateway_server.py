@@ -3,22 +3,34 @@
 from __future__ import annotations
 
 import logging
-import os
 import threading
+import time
 from pathlib import Path
 
+import httpx
 import typer
 from rich.console import Console
 from rich.panel import Panel
 
 from hachi.cli.first_run import _apply_quick_setup_if_needed, _pre_flight_check
 from hachi.cli.gateway_runtime import _InProcessGatewayRuntime, resident_worker, set_active_runtime
-from hachi.core.config import default_api_key_env_for, get_hachi_paths, load_effective_config
+from hachi.core.config import (
+    default_api_key_env_for,
+    get_hachi_paths,
+    load_effective_config,
+    read_env,
+)
 from hachi.core.security import create_default_secret_store
 from hachi.gateway.control_plane import GatewayControlPlane, GatewayHTTPServer
 from hachi.gateway.workspace import ensure_workspace
 
 console = Console()
+
+#: How long one readiness request may take before the probe retries, in seconds.
+_READINESS_REQUEST_TIMEOUT_SECONDS = 2.0
+
+#: How long to wait between readiness requests, in seconds.
+_READINESS_POLL_INTERVAL_SECONDS = 0.05
 
 
 def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
@@ -71,7 +83,7 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
         else:
             api_key_env = getattr(cfg.provider, "api_key_env", None)
             env_name = api_key_env or default_api_key_env_for(kind) or ""
-            resolved = _os.environ.get(env_name) if env_name else None
+            resolved = read_env(env_name) if env_name else None
             if not resolved and env_name:
                 try:
                     resolved = create_default_secret_store().get(env_name)
@@ -117,7 +129,6 @@ def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
         checks["job_worker"] = "not started"  # not a blocker during pre-session startup
 
     return (len(blockers) == 0, blockers, checks)
-
 
 
 def _wait_until_interrupted() -> None:
@@ -190,9 +201,9 @@ def _resolve_gateway_auth_token(host: str) -> str:
     Raises:
         OSError: When binding to a non-loopback host and no explicit token is set.
     """
-    token = (os.environ.get("HACHI_GATEWAY_API_TOKEN") or "").strip()
+    token = (read_env("HACHI_GATEWAY_API_TOKEN") or "").strip()
     if not token:
-        token_file = (os.environ.get("HACHI_GATEWAY_API_TOKEN_FILE") or "").strip()
+        token_file = (read_env("HACHI_GATEWAY_API_TOKEN_FILE") or "").strip()
         if token_file:
             try:
                 token = Path(token_file).read_text(encoding="utf-8").strip()
@@ -223,6 +234,35 @@ def _resolve_gateway_auth_token(host: str) -> str:
     return token
 
 
+def _wait_for_gateway_readiness(base_url: str, timeout_seconds: float) -> None:
+    """Block until the running gateway answers its readiness route.
+
+    The answer can be a 503 that lists blockers. It still proves the app is serving,
+    which is all the URL Hachi prints needs, and it keeps the command working on a
+    machine that has not been set up for a provider yet.
+
+    Args:
+        base_url: The URL the server reported, such as ``http://127.0.0.1:8787``.
+        timeout_seconds: The most time to wait for the first answer.
+
+    Raises:
+        OSError: If the server does not answer within the budget.
+    """
+    url = f"{base_url}/readiness"
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            httpx.get(url, timeout=_READINESS_REQUEST_TIMEOUT_SECONDS)
+        except httpx.HTTPError as exc:
+            if time.monotonic() >= deadline:
+                raise OSError(
+                    f"The gateway did not answer {url} within {timeout_seconds:g} seconds."
+                ) from exc
+        else:
+            return
+        time.sleep(_READINESS_POLL_INTERVAL_SECONDS)
+
+
 def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None:
     """Run typed gateway endpoints for web and TUI consumers."""
     # Enable the rotating log when running as a daemon (log path from env or default).
@@ -236,7 +276,7 @@ def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None
 
     from hachi.daemon import _default_log_path, setup_rotating_log
 
-    _daemon_log = _os.environ.get("HACHI_DAEMON_LOG")
+    _daemon_log = read_env("HACHI_DAEMON_LOG")
     if _daemon_log:
         setup_rotating_log(Path(_daemon_log))
     elif not any(True for h in logging.getLogger().handlers if hasattr(h, "baseFilename")):
@@ -268,13 +308,13 @@ def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None
         )
 
     # Auth is always enabled; show guidance regardless of env var origin.
-    no_auth = os.environ.get("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
+    no_auth = read_env("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
     if no_auth:
         auth_lines = "[bold red]WARNING: Auth disabled (HACHI_GATEWAY_NO_AUTH=1).[/bold red]\n"
     else:
         auth_lines = "Auth: [cyan]Authorization: Bearer <token>[/cyan]\n"
         token_path = _default_gateway_token_path()
-        if not os.environ.get("HACHI_GATEWAY_API_TOKEN") and token_path.exists():
+        if not read_env("HACHI_GATEWAY_API_TOKEN") and token_path.exists():
             auth_lines += f"Token file: [cyan]{token_path}[/cyan]\n"
 
     console.print(
@@ -320,7 +360,7 @@ def _start_gateway_server(
     immediately at call time, not asynchronously inside the server thread.
     """
     # Guard 1: NO_AUTH is only permissible on loopback.
-    _no_auth_env = os.environ.get("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
+    _no_auth_env = read_env("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
     if _no_auth_env and not _is_loopback_host(host):
         raise OSError(
             f"HACHI_GATEWAY_NO_AUTH=1 is not permitted when binding to a non-loopback "
@@ -361,11 +401,11 @@ def _build_gateway_control_plane(
     support: _InProcessGatewayRuntime,
 ) -> GatewayControlPlane:
     try:
-        max_active_sessions = int(os.environ.get("HACHI_GATEWAY_MAX_SESSIONS", "100"))
+        max_active_sessions = int(read_env("HACHI_GATEWAY_MAX_SESSIONS", "100"))
     except ValueError:
         max_active_sessions = 100
     try:
-        max_prompt_chars = int(os.environ.get("HACHI_GATEWAY_MAX_PROMPT_CHARS", "100000"))
+        max_prompt_chars = int(read_env("HACHI_GATEWAY_MAX_PROMPT_CHARS", "100000"))
     except ValueError:
         max_prompt_chars = 100000
 

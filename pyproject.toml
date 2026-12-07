@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hachi-og"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hachi - The Autonomous Agent Engine powered by ObjectGraph (.og)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -213,6 +213,15 @@ exclude = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hachi"]
+
+# The wheel ships the web UI that `npm run build --prefix frontend` writes to
+# frontend/dist, under hachi/webui/dist, where `hachi serve` resolves it from
+# package data. The sdist keeps the build where it was made so the wheel built
+# from the sdist carries it too. hatch_build.py adds it only when it exists,
+# because a build without a frontend (uv sync on a machine with no Node) must
+# still work.
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
 
 # ---------------------------------------------------------------------------
 # import-linter: the module layering check.

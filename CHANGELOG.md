@@ -6,8 +6,15 @@ Until 1.0, a minor version can include breaking changes.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-08
+
 ### Added
 
+- The published wheel bundles the built web UI at `hachi/webui/dist`, so `hachi serve` works from a PyPI install without Node or a source checkout.
+- `hachi serve --open` opens the web UI in your browser once the gateway answers readiness, and the guided setup hands off to it.
+- `hachi serve` hands the gateway bearer token to the web UI in the URL fragment, and the page keeps it in `sessionStorage` for the tab and removes it from the address bar, so the UI can call protected routes without a proxy injecting the header.
+- The web UI calls the gateway through the `/api` prefix under `hachi serve`: the gateway strips it in-process, as the Vite dev and nginx proxies do.
+- `HACHI_NO_BROWSER=1` keeps the browser closed: `hachi serve --open` and the quickstart hand-off print the URL and keep serving.
 - On the `sqlite` and `fts5_only` memory backends, the Memory screen lists the user profile, Hachi's directives, and the workspace facts from the memory files.
 - On the `sqlite` and `fts5_only` memory backends, the user profile tools, `/remember`, and the memory API save to and delete from `profile.og`, `agent.og`, and the other memory files, with a limit of 25 facts per profile.
 - On the `sqlite` and `fts5_only` memory backends, each turn starts with the user's profile, the agent's directives, and the newest facts from the memory files.
@@ -27,6 +34,8 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Changed
 
+- The last step of `hachi quickstart` offers "Open web UI" first and defaults to it when a build exists.
+  With no build it offers "Start Hachi TUI now" first, so a new install never points the browser at a URL that serves nothing.
 - Semantic memory runs on SQLite: `memory.backend` defaults to `sqlite`, which needs the `memory` extra (`pip install 'hachi-og[memory]'`, or `uv sync --extra memory`).
   Without it, Hachi uses keyword search over the `.og` memory files, and `hachi doctor` says so.
   A settings file that still names `chroma` reads as `sqlite`.
@@ -40,6 +49,10 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- `hachi serve` waits for the gateway to answer readiness with a configurable 30 second budget, and reports an occupied port as its own error instead of a five second timeout.
+- Under `hachi serve`, every call the web UI made to `/api/<route>` answers from the gateway instead of 404, and a missing API route answers 404 instead of the web app.
+- The TUI opens on the chat with a focused composer and starter prompts at 80x24, instead of a dashboard with no text box and a demo transcript.
+- Pasting an API key in `hachi quickstart` no longer waits on a locked macOS Keychain: the key is checked with the provider first, the keychain write is bounded, a store that does not answer falls back to the `0600` `config_dir/.env` file, and `HACHI_SECRET_STORE=dotenv` skips the keychain entirely.
 - Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.
 - `hachi backup` and `hachi restore` cover the memory files and the memory records; before, a backup held no long-term memory on the default backend.
 - Without the `memory` extra, Hachi saves facts from conversations to the `.og` memory files and recalls them in later turns; before, it did neither.

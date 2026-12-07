@@ -12,6 +12,7 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
 
+from hachi.cli.frontend_build import find_frontend_dist
 from hachi.cli.wizard._connect import _connect, _Connection
 from hachi.cli.wizard._context import TOTAL_STEPS, _ProviderChoice, _SetupInputs, _step_header
 from hachi.cli.wizard._menu import SelectOption, _supports_arrow_nav, select_option
@@ -400,17 +401,25 @@ def _print_summary(
 
 
 def _ask_next_action(inputs: _SetupInputs) -> str:
-    """Offer to exit, open the TUI, or start the web UI, on an interactive terminal."""
+    """Offer to open the web UI, start the TUI, or exit, on an interactive terminal."""
     if inputs.yes or not _supports_arrow_nav():
         return "exit"
+
+    # With no build, opening the web UI would point the browser at a URL that serves
+    # nothing, so the TUI is the way in and it takes the first slot and the default.
+    options = [
+        SelectOption("run", "Start Hachi TUI now", "Open interactive chat right away"),
+        SelectOption("exit", "Exit to terminal", "Run `hachi` whenever you're ready"),
+    ]
+    if find_frontend_dist() is not None:
+        options.insert(
+            0,
+            SelectOption("serve", "Open web UI", "http://127.0.0.1:8787 in your browser"),
+        )
     return select_option(
         inputs.console,
         "What would you like to do now?",
-        [
-            SelectOption("exit", "Exit to terminal", "Run `hachi` whenever you're ready"),
-            SelectOption("run", "Start Hachi TUI now", "Open interactive chat right away"),
-            SelectOption("serve", "Start Web UI server", "http://127.0.0.1:8787"),
-        ],
+        options,
         default_index=0,
         interactive_arrows=inputs.interactive_arrows,
     )

@@ -455,6 +455,13 @@ max_session_tokens = 500000
 | `HACHI_GATEWAY_MAX_SESSIONS` | `100` | Max concurrent sessions. |
 | `HACHI_GATEWAY_MAX_PROMPT_CHARS` | `100000` | Max characters per prompt. |
 | `HACHI_CORS_ORIGINS` | `localhost:5173,4173` | Comma list of allowed CORS origins (`*` for any). |
+| `HACHI_NO_BROWSER` | unset | Set to `1` so `hachi serve --open` and the quickstart hand-off print the URL instead of opening a browser. |
+
+`hachi serve` serves the web UI from the gateway, so the browser needs the bearer token to call protected routes.
+When it opens the UI, it puts the token in the URL fragment (`http://127.0.0.1:8787/#token=<token>`), which the browser never sends to the server or in the `Referer` header.
+The page moves the token into `sessionStorage` for that tab and removes the fragment with `history.replaceState`, so it does not stay in the address bar.
+The server panel and the logs print the base URL only.
+`HACHI_NO_BROWSER=1`, or a browser that refuses to open, leaves you with the base URL to open yourself, without the token.
 
 ## Channels & outbound calls
 
@@ -500,6 +507,7 @@ They authenticate over `httpx` (a base dependency) via OAuth (Google) or pasted 
 |----------|---------|---------|
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | unset | OAuth client for Google Workspace integration. |
 | `HACHI_SECRET_PASSPHRASE` | unset | Passphrase for the encrypted secret-store fallback (when no OS keyring). |
+| `HACHI_SECRET_STORE` | `keyring` | Where provider keys are kept: `keyring` uses the OS keychain, and `dotenv` uses the `0600` `.env` file in `config_dir` and never touches the keychain. Set `dotenv` when the keychain is locked, prompts for access, or is missing. Setup also falls back to that `.env` file when a keychain write does not answer within 5 seconds. |
 
 ## Install script overrides
 

@@ -31,8 +31,9 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any
+
+from hachi.core.config import read_env
 
 
 class HachiJsonFormatter(logging.Formatter):
@@ -123,15 +124,15 @@ class TraceContextFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         turn_id, session_id = _get_trace_ids()
         if turn_id:
-            record.turn_id = turn_id  # type: ignore[attr-defined]
+            record.turn_id = turn_id
         if session_id:
-            record.session_id = session_id  # type: ignore[attr-defined]
+            record.session_id = session_id
 
         otel_trace_id, otel_span_id = _get_otel_ids()
         if otel_trace_id:
-            record.otel_trace_id = otel_trace_id  # type: ignore[attr-defined]
+            record.otel_trace_id = otel_trace_id
         if otel_span_id:
-            record.otel_span_id = otel_span_id  # type: ignore[attr-defined]
+            record.otel_span_id = otel_span_id
 
         return True
 
@@ -208,7 +209,7 @@ def traced_logger(logger: logging.Logger) -> logging.LoggerAdapter[logging.Logge
 
 def _level_from_env() -> int:
     """Resolve the log level from ``HACHI_LOG_LEVEL`` (default ``WARNING``)."""
-    raw = os.environ.get("HACHI_LOG_LEVEL", "WARNING").upper()
+    raw = read_env("HACHI_LOG_LEVEL", "WARNING").upper()
     level = getattr(logging, raw, None)
     if isinstance(level, int):
         return level

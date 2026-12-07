@@ -393,6 +393,9 @@ class TestCockpitAppPilot:
             async with app.run_test(headless=True) as pilot:
                 screen = pilot.app.screen
                 assert isinstance(screen, CockpitScreen)
+                # The composer holds focus on launch, so printable keys type.
+                # Escape hands the keyboard back to the operator keymap.
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("a")
                 assert screen._current_view == "agents"
@@ -410,14 +413,14 @@ class TestCockpitAppPilot:
             async with app.run_test(headless=True) as pilot:
                 screen = pilot.app.screen
                 assert isinstance(screen, CockpitScreen)
-                # Start at dashboard
-                assert screen._current_view == "dashboard"
-                # Go to chat via altitude toggle
-                await pilot.press("ctrl+o")
+                # Chat is the Focus altitude, so a fresh app starts there.
                 assert screen._current_view == "chat"
+                # Go to the cockpit home via altitude toggle
+                await pilot.press("ctrl+o")
+                assert screen._current_view == "dashboard"
                 # Toggle back
                 await pilot.press("ctrl+o")
-                assert screen._current_view == "dashboard"
+                assert screen._current_view == "chat"
 
         _run(_body())
 
@@ -528,6 +531,8 @@ class TestCockpitAppPilot:
                 screen = pilot.app.screen
                 assert isinstance(screen, CockpitScreen)
                 for meta in VIEWS:
+                    # gc re-focuses the composer, so blur before each g prefix.
+                    await pilot.press("escape")
                     await pilot.press("g")
                     await pilot.press(meta.mnemonic)
                     assert screen._current_view == meta.view_id, (
