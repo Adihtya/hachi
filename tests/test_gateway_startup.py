@@ -137,6 +137,21 @@ def test_start_reports_an_occupied_port_with_an_actionable_error() -> None:
     assert time.monotonic() - started < 5.0
 
 
+def test_start_reports_a_port_held_by_an_ordinary_listener_as_in_use() -> None:
+    """BB-175: on Windows the bind failed with an access error instead of "in use"."""
+    held = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    held.bind(("127.0.0.1", 0))
+    held.listen(1)
+    try:
+        port = int(held.getsockname()[1])
+        server = _server(port=port)
+        with pytest.raises(OSError, match=f"Port {port} on 127.0.0.1 is already in use"):
+            server.start()
+        server.stop()
+    finally:
+        held.close()
+
+
 def test_stop_is_safe_after_a_startup_failure(monkeypatch) -> None:
     monkeypatch.setattr("hachi.gateway.fastapi_app.create_gateway_app", _failing_app_factory)
     server = _server()
