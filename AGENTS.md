@@ -92,7 +92,7 @@ The rules agents break most often:
 - Raise exceptions derived from `HachiError`, and catch `Exception` only at a documented boundary.
 - Log with `logging.getLogger(__name__)`.
   Only `cli` and `tui` print.
-- Read environment variables only in the settings layer; elsewhere call `read_env` from `hachi.core.config_loader` (exceptions are in `docs/engineering/python.md`).
+- Read environment variables only in the settings layer; elsewhere call `read_env` from `hachi.core.config` (exceptions are in `docs/engineering/python.md`).
 - Keep the engine synchronous; asyncio belongs in the gateway and channels (ADR-0007).
 - Use the approved tool for each job (ADR-0006), and don't add a second one.
 - Annotate every signature.

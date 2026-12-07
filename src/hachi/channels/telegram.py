@@ -1,9 +1,9 @@
 """Telegram reference adapter.
 
 Implements the :class:`~hachi.channels.base.ChannelAdapter` contract over
-Telegram's Bot API using only the standard library (long-polling ``getUpdates``
-+ ``sendMessage``). Running it live needs a bot token from @BotFather, but the
-update-parsing logic is a pure function so it is unit-tested without a network.
+Telegram's Bot API (long-polling ``getUpdates`` + ``sendMessage``). Running it
+live needs a bot token from @BotFather, but the update-parsing logic is a pure
+function so it is unit-tested without a network.
 
 Optional command registry
 -------------------------
@@ -16,12 +16,13 @@ annotated for the agent.
 
 from __future__ import annotations
 
-import json
 import logging
-import urllib.request
 from typing import TYPE_CHECKING, Any
 
+import httpx
+
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from hachi.core.errors import HachiError
 
 if TYPE_CHECKING:
     from hachi.channels.telegram_commands import TelegramCommandRegistry
@@ -31,6 +32,33 @@ logger = logging.getLogger(__name__)
 _API = "https://api.telegram.org/bot{token}/{method}"
 # Safe URL template for logging; the token placeholder is never filled with the real value.
 _API_LOG = "https://api.telegram.org/bot<redacted>/{method}"
+
+
+class TelegramError(HachiError):
+    """Raised when the Telegram Bot API rejects a call."""
+
+
+def raise_for_telegram_status(response: httpx.Response, method: str) -> None:
+    """Raise :class:`TelegramError` for an error response.
+
+    httpx puts the request URL in its error message, and the URL holds the bot
+    token, so the error names only the method and the status.
+
+    Args:
+        response: The Bot API response.
+        method: The Bot API method that was called, such as ``getUpdates``.
+
+    Raises:
+        TelegramError: The response status isn't 2xx.
+    """
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        rejected = exc.response
+        raise TelegramError(
+            f"Telegram API {method} failed: "
+            f"HTTP Error {rejected.status_code}: {rejected.reason_phrase}"
+        ) from None
 
 
 def parse_updates(updates: list[dict[str, Any]]) -> list[InboundMessage]:
@@ -91,12 +119,10 @@ class TelegramAdapter(ChannelAdapter):
         # by proxies, log aggregators, and DEBUG-level log consumers.
         url = _API.format(token=self._token, method=method)
         logger.debug("Telegram API call: %s", _API_LOG.format(method=method))
-        data = json.dumps(params).encode("utf-8")
-        request = urllib.request.Request(
-            url, data=data, headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(request, timeout=self._timeout + 5) as response:  # noqa: S310
-            result = json.loads(response.read().decode("utf-8"))
+        with httpx.Client(timeout=self._timeout + 5, follow_redirects=False) as client:
+            response = client.post(url, json=params, headers={"Content-Type": "application/json"})
+            raise_for_telegram_status(response, method)
+            result = response.json()
         return result if isinstance(result, dict) else {}
 
     def poll_once(self) -> list[InboundMessage]:

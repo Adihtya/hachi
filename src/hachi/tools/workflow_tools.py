@@ -7,7 +7,7 @@ gateway layer persists RunState and arms the WaitConditionRegistry.
 
 from __future__ import annotations
 
-from hachi.core.loop import SuspendWorkflow, ToolRegistry
+from hachi.core.agent import SuspendWorkflow, ToolRegistry
 
 
 def register_workflow_tools(registry: ToolRegistry) -> None:

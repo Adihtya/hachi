@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths, load_effective_config, write_global_config
 
 
 def _paths(tmp_path: Path) -> HachiPaths:

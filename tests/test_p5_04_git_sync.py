@@ -4,7 +4,7 @@ from __future__ import annotations
 import socket
 from pathlib import Path
 
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 
 
 def _make_paths(tmp_path: Path) -> HachiPaths:

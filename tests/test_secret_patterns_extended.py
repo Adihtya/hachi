@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.secret_scanner import (
+from hachi.core.security._secret_scanner import (
     REDACTION_PLACEHOLDER,
     contains_secret,
     find_secret_kinds,

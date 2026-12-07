@@ -15,13 +15,19 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
-from hachi.cli import wizard
 from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
-from hachi.core.config_loader import load_effective_config
-from hachi.core.onboarding import OnboardingService, ProviderProbeResult
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import MemorySettings
+from hachi.cli.wizard import _menu as wizard_menu
+from hachi.cli.wizard import _providers as wizard_providers
+from hachi.cli.wizard._context import _SetupInputs
+from hachi.cli.wizard._guided import _ask_next_action
+from hachi.core.config import (
+    HachiPaths,
+    MemorySettings,
+    OnboardingService,
+    ProviderProbeResult,
+    load_effective_config,
+)
 
 runner = CliRunner()
 
@@ -38,6 +44,18 @@ def _paths(tmp_path: Path) -> HachiPaths:
 def _console() -> tuple[Console, StringIO]:
     buf = StringIO()
     return Console(file=buf, force_terminal=False, width=100), buf
+
+
+def _memory_secret_store(monkeypatch: pytest.MonkeyPatch, stored: dict[str, str]) -> None:
+    """Point Hachi's secret store at *stored*, so no test touches the OS keyring."""
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(
+            set=stored.__setitem__,
+            get=stored.get,
+            delete=lambda name: stored.pop(name, None),
+        ),
+    )
 
 
 # ── keystroke handling in the arrow menu ────────────────────────────────────
@@ -67,12 +85,12 @@ def _read_key_from(payload: bytes, monkeypatch: pytest.MonkeyPatch) -> str:
         }
         keys = iter(windows_keys[payload])
         monkeypatch.setattr(msvcrt, "getwch", lambda: next(keys))
-        return wizard._read_key(0)
+        return wizard_menu._read_key(0)
 
     read_fd, write_fd = os.pipe()
     try:
         os.write(write_fd, payload)
-        return wizard._read_key(read_fd)
+        return wizard_menu._read_key(read_fd)
     finally:
         os.close(read_fd)
         os.close(write_fd)
@@ -129,7 +147,7 @@ def test_arrow_menu_changes_terminal_mode_once_for_the_whole_menu(
 
         monkeypatch.setattr(tty, name, counting)
 
-    monkeypatch.setattr(wizard, "_stdin_fd", lambda: slave)
+    monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: slave)
     monkeypatch.setattr(sys, "stdout", io.StringIO())
     options = [
         SelectOption("a", "Alpha"),
@@ -179,7 +197,7 @@ def test_windows_arrow_menu_reads_console_keys_and_selects_option(
     keys = iter(["\xe0", "P", "\xe0", "P", "\r"])
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(msvcrt, "getwch", lambda: next(keys))
-    monkeypatch.setattr(wizard, "_stdin_fd", lambda: 0)
+    monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: 0)
     monkeypatch.setattr(sys, "stdout", io.StringIO())
 
     options = [
@@ -200,16 +218,22 @@ def test_windows_arrow_menu_reads_console_keys_and_selects_option(
 
 
 def test_normalize_base_url_accepts_http_and_bare_hosts() -> None:
-    assert wizard._normalize_base_url("http://127.0.0.1:1234/v1") == "http://127.0.0.1:1234/v1"
-    assert wizard._normalize_base_url("https://llm.internal/v1/") == "https://llm.internal/v1"
+    assert (
+        wizard_providers._normalize_base_url("http://127.0.0.1:1234/v1")
+        == "http://127.0.0.1:1234/v1"
+    )
+    assert (
+        wizard_providers._normalize_base_url("https://llm.internal/v1/")
+        == "https://llm.internal/v1"
+    )
     # A bare host:port is what people paste; default it to http for local use.
-    assert wizard._normalize_base_url("127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
+    assert wizard_providers._normalize_base_url("127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
 
 
 @pytest.mark.parametrize("bad", ["file:///etc/passwd", "ftp://example.com/v1", "gopher://x", ""])
 def test_normalize_base_url_rejects_non_http_schemes(bad: str) -> None:
     with pytest.raises(ValueError):
-        wizard._normalize_base_url(bad)
+        wizard_providers._normalize_base_url(bad)
 
 
 def test_custom_provider_entry_is_in_step_one() -> None:
@@ -230,7 +254,7 @@ def test_run_guided_setup_custom_endpoint_over_http_without_a_key(
     # 1 provider menu, 2 base URL, 3 model id, 4 API key (blank),
     # 5 safety tier (guided), 6 folders (defaults), 7 spend cap (none)
     answers = iter([custom_index, "http://127.0.0.1:1234/v1", "local-model", "", "2", "", ""])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     probed: list[dict[str, object]] = []
 
@@ -308,7 +332,7 @@ def test_quickstart_offers_to_keep_an_already_configured_provider(
     # 1 provider menu (keep current), 2 safety tier (guided), 3 folders
     # (defaults), 4 spend cap (unlimited).
     answers = iter(["1", "2", "", ""])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     def _unexpected_probe(**_kwargs: object) -> ProviderProbeResult:
         raise AssertionError("keeping the current provider must not re-probe the endpoint")
@@ -357,11 +381,11 @@ def test_arrow_menu_collapses_itself_when_cancelled(
         import msvcrt
 
         monkeypatch.setattr(msvcrt, "getwch", lambda: "\x03")
-        monkeypatch.setattr(wizard, "_stdin_fd", lambda: 0)
+        monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: 0)
     else:
         # A pipe avoids terminal line-discipline handling of Ctrl+C.
         read_fd, write_fd = os.pipe()
-        monkeypatch.setattr(wizard, "_stdin_fd", lambda: read_fd)
+        monkeypatch.setattr(wizard_menu, "_stdin_fd", lambda: read_fd)
         os.write(write_fd, b"\x03")
     try:
         with pytest.raises(KeyboardInterrupt):
@@ -392,7 +416,7 @@ def test_arrow_menu_collapses_itself_when_cancelled(
 
 def test_select_option_numbered_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     console, buf = _console()
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: "2")
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: "2")
 
     picked = select_option(
         console,
@@ -444,7 +468,7 @@ def test_run_guided_setup_interactive_pastes_key_probes_and_saves_cap(
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_AI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(
             set=lambda _k, _v: (_ for _ in ()).throw(RuntimeError("no keyring")),
             get=lambda _k: None,
@@ -458,7 +482,7 @@ def test_run_guided_setup_interactive_pastes_key_probes_and_saves_cap(
     # 4. allowed folders -> "" (defaults)
     # 5. session spend cap -> "$2.50"
     answers = iter(["3", "gm-live-key-test", "2", "", "$2.50"])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     probed: list[dict[str, object]] = []
 
@@ -504,7 +528,7 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
     console, _buf = _console()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: SimpleNamespace(
             set=lambda _k, _v: (_ for _ in ()).throw(RuntimeError("no keyring")),
             get=lambda _k: None,
@@ -520,7 +544,7 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
     # 5. Ollama probe returns 2 local models -> pick "2" (qwen2.5:7b)
     # 6. Pick safety tier "1" (sandbox)
     answers = iter(["1", "sk-bad-key", "2", ollama_index, "2", "1"])
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", lambda *_a, **_kw: next(answers))
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
 
     def _fake_probe(**kwargs: object) -> ProviderProbeResult:
         if kwargs.get("kind") == "anthropic":
@@ -553,8 +577,8 @@ def test_run_guided_setup_failed_probe_allows_switching_to_ollama_and_picking_mo
 def test_cli_quickstart_custom_provider_scripted(tmp_path: Path, monkeypatch) -> None:
     """The scripted path: --provider custom --base-url ... --model ... --yes."""
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(
         app,
@@ -582,8 +606,8 @@ def test_cli_quickstart_custom_provider_scripted(tmp_path: Path, monkeypatch) ->
 
 def test_cli_quickstart_custom_provider_requires_an_endpoint(tmp_path: Path, monkeypatch) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(app, ["quickstart", "--provider", "custom", "--yes"])
     assert res.exit_code != 0
@@ -592,8 +616,8 @@ def test_cli_quickstart_custom_provider_requires_an_endpoint(tmp_path: Path, mon
 
 def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypatch) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     res = runner.invoke(
         app,
@@ -616,7 +640,7 @@ def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypat
 def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Choosing "Start Web UI server" must hand ``serve()`` concrete values (#184).
+    """Choosing "Open web UI" must hand ``serve()`` concrete values (#184).
 
     ``serve`` is a Typer command, so its declared defaults are ``OptionInfo``
     sentinels rather than real values. The quickstart hand-off called it bare,
@@ -626,12 +650,12 @@ def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
     """
     import inspect
 
-    from hachi.cli import main as main_mod
+    from hachi.cli.commands import onboarding
     from hachi.cli.wizard import WizardResult
 
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
     monkeypatch.setattr(
         "hachi.cli.wizard.run_guided_setup",
         lambda **_kw: WizardResult(
@@ -644,19 +668,25 @@ def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
         ),
     )
 
-    original_serve = main_mod.serve
+    original_serve = onboarding.serve
     captured: dict[str, object] = {}
 
     def spy(*args: object, **kwargs: object) -> None:
         bound = inspect.signature(original_serve).bind(*args, **kwargs)
         captured.update(bound.arguments)
 
-    monkeypatch.setattr(main_mod, "serve", spy)
-    main_mod._run_quickstart_wizard()
+    monkeypatch.setattr(onboarding, "serve", spy)
+    onboarding._run_quickstart_wizard()
 
-    assert captured == {"host": "127.0.0.1", "port": 8787, "no_frontend": False}, (
+    assert captured == {
+        "host": "127.0.0.1",
+        "port": 8787,
+        "no_frontend": False,
+        "open_browser": True,
+    }, (
         f"quickstart handed serve() {captured!r}; the gateway host then reached "
-        "host.strip() as a Typer OptionInfo sentinel"
+        "host.strip() as a Typer OptionInfo sentinel, and the web UI must open "
+        "in the browser"
     )
 
 
@@ -664,8 +694,8 @@ def test_cli_init_and_quickstart_non_interactive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths = _paths(tmp_path)
-    monkeypatch.setattr("hachi.cli.wizard.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.wizard._guided.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.commands.onboarding.ensure_workspace", lambda: None)
 
     for cmd in ("quickstart", "init"):
         res = runner.invoke(
@@ -714,17 +744,17 @@ def test_cli_doctor_fix_triggers_wizard_when_setup_needed(
             return {"anthropic_env": False}
 
     called = {"wizard": 0}
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store",
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
         lambda paths=None: SimpleNamespace(
             healthcheck=lambda: {"backend": "memory", "status": "ok"}
         ),
     )
     monkeypatch.setattr(
-        "hachi.cli.main._run_quickstart_wizard",
+        "hachi.cli.commands.diagnostics._run_quickstart_wizard",
         lambda **_kw: called.__setitem__("wizard", called["wizard"] + 1),
     )
 
@@ -757,7 +787,7 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
         delete=lambda k: stored.pop(k, None),
     )
     monkeypatch.setattr(
-        "hachi.core.secret_store.create_default_secret_store",
+        "hachi.core.security._secret_store.create_default_secret_store",
         lambda *_a, **_kw: fake_store,
     )
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -775,7 +805,7 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
         asked.append(str(prompt))
         return next(answers)
 
-    monkeypatch.setattr("hachi.cli.wizard.Prompt.ask", _ask)
+    monkeypatch.setattr("rich.prompt.Prompt.ask", _ask)
 
     probes: list[str | None] = []
 
@@ -806,3 +836,220 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
     assert "Cleared the rejected" in out.getvalue()
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+# ── the next-action menu after setup (#492) ────────────────────────────────
+
+
+def _next_action_inputs(tmp_path: Path, console: Console, *, yes: bool = False) -> _SetupInputs:
+    paths = _paths(tmp_path)
+    return _SetupInputs(
+        console=console,
+        service=OnboardingService(paths=paths),
+        paths=paths,
+        detected={},
+        model=None,
+        yes=yes,
+        skip_verify=False,
+        interactive_arrows=False,
+        probe_fn=lambda **_kwargs: ProviderProbeResult(ok=True, message="ok"),
+    )
+
+
+def _record_next_action_menu(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """Patch the wizard menu so it records the offer and picks the default row."""
+    seen: dict[str, object] = {}
+
+    def _select(
+        _console: Console,
+        _title: str,
+        options: list[SelectOption],
+        *,
+        default_index: int = 0,
+        interactive_arrows: bool | None = None,
+    ) -> str:
+        seen["values"] = [option.value for option in options]
+        seen["labels"] = [option.label for option in options]
+        seen["default_index"] = default_index
+        return options[default_index].value
+
+    monkeypatch.setattr("hachi.cli.wizard._guided.select_option", _select)
+    monkeypatch.setattr("hachi.cli.wizard._guided._supports_arrow_nav", lambda: True)
+    return seen
+
+
+def test_the_next_action_menu_opens_the_web_ui_first_when_a_build_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The web UI is the surface a new user should land on after setup."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+    monkeypatch.setattr(
+        "hachi.cli.wizard._guided.find_frontend_dist", lambda: Path("/checkout/frontend/dist")
+    )
+
+    action = _ask_next_action(_next_action_inputs(tmp_path, console))
+
+    assert action == "serve"
+    assert seen["values"] == ["serve", "run", "exit"]
+    assert seen["default_index"] == 0, "the web UI must be the default choice"
+    assert seen["labels"][0] == "Open web UI"
+
+
+def test_the_next_action_menu_falls_back_to_the_tui_without_a_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no build, `hachi serve` would answer with nothing, so the TUI is the default."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+    monkeypatch.setattr("hachi.cli.wizard._guided.find_frontend_dist", lambda: None)
+
+    action = _ask_next_action(_next_action_inputs(tmp_path, console))
+
+    assert action == "run"
+    assert seen["values"] == ["run", "exit"]
+    assert seen["labels"][0] == "Start Hachi TUI now"
+    assert seen["default_index"] == 0
+
+
+def test_the_next_action_menu_is_skipped_in_a_non_interactive_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--yes` and a redirected terminal must not prompt, block, or open a browser."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+
+    assert _ask_next_action(_next_action_inputs(tmp_path, console, yes=True)) == "exit"
+    monkeypatch.setattr("hachi.cli.wizard._guided._supports_arrow_nav", lambda: False)
+    assert _ask_next_action(_next_action_inputs(tmp_path, console)) == "exit"
+    assert seen == {}, "a non-interactive setup must not offer a next action"
+
+
+# ── BB-171 / issue #494: a key is stored only after the provider accepts it ──
+
+
+def test_a_rejected_key_is_never_written_to_a_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-171: the wizard must verify a key before it persists it anywhere.
+
+    Writing to the OS keyring on paste is what froze the wizard on macOS: a locked
+    Keychain opens a prompt inside a blocking OS call, and the masked prompt gives
+    no sign that anything happened.
+    """
+    paths = _paths(tmp_path)
+    console, _out = _console()
+    attempted: list[str] = []
+
+    def _refuse(name: str, _value: str) -> None:
+        attempted.append(name)
+        raise RuntimeError("No keyring backend available")
+
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(
+            set=_refuse,
+            get=lambda _name: None,
+            delete=lambda _name: None,
+        ),
+    )
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    # 1 paste the rejected key, 2 recovery menu -> "3" continue anyway,
+    # 3 allowed folders -> Enter, 4 per-session cap -> Enter
+    answers = iter(["sk-ant-rejected", "3", "", ""])
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=False, status_code=401, message="API key rejected by anthropic (HTTP 401)."
+        ),
+        interactive_arrows=False,
+    )
+
+    assert attempted == [], "a key the provider rejected must not be sent to a store"
+    env_file = paths.config_dir / ".env"
+    written = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
+    assert "ANTHROPIC_API_KEY" not in written, f"the rejected key reached {env_file}: {written!r}"
+    assert "ANTHROPIC_API_KEY" not in os.environ
+    assert result.verified is False
+    assert "sk-ant-rejected" not in _out.getvalue()
+
+
+def test_an_empty_hidden_paste_offers_a_visible_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-171: a paste the terminal drops must not look like an empty Enter.
+
+    The paste prompt is masked, so nothing on screen tells the user whether the
+    key arrived. An empty read now offers one retry where the key is visible.
+    """
+    paths = _paths(tmp_path)
+    console, out = _console()
+    stored: dict[str, str] = {}
+    _memory_secret_store(monkeypatch, stored)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    # 1 hidden paste reads nothing, 2 visible retry, 3 allowed folders, 4 cap
+    answers = iter(["", "sk-ant-retried", "", ""])
+    asked: list[tuple[str, bool]] = []
+
+    def _ask(prompt: str = "", *_a: object, **kwargs: object) -> str:
+        asked.append((str(prompt), bool(kwargs.get("password"))))
+        return next(answers)
+
+    monkeypatch.setattr("rich.prompt.Prompt.ask", _ask)
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=True, status_code=200, latency_ms=120, message="Connected to anthropic (120ms)."
+        ),
+        interactive_arrows=False,
+    )
+
+    paste_prompts = [(prompt, hidden) for prompt, hidden in asked if "Paste" in prompt]
+    assert len(paste_prompts) == 2, f"an empty hidden read must offer a retry: {asked!r}"
+    assert paste_prompts[0][1] is True, "the first paste prompt stays hidden"
+    assert paste_prompts[1][1] is False, "the retry must show what is typed"
+    assert stored.get("ANTHROPIC_API_KEY") == "sk-ant-retried"
+    assert result.verified is True
+    assert "sk-ant-retried" not in out.getvalue(), "the raw key must never be echoed"
+
+
+def test_the_wizard_confirms_a_received_key_and_where_it_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-171: the user sees that the paste arrived, and where the key was stored."""
+    paths = _paths(tmp_path)
+    console, out = _console()
+    stored: dict[str, str] = {}
+    _memory_secret_store(monkeypatch, stored)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    answers = iter(["sk-ant-live-key", "", ""])
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=True, status_code=200, latency_ms=120, message="Connected to anthropic (120ms)."
+        ),
+        interactive_arrows=False,
+    )
+
+    output = out.getvalue()
+    assert "Received" in output, "the masked prompt must confirm that the key arrived"
+    assert "Saved ANTHROPIC_API_KEY" in output
+    assert "sk-ant-live-key" not in output, "the raw key must never be echoed"
+    assert result.key_storage == "keyring"

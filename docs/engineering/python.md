@@ -89,7 +89,7 @@ class TurnResult:
   Don't write a dataclass that copies it field for field.
 - Use tuples or `frozenset` for collections inside frozen dataclasses.
 - Return a new value instead of changing an argument.
-  State for one turn goes in `TurnContext` (`src/hachi/core/turn_context.py`), which is frozen.
+  State for one turn goes in `TurnContext` (`src/hachi/core/agent/_turn_context.py`), which is frozen.
 
 ## Errors
 
@@ -129,13 +129,14 @@ logger = logging.getLogger(__name__)
 ## Configuration
 
 Only the settings layer reads environment variables.
-Today that is `src/hachi/core/config_loader.py`, which maps variables onto the settings models in `src/hachi/core/settings.py`.
+Today that is `src/hachi/core/config/_loader.py`, which maps variables onto the settings models in `src/hachi/core/config/_settings.py`.
 Everything else receives typed settings as arguments.
 
-For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config_loader`.
+For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config`.
+`read_env(name, default)` returns what `os.environ.get(name, default)` would.
 
 The code reads the environment in 194 other places today, many of them credential lookups.
-`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config_loader.py`.
+`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config/_loader.py`.
 Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason on the line:
 
 - the CLI entry point, which loads `.env` and checks `HACHI_DISABLE_DOTENV_AUTOLOAD` (BB-2)
@@ -143,7 +144,7 @@ Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason 
 
 - A new setting is a field on a settings model, with a default and an entry in `docs/guides/configuration.md`.
 - Resolve credentials when they are used, never at import (BB-8).
-- Get paths from `get_hachi_paths()` in `src/hachi/core/paths.py` (BB-5).
+- Get paths from `get_hachi_paths()` in `src/hachi/core/config/_paths.py` (BB-5).
 - In tests, build the settings object you need.
   Use `monkeypatch.setenv` only for code that still reads the environment itself.
 
@@ -163,15 +164,15 @@ The engine is synchronous, and asyncio runs only in the gateway and channels.
 
 Hachi stores data in SQLite through the standard `sqlite3` module.
 
-- SQL lives only in stores, one per database, such as `src/hachi/core/session_store.py`.
+- SQL lives only in stores, one per database, such as `src/hachi/core/sessions/_store.py`.
   A store returns typed dataclasses, not rows or dicts.
   When a store would pass the size limit, make it a package with one module per table or concern.
-  Stores already over the limit, such as `src/hachi/core/session_store.py` and `src/hachi/jobs/queue.py`, become packages in their cleanups; until then, put new queries in a new module next to the store that the store calls.
+  Stores already over the limit, such as `src/hachi/core/sessions/_store.py` and `src/hachi/jobs/queue.py`, become packages in their cleanups; until then, put new queries in a new module next to the store that the store calls.
 - Pass values as query parameters.
   Never format a value into an SQL string.
 - Every schema change is a numbered migration with a test that upgrades a database from the previous version.
-  Until the storage cleanup adds numbered migrations, use `apply_migrations` in `src/hachi/core/migrations.py` and add the upgrade test.
-- Write files atomically through `src/hachi/core/atomic_io.py`, adding a function there when you need a format it doesn't cover, and use `pathlib.Path` for every path.
+  Until the storage cleanup adds numbered migrations, use `apply_migrations` in `src/hachi/core/storage/_migrations.py` and add the upgrade test.
+- Write files atomically through `src/hachi/core/storage/_atomic_io.py`, adding a function there when you need a format it doesn't cover, and use `pathlib.Path` for every path.
 
 ## Dependencies
 

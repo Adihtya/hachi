@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from hachi.core.migrations import apply_migrations
+from hachi.core.storage import apply_migrations
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.cost import CostTracker
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
-from hachi.core.loop import ExecutionLoop, SuspendWorkflow, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, SuspendWorkflow, ToolRegistry
+from hachi.core.llm import CostTracker
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
 
 
 class _SpendingLLM:
@@ -152,7 +151,7 @@ def test_suspend_pairs_every_tool_use() -> None:
 
 
 def test_transient_llm_error_is_retried(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.loop.time.sleep", lambda *_a, **_k: None)
+    monkeypatch.setattr("hachi.core.agent._loop.time.sleep", lambda *_a, **_k: None)
 
     calls = {"n": 0}
 
@@ -180,7 +179,7 @@ def test_transient_llm_error_is_retried(monkeypatch) -> None:
 
 
 def test_non_transient_llm_error_is_not_retried(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.loop.time.sleep", lambda *_a, **_k: None)
+    monkeypatch.setattr("hachi.core.agent._loop.time.sleep", lambda *_a, **_k: None)
 
     calls = {"n": 0}
 

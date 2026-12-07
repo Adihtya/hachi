@@ -17,8 +17,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.notifier import (
+from hachi.core.agent import ToolRegistry
+from hachi.core.devices._notifier import (
     _WIN_NOTIFY_BODY_ENV,
     _WIN_NOTIFY_TITLE_ENV,
     DesktopNotifier,
@@ -78,7 +78,7 @@ class RecordingSender:
 def test_desktop_macos_calls_osascript():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="macos"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="macos"):
         msg = n.send("Hello", "World")
     assert "osascript" in runner.commands[0]
     assert "Hello" in runner.commands[0][-1]  # Script contains title
@@ -91,7 +91,7 @@ def test_desktop_macos_properly_escapes_special_chars():
     """JSON-quoted args prevent script injection."""
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="macos"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="macos"):
         n.send('say "rm -rf /"', "body")
     script = runner.commands[0][-1]
     # Title must be JSON-quoted, so the raw command can't break out of the string.
@@ -107,7 +107,7 @@ def test_desktop_macos_encodes_newline_and_unicode():
     AppleScript double-quoted literals do not expand ``$()``/``$VAR``."""
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="macos"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="macos"):
         n.send("Tîtlé 🚀", "line1\nline2 — cost $5 $(whoami)")  # prose: ignore[em-dash]
     script = runner.commands[0][-1]
     # Newline encoded as the AppleScript \n escape (two chars: backslash + n).
@@ -130,7 +130,7 @@ def test_desktop_macos_encodes_newline_and_unicode():
 def test_desktop_linux_calls_notify_send():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="linux"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="linux"):
         msg = n.send("Alert", "Something happened", urgency="critical")
     cmd = runner.commands[0]
     assert "notify-send" in cmd[0]
@@ -144,7 +144,7 @@ def test_desktop_linux_calls_notify_send():
 def test_desktop_linux_invalid_urgency_defaults_to_normal():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="linux"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="linux"):
         n.send("T", "B", urgency="urgent")  # Not a valid value
     cmd = runner.commands[0]
     assert "--urgency=normal" in cmd
@@ -158,7 +158,7 @@ def test_desktop_linux_invalid_urgency_defaults_to_normal():
 def test_desktop_windows_calls_powershell():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="windows"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="windows"):
         msg = n.send("Win Alert", "body text")
     # Notification is queued in a daemon thread; give it a moment to execute.
     deadline = time.monotonic() + 2.0
@@ -188,7 +188,7 @@ def test_desktop_windows_no_powershell_injection():
     n = DesktopNotifier(runner=runner)
     evil_title = "Build `$(hostname)` done"
     evil_body = "Result: $(2+2) and $(Get-Date -Format yyyy); var $env:PATH; tick `n end"
-    with mock.patch("hachi.core.notifier._platform", return_value="windows"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="windows"):
         n.send(evil_title, evil_body)
 
     cmd, kwargs = runner.calls[0]
@@ -254,7 +254,7 @@ def test_desktop_file_not_found_returns_friendly_message():
         raise FileNotFoundError("osascript not found")
 
     n = DesktopNotifier(runner=_missing)
-    with mock.patch("hachi.core.notifier._platform", return_value="macos"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="macos"):
         msg = n.send("T", "B")
     assert "not available" in msg.lower()
 
@@ -262,7 +262,7 @@ def test_desktop_file_not_found_returns_friendly_message():
 def test_desktop_unknown_platform_returns_friendly():
     runner = RecordingRunner()
     n = DesktopNotifier(runner=runner)
-    with mock.patch("hachi.core.notifier._platform", return_value="unknown"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="unknown"):
         msg = n.send("T", "B")
     assert "not supported" in msg.lower() or "not available" in msg.lower()
 
@@ -276,7 +276,7 @@ def test_no_shell_true_on_all_platforms():
     for platform in ("macos", "linux", "windows"):
         runner = RecordingRunner()
         n = DesktopNotifier(runner=runner)
-        with mock.patch("hachi.core.notifier._platform", return_value=platform):
+        with mock.patch("hachi.core.devices._notifier._platform", return_value=platform):
             n.send("T", "B")
         assert not runner.shell_used(), f"shell=True detected on {platform}"
 
@@ -381,7 +381,7 @@ def test_notify_user_tool_calls_notifier():
     runner = RecordingRunner()
     notifier = DesktopNotifier(runner=runner)
     tool = _make_notify_user(notifier)
-    with mock.patch("hachi.core.notifier._platform", return_value="linux"):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="linux"):
         out = tool("Alert", "Task done", "normal")
     assert "sent" in out.lower()
     assert runner.commands  # subprocess was called
@@ -391,8 +391,8 @@ def test_notify_user_tool_uses_live_notifier_when_none():
     """When notifier=None, a live DesktopNotifier is instantiated per call."""
     tool = _make_notify_user(None)
     runner = RecordingRunner()
-    with mock.patch("hachi.core.notifier._platform", return_value="linux"):
-        with mock.patch("hachi.core.notifier._default_runner", new=runner):
+    with mock.patch("hachi.core.devices._notifier._platform", return_value="linux"):
+        with mock.patch("hachi.core.devices._notifier._default_runner", new=runner):
             out = tool("T", "B")
     # Just check it ran without error (runner may not have been called if
     # DesktopNotifier used its own internal _default_runner reference).
@@ -469,7 +469,7 @@ def test_registered_in_notifications_group():
 
 
 def test_digest_buffer_add_and_count() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
 
     buf = DigestBuffer()
     assert buf.pending_count() == 0
@@ -479,7 +479,7 @@ def test_digest_buffer_add_and_count() -> None:
 
 
 def test_digest_buffer_flush_clears_items() -> None:
-    from hachi.core.notifier import DigestBuffer, EmailNotifier
+    from hachi.core.devices import DigestBuffer, EmailNotifier
 
     mock_email = MagicMock(spec=EmailNotifier)
     mock_email.is_configured.return_value = False
@@ -496,7 +496,7 @@ def test_digest_buffer_flush_clears_items() -> None:
 
 
 def test_digest_buffer_flush_empty_returns_zero() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
 
     buf = DigestBuffer()
     result = buf.flush()
@@ -505,7 +505,7 @@ def test_digest_buffer_flush_empty_returns_zero() -> None:
 
 
 def test_digest_buffer_flush_sends_email() -> None:
-    from hachi.core.notifier import DigestBuffer, EmailNotifier
+    from hachi.core.devices import DigestBuffer, EmailNotifier
 
     sent: list[dict] = []
 
@@ -538,7 +538,7 @@ def test_digest_buffer_flush_sends_email() -> None:
 
 
 def test_digest_buffer_cancel_prevents_flush() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
 
     flushed: list[bool] = []
 
@@ -561,7 +561,7 @@ def test_digest_buffer_cancel_prevents_flush() -> None:
 
 
 def test_buffer_notification_tool_increments_count() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
     from hachi.tools.notification_tools import _make_buffer_notification
 
     buf = DigestBuffer()
@@ -573,7 +573,7 @@ def test_buffer_notification_tool_increments_count() -> None:
 
 
 def test_flush_digest_tool_empty_buffer() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
     from hachi.tools.notification_tools import _make_flush_notification_digest
 
     buf = DigestBuffer()
@@ -583,7 +583,7 @@ def test_flush_digest_tool_empty_buffer() -> None:
 
 
 def test_flush_digest_tool_sends_and_reports() -> None:
-    from hachi.core.notifier import DigestBuffer
+    from hachi.core.devices import DigestBuffer
     from hachi.tools.notification_tools import (
         _make_buffer_notification,
         _make_flush_notification_digest,

@@ -15,7 +15,7 @@ from hachi.core.memory._records import MemoryRecords
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
 MEMORY_FOLDER = "memory"
 RECORDS_FILE = "memory_records.db"

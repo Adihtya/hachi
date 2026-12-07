@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.paths import get_hachi_paths
+from hachi.core.config import get_hachi_paths
 
 
 def test_suite_uses_a_throwaway_config_dir_not_the_real_home() -> None:

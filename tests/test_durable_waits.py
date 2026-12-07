@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import threading
 
+from hachi.core.events import now_iso
 from hachi.core.runtime.state import WaitCondition, WaitKind
 from hachi.core.runtime.waits import WaitConditionRegistry, get_wait_registry
-from hachi.core.runtime_events import now_iso
 
 # ---------------------------------------------------------------------------
 # Helpers

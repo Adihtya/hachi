@@ -70,10 +70,9 @@ from typing import Any
 
 import httpx
 
-from hachi.core.file_lock import file_lock
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.secret_scanner import redact_outbound
-from hachi.core.timezones import resolve_tzinfo
+from hachi.core.config import resolve_tzinfo
+from hachi.core.security import redact_outbound, validate_outbound_url
+from hachi.core.storage import file_lock
 
 logger = logging.getLogger(__name__)
 
@@ -164,13 +163,12 @@ def cron_matches(expr: str, dt: datetime) -> bool:
 
 
 def _resolve_tz(tz_name: str) -> timezone | Any:
-    """Resolve a timezone name to a :class:`datetime.timezone` or
-    :mod:`zoneinfo.ZoneInfo` instance.
+    """Resolve a timezone name to a :class:`datetime.timezone` or ``ZoneInfo`` instance.
 
     Accepts:
     - ``"utc"`` / ``"UTC"`` → :data:`datetime.UTC`
     - ``"local"`` → the user's configured/host timezone, resolved by
-      :func:`hachi.core.timezones.resolve_tzinfo` (the same resolver Google
+      :func:`hachi.core.config.resolve_tzinfo` (the same resolver Google
       Calendar uses, BB-122)
     - Any IANA name understood by :mod:`zoneinfo` (Python 3.9+), e.g.
       ``"America/New_York"``
@@ -353,7 +351,7 @@ class ScheduleStore:
     """JSON-backed persistence for schedules (survives restart).
 
     **Cross-process safety**: reads and writes are serialized with a cross-process
-    advisory file lock (:func:`hachi.core.file_lock.file_lock`) in addition to
+    advisory file lock (:func:`hachi.core.storage.file_lock`) in addition to
     the in-process :class:`threading.RLock`.  This prevents the TUI process and a
     background daemon that share the same ``schedules.json`` from racing each other
     (last-write-wins corruption, double-fires on stale ``next_run``).
@@ -434,7 +432,7 @@ def deliver_result(schedule: Schedule, result: str) -> None:
       history via ``session.chat()``.
     - ``deliver_to == "webhook"``: POST a JSON body to ``schedule.webhook_url``
       with ``{"schedule_id": ..., "name": ..., "result": <redacted>}``.  Secrets
-      in the result are redacted via :func:`hachi.core.secret_scanner.redact_outbound`
+      in the result are redacted via :func:`hachi.core.security.redact_outbound`
       before transmission.  Uses :mod:`httpx` (already a project dependency) with a
       10 s timeout; errors are logged but not re-raised so one bad webhook does not
       kill other schedules.
@@ -654,8 +652,9 @@ class Scheduler:
         now: datetime,
         window_seconds: float,
     ) -> Schedule | None:
-        """Return an existing schedule with the same logical identity created within
-        ``window_seconds`` of ``now``, else None.
+        """Return a schedule with the same identity created in the last window, or None.
+
+        The window is the ``window_seconds`` before ``now``.
 
         Suppresses duplicate creations from a retried ``create_schedule``. A
         non-positive window disables dedup. Identity is the full set of user-meaningful

@@ -14,10 +14,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from hachi.core.llm import AnthropicClient, BaseLLMClient, LLMResponse, TokenUsage
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.settings import ResolvedConfig
+from hachi.core.config import ResolvedConfig
+from hachi.core.llm import Capability, RoutingPolicy
+from hachi.core.llm._client import AnthropicClient, BaseLLMClient, LLMResponse, TokenUsage
 
 # ---------------------------------------------------------------------------
 # GATE-COMPAT: RoutingPolicy back-compat synthesis
@@ -41,7 +40,7 @@ class TestRoutingPolicyBackCompat:
 
     def test_loop_without_router_uses_direct_client(self) -> None:
         """ExecutionLoop with no router= must behave identically to today."""
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
+        from hachi.core.agent import ExecutionLoop, ToolRegistry
 
         class _DummyClient(BaseLLMClient):
             model = "dummy"
@@ -65,7 +64,7 @@ class TestRoutingPolicyBackCompat:
         assert loop.router is None
 
     def test_loop_with_router_stores_router(self) -> None:
-        from hachi.core.loop import ExecutionLoop, ToolRegistry
+        from hachi.core.agent import ExecutionLoop, ToolRegistry
 
         class _DummyClient(BaseLLMClient):
             model = "dummy"
@@ -97,7 +96,7 @@ class TestSubAgentD2Regression:
 
     def test_anthropic_session_builds_anthropic_client(self, monkeypatch) -> None:
         """Anthropic session preserved: _create_client returns AnthropicClient."""
-        from hachi.core.sub_agent import SubAgentRuntime
+        from hachi.core.agent import SubAgentRuntime
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-test-key")
 
@@ -110,8 +109,8 @@ class TestSubAgentD2Regression:
 
     def test_openai_session_builds_openai_compat_client(self) -> None:
         """OpenAI-compatible session → OpenAICompatibleClient."""
+        from hachi.core.agent import SubAgentRuntime
         from hachi.core.llm import OpenAICompatibleClient
-        from hachi.core.sub_agent import SubAgentRuntime
 
         fake_oai = OpenAICompatibleClient(
             base_url="http://localhost:11434/v1",
@@ -129,7 +128,7 @@ class TestSubAgentD2Regression:
         Unsets the API key so the client constructor raises a predictable error,
         proving we attempted to build an AnthropicClient (not a silently null client).
         """
-        from hachi.core.sub_agent import SubAgentRuntime
+        from hachi.core.agent import SubAgentRuntime
 
         # Ensure no API key so the AnthropicClient constructor raises ValueError.
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -140,8 +139,8 @@ class TestSubAgentD2Regression:
 
     def test_explicit_model_override_preserves_openai_provider(self) -> None:
         """Explicit model= override with an OpenAI session reuses OpenAI provider."""
+        from hachi.core.agent import SubAgentRuntime
         from hachi.core.llm import OpenAICompatibleClient
-        from hachi.core.sub_agent import SubAgentRuntime
 
         fake_oai = OpenAICompatibleClient(
             base_url="http://groq.internal/v1",
@@ -161,7 +160,7 @@ class TestSubAgentD2Regression:
 
 class TestCostTrackerBackCompat:
     def test_cost_tracker_works_without_registry(self) -> None:
-        from hachi.core.cost import CostTracker
+        from hachi.core.llm import CostTracker
 
         tracker = CostTracker(registry=None)
         tracker.record("claude-haiku-4-5", TokenUsage(input_tokens=1_000_000))
@@ -170,10 +169,8 @@ class TestCostTrackerBackCompat:
         assert snap.input_tokens == 1_000_000
 
     def test_cost_tracker_uses_registry_pricing_when_present(self) -> None:
-        from hachi.core.cost import CostTracker
-        from hachi.core.routing.capability import Capability
-        from hachi.core.routing.descriptor import ModelDescriptor, Pricing
-        from hachi.core.routing.registry import ModelRegistry
+        from hachi.core.llm import Capability, CostTracker, ModelRegistry
+        from hachi.core.llm._routing.descriptor import ModelDescriptor, Pricing
 
         reg = ModelRegistry()
         reg.register(
@@ -194,8 +191,8 @@ class TestCostTrackerBackCompat:
 
     def test_cost_tracker_registry_falls_back_to_old_table(self) -> None:
         """When registry has no match, falls back to cost.py MODEL_PRICING."""
-        from hachi.core.cost import CostTracker, pricing_for
-        from hachi.core.routing.registry import ModelRegistry
+        from hachi.core.llm import ModelRegistry
+        from hachi.core.llm._cost import CostTracker, pricing_for
 
         reg = ModelRegistry()  # empty: no registered models
         tracker = CostTracker(registry=reg)

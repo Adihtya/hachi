@@ -34,7 +34,7 @@ def _fake_agent(reply: str = "one-shot reply") -> MagicMock:
 
 def test_run_once_arg_runs_single_turn() -> None:
     agent = _fake_agent(reply="42 files changed")
-    with patch("hachi.cli.main.boot_agent", return_value=agent) as boot:
+    with patch("hachi.cli.launch.boot_agent", return_value=agent) as boot:
         result = runner.invoke(app, ["run", "--once", "how many files changed?"])
 
     assert result.exit_code == 0, result.output
@@ -46,7 +46,7 @@ def test_run_once_arg_runs_single_turn() -> None:
 
 def test_run_once_reads_stdin_when_no_arg() -> None:
     agent = _fake_agent(reply="stdin answer")
-    with patch("hachi.cli.main.boot_agent", return_value=agent):
+    with patch("hachi.cli.launch.boot_agent", return_value=agent):
         # prose: off
         result = runner.invoke(app, ["run", "--once"], input="summarise the changelog\n")
         # prose: on
@@ -58,7 +58,7 @@ def test_run_once_reads_stdin_when_no_arg() -> None:
 
 def test_positional_prompt_implies_one_shot() -> None:
     agent = _fake_agent(reply="pos answer")
-    with patch("hachi.cli.main.boot_agent", return_value=agent):
+    with patch("hachi.cli.launch.boot_agent", return_value=agent):
         result = runner.invoke(app, ["run", "do the thing"])
 
     assert result.exit_code == 0, result.output
@@ -69,7 +69,7 @@ def test_positional_prompt_implies_one_shot() -> None:
 def test_run_once_empty_input_exits_2_without_booting() -> None:
     # --once with no argument and empty stdin → helpful error, and we must NOT
     # boot an agent (nothing to ask it).
-    with patch("hachi.cli.main.boot_agent") as boot:
+    with patch("hachi.cli.launch.boot_agent") as boot:
         result = runner.invoke(app, ["run", "--once"], input="")
 
     assert result.exit_code == 2, result.output
@@ -81,7 +81,7 @@ def test_run_once_agent_error_exits_1_and_shuts_down() -> None:
     agent = MagicMock()
     agent.chat.side_effect = RuntimeError("LLM unavailable")
     agent.shutdown.return_value = None
-    with patch("hachi.cli.main.boot_agent", return_value=agent):
+    with patch("hachi.cli.launch.boot_agent", return_value=agent):
         result = runner.invoke(app, ["run", "--once", "hello"])
 
     assert result.exit_code == 1
@@ -91,7 +91,7 @@ def test_run_once_agent_error_exits_1_and_shuts_down() -> None:
 
 
 def test_run_once_boot_failure_exits_1() -> None:
-    with patch("hachi.cli.main.boot_agent", side_effect=RuntimeError("no api key")):
+    with patch("hachi.cli.launch.boot_agent", side_effect=RuntimeError("no api key")):
         result = runner.invoke(app, ["run", "--once", "hello"])
 
     assert result.exit_code == 1
@@ -101,7 +101,7 @@ def test_run_once_boot_failure_exits_1() -> None:
 
 def test_run_once_stdout_is_only_the_reply() -> None:
     agent = _fake_agent(reply="clean output")
-    with patch("hachi.cli.main.boot_agent", return_value=agent):
+    with patch("hachi.cli.launch.boot_agent", return_value=agent):
         result = runner.invoke(app, ["run", "--once", "hi"])
 
     assert result.exit_code == 0

@@ -26,11 +26,11 @@ from typing import Any
 
 import pytest
 
+from hachi.core.events import now_iso
 from hachi.core.runtime.resume import HonestResumeError, resume_run
 from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
 from hachi.core.runtime.store import RunStateStore  # noqa: F401 (used in monkeypatch target)
-from hachi.core.runtime_events import now_iso
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 # ---------------------------------------------------------------------------
 # Scripted agent stub
@@ -181,7 +181,7 @@ class TestColdStartResume:
         run = _waiting_run("run-cold-001", prior_sid, run_store)
 
         # Build a runtime whose boot_agent captures resume_session_id.
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         booted_agents: list[_ScriptedAgent] = []
@@ -195,17 +195,17 @@ class TestColdStartResume:
             booted_agents.append(agent)
             return agent  # type: ignore[return-value]
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
 
         # Patch RunStateStore so resume_run uses our temp-dir store.
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
 
         # Publish the runtime so _do_resume can find it.
-        # _do_resume reads via getattr(hachi.cli.main, "_ACTIVE_RUNTIME") at call time,
+        # _do_resume reads the slot through active_runtime() at call time,
         # so monkeypatching the module attribute is the correct approach.
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         # The live-session map is EMPTY, which simulates a cold start after restart.
         assert not runtime._agents, "precondition: no live sessions"
@@ -261,7 +261,7 @@ class TestLiveSessionPath:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-live-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
 
@@ -277,11 +277,11 @@ class TestLiveSessionPath:
             boot_call_count += 1
             return _ScriptedAgent(session_store, kwargs.get("resume_session_id"))  # type: ignore[return-value]
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", _fake_boot_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", _fake_boot_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         reply = resume_run(run.run_id, {"decision": "approved"})
 
@@ -316,9 +316,9 @@ class TestNoRuntimeHonestFail:
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
 
         # Ensure _ACTIVE_RUNTIME is None at the time _do_resume reads it.
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", None)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", None)
 
         with pytest.raises(HonestResumeError, match="_ACTIVE_RUNTIME is None"):
             resume_run(run.run_id, {"decision": "approved"})
@@ -349,18 +349,18 @@ class TestIdempotency:
         prior_sid = session_store.start_session(model="scripted")
         run = _waiting_run("run-idem-001", prior_sid, run_store)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         live_agent = _ScriptedAgent(session_store, resume_session_id=None)
         runtime._agents[prior_sid] = live_agent
         runtime._chat_locks[prior_sid] = threading.Lock()
 
-        monkeypatch.setattr("hachi.cli.main.boot_agent", lambda **kw: live_agent)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.boot_agent", lambda **kw: live_agent)
         monkeypatch.setattr("hachi.core.runtime.store.RunStateStore", lambda: run_store)
-        import hachi.cli.main as main_mod
+        from hachi.cli.gateway_runtime import _base as runtime_base
 
-        monkeypatch.setattr(main_mod, "_ACTIVE_RUNTIME", runtime)
+        monkeypatch.setattr(runtime_base, "_ACTIVE_RUNTIME", runtime)
 
         # First wake runs the turn.
         reply1 = resume_run(run.run_id, {"decision": "approved"})

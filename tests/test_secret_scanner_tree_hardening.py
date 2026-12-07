@@ -31,8 +31,8 @@ import pytest
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core import secret_scanner
-from hachi.core.secret_scanner import (
+from hachi.core.security import _secret_scanner as secret_scanner
+from hachi.core.security._secret_scanner import (
     TreeScanError,
     scan_tree,
     secret_fingerprint,
@@ -271,9 +271,11 @@ def _audit_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=False)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id")
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.setenv("HACHI_REST_ALLOWLIST", "api.example.com")

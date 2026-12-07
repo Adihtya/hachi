@@ -42,10 +42,9 @@ from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from typing import Any
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.eval.runner import EvalCase, EvalCaseResult, TurnTrajectory, run_case
 from hachi.core.llm import LLMResponse
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
 # Scripted LLM client: production copy of the test harness client.

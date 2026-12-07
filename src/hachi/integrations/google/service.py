@@ -8,7 +8,7 @@ register its tools in the LLM ToolRegistry.
 
 from abc import ABC, abstractmethod
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.client import GoogleHTTPClient
 
 

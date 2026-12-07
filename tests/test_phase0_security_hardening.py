@@ -4,9 +4,9 @@ import os
 import sys
 from pathlib import Path
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.mcp_client import MCPServerConnection
-from hachi.core.rest_adapter import UniversalRestAdapter
+from hachi.core.agent import ToolRegistry
+from hachi.core.mcp._client import MCPServerConnection
+from hachi.integrations.rest_adapter import UniversalRestAdapter
 from hachi.tools.os_tools import _raw_run_shell_script, _raw_run_terminal_command
 
 
@@ -209,7 +209,7 @@ def test_rest_adapter_blocks_dns_resolution_failures(monkeypatch) -> None:
     # DNS resolution is performed by net_guard (the one place SSRF checks live),
     # which rest_adapter delegates to. Patch getaddrinfo where it actually runs.
     monkeypatch.setattr(
-        "hachi.core.net_guard.socket.getaddrinfo",
+        "hachi.core.security._net_guard.socket.getaddrinfo",
         lambda *_a, **_k: (_ for _ in ()).throw(OSError("dns failure")),
     )
 
@@ -273,7 +273,7 @@ def test_rest_adapter_allows_private_egress_when_explicitly_enabled(monkeypatch)
             return _FakeResponse()
 
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
-    monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
+    monkeypatch.setattr("hachi.integrations.rest_adapter.httpx.Client", _FakeClient)
 
     # BB-53: an empty allowlist fails closed regardless of HACHI_REST_ALLOW_PRIVATE
     # (allow-private only affects net_guard's IP check, not the allowlist gate). This

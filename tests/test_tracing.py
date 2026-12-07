@@ -15,10 +15,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
     InMemorySpanExporter,
 )
 
-from hachi.core import tracing  # noqa: E402
+from hachi.core.agent import (  # noqa: E402
+    ExecutionLoop,
+    SubAgentMemory,
+    ToolRegistry,
+)
 from hachi.core.llm import LLMResponse, ToolCall  # noqa: E402
-from hachi.core.loop import ExecutionLoop, ToolRegistry  # noqa: E402
-from hachi.core.sub_agent import SubAgentMemory  # noqa: E402
+from hachi.core.obs import tracing  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

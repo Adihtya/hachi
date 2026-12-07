@@ -9,8 +9,9 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
-from hachi.core.paths import get_hachi_paths
+from hachi.core.config import get_hachi_paths
 from hachi.gateway.orchestrator import boot_agent
+from hachi.jobs import Schedule
 from hachi.jobs.scheduler import Scheduler, ScheduleStore
 
 console = Console()
@@ -31,7 +32,7 @@ def schedule_add(
     at: str | None = typer.Option(None, "--at", help="One-shot ISO datetime (UTC)."),
     deliver_to: str = typer.Option("chat", "--deliver-to", help="chat | webhook | log."),
     webhook_url: str | None = typer.Option(None, "--webhook-url", help="Webhook URL."),
-):
+) -> None:
     """Add a proactive schedule. Provide exactly one of --cron / --every / --at."""
     chosen = [("cron", cron), ("interval", every), ("once", at)]
     selected = [(k, v) for k, v in chosen if v is not None]
@@ -61,7 +62,7 @@ def schedule_add(
 
 
 @schedule_app.command("list")
-def schedule_list():
+def schedule_list() -> None:
     """List all configured schedules."""
     schedules = _get_scheduler().list_schedules()
     if not schedules:
@@ -148,7 +149,9 @@ def schedule_resume(
 
 
 @schedule_app.command("remove")
-def schedule_remove(schedule_id: str = typer.Argument(..., help="Schedule id to remove.")):
+def schedule_remove(
+    schedule_id: str = typer.Argument(..., help="Schedule id to remove."),
+) -> None:
     """Remove a schedule by id."""
     if _get_scheduler().cancel(schedule_id):
         console.print(f"[green]Removed[/green] {schedule_id}")
@@ -158,7 +161,7 @@ def schedule_remove(schedule_id: str = typer.Argument(..., help="Schedule id to 
 
 
 @schedule_app.command("run-due")
-def schedule_run_due():
+def schedule_run_due() -> None:
     """Run every schedule that is currently due (intended for cron/daemon invocation)."""
     scheduler = _get_scheduler()
     due = scheduler.due()
@@ -169,7 +172,7 @@ def schedule_run_due():
     agent = boot_agent()
     try:
 
-        def fire(schedule):
+        def fire(schedule: Schedule) -> None:
             console.print(f"[cyan]Running[/cyan] '{schedule.name}': {schedule.task}")
             reply = agent.chat(schedule.task)
             _deliver_schedule_result(schedule, reply)
@@ -220,30 +223,37 @@ def schedule_run_now(
             pass
 
 
-def _deliver_schedule_result(schedule, reply: str) -> None:
+def _deliver_schedule_result(schedule: Schedule, reply: str) -> None:
     """Deliver a scheduled task's result to its configured destination."""
     if schedule.deliver_to == "webhook" and schedule.webhook_url:
-        import urllib.request
+        import httpx
 
-        from hachi.core.net_guard import validate_outbound_url
+        from hachi.core.security import validate_outbound_url
 
         ok, reason = validate_outbound_url(schedule.webhook_url)
         if not ok:
             console.print(f"[red]Webhook blocked[/red] ({reason}): {schedule.webhook_url}")
             return
 
-        from hachi.core.secret_scanner import redact_outbound
+        from hachi.core.security import redact_outbound
 
         safe_reply, _redacted = redact_outbound(reply)
-        payload = json.dumps({"schedule": schedule.name, "result": safe_reply}).encode("utf-8")
-        request = urllib.request.Request(
-            schedule.webhook_url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
+        payload = {"schedule": schedule.name, "result": safe_reply}
         try:
-            urllib.request.urlopen(request, timeout=15)  # noqa: S310
+            with httpx.Client(timeout=15.0, follow_redirects=False) as client:
+                response = client.post(
+                    schedule.webhook_url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                )
         except Exception as e:
             console.print(f"[yellow]Webhook delivery failed:[/yellow] {e}")
+            return
+        if not response.is_success:
+            # The URL can hold a secret (Slack's do), so report only the status.
+            console.print(
+                f"[yellow]Webhook delivery failed:[/yellow] "
+                f"HTTP Error {response.status_code}: {response.reason_phrase}"
+            )
     else:
         console.print(Panel(Markdown(reply), title=f"Scheduled: {schedule.name}"))

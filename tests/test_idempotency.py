@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import threading
 
-from hachi.core.idempotency import IdempotencyGuard, make_idempotency_key
+from hachi.core.agent import IdempotencyGuard, make_idempotency_key
 
 
 class FakeClock:

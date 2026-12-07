@@ -105,7 +105,7 @@ function adaptApproval(raw: GatewayPendingApproval): Approval {
   const tool = raw.tool ?? '';
   const target = raw.target ?? '';
 
-  // The gateway's PermissionRequest model (src/hachi/core/permissions.py) has no
+  // The gateway's PermissionRequest model (src/hachi/core/security/_permissions.py) has no
   // expiry/timeout/ttl/expires_at field. The 180 s server-side timeout is enforced
   // via threading.Event.wait() and never communicated to the client. We cannot
   // fabricate a meaningful countdown. expiresAt=0 / totalMs=0 signals "no expiry

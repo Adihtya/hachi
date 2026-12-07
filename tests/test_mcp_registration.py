@@ -13,7 +13,7 @@ import pytest
 
 
 def _make_file_store(tmp_path: Path):
-    from hachi.core.secret_store import EncryptedFileSecretStore, _MetadataStore
+    from hachi.core.security._secret_store import EncryptedFileSecretStore, _MetadataStore
 
     meta = _MetadataStore(tmp_path / "meta.json")
     return EncryptedFileSecretStore(
@@ -30,14 +30,14 @@ def _make_file_store(tmp_path: Path):
 
 class TestResolveSecretRefs:
     def test_passthrough_plain_values(self, tmp_path: Path) -> None:
-        from hachi.core.mcp_client import _resolve_secret_refs
+        from hachi.core.mcp._client import _resolve_secret_refs
 
         store = _make_file_store(tmp_path)
         mapping = {"KEY": "plain-value", "OTHER": "also-plain"}
         assert _resolve_secret_refs(mapping, store) == mapping
 
     def test_resolves_existing_credential(self, tmp_path: Path) -> None:
-        from hachi.core.mcp_client import _resolve_secret_refs
+        from hachi.core.mcp._client import _resolve_secret_refs
 
         store = _make_file_store(tmp_path)
         store.set("cred:mykey", "resolved-secret")
@@ -45,7 +45,7 @@ class TestResolveSecretRefs:
         assert result == {"API_KEY": "resolved-secret"}
 
     def test_raises_on_missing_credential(self, tmp_path: Path) -> None:
-        from hachi.core.mcp_client import _MissingSecretError, _resolve_secret_refs
+        from hachi.core.mcp._client import _MissingSecretError, _resolve_secret_refs
 
         store = _make_file_store(tmp_path)
         with pytest.raises(_MissingSecretError, match="unknown credential"):
@@ -60,12 +60,12 @@ class TestResolveSecretRefs:
 class TestMcpSetupFromConfigSecretRefs:
     def test_mcp_env_secret_resolved_before_start(self, tmp_path: Path, monkeypatch) -> None:
         """setup_from_config resolves secret: refs before passing env to the transport."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         store = _make_file_store(tmp_path)
         store.set("cred:ctx7key", "the-real-value")
 
-        monkeypatch.setattr("hachi.core.mcp_client._get_module_secret_store", lambda: store)
+        monkeypatch.setattr("hachi.core.mcp._client._get_module_secret_store", lambda: store)
 
         received_env: dict[str, str] = {}
 
@@ -75,7 +75,7 @@ class TestMcpSetupFromConfigSecretRefs:
 
         # Patch only the inner MCPServerConnection.start so we don't spawn processes.
         # We intercept at setup_from_config to capture the RESOLVED config.
-        with patch("hachi.core.mcp_client.MCPServerConnection.start", return_value=True):
+        with patch("hachi.core.mcp._client.MCPServerConnection.start", return_value=True):
             manager = MCPManager()
             cfg = MCPServerConfig(
                 name="ctx7",
@@ -98,10 +98,10 @@ class TestMcpSetupFromConfigSecretRefs:
 
     def test_mcp_missing_secret_fails_soft(self, tmp_path: Path, monkeypatch) -> None:
         """setup_from_config with a missing cred: → failed status, no exception raised."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         store = _make_file_store(tmp_path)  # empty: no credentials
-        monkeypatch.setattr("hachi.core.mcp_client._get_module_secret_store", lambda: store)
+        monkeypatch.setattr("hachi.core.mcp._client._get_module_secret_store", lambda: store)
 
         manager = MCPManager()
         cfg = MCPServerConfig(
@@ -152,7 +152,7 @@ class TestMcpInventoryTomlOnly:
             get_mcp_inventory=lambda: {"server_count": 0, "total_tool_count": 0, "servers": []}
         )
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths):
             result = cp.mcp_inventory()
 
         names = [s["name"] for s in result["servers"]]
@@ -183,7 +183,7 @@ class TestMcpRegisterPreservesEntryFields:
         fake_paths.global_config_toml = config_toml
         fake_paths.skills_dir = skills
         patches = (
-            patch("hachi.core.paths.get_hachi_paths", return_value=fake_paths),
+            patch("hachi.core.config._paths.get_hachi_paths", return_value=fake_paths),
             patch("hachi.gateway.workspace.get_skills_dir", return_value=skills),
         )
         return config_toml, skills, patches
@@ -202,7 +202,7 @@ class TestMcpRegisterPreservesEntryFields:
         ``MCPServerConfig`` (which has no ``enabled`` field) so only ``transport`` +
         ``url`` survive.
         """
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         rt = _InProcessGatewayRuntime()
@@ -220,7 +220,7 @@ class TestMcpRegisterPreservesEntryFields:
         self, tmp_path: Path
     ) -> None:
         """Switching transport on re-register drops stale managed keys but keeps ``enabled``."""
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         rt = _InProcessGatewayRuntime()
@@ -240,7 +240,7 @@ class TestMcpRegisterPreservesEntryFields:
         """Registering+deleting one server must not mutate a pre-existing sibling entry."""
         import tomlkit
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         config_toml, _skills, (p_paths, p_skills) = self._ctx(tmp_path)
         config_toml.write_text(
@@ -265,7 +265,7 @@ class TestMcpRegisterPreservesEntryFields:
 
     def test_toml_managed_keys_cover_to_toml_entry(self) -> None:
         """``TOML_MANAGED_KEYS`` must cover every key ``to_toml_entry`` can emit (drift guard)."""
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         stdio = MCPServerConfig(
             name="s",
@@ -302,7 +302,7 @@ class TestMcpBootFailureInventory:
     """
 
     def test_register_boot_failure_appears_in_inventory(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         mgr.register_boot_failure("bad-server", "invalid TOML config")
@@ -317,7 +317,7 @@ class TestMcpBootFailureInventory:
     def test_boot_failure_not_duplicated_when_server_later_added(self) -> None:
         """If a server was initially a failure but later successfully added,
         it must appear only once (from _servers, not from _boot_failures)."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConnection
 
         mgr = MCPManager()
         mgr.register_boot_failure("s", "gate denied")
@@ -333,7 +333,7 @@ class TestMcpBootFailureInventory:
         assert matching[0]["status"] == "ready"
 
     def test_boot_failure_with_gate_denial_reason(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         mgr = MCPManager()
         mgr.register_boot_failure("gated-server", "MCP access not permitted in sandbox tier")

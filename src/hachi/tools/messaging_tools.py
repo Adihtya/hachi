@@ -9,22 +9,20 @@ can recover or report it.
 
 from __future__ import annotations
 
-import json
-import os
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from typing import Any
+
+import httpx
 
 from hachi.channels.discord import DiscordError, DiscordSender
 from hachi.channels.slack import SlackError, SlackSender
 from hachi.channels.whatsapp import WhatsAppError, WhatsAppSender
-from hachi.core.idempotency import IdempotencyGuard, make_idempotency_key
-from hachi.core.loop import ToolRegistry
-from hachi.core.secret_scanner import redact_outbound
+from hachi.core.agent import IdempotencyGuard, ToolRegistry, make_idempotency_key
+from hachi.core.config import read_env
+from hachi.core.security import redact_outbound
 
 # ---------------------------------------------------------------------------
-# Telegram sender (stdlib only, no external deps)
+# Telegram sender
 # ---------------------------------------------------------------------------
 
 _TELEGRAM_API = "https://api.telegram.org/bot{token}/{method}"
@@ -33,10 +31,14 @@ _TELEGRAM_API = "https://api.telegram.org/bot{token}/{method}"
 def _telegram_send(token: str, chat_id: str, text: str) -> dict[str, Any]:
     """POST text to a Telegram chat. Returns the API response dict."""
     url = _TELEGRAM_API.format(token=token, method="sendMessage")
-    payload = json.dumps({"chat_id": chat_id, "text": text}).encode()
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
-        data: dict[str, Any] = json.loads(resp.read().decode())
+    with httpx.Client(timeout=10.0, follow_redirects=False) as client:
+        resp = client.post(
+            url,
+            json={"chat_id": chat_id, "text": text},
+            headers={"Content-Type": "application/json"},
+        )
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
         return data
 
 
@@ -237,8 +239,8 @@ def _make_send_telegram(
 ) -> Callable[[str, str], str]:
     def send_telegram_message(text: str, chat_id: str = "") -> str:
         text, guard_note = _guard_outbound(text)
-        token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-        target = chat_id or os.environ.get("TELEGRAM_CHAT_ID", "")
+        token = read_env("TELEGRAM_BOT_TOKEN", "")
+        target = chat_id or read_env("TELEGRAM_CHAT_ID", "")
         if not token:
             return (
                 "Telegram is not configured. Set TELEGRAM_BOT_TOKEN and optionally "
@@ -253,9 +255,12 @@ def _make_send_telegram(
         fn = sender or _telegram_send
         try:
             result = fn(token, target, text)
-        except urllib.error.HTTPError as exc:
+        except httpx.HTTPStatusError as exc:
             guard.abort(key)
-            return f"Telegram send failed: HTTP {exc.code} — {exc.reason}"  # prose: ignore
+            return (
+                f"Telegram send failed: HTTP {exc.response.status_code} - "
+                f"{exc.response.reason_phrase}"
+            )
         except Exception as exc:
             guard.abort(key)
             return f"Telegram send failed: {exc}"
@@ -311,7 +316,7 @@ def register_messaging_tools(
     call time, so the tools register cleanly even before any token is configured (they return
     a friendly "not configured" message until then). Tests inject fake senders.
 
-    ``guard`` is a shared :class:`~hachi.core.idempotency.IdempotencyGuard` that suppresses
+    ``guard`` is a shared :class:`~hachi.core.agent.IdempotencyGuard` that suppresses
     duplicate *successful* sends inside a short window, defending against an LLM retry,
     tool-pool re-dispatch, or turn-resume re-sending the same message. One guard is created
     per call by default, so it is scoped to the session whose tool registry this is (every

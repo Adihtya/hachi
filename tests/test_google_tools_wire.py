@@ -54,7 +54,7 @@ class TestRegisterGoogleToolsNoCredentials:
         # Force "not configured" deterministically: the resolver also reads a project
         # .env, so clearing only os.environ is no longer sufficient in a repo that ships one.
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: None)
+        monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: None)
         from hachi.tools.google_tools import register_google_tools
 
         registry = _FakeRegistry()
@@ -65,7 +65,7 @@ class TestRegisterGoogleToolsNoCredentials:
         # Force "not configured" deterministically: the resolver also reads a project
         # .env, so clearing only os.environ is no longer sufficient in a repo that ships one.
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: None)
+        monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: None)
         from hachi.tools.google_tools import register_google_tools
 
         registry = _FakeRegistry()
@@ -76,7 +76,7 @@ class TestRegisterGoogleToolsNoCredentials:
         # Force "not configured" deterministically: the resolver also reads a project
         # .env, so clearing only os.environ is no longer sufficient in a repo that ships one.
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: None)
+        monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: None)
         from hachi.tools.google_tools import register_google_tools
 
         registry = _FakeRegistry()
@@ -87,7 +87,7 @@ class TestRegisterGoogleToolsNoCredentials:
         # Force "not configured" deterministically: the resolver also reads a project
         # .env, so clearing only os.environ is no longer sufficient in a repo that ships one.
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: None)
+        monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: None)
         from hachi.tools.google_tools import register_google_tools
 
         registry = _FakeRegistry()

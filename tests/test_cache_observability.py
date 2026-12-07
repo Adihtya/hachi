@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from hachi.core.cache_observability import cache_call_metrics, format_cache_log
-from hachi.core.cost import CostTracker
-from hachi.core.llm import TokenUsage
+from hachi.core.llm import CostTracker
+from hachi.core.llm._cache_observability import cache_call_metrics, format_cache_log
+from hachi.core.llm._client import TokenUsage
 
 
 def test_cache_call_metrics_hit_rate_and_cost_spread() -> None:
@@ -41,7 +41,7 @@ def test_cache_call_metrics_no_cache_zero_hit_rate() -> None:
 
 
 def test_cost_tracker_cache_metrics_uses_resolved_pricing() -> None:
-    from hachi.core.routing.registry import ModelRegistry
+    from hachi.core.llm import ModelRegistry
 
     tracker = CostTracker(registry=ModelRegistry.build(object(), None))
     d = tracker.cache_metrics("gpt-4o", TokenUsage(input_tokens=0, cache_read_tokens=1_000_000))

@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.orchestrator import AgentSession
 
 

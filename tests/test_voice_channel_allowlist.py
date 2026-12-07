@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from hachi.channels import ChannelRouter, InboundMessage
-from hachi.core.voice import TextToSpeech, VoiceError
+from hachi.core.devices import TextToSpeech, VoiceError
 
 # ---------------------------------------------------------------------------
 # Helpers

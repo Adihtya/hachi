@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import json
+import webbrowser
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from typer.testing import CliRunner
 
-from hachi.cli.main import _apply_quick_setup_if_needed, app
+from hachi.cli.first_run import _apply_quick_setup_if_needed
+from hachi.cli.frontend_build import _checkout_root
+from hachi.cli.main import app
+from hachi.core.config import MemorySettings
 from hachi.core.memory import describe_backend
-from hachi.core.settings import MemorySettings
 
 runner = CliRunner()
 
@@ -39,11 +43,11 @@ def test_gateway_command_starts_and_stops_server(monkeypatch) -> None:
     def _raise_interrupt() -> None:
         raise KeyboardInterrupt()
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FakeServer)
-    monkeypatch.setattr("hachi.cli.main._wait_until_interrupted", _raise_interrupt)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.gateway_server._wait_until_interrupted", _raise_interrupt)
     monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
 
     result = runner.invoke(app, ["gateway", "--host", "0.0.0.0", "--port", "9000"])
@@ -71,10 +75,10 @@ def test_gateway_command_returns_error_when_server_fails(monkeypatch) -> None:
         def stop(self) -> None:
             return None
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FailingServer)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FailingServer)
 
     result = runner.invoke(app, ["gateway", "--port", "9000"])
 
@@ -83,9 +87,9 @@ def test_gateway_command_returns_error_when_server_fails(monkeypatch) -> None:
 
 
 def test_gateway_command_requires_auth_token_for_non_loopback_host(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
     monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
 
     result = runner.invoke(app, ["gateway", "--host", "0.0.0.0", "--port", "9000"])
@@ -116,11 +120,11 @@ def test_gateway_command_reads_auth_token_from_file(monkeypatch, tmp_path: Path)
     def _raise_interrupt() -> None:
         raise KeyboardInterrupt()
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.GatewayHTTPServer", FakeServer)
-    monkeypatch.setattr("hachi.cli.main._wait_until_interrupted", _raise_interrupt)
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.gateway_server._wait_until_interrupted", _raise_interrupt)
     monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
     monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN_FILE", str(token_file))
 
@@ -138,7 +142,9 @@ def test_gateway_command_passes_runtime_flag(monkeypatch) -> None:
         captured["port"] = port
         captured["attach_runtime"] = attach_runtime
 
-    monkeypatch.setattr("hachi.cli.main._run_gateway_http_server", _fake_run_gateway_http_server)
+    monkeypatch.setattr(
+        "hachi.cli.commands.gateway._run_gateway_http_server", _fake_run_gateway_http_server
+    )
 
     result = runner.invoke(app, ["gateway", "--port", "8999", "--no-runtime"])
 
@@ -146,6 +152,299 @@ def test_gateway_command_passes_runtime_flag(monkeypatch) -> None:
     assert captured["host"] == "127.0.0.1"
     assert captured["port"] == 8999
     assert captured["attach_runtime"] is False
+
+
+class _ServeFakes:
+    """Patch the pieces of `hachi serve` that would open a socket, wait, or ask for setup."""
+
+    def __init__(self, monkeypatch, port: int) -> None:
+        self.order: list[str] = []
+        calls = self.order
+
+        class FakeServer:
+            def __init__(self, _control_plane: object, *_args: object, **_kwargs: object) -> None:
+                return None
+
+            def start(self) -> int:
+                calls.append("start")
+                return port
+
+            def stop(self) -> None:
+                calls.append("stop")
+
+        monkeypatch.setattr("hachi.cli.commands.gateway.GatewayHTTPServer", FakeServer)
+        monkeypatch.setattr("hachi.cli.commands.gateway.ensure_workspace", lambda: None)
+        monkeypatch.setattr("hachi.cli.commands.gateway._apply_quick_setup_if_needed", lambda: None)
+        monkeypatch.setattr("hachi.cli.commands.gateway._pre_flight_check", lambda: True)
+        monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
+
+
+def test_serve_waits_for_readiness_before_it_prints_the_url(monkeypatch) -> None:
+    port = 9123
+    fakes = _ServeFakes(monkeypatch, port)
+    order = fakes.order
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        order.append(f"readiness {base_url} {timeout_seconds:g}")
+
+    def _interrupt() -> None:
+        order.append("wait")
+        raise KeyboardInterrupt()
+
+    monkeypatch.setenv("HACHI_GATEWAY_STARTUP_TIMEOUT", "30")
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_until_interrupted", _interrupt)
+
+    result = runner.invoke(app, ["serve", "--no-frontend", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert order == ["start", f"readiness http://127.0.0.1:{port} 30", "wait", "stop"]
+    assert f"API:        http://127.0.0.1:{port}/docs" in result.stdout
+    assert "Hachi is running." in result.stdout
+
+
+def test_serve_prints_no_url_when_the_readiness_check_fails(monkeypatch) -> None:
+    port = 9124
+    fakes = _ServeFakes(monkeypatch, port)
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        raise OSError(f"The gateway did not answer {base_url}/readiness within 30 seconds.")
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+
+    result = runner.invoke(app, ["serve", "--no-frontend", "--port", str(port)])
+
+    assert result.exit_code == 1
+    assert "Hachi is running" not in result.stdout
+    assert "Failed to start gateway" in result.stdout
+    assert "/readiness within 30 seconds" in result.stdout
+    assert fakes.order == ["start", "stop"]
+
+
+def _serve_with_web_ui(monkeypatch, port: int) -> _ServeFakes:
+    """Patch `hachi serve` so it runs a real web UI against a fake server."""
+    fakes = _ServeFakes(monkeypatch, port)
+    monkeypatch.setattr(
+        "hachi.cli.commands.gateway.find_frontend_dist",
+        lambda: Path("/checkout/frontend/dist"),
+    )
+    monkeypatch.setattr(
+        "hachi.cli.commands.gateway._wait_for_gateway_readiness",
+        lambda base_url, _timeout: fakes.order.append(f"readiness {base_url}"),
+    )
+
+    def _interrupt() -> None:
+        fakes.order.append("wait")
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_until_interrupted", _interrupt)
+    return fakes
+
+
+def _record_browser_calls(monkeypatch, fakes: _ServeFakes, *, result: object = True) -> list[str]:
+    """Record `webbrowser.open` calls, in order, next to the server events."""
+    opened: list[str] = []
+
+    def _open(url: str) -> object:
+        fakes.order.append(f"open {url}")
+        opened.append(url)
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    monkeypatch.setattr("hachi.cli.commands.gateway.webbrowser.open", _open)
+    return opened
+
+
+def test_the_serve_ui_lookup_reads_the_source_checkout() -> None:
+    """The checkout root sits three directories above `cli/frontend_build.py`.
+
+    A wrong depth would silently stop a source checkout from serving `frontend/dist`,
+    and `hachi serve` would fall back to the API-only warning with no error.
+    """
+    assert (_checkout_root() / "pyproject.toml").is_file()
+
+
+def test_serve_opens_the_browser_once_the_gateway_is_ready(monkeypatch) -> None:
+    port = 9126
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == [f"http://127.0.0.1:{port}/#token=test-token"]
+    assert fakes.order == [
+        "start",
+        f"readiness http://127.0.0.1:{port}",
+        f"open http://127.0.0.1:{port}/#token=test-token",
+        "wait",
+        "stop",
+    ], "the browser must open after the readiness wait, not before it"
+
+
+def test_the_browser_url_hands_the_token_over_in_the_fragment(monkeypatch) -> None:
+    """A fragment never reaches the server or the Referer header, a query string would."""
+    port = 9131
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert len(opened) == 1
+    assert opened[0].endswith("/#token=test-token")
+    assert "?token=" not in opened[0]
+
+
+def test_the_printed_output_never_carries_the_token(monkeypatch) -> None:
+    """The panel and the logs keep the base URL; only the browser gets the token."""
+    port = 9132
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert "#token=" in opened[0]
+    assert "test-token" not in result.stdout
+    assert f"http://127.0.0.1:{port}/docs" in result.stdout
+
+
+def test_a_token_with_reserved_characters_is_encoded_in_the_fragment(monkeypatch) -> None:
+    """An explicit token may hold characters that would otherwise end the fragment."""
+    port = 9133
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "a b/c?d")
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == [f"http://127.0.0.1:{port}/#token=a%20b%2Fc%3Fd"]
+    assert "a b/c?d" not in result.stdout
+
+
+def test_serve_opens_no_browser_without_the_open_flag(monkeypatch) -> None:
+    """`hachi serve` stays a plain server command unless the caller asks for a browser."""
+    port = 9127
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == []
+
+
+def test_serve_opens_no_browser_when_no_web_ui_is_mounted(monkeypatch) -> None:
+    """`--open` with no build must not send the browser to a URL that serves nothing."""
+    port = 9128
+    fakes = _ServeFakes(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    def _readiness(base_url: str, _timeout: float) -> None:
+        fakes.order.append(f"readiness {base_url}")
+
+    def _interrupt() -> None:
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr("hachi.cli.commands.gateway.find_frontend_dist", lambda: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_until_interrupted", _interrupt)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == []
+    assert "no web UI found" in result.stdout
+    assert "Web UI:" not in result.stdout
+
+
+def test_serve_opens_no_browser_when_the_opt_out_is_set(monkeypatch) -> None:
+    port = 9129
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+    monkeypatch.setenv("HACHI_NO_BROWSER", "1")
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == []
+    assert f"http://127.0.0.1:{port}" in result.stdout
+    assert "HACHI_NO_BROWSER" in result.stdout
+    assert "test-token" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("browser_result", "message"),
+    [
+        (False, "Open"),
+        (webbrowser.Error("no browser found"), "The browser did not open"),
+    ],
+)
+def test_serve_prints_the_url_when_the_browser_does_not_open(
+    monkeypatch, browser_result: object, message: str
+) -> None:
+    """A browser that refuses the URL leaves the server running and prints where to go."""
+    port = 9130
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    _record_browser_calls(monkeypatch, fakes, result=browser_result)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert message in result.stdout
+    assert f"http://127.0.0.1:{port}" in result.stdout
+    assert "test-token" not in result.stdout
+    assert fakes.order[-1] == "stop", "the server must still run and shut down cleanly"
+
+
+def test_serve_shuts_the_runtime_down_when_readiness_fails(monkeypatch) -> None:
+    """A start that never reaches readiness releases the runtime it published."""
+    from hachi.cli.gateway_runtime import (
+        _InProcessGatewayRuntime,
+        active_runtime,
+        set_active_runtime,
+    )
+
+    shuts: list[str] = []
+
+    class RecordingRuntime(_InProcessGatewayRuntime):
+        def shutdown(self) -> None:
+            shuts.append("runtime.shutdown")
+            super().shutdown()
+
+    class FakeServer:
+        def __init__(self, _control_plane: object, *_args: object, **_kwargs: object) -> None:
+            return None
+
+        def start(self) -> int:
+            return 9125
+
+        def stop(self) -> None:
+            return None
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        raise OSError(f"The gateway did not answer {base_url}/readiness within 30 seconds.")
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._InProcessGatewayRuntime", RecordingRuntime)
+    monkeypatch.setattr("hachi.cli.commands.gateway.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+    monkeypatch.setattr("hachi.cli.commands.gateway.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._pre_flight_check", lambda: True)
+    monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
+
+    previous = active_runtime()
+    try:
+        result = runner.invoke(app, ["serve", "--no-frontend", "--port", "9125"])
+        assert active_runtime() is None
+    finally:
+        set_active_runtime(previous)
+
+    assert result.exit_code == 1
+    assert shuts == ["runtime.shutdown"]
 
 
 def test_run_command_launches_tui_in_local_mode(monkeypatch) -> None:
@@ -156,11 +455,11 @@ def test_run_command_launches_tui_in_local_mode(monkeypatch) -> None:
     def _fake_launch_cockpit(**kwargs) -> None:  # noqa: ANN003
         state["cockpit_launched"] = True
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._launch_cockpit", _fake_launch_cockpit)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._launch_cockpit", _fake_launch_cockpit)
 
     result = runner.invoke(app, ["run"])
 
@@ -174,11 +473,11 @@ def test_bare_invocation_launches_tui(monkeypatch) -> None:
     def _fake_launch_cockpit(**kwargs) -> None:  # noqa: ANN003
         state["cockpit_launched"] = True
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._launch_cockpit", _fake_launch_cockpit)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._launch_cockpit", _fake_launch_cockpit)
 
     result = runner.invoke(app, [])
 
@@ -203,12 +502,12 @@ def test_run_repl_skips_gateway_bootstrap(monkeypatch) -> None:
         state["gateway_started"] = True
         raise AssertionError("gateway should not start for --repl")
 
-    monkeypatch.setattr("hachi.cli.main.ensure_workspace", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._apply_quick_setup_if_needed", lambda: None)
-    monkeypatch.setattr("hachi.cli.main._pre_flight_check", lambda: True)
-    monkeypatch.setattr("hachi.cli.main.ensure_device_permissions", lambda _console: None)
-    monkeypatch.setattr("hachi.cli.main._run_repl", _fake_run_repl)
-    monkeypatch.setattr("hachi.cli.main._start_gateway_server", _fake_start_gateway_server)
+    monkeypatch.setattr("hachi.cli.launch.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.launch._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.launch.ensure_device_permissions", lambda _console: None)
+    monkeypatch.setattr("hachi.cli.launch._run_repl", _fake_run_repl)
+    monkeypatch.setattr("hachi.cli.launch._start_gateway_server", _fake_start_gateway_server)
 
     result = runner.invoke(app, ["run", "--repl"])
 
@@ -249,7 +548,7 @@ def test_apply_quick_setup_runs_only_when_needed(monkeypatch) -> None:
             state["apply"] += 1
             assert plan["tier"] == "lightning"
 
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.first_run.OnboardingService", FakeOnboardingService)
     _apply_quick_setup_if_needed()
 
     assert state == {"best_provider": 1, "build": 1, "apply": 1}
@@ -277,7 +576,7 @@ def test_apply_quick_setup_skips_when_already_configured(monkeypatch) -> None:
         def apply_setup(self, plan: dict) -> None:
             state["apply"] += 1
 
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.first_run.OnboardingService", FakeOnboardingService)
     _apply_quick_setup_if_needed()
 
     assert state == {"detect": 0, "build": 0, "apply": 0}
@@ -323,11 +622,11 @@ def test_doctor_command_reports_environment(monkeypatch, tmp_path: Path) -> None
         def healthcheck(self) -> dict[str, str]:
             return {"backend": "memory", "status": "ok"}
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeOnboardingService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store",
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
         lambda paths=None: FakeSecretStore(),
     )
     # Exercise the safety/limits surfacing deterministically.
@@ -392,11 +691,12 @@ def test_doctor_json_is_parseable(monkeypatch, tmp_path: Path) -> None:
         def healthcheck(self) -> dict[str, str]:
             return {"backend": "memory", "status": "ok"}
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeOnboardingService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store", lambda paths=None: FakeSecretStore()
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
+        lambda paths=None: FakeSecretStore(),
     )
 
     # Narrow console: --json must emit via plain print() so the payload is NOT
@@ -429,9 +729,11 @@ def test_security_audit_json_reports_findings_and_exit_code(monkeypatch, tmp_pat
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=True)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("HACHI_REST_ALLOWLIST", raising=False)
@@ -472,9 +774,11 @@ def _security_audit_fixture(monkeypatch, tmp_path: Path) -> None:
         def __init__(self, _permissions_file: Path) -> None:
             self._term = SimpleNamespace(allow_all=True)
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.get_permissions_file", lambda: permissions_file)
-    monkeypatch.setattr("hachi.cli.main.PermissionGate", FakePermissionGate)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr(
+        "hachi.cli.commands.diagnostics.get_permissions_file", lambda: permissions_file
+    )
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.PermissionGate", FakePermissionGate)
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("HACHI_REST_ALLOWLIST", raising=False)

@@ -16,8 +16,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from hachi.core.migrations import apply_migrations
 from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
+from hachi.core.storage import apply_migrations
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ _MIGRATIONS: list[tuple[str, str]] = [
 
 
 def _default_db_path() -> Path:
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     paths = get_hachi_paths()
     data_dir: Path = paths.data_dir

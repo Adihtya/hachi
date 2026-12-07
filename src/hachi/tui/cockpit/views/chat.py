@@ -25,7 +25,7 @@ Hooks:
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from rich.text import Text
 from textual.app import ComposeResult
@@ -35,7 +35,7 @@ from textual.worker import Worker, get_current_worker
 
 from hachi.client.sse import RuntimeEvent
 from hachi.core.display import EMPTY_VALUE
-from hachi.core.runtime_events import (
+from hachi.core.events import (
     PERMISSION_REQUESTED,
     SESSION_CANCELLED,
     SESSION_CHAT_COMPLETED,
@@ -58,24 +58,28 @@ from hachi.tui.theme import (
 )
 
 if TYPE_CHECKING:
+    from textual import events
+    from textual.widget import Widget
+
     from hachi.tui.cockpit.data import CockpitData
+    from hachi.tui.cockpit.screen import CockpitScreen
 
 _DIM = "#6E6A74"
 
-# Representative plan steps shown only in offline/demo mode (CockpitData(None)).
-# There is currently no gateway data model for a live per-turn "plan". The
-# frontend's run.tsx hides its Plan section for the same reason ("live mode
-# emits no plan events"). Do NOT show these once a live CockpitData is wired;
-# see BB-60.
-_DEMO_PLAN_STEPS = [
-    (GREEN, "☑", "search sources"),
-    (AMBER, "◐", "read top 5 articles"),
-    (_DIM, "☐", "extract figures"),
-    (_DIM, "☐", "draft one-pager"),
-    (_DIM, "☐", "save to Drive"),
-]
+# Below this many columns the right rail hides and the transcript takes the
+# full width, which keeps the composer readable at 80x24 (design spec,
+# "Accessibility & responsiveness").
+_RAIL_BREAKPOINT = 90
 
-# Event types sourced from hachi/core/runtime_events.py
+# Starter prompts for the first-run empty state. They name work Hachi can do,
+# so a new user has somewhere to begin (design spec, "Chat workspace").
+_STARTER_PROMPTS: tuple[str, ...] = (
+    "research a company and summarize it",
+    "triage my inbox and flag what needs a reply",
+    "watch a repo for new releases",
+)
+
+# Event types sourced from hachi/core/events/_taxonomy.py
 _EV_TEXT_DELTA = TEXT_STREAM  # "text.stream.delta"
 _EV_TOOL_STARTED = TOOL_CALL_STARTED  # "tool.call.started"
 _EV_TOOL_DONE = TOOL_CALL_COMPLETED  # "tool.call.completed"
@@ -96,7 +100,7 @@ class _TranscriptMessage:
         self.is_streaming = is_streaming
 
 
-class ChatView(CockpitView):  # type: ignore[misc]
+class ChatView(CockpitView):
     """Chat / focus-mode view with live gateway streaming.
 
     Scrollable transcript on the left (you ▸ in navy, hachi ▸ in brand red),
@@ -144,14 +148,19 @@ class ChatView(CockpitView):  # type: ignore[misc]
         border-top: solid {BORDER_MUTED};
         padding: 0 1;
     }}
+    ChatView #chat-composer-row:focus-within {{
+        border-top: solid {BRAND};
+    }}
     ChatView #chat-prompt-glyph {{
         width: 2;
         height: 1fr;
-        padding: 1 0 0 0;
+        padding: 0;
     }}
     ChatView #chat-composer {{
         width: 1fr;
         height: 1fr;
+        padding: 0 1;
+        border: none;
         background: transparent;
         color: {FOREGROUND};
     }}
@@ -163,10 +172,23 @@ class ChatView(CockpitView):  # type: ignore[misc]
         padding: 1 2;
         overflow: auto;
     }}
+    ChatView.narrow #chat-rail {{
+        display: none;
+    }}
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        *children: Widget,
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+        markup: bool = True,
+    ) -> None:
+        super().__init__(
+            *children, name=name, id=id, classes=classes, disabled=disabled, markup=markup
+        )
         self._data: CockpitData | None = None
 
         # Live session state
@@ -175,13 +197,9 @@ class ChatView(CockpitView):  # type: ignore[misc]
         self._stop = threading.Event()
         self._stream_worker: Worker[None] | None = None
 
-        # In-memory transcript as a list of _TranscriptMessage objects.
-        self._messages: list[_TranscriptMessage] = [
-            _TranscriptMessage(
-                "you", "research the latest AI funding rounds and draft a one-pager"
-            ),
-            _TranscriptMessage("hachi", "On it. Gathering sources, then drafting. Delegating."),
-        ]
+        # In-memory transcript. It starts empty: a first run shows the empty
+        # state and starter prompts instead of a fabricated conversation.
+        self._messages: list[_TranscriptMessage] = []
 
     def compose(self) -> ComposeResult:
         """Build the split layout: transcript+composer | right rail."""
@@ -203,6 +221,10 @@ class ChatView(CockpitView):  # type: ignore[misc]
     def on_mount(self) -> None:
         """Reset stop event on (re)mount."""
         self._stop = threading.Event()
+
+    def on_resize(self, event: events.Resize) -> None:
+        """Drop the right rail on terminals narrower than the inspector breakpoint."""
+        self.set_class(event.size.width < _RAIL_BREAKPOINT, "narrow")
 
     def on_unmount(self) -> None:
         """Cancel any active stream worker on unmount."""
@@ -326,7 +348,7 @@ class ChatView(CockpitView):  # type: ignore[misc]
 
         Called on the Textual main thread via ``app.call_from_thread``.
 
-        Event types (from hachi/core/runtime_events.py):
+        Event types (from hachi/core/events/_taxonomy.py):
           - ``text.stream.delta``    → append text delta to in-progress hachi line
           - ``tool.call.started``    → append a tool-started card
           - ``tool.call.completed``  → append a tool-done card
@@ -395,10 +417,10 @@ class ChatView(CockpitView):  # type: ignore[misc]
     def _handle_permission_event(self, payload: dict[str, object]) -> None:
         """Push the leash modal if the payload carries a request_id.
 
-        The ``permission.requested`` payload (from hachi/core/approvals.py) always
+        The ``permission.requested`` payload (from hachi/core/security/_approvals.py) always
         carries ``request_id``, ``operation``, ``tool``, ``target``, ``reason``,
         and ``policy_summary``, as emitted by ``RegistryApprover.require()`` in
-        hachi/core/approvals.py.
+        hachi/core/security/_approvals.py.
         """
         request_id = str(payload.get("request_id") or "")
 
@@ -434,7 +456,9 @@ class ChatView(CockpitView):  # type: ignore[misc]
         try:
             from hachi.tui.cockpit.approval import ApprovalModal
 
-            screen = self.app.screen
+            # The cockpit runs chat on a CockpitScreen; if another screen is on
+            # top, the modal fails to build and the except shows the inline card.
+            screen = cast("CockpitScreen", self.app.screen)
             self.app.push_screen(ApprovalModal(approval, screen))
         except Exception:
             # Modal push failed (e.g. screen type mismatch): show inline card
@@ -469,6 +493,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
     def _render_transcript(self) -> None:
         """Re-build the transcript Static from the in-memory message list."""
         t = Text()
+        if not self._messages:
+            self._render_empty_state(t)
         for msg in self._messages:
             if msg.speaker == "you":
                 t.append("you ▸", style=NAVY)
@@ -496,6 +522,16 @@ class ChatView(CockpitView):  # type: ignore[misc]
 
         self.query_one("#chat-transcript", Static).update(t)
 
+    def _render_empty_state(self, t: Text) -> None:
+        """Render the first-run greeting and starter prompts into *t*."""
+        t.append("hachi ▸ ", style=BRAND)
+        t.append("ready when you are\n\n", style=FOREGROUND)
+        t.append("start with a prompt, or write your own\n", style=_DIM)
+        for prompt in _STARTER_PROMPTS:
+            t.append("  ▸ ", style=BRAND)
+            t.append(f"{prompt}\n", style=MUTED)
+        t.append("\n↵ send · / commands · ⌃K palette · ⌃O cockpit\n", style=_DIM)
+
     # ------------------------------------------------------------------
     # Right rail
     # ------------------------------------------------------------------
@@ -504,19 +540,8 @@ class ChatView(CockpitView):  # type: ignore[misc]
         """Build the right-rail content from live config + session data."""
         t = Text()
 
-        # Plan checklist. No gateway data model backs a live per-turn plan
-        # today (see BB-60), so only show the representative steps in
-        # offline/demo mode. Live sessions omit the section entirely rather
-        # than showing fabricated steps, mirroring frontend run.tsx.
-        if self._data is None or not self._data.is_live:
-            t.append("plan · what's next\n", style=_DIM)
-            for color, glyph, label in _DEMO_PLAN_STEPS:
-                t.append(f"{glyph} {label}\n", style=color)
-
-            t.append("\n")
-            t.append("─" * 28 + "\n", style=BORDER_MUTED)
-
-        # Context block
+        # No plan section: nothing emits a per-turn plan yet (BB-60), so the
+        # rail shows only the context and approval data Hachi really has.
         t.append("context\n", style=_DIM)
         cfg = self._data.config() if self._data else None
         sessions = self._data.sessions(limit=1) if self._data else []

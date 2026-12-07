@@ -6,7 +6,7 @@ MCP servers, and all tools into a cohesive agent session.
 Memory architecture:
     - Session Snapshot: User profile + workspace facts refreshed per turn.
     - Async Prefetch: Background recall starts during the previous turn.
-    - Auto-Sync: Facts extracted after every completed turn (via loop.py hook).
+    - Auto-Sync: Facts extracted after every completed turn (via the agent/_loop.py hook).
 
 Runtime correctness:
     - Immutable TurnContext per turn (no mutation of shared loop state)
@@ -23,38 +23,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hachi.core.approvals import (
-    ActionApprover,
-    HandlerApprover,
-    PolicyApprover,
-    RegistryApprover,
-    get_approval_registry,
+from hachi.core.agent import (
+    DEFAULT_SUB_AGENT_MODEL,
+    ExecutionLoop,
+    ToolRegistry,
+    TurnContext,
+    build_stable_base,
 )
-from hachi.core.checkpoints import CheckpointManager
-from hachi.core.cost import CostTracker, clamp_nonnegative_cost_delta, today_utc_str
-from hachi.core.credential_vault import CredentialVault
-from hachi.core.integrations import IntegrationRuntime
-from hachi.core.llm import BaseLLMClient, Message, UnconfiguredLLMClient, create_llm_client
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.mcp_client import MCPManager, MCPServerConfig
-from hachi.core.memory import (
-    MemoryManager,
-    MemoryProvider,
-    add_episodes,
-    save_session_episode,
-)
-from hachi.core.obs.trace import TraceContext
-from hachi.core.obs.trace import bind as _bind_trace_ctx
-from hachi.core.paths import get_hachi_paths
-from hachi.core.permissions import (
-    InteractivePermissionGate,
-    PermissionDecision,
-    PermissionGate,
-    PermissionRequest,
-)
-from hachi.core.prompt_composer import build_stable_base
-from hachi.core.rest_adapter import UniversalRestAdapter
-from hachi.core.runtime_events import (
+from hachi.core.config import get_hachi_paths, read_env
+from hachi.core.events import (
     BOOT_COMPLETE,
     BOOT_PROGRESS,
     BUDGET_EXCEEDED,
@@ -68,17 +45,13 @@ from hachi.core.runtime_events import (
     SESSION_PERSISTED,
     SESSION_RESUMED,
     SESSION_SHUTDOWN,
-    RuntimeEvent,
-    adapt_event,
-    now_iso,
-)
-from hachi.core.runtime_read_models import (
     JobFailureSnapshot,
     JobSnapshot,
     MCPInventorySnapshot,
     MCPServerSnapshot,
     MemoryRecallSnapshot,
     PermissionAuditSnapshot,
+    RuntimeEvent,
     RuntimeEventSnapshot,
     RuntimeReadModelStore,
     SessionStateSnapshot,
@@ -86,19 +59,44 @@ from hachi.core.runtime_read_models import (
     SubAgentReportSnapshot,
     TaskLedgerItemSnapshot,
     ToolCallSnapshot,
+    adapt_event,
+    now_iso,
 )
-from hachi.core.secret_store import SecretStore, create_default_secret_store
-from hachi.core.session_store import SessionStore
-from hachi.core.session_titler import generate_title
-from hachi.core.sub_agent import DEFAULT_SUB_AGENT_MODEL
-from hachi.core.tracing import configure_from_env, span
-from hachi.core.turn_context import TurnContext
-from hachi.gateway.tool_registration import (
-    BootDeps,
-    ToolRegistrar,
-    ToolSpec,
-    register_memory_tool_set,
+from hachi.core.llm import (
+    BaseLLMClient,
+    CostTracker,
+    Message,
+    UnconfiguredLLMClient,
+    clamp_nonnegative_cost_delta,
+    create_llm_client,
+    today_utc_str,
 )
+from hachi.core.mcp import MCPManager, MCPServerConfig
+from hachi.core.memory import (
+    MemoryManager,
+    MemoryProvider,
+    add_episodes,
+    save_session_episode,
+)
+from hachi.core.obs.trace import TraceContext
+from hachi.core.obs.trace import bind as _bind_trace_ctx
+from hachi.core.obs.tracing import configure_from_env, span
+from hachi.core.security import (
+    ActionApprover,
+    CredentialVault,
+    HandlerApprover,
+    InteractivePermissionGate,
+    PermissionDecision,
+    PermissionGate,
+    PermissionRequest,
+    PolicyApprover,
+    RegistryApprover,
+    SecretStore,
+    create_default_secret_store,
+    get_approval_registry,
+)
+from hachi.core.sessions import SessionStore, generate_title
+from hachi.core.storage import CheckpointManager
 from hachi.gateway.workspace import (
     get_skills_dir,
     get_workspace_dir,
@@ -106,6 +104,8 @@ from hachi.gateway.workspace import (
     load_brain,
     load_config,
 )
+from hachi.integrations.rest_adapter import UniversalRestAdapter
+from hachi.integrations.runtime import IntegrationRuntime
 from hachi.jobs import (
     Job,
     JobQueue,
@@ -123,23 +123,13 @@ from hachi.jobs.scheduler import (
     deliver_result,
 )
 from hachi.og_engine.engine import SkillEngine
-from hachi.tools.browser_tools import register_browser_tools
-from hachi.tools.config_tools import register_config_tools
-from hachi.tools.delegation_tools import register_delegation_tools
-from hachi.tools.file_tools import register_file_tools
-from hachi.tools.google_tools import GOOGLE_TOOL_NAMES, register_google_tools
-from hachi.tools.memory_tools import register_session_tools
-from hachi.tools.messaging_tools import register_messaging_tools
-from hachi.tools.notification_tools import register_notification_tools
-from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools, register_og_tools
-from hachi.tools.os_tools import register_os_tools
-from hachi.tools.presentation_tools import register_presentation_tools
-from hachi.tools.sandbox_tools import register_sandbox_tools
-from hachi.tools.schedule_tools import register_schedule_tools
-from hachi.tools.search_tools import register_search_tools
-from hachi.tools.vision_tools import register_vision_tools
-from hachi.tools.voice_tools import register_voice_tools
-from hachi.tools.workflow_tools import register_workflow_tools
+from hachi.tools.catalog import TOOL_SPECS
+from hachi.tools.google_tools import GOOGLE_TOOL_NAMES
+from hachi.tools.registration import (
+    BootDeps,
+    ToolRegistrar,
+)
+from hachi.tools.search_tools import register_search_tools_for
 
 logger = logging.getLogger(__name__)
 
@@ -395,97 +385,6 @@ def _build_capability_registry(config: dict[str, Any]) -> CapabilityRegistry:
     )
 
 
-def _register_search_tools_for(
-    provider: Any,
-    tool_registry: ToolRegistry,
-    gate: Any,
-    config: dict[str, Any] | None = None,
-) -> None:
-    """Register ``web_search`` and ``extract_url`` for *provider* onto *tool_registry*.
-
-    Idempotent: if ``web_search`` is already registered the handlers are updated
-    in-place (via :meth:`~hachi.core.loop.ToolRegistry.update_handler`) so schemas
-    are never duplicated.  This is safe to call on a live reload path.
-
-    Args:
-        provider:      A :class:`~hachi.core.providers.search.SearchProvider`.
-        tool_registry: The session's :class:`~hachi.core.loop.ToolRegistry`.
-        gate:          The session's permission gate (passed to register_search_tools).
-        config:        Optional raw config dict for ``[search]`` settings.
-    """
-    from hachi.core.rate_limit import OutboundRateLimiter
-    from hachi.core.search_cache import SearchCache
-    from hachi.core.settings import SearchSettings
-
-    _search_settings = SearchSettings()
-    try:
-        _raw_cfg = config
-        if _raw_cfg is None:
-            import hachi.core.settings as _settings_mod  # noqa: PLC0415
-
-            _raw_cfg = getattr(_settings_mod, "_current_config", None)
-        if _raw_cfg is not None and hasattr(_raw_cfg, "search"):
-            _s = _raw_cfg.search
-            if _s is not None:
-                _search_settings = _s
-    except Exception:
-        pass
-
-    cache = SearchCache(ttl_seconds=_search_settings.cache_ttl_seconds)
-    limiter = OutboundRateLimiter(
-        max_per_window=_search_settings.window_max_calls,
-        window_seconds=_search_settings.window_seconds,
-        max_per_turn=_search_settings.max_calls_per_turn,
-    )
-
-    already = "web_search" in tool_registry._tools
-    if already:
-        # Rebuild handlers bound to the new provider without duplicating schemas.
-        from hachi.tools.search_tools import _make_extract_url, _make_web_search
-
-        tool_registry.update_handler("web_search", _make_web_search(provider, cache, limiter))
-        tool_registry.update_handler("extract_url", _make_extract_url(provider, cache, limiter))
-        logger.info(
-            "search: updated web_search + extract_url handlers via provider=%r", provider.name
-        )
-    else:
-        register_search_tools(tool_registry, provider, cache=cache, limiter=limiter, gate=gate)
-        logger.info("search: registered web_search + extract_url via provider=%r", provider.name)
-
-
-def _register_search_if_available(deps: Any) -> None:
-    """Register search tools when a SearchProvider is present in the ProviderRegistry.
-
-    Resolves the provider, builds a cache and rate limiter from ``[search]``
-    config, then delegates to :func:`_register_search_tools_for`.
-    When no provider is configured this is a silent no-op (graceful degradation).
-
-    Args:
-        deps: :class:`~hachi.gateway.tool_registration.BootDeps` bundle.
-    """
-    registry = deps.provider_registry
-    if registry is None:
-        logger.warning(
-            "search: web_search is UNAVAILABLE (no ProviderRegistry at boot). "
-            "browse_web/Playwright is the active fallback. "
-            "To enable Tavily: set TAVILY_API_KEY env var or configure "
-            '[search] provider = "tavily" in settings.toml, then restart.'
-        )
-        return
-
-    provider = registry.get_search()
-    if provider is None:
-        logger.warning(
-            "search: web_search is UNAVAILABLE (no SearchProvider registered). "
-            "browse_web/Playwright is the active fallback. "
-            "To enable Tavily: set TAVILY_API_KEY env var or configure "
-            '[search] provider = "tavily" in settings.toml, then restart.'
-        )
-        return
-
-    _register_search_tools_for(provider, deps.tool_registry, deps.gate)
-
-
 def _register_capability_setup_stub(
     tool_registry: ToolRegistry, descriptor: CapabilityDescriptor
 ) -> None:
@@ -641,7 +540,7 @@ class AgentSession:
         if self._secret_store is None:
             return False
         try:
-            from hachi.core.config_loader import load_effective_config
+            from hachi.core.config import load_effective_config
             from hachi.core.providers.registry import ProviderRegistry
 
             cfg = load_effective_config()
@@ -649,7 +548,7 @@ class AgentSession:
             provider = self._provider_registry.get_search()
             if provider is None:
                 return False
-            _register_search_tools_for(provider, self.loop.registry, self.permission_gate)
+            register_search_tools_for(provider, self.loop.registry, self.permission_gate)
             return True
         except Exception:
             logger.debug("reload_search_provider: failed", exc_info=True)
@@ -791,7 +690,7 @@ class AgentSession:
     def list_provider_models(self) -> list[str]:
         """Return model ids from the registry when available, else from live discovery.
 
-        Tries the :class:`~hachi.core.routing.registry.ModelRegistry` first
+        Tries the :class:`~hachi.core.llm.ModelRegistry` first
         (populated from bundled defaults + provider discovery at boot).  Falls back
         to a live ``list_models()`` call when no registry is wired in.
         """
@@ -972,7 +871,7 @@ class AgentSession:
         Returns:
             A dict with ``ok``, ``tool_count``, and ``status``.
         """
-        from hachi.core.runtime_events import (
+        from hachi.core.events import (
             MCP_SERVER_FAILED,
             MCP_SERVER_READY,
             MCP_SERVER_STARTING,
@@ -1376,7 +1275,7 @@ class AgentSession:
 
         # Build the TraceContext and open the agent.turn ROOT span.  All child spans
         # (llm.generate, tool.call) will nest under this root via OTel context
-        # propagation (thread pool fix in loop.py).  The trace_id == turn_id per ADR-0005.
+        # propagation (thread pool fix in agent/_loop.py).  The trace_id == turn_id per ADR-0005.
         _trace_ctx = TraceContext(
             trace_id=turn_id,
             session_id=self._session_id or "unknown",
@@ -1453,10 +1352,10 @@ class AgentSession:
         try:
             import uuid as _uuid
 
+            from hachi.core.events import RUN_SUSPENDED, now_iso
             from hachi.core.runtime.state import RunState, RunStatus, WaitCondition, WaitKind
             from hachi.core.runtime.store import RunStateStore
             from hachi.core.runtime.waits import get_wait_registry
-            from hachi.core.runtime_events import RUN_SUSPENDED, now_iso
 
             now = now_iso()
             try:
@@ -1577,8 +1476,8 @@ class AgentSession:
         #     broad try/except so a graph failure never breaks a turn.
         if self._graph_recall:
             try:
+                from hachi.core.config import get_hachi_paths
                 from hachi.core.memory import build_graph_recall_section
-                from hachi.core.paths import get_hachi_paths
 
                 _graph_section = build_graph_recall_section(
                     user_input=user_input,
@@ -1728,7 +1627,7 @@ class AgentSession:
 
         return response  # guaranteed str by the `or ""` normalization above
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         """Gracefully close all persistent connections, MCP servers, and session store."""
         runner = getattr(self, "_schedule_runner", None)
         if runner is not None:
@@ -2018,9 +1917,9 @@ def _boot_recover_runs(
     corrupt record never blocks a whole boot.
     """
     try:
+        from hachi.core.events import now_iso
         from hachi.core.runtime.state import RunStatus
         from hachi.core.runtime.store import RunStateStore
-        from hachi.core.runtime_events import now_iso
         from hachi.jobs import Job, JobStatus
 
         store = RunStateStore()
@@ -2136,10 +2035,10 @@ def _start_eval_report_scheduler(
     not leave the process unkillable for an hour if the thread gets stuck.
 
     Args:
-        store:    :class:`~hachi.core.session_store.SessionStore` already open
+        store:    :class:`~hachi.core.sessions.SessionStore` already open
                   in the calling ``boot_agent`` scope.
-        paths:    :class:`~hachi.core.paths.HachiPaths` from ``get_hachi_paths()``.
-        settings: :class:`~hachi.core.settings.EvalReportSettings` validated from
+        paths:    :class:`~hachi.core.config.HachiPaths` from ``get_hachi_paths()``.
+        settings: :class:`~hachi.core.config.EvalReportSettings` validated from
                   config.
         emit:     The ``emit_runtime_event`` callable already in scope in
                   ``boot_agent``.
@@ -2384,8 +2283,8 @@ def _apply_observability_settings(
     if not obs_cfg.enabled:
         return
 
-    from hachi.core import tracing as _tracing
     from hachi.core.obs import metrics as _metrics
+    from hachi.core.obs import tracing as _tracing
 
     _tracing.setup_from_config(obs_cfg.exporter, obs_cfg.endpoint)
 
@@ -2421,7 +2320,7 @@ def _make_boot_client(
     suite") and the CLAUDE.md rule that credentials resolve lazily, at call time.
 
     So: a resolution failure yields an :class:`UnconfiguredLLMClient` that boots and
-    raises an actionable :class:`~hachi.core.llm.LLMNotConfiguredError` on the first
+    raises an actionable :class:`~hachi.core.llm._client.LLMNotConfiguredError` on the first
     generation. With a resolvable credential, the real client is built here.
 
     This mirrors the degradation ``boot_agent`` already applies to the routed default
@@ -2608,7 +2507,7 @@ def boot_agent(
     # consumers as the direct-call path, registered in the same order, so
     # SSE/TUI output is byte-identical by construction.
     # ------------------------------------------------------------------
-    from hachi.core.settings import (
+    from hachi.core.config import (
         EvalReportSettings,
         EventsSettings,
         JobsSettings,
@@ -2619,13 +2518,13 @@ def boot_agent(
     _jobs_cfg = JobsSettings.model_validate(config.get("jobs", {}))
 
     # BB-73: wire [observability] config into tracing + metrics.
-    from hachi.core.settings import ObservabilitySettings as _ObsSettings
+    from hachi.core.config import ObservabilitySettings as _ObsSettings
 
     _obs_cfg = _ObsSettings.model_validate(config.get("observability", {}))
     _apply_observability_settings(_obs_cfg, _events_cfg)
 
     if _events_cfg.bus_funnel:
-        from hachi.core.event_bus import EventBus
+        from hachi.core.events import EventBus
 
         _event_bus = EventBus(job_queue=job_queue)
 
@@ -2798,12 +2697,10 @@ def boot_agent(
     _model_router = None
     _provider_registry = None
     try:
+        from hachi.core.config import ResolvedConfig
+        from hachi.core.llm import ModelRegistry, ModelRouter, RoutingPolicy
         from hachi.core.providers.registry import ProviderRegistry
         from hachi.core.resilience import RetryPolicy
-        from hachi.core.routing.policy import RoutingPolicy
-        from hachi.core.routing.registry import ModelRegistry
-        from hachi.core.routing.router import ModelRouter
-        from hachi.core.settings import ResolvedConfig
 
         _resolved_cfg = ResolvedConfig.model_validate(config)
         _provider_registry = ProviderRegistry.from_config(_resolved_cfg, secret_store)
@@ -2825,7 +2722,7 @@ def boot_agent(
         # the boot snapshot so sessions can adopt future hot-reload updates at turn
         # boundaries without a restart.
         if getattr(_shared, "routing_store", None) is None:
-            from hachi.core.routing.snapshot import RoutingSnapshot
+            from hachi.core.llm import RoutingSnapshot
             from hachi.gateway.routing_store import RoutingConfigStore
 
             _rcs = RoutingConfigStore()
@@ -2909,7 +2806,7 @@ def boot_agent(
 
     # Long-term memory (backend-selectable): backend="sqlite" (default) or "fts5_only"
     # keep it in the .og memory files; backend="in_memory" keeps it in the process.
-    from hachi.core.settings import MemorySettings
+    from hachi.core.config import MemorySettings
 
     _raw_memory = config.get("memory", {})
     _memory_settings = MemorySettings.model_validate(_raw_memory)
@@ -2931,7 +2828,7 @@ def boot_agent(
     # 8b. Declarative tool registration: ordering constraints are explicit in the
     # table below, not buried in prose comments.
     # Per-session write-target lease manager (prevents concurrent delegation conflicts).
-    from hachi.core.lease_manager import LeaseManager
+    from hachi.core.agent import LeaseManager
 
     _lease_manager = LeaseManager()
 
@@ -2943,19 +2840,19 @@ def boot_agent(
     # configured for the parent session.
     limits_cfg = config.get("limits", {}) if isinstance(config.get("limits"), dict) else {}
     max_daily_cost_usd = _coerce_float(
-        limits_cfg.get("max_daily_cost_usd"), os.environ.get("HACHI_MAX_DAILY_COST_USD")
+        limits_cfg.get("max_daily_cost_usd"), read_env("HACHI_MAX_DAILY_COST_USD")
     )
     max_session_cost_usd = _coerce_float(
-        limits_cfg.get("max_session_cost_usd"), os.environ.get("HACHI_MAX_SESSION_COST_USD")
+        limits_cfg.get("max_session_cost_usd"), read_env("HACHI_MAX_SESSION_COST_USD")
     )
     max_session_tokens = _coerce_int(
-        limits_cfg.get("max_session_tokens"), os.environ.get("HACHI_MAX_SESSION_TOKENS")
+        limits_cfg.get("max_session_tokens"), read_env("HACHI_MAX_SESSION_TOKENS")
     )
     max_turn_cost_usd = _coerce_float(
-        limits_cfg.get("max_turn_cost_usd"), os.environ.get("HACHI_MAX_TURN_COST_USD")
+        limits_cfg.get("max_turn_cost_usd"), read_env("HACHI_MAX_TURN_COST_USD")
     )
     max_turn_tokens = _coerce_int(
-        limits_cfg.get("max_turn_tokens"), os.environ.get("HACHI_MAX_TURN_TOKENS")
+        limits_cfg.get("max_turn_tokens"), read_env("HACHI_MAX_TURN_TOKENS")
     )
 
     def _make_deps() -> BootDeps:
@@ -2979,159 +2876,13 @@ def boot_agent(
             provider_registry=_provider_registry,
             session_llm=client,
             memory_provider=_provider,
+            action_approver=action_approver,
+            rest_adapter=rest_adapter,
+            max_session_cost_usd=max_session_cost_usd,
+            max_session_tokens=max_session_tokens,
+            max_turn_cost_usd=max_turn_cost_usd,
+            max_turn_tokens=max_turn_tokens,
         )
-
-    TOOL_SPECS: list[ToolSpec] = [
-        ToolSpec(
-            name="os",
-            register_fn=lambda d: register_os_tools(
-                d.tool_registry, d.gate, checkpoints=d.checkpoint_manager
-            ),
-        ),
-        ToolSpec(
-            name="og",
-            register_fn=lambda d: register_og_tools(d.tool_registry, d.skill_engine),
-        ),
-        ToolSpec(
-            # Lazy tool-loading meta-tool (core): lets the model unlock optional groups.
-            name="use_tools",
-            register_fn=lambda d: d.tool_registry.register(
-                USE_TOOLS_SCHEMA, _make_use_tools(d.tool_registry), group="core"
-            ),
-        ),
-        ToolSpec(name="workflow", register_fn=lambda d: register_workflow_tools(d.tool_registry)),
-        ToolSpec(
-            name="sandbox",
-            register_fn=lambda d: register_sandbox_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Headless browser automation (optional: needs `hachi-og[browser]` + a browser
-            # binary). The controller is lazy: no browser launches until the agent first calls
-            # browse_web. Return value is captured from registration_results["browser"].
-            name="browser",
-            register_fn=lambda d: register_browser_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Outbound messaging (Slack/Discord/WhatsApp). Credentials resolve lazily at call
-            # time, so these register cleanly even with no token set (return a "not configured"
-            # hint until then).
-            name="messaging",
-            register_fn=lambda d: register_messaging_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Desktop push notifications + SMTP email digests. Zero config for desktop;
-            # email requires HACHI_SMTP_* env vars (degrades gracefully if unset).
-            name="notifications",
-            register_fn=lambda d: register_notification_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Vision input: view local images.  Capability-routed:
-            # session model with VISION → inline; else router.select(VISION) → routed;
-            # else graceful text fallback.
-            name="vision",
-            register_fn=lambda d: register_vision_tools(
-                d.tool_registry,
-                d.gate,
-                provider_kind=d.provider_kind,
-                session_client=d.session_llm,
-                router=d.router,
-            ),
-        ),
-        ToolSpec(
-            # Voice input: transcribe/synthesize audio.  Provider resolved via
-            # ProviderRegistry.get_speech(); falls back to SpeechToText.from_env()
-            # when registry is unavailable.
-            name="voice",
-            register_fn=lambda d: register_voice_tools(
-                d.tool_registry, d.gate, provider_registry=d.provider_registry
-            ),
-        ),
-        ToolSpec(
-            # Web search + URL extraction.
-            # Registered only when a SearchProvider is available in the ProviderRegistry.
-            # Degrades gracefully to a no-op when no provider / key is configured.
-            name="search",
-            register_fn=lambda d: _register_search_if_available(d),
-        ),
-        ToolSpec(
-            # File / attachment platform.
-            # attach_file, list_attachments, read_attachment.
-            # Permission-gated like os_tools; extraction runs as durable job handler.
-            name="files",
-            register_fn=lambda d: register_file_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            # Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Contacts, Meet, Tasks).
-            # Only mounted when GOOGLE_CLIENT_ID is set; degrades to a friendly stub otherwise.
-            # The session-scoped action_approver gates destructive leaf tools (send_email,
-            # trash_file, etc.) through the appropriate human-approval path.
-            name="google",
-            register_fn=lambda d: register_google_tools(d.tool_registry, approver=action_approver),
-        ),
-        ToolSpec(
-            # Presentation generation: build .pptx from natural language.
-            name="presentation",
-            register_fn=lambda d: register_presentation_tools(d.tool_registry, d.gate),
-        ),
-        ToolSpec(
-            name="schedule",
-            register_fn=lambda d: register_schedule_tools(d.tool_registry, d.scheduler),
-        ),
-        ToolSpec(
-            # Register Universal REST APIs parsed from .og files.
-            name="rest_apis",
-            register_fn=lambda d: [
-                rest_adapter.register_node_apis(node) for node in d.skill_engine.get_all_nodes()
-            ],
-        ),
-        ToolSpec(
-            name="memory",
-            register_fn=register_memory_tool_set,
-        ),
-        ToolSpec(
-            name="session",
-            register_fn=lambda d: register_session_tools(d.tool_registry, d.session_store),
-        ),
-        ToolSpec(
-            name="integration_tools",
-            register_fn=lambda d: d.integrations.register_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            name="mcp_tools",
-            register_fn=lambda d: d.mcp_manager.register_tools(d.tool_registry),
-        ),
-        ToolSpec(
-            # Agent-accessible configuration + MCP management tools.
-            # Registered AFTER MCP manager so list_mcp_servers sees all nodes.
-            name="config",
-            after={"mcp_tools"},
-            register_fn=lambda d: register_config_tools(d.tool_registry, gate=d.gate),
-        ),
-        ToolSpec(
-            # MUST be LAST: needs full parent registry.
-            # Pass skill_engine so sub-agent OG tools are rebound to a role-scoped
-            # engine view, preventing sub-agents from reading scope=orchestrator nodes.
-            name="delegation",
-            last=True,
-            register_fn=lambda d: register_delegation_tools(
-                d.tool_registry,
-                d.gate,
-                d.relay_event,
-                d.memory_provider,
-                job_queue=d.job_queue,
-                sub_agent_llm=d.sub_agent_llm,
-                cost_tracker=d.cost_tracker,
-                skill_engine=d.skill_engine,
-                lease_manager=d.lease_manager,
-                # Sub-agents inherit the parent session's configured budget caps
-                # by default so a delegated task can never silently outspend them.
-                max_cost_usd=max_session_cost_usd,
-                max_tokens=max_session_tokens,
-                max_cost_per_turn=max_turn_cost_usd,
-                max_tokens_per_turn=max_turn_tokens,
-            ),
-        ),
-    ]
 
     deps = _make_deps()
     registrar = ToolRegistrar()
@@ -3375,8 +3126,8 @@ def boot_agent(
     # FilePipeline event fires into the void and extraction is triggered manually
     # or via the standalone gateway POST /files route.
     if _event_bus is not None:
+        from hachi.core.events import FILE_UPLOADED as _FILE_UPLOADED_EVT
         from hachi.core.runtime.job_handlers import handle_auto_extract as _handle_auto_extract
-        from hachi.core.runtime_events import FILE_UPLOADED as _FILE_UPLOADED_EVT
 
         if _jobs_cfg.durable_handlers:
             # Async: JobRegistry routes handler_name="auto_extract" to the callable.

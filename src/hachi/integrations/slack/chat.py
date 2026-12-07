@@ -5,8 +5,8 @@ Handles reading from channels and sending messages.
 
 import time
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.secret_scanner import redact_outbound
+from hachi.core.agent import ToolRegistry
+from hachi.core.security import redact_outbound
 from hachi.integrations.slack.service import SlackService
 
 

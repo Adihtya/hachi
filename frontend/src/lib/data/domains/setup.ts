@@ -20,7 +20,7 @@ import type { SafetyLevel } from '../types';
 
 // ---- gateway shapes (mirror Python dataclasses exactly) ----
 
-/** OnboardingState from hachi.core.onboarding */
+/** OnboardingState from hachi.core.config._onboarding */
 interface GatewayOnboardingState {
   setup_version?: number;
   selected_tier?: string | null;
@@ -363,7 +363,7 @@ export async function applyProviderKey(input: {
 
 export type WizardTier = 'lightning' | 'recommended' | 'enhanced' | 'power';
 
-// Mirror of hachi.core.onboarding.TIER_STEP_PLANS. The gateway appends these to
+// Mirror of hachi.core.config._onboarding.TIER_STEP_PLANS. The gateway appends these to
 // completed_steps and records selected_tier = tier; enhanced/power flip
 // show_integrations on so the integrations step + connectors become available.
 const TIER_STEP_PLANS: Record<WizardTier, string[]> = {

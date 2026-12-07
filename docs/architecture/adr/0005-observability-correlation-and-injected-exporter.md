@@ -21,7 +21,7 @@ Five additional gaps were found and corrected.
 2. Injection pattern: spans are created where work happens (`with span(...)` wrappers at choke points); the `ObservabilitySink` stamps attributes and span-events onto the active span (attribute stamper, not span emitter).
    This removes double-accounting.
 
-3. Exporter: `setup_from_config(kind, endpoint)` in `core/tracing.py` selects the exporter (`console` / `otlp` / `langfuse`).
+3. Exporter: `setup_from_config(kind, endpoint)` in `core/obs/tracing.py` selects the exporter (`console` / `otlp` / `langfuse`).
    All non-test exporters go through `BatchSpanProcessor` (async, non-blocking, per a design-review amendment).
    Vendor choice = collector config, no app code.
 
@@ -48,9 +48,9 @@ Five additional gaps were found and corrected.
 | Thread-pool OTel context capture | `loop.py::ExecutionLoop.run` (`copy_otel_context()`) |
 | Thread-pool OTel context re-attach | `loop.py::ExecutionLoop._execute_single_tool` (`attach_otel_context()`) |
 | `http.request` root span (middleware) | `gateway/middleware/trace.py` |
-| Sync `post_message` route | `fastapi_app.py::post_message` |
-| Idempotency early-return | `fastapi_app.py::post_message` (`get_idempotent_response()` check) |
-| SSE route | `fastapi_app.py::stream_session_events` |
+| Sync `post_message` route | `gateway/routes/sessions.py::post_message` |
+| Idempotency early-return | `gateway/routes/sessions.py::post_message` (`get_idempotent_response()` check) |
+| SSE route | `gateway/routes/sessions.py::stream_session_events` |
 | Observability boot block | `orchestrator.py::boot_agent` after `_events_cfg` parse (`_apply_observability_settings()`) |
 
 ## Alternatives considered

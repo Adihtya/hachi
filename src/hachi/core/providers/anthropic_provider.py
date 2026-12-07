@@ -5,7 +5,7 @@ capabilities and models via the :class:`~hachi.core.providers.base.AIProvider`
 protocol.
 
 This is one of TWO authorized import sites for the ``anthropic`` SDK (the other
-being ``core/llm.py``).  All other modules must use ``BaseLLMClient``.
+being ``core/llm/_client.py``).  All other modules must use ``BaseLLMClient``.
 """
 
 from __future__ import annotations
@@ -13,10 +13,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from hachi.core.llm import BaseLLMClient, create_llm_client
+from hachi.core.llm import (
+    BUNDLED_MODEL_DEFAULTS,
+    BaseLLMClient,
+    Capability,
+    ModelDescriptor,
+    create_llm_client,
+)
 from hachi.core.providers.base import AIProvider, ProviderHealth  # noqa: F401 (Protocol)
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS, ModelDescriptor
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +47,7 @@ class AnthropicProvider:
         provider_config: Dict-compatible config (matches what
             :func:`~hachi.core.llm.create_llm_client` accepts).  Used to
             resolve API keys without importing the Anthropic SDK here.
-        secret_store: Optional :class:`~hachi.core.secret_store.SecretStore` for
+        secret_store: Optional :class:`~hachi.core.security.SecretStore` for
             credential resolution.
     """
 

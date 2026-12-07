@@ -1,9 +1,9 @@
 """Thin metrics facade: counters and histograms for Hachi's key signals.
 
-``setup_from_config(kind, endpoint)`` mirrors
-the tracing API; call sites in ``loop.py`` / ``cost.py`` / ``boot_agent``
-record real data.  All calls are no-ops when OTel metrics is not configured
-so there is zero overhead in the default deployment.
+``setup_from_config(kind, endpoint)`` mirrors the tracing API, and
+``_apply_observability_settings`` in ``gateway/orchestrator.py`` calls it. Nothing
+records metrics through this facade yet. All calls are no-ops when OTel metrics is
+not configured, so there is zero overhead in the default deployment.
 
 Layering note
 -------------
@@ -34,6 +34,8 @@ from __future__ import annotations
 import logging
 import time
 from typing import Any
+
+from hachi.core.config import read_env
 
 logger = logging.getLogger(__name__)
 
@@ -159,14 +161,12 @@ def setup_from_config(exporter_kind: str | None, endpoint: str | None = None) ->
     kind = exporter_kind.lower()
     if kind == "otlp":
         try:
-            import os
-
             from opentelemetry.exporter.otlp.proto.http.metric_exporter import (
                 OTLPMetricExporter,
             )
 
             kwargs: dict[str, Any] = {}
-            ep = endpoint or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+            ep = endpoint or read_env("OTEL_EXPORTER_OTLP_ENDPOINT")
             if ep:
                 kwargs["endpoint"] = ep
             return setup_metrics(exporter=OTLPMetricExporter(**kwargs))

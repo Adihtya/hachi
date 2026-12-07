@@ -5,7 +5,7 @@ Handles searching, listing channels, and other workspace-level operations.
 
 import time
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.slack.service import SlackService
 
 

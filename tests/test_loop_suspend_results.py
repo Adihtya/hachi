@@ -6,9 +6,8 @@ import concurrent.futures
 import threading
 from typing import Any
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, SuspendWorkflow, ToolRegistry
 from hachi.core.llm import BaseLLMClient, LLMResponse, Message, ToolCall
-from hachi.core.loop import ExecutionLoop, SuspendWorkflow, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 NOT_EXECUTED = "[not executed: workflow suspended]"
 

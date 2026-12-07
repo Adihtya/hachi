@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.config_loader import load_effective_config, read_env
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths, load_effective_config, read_env
 
 
 def _paths(tmp_path: Path) -> HachiPaths:
@@ -121,7 +120,7 @@ def test_openai_default_model_is_catalog_member(monkeypatch, tmp_path: Path) -> 
     gpt-4.1-mini is not in BUNDLED_MODEL_DEFAULTS, so using it as the fallback model
     breaks cost tracking and model-selection UI (Bug 1).
     """
-    from hachi.core.routing.registry import ModelRegistry
+    from hachi.core.llm import ModelRegistry
 
     paths = _paths(tmp_path)
     paths.config_dir.mkdir(parents=True, exist_ok=True)
@@ -168,3 +167,11 @@ def test_read_env_returns_the_value_or_none(monkeypatch) -> None:
 
     assert read_env("HACHI_TEST_READ_ENV") == "value"
     assert read_env("HACHI_TEST_READ_ENV_MISSING") is None
+
+
+def test_read_env_returns_the_default_only_when_the_variable_is_unset(monkeypatch) -> None:
+    monkeypatch.setenv("HACHI_TEST_READ_ENV_EMPTY", "")
+    monkeypatch.delenv("HACHI_TEST_READ_ENV_MISSING", raising=False)
+
+    assert read_env("HACHI_TEST_READ_ENV_MISSING", "fallback") == "fallback"
+    assert read_env("HACHI_TEST_READ_ENV_EMPTY", "fallback") == ""

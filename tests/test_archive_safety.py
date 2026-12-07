@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.archive_safety import ArchiveSecurityError, safe_extract
+from hachi.core.security import ArchiveSecurityError, safe_extract
 
 # ---------------------------------------------------------------------------
 # Helpers

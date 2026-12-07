@@ -7,8 +7,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from hachi.core.config import get_hachi_paths
 from hachi.core.display import EMPTY_VALUE
-from hachi.core.paths import get_hachi_paths
 
 console = Console()
 
@@ -31,7 +31,7 @@ def ogpack_install(
     Renders a consent sheet showing declared scopes before copying any files.
     If the pack is already installed and the update widens scopes, a diff is shown.
     """
-    from hachi.core.og_pack import (
+    from hachi.core.skills import (
         get_installed_manifest,
         install_ogpack_from_archive,
         install_ogpack_from_dir,
@@ -53,7 +53,7 @@ def ogpack_install(
             import tarfile
             import tempfile
 
-            from hachi.core.archive_safety import ArchiveSecurityError, safe_extract
+            from hachi.core.security import ArchiveSecurityError, safe_extract
 
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)
@@ -114,7 +114,7 @@ def ogpack_install(
 @ogpack_app.command("list")
 def ogpack_list() -> None:
     """List all installed skill packs."""
-    from hachi.core.og_pack import list_ogpacks
+    from hachi.core.skills import list_ogpacks
 
     packs = list_ogpacks(_get_skills_dir())
     if not packs:
@@ -136,7 +136,7 @@ def ogpack_remove(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation."),
 ) -> None:
     """Remove an installed skill pack by id."""
-    from hachi.core.og_pack import remove_ogpack
+    from hachi.core.skills import remove_ogpack
 
     if not yes:
         confirmed = typer.confirm(f"Remove pack '{pack_id}'?", default=False)
@@ -161,7 +161,7 @@ def ogpack_update(
     If the new version requests wider scopes, a diff is shown before proceeding.
     Equivalent to 'pack install' but always compares against the current version.
     """
-    from hachi.core.og_pack import (
+    from hachi.core.skills import (
         get_installed_manifest,
         install_ogpack_from_archive,
         install_ogpack_from_dir,
@@ -184,7 +184,7 @@ def ogpack_update(
             import tarfile
             import tempfile
 
-            from hachi.core.archive_safety import ArchiveSecurityError, safe_extract
+            from hachi.core.security import ArchiveSecurityError, safe_extract
 
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)
@@ -255,7 +255,7 @@ def ogpack_search(
     index_url: str | None = typer.Option(None, "--index-url", help="Override index URL."),
 ) -> None:
     """Search the community pack index for matching skill packs."""
-    from hachi.core.pack_index import DEFAULT_INDEX_URL, fetch_pack_index
+    from hachi.core.skills import DEFAULT_INDEX_URL, fetch_pack_index
 
     state_dir = get_hachi_paths().state_dir
     url = index_url or DEFAULT_INDEX_URL
@@ -284,7 +284,7 @@ def pack_index_refresh(
     index_url: str | None = typer.Option(None, "--index-url", help="Override index URL."),
 ) -> None:
     """Force-refresh the local community pack index cache."""
-    from hachi.core.pack_index import DEFAULT_INDEX_URL, fetch_pack_index
+    from hachi.core.skills import DEFAULT_INDEX_URL, fetch_pack_index
 
     state_dir = get_hachi_paths().state_dir
     url = index_url or DEFAULT_INDEX_URL
@@ -299,7 +299,7 @@ def pack_index_refresh(
 @_pack_index_app.command("show")
 def pack_index_show() -> None:
     """Show all packs in the cached community index."""
-    from hachi.core.pack_index import load_cached_index
+    from hachi.core.skills import load_cached_index
 
     state_dir = get_hachi_paths().state_dir
     index = load_cached_index(state_dir)

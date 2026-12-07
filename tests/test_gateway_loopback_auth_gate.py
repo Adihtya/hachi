@@ -146,7 +146,7 @@ class TestNoAuthNonLoopbackCLILayer:
         self, host: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(a) CLI startup guard raises before the server thread is created."""
-        from hachi.cli.main import _start_gateway_server
+        from hachi.cli.gateway_server import _start_gateway_server
 
         monkeypatch.setenv("HACHI_GATEWAY_NO_AUTH", "1")
         # Also set a token so the non-loopback token error doesn't fire first.
@@ -159,7 +159,7 @@ class TestNoAuthNonLoopbackCLILayer:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """OSError propagates from _start_gateway_server to _run_gateway_http_server."""
-        from hachi.cli.main import _start_gateway_server
+        from hachi.cli.gateway_server import _start_gateway_server
 
         monkeypatch.setenv("HACHI_GATEWAY_NO_AUTH", "1")
         monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", _TOKEN)
@@ -180,7 +180,7 @@ class TestNoAuthLoopbackCLILayerAllowed:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(b) NO_AUTH=1 on 127.0.0.1 does not raise the NO_AUTH guard."""
-        from hachi.cli.main import _start_gateway_server
+        from hachi.cli.gateway_server import _start_gateway_server
 
         monkeypatch.setenv("HACHI_GATEWAY_NO_AUTH", "1")
         # Provide a token so the server can start cleanly; then stop it.
@@ -208,7 +208,7 @@ class TestNonLoopbackNoTokenCLILayer:
         self, host: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(c) non-loopback without HACHI_GATEWAY_API_TOKEN raises OSError."""
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
@@ -220,7 +220,7 @@ class TestNonLoopbackNoTokenCLILayer:
     def test_non_loopback_with_explicit_token_succeeds(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "explicit-token-abc")
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
@@ -241,10 +241,12 @@ class TestLoopbackNoEnvBootsAndYieldsToken:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(d) 127.0.0.1 with no env vars returns a non-empty token."""
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         token_path = tmp_path / "gateway-token"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
@@ -257,10 +259,12 @@ class TestLoopbackNoEnvBootsAndYieldsToken:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(d) _start_gateway_server on loopback with no env vars starts and yields token."""
-        from hachi.cli.main import _start_gateway_server
+        from hachi.cli.gateway_server import _start_gateway_server
 
         token_path = tmp_path / "gateway-token"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)
@@ -282,10 +286,12 @@ class TestLoopbackNoEnvBootsAndYieldsToken:
         self, host: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """(d) All three loopback addresses auto-generate a token without error."""
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         token_path = tmp_path / f"gateway-token-{host.replace(':', '-')}"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_NO_AUTH", raising=False)

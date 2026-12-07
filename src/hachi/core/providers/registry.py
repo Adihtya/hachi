@@ -4,7 +4,7 @@ All provider types (AIProvider, SpeechProvider, SearchProvider, StorageProvider,
 Embedder) are registered here and looked up by capability.
 
 Factory method ``from_config`` builds adapters for every configured/auto-detected
-provider from :class:`~hachi.core.settings.ResolvedConfig`.
+provider from :class:`~hachi.core.config.ResolvedConfig`.
 """
 
 from __future__ import annotations
@@ -12,6 +12,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from hachi.core.config import read_env
+from hachi.core.llm import Capability
 from hachi.core.providers.base import (
     AIProvider,
     Embedder,
@@ -20,7 +22,6 @@ from hachi.core.providers.base import (
     SpeechProvider,
     StorageProvider,
 )
-from hachi.core.routing.capability import Capability
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ class ProviderRegistry:
 
     @classmethod
     def from_config(cls, config: Any, secret_store: Any = None) -> ProviderRegistry:
-        """Build a :class:`ProviderRegistry` from :class:`~hachi.core.settings.ResolvedConfig`.
+        """Build a :class:`ProviderRegistry` from :class:`~hachi.core.config.ResolvedConfig`.
 
         Reads ``config.provider`` (the primary provider) and ``config.providers``
         (additional named providers).  Each is wrapped in the appropriate adapter
@@ -135,8 +136,8 @@ class ProviderRegistry:
         method is safe to call during boot without a network round-trip.
 
         Args:
-            config: A :class:`~hachi.core.settings.ResolvedConfig` instance.
-            secret_store: Optional :class:`~hachi.core.secret_store.SecretStore`.
+            config: A :class:`~hachi.core.config.ResolvedConfig` instance.
+            secret_store: Optional :class:`~hachi.core.security.SecretStore`.
 
         Returns:
             A populated :class:`ProviderRegistry`.
@@ -241,8 +242,6 @@ class ProviderRegistry:
         # The provider itself resolves the key lazily at call time; we only decide
         # here whether to register the adapter (defensively, no network call).
         try:
-            import os as _os
-
             _search_cfg = getattr(config, "search", None)
             _search_provider_name = (
                 getattr(_search_cfg, "provider", None) if _search_cfg is not None else None
@@ -252,7 +251,7 @@ class ProviderRegistry:
             )
 
             # Resolve key availability without triggering a network round-trip.
-            _tavily_env_key = bool(_os.environ.get("TAVILY_API_KEY", "").strip())
+            _tavily_env_key = bool((read_env("TAVILY_API_KEY") or "").strip())
             _tavily_store_key = False
             if not _tavily_env_key and secret_store is not None:
                 # The integrations UI stores the key namespaced as

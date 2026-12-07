@@ -14,14 +14,19 @@ import re
 import threading
 from typing import Any, get_args
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.credential_vault import CredentialVault
-from hachi.core.onboarding import default_api_key_env_for
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.secret_store import create_default_secret_store
-from hachi.core.settings import ProviderKind, ProviderSettings, RoutingSettings
+import httpx
+
+from hachi.core.config import (
+    ProviderKind,
+    ProviderSettings,
+    RoutingSettings,
+    default_api_key_env_for,
+    load_effective_config,
+    read_env,
+    write_global_config,
+)
+from hachi.core.llm import BUNDLED_MODEL_DEFAULTS, Capability, RoutingPolicy
+from hachi.core.security import CredentialVault, create_default_secret_store
 
 logger = logging.getLogger(__name__)
 
@@ -374,8 +379,6 @@ def test_connection(name: str) -> dict[str, Any]:
     from hachi.gateway._net_guard import is_safe_outbound_url
 
     try:
-        import urllib.request
-
         if kind == "ollama":
             url = (base_url.rstrip("/") or "http://localhost:11434") + "/api/tags"
             if not is_safe_outbound_url(url, allow_loopback=True):
@@ -383,9 +386,7 @@ def test_connection(name: str) -> dict[str, Any]:
                     "ok": False,
                     "detail": "blocked: base_url resolves to a private or loopback address",
                 }
-            req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                status = resp.status
+            status, _ = _get_capped(url, 5.0, limit=0)
             return {"ok": status == 200, "detail": f"HTTP {status}"}
 
         elif kind == "anthropic":
@@ -395,13 +396,8 @@ def test_connection(name: str) -> dict[str, Any]:
                 return {"ok": False, "detail": "no API key configured"}
             url = "https://api.anthropic.com/v1/models"
             # anthropic.com is a well-known public endpoint, so there is no SSRF risk.
-            req = urllib.request.Request(
-                url,
-                headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
-                method="GET",
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                status = resp.status
+            anthropic_headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+            status, _ = _get_capped(url, 8.0, anthropic_headers, limit=0)
             return {"ok": status == 200, "detail": f"HTTP {status}"}
 
         else:
@@ -419,9 +415,7 @@ def test_connection(name: str) -> dict[str, Any]:
             if api_key:
                 headers["Authorization"] = f"Bearer {api_key}"
             headers.update(ps.headers or {})
-            req = urllib.request.Request(endpoint, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                status = resp.status
+            status, _ = _get_capped(endpoint, 8.0, headers, limit=0)
             return {"ok": status == 200, "detail": f"HTTP {status}"}
 
     except Exception as exc:
@@ -463,8 +457,6 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
     # provider's stored key so "Test" works during an edit without re-typing it.
     api_key = raw_key or _resolve_saved_key(name)
 
-    import urllib.request
-
     from hachi.gateway._net_guard import is_safe_outbound_url
 
     def _result(status: int, models: list[str]) -> dict[str, Any]:
@@ -487,10 +479,7 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
                     "detail": "blocked: base_url resolves to a private or loopback address",
                     "models": [],
                 }
-            req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                status = resp.status
-                body = resp.read(4_000_000)
+            status, body = _get_capped(url, 6.0)
             return _result(status, _parse_models(kind, body))
 
         if kind == "anthropic":
@@ -498,14 +487,9 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
             if not key:
                 return {"ok": False, "detail": "no API key configured", "models": []}
             url = "https://api.anthropic.com/v1/models"
-            req = urllib.request.Request(
-                url,
-                headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
-                method="GET",
+            status, body = _get_capped(
+                url, 8.0, {"x-api-key": key, "anthropic-version": "2023-06-01"}
             )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                status = resp.status
-                body = resp.read(4_000_000)
             return _result(status, _parse_models(kind, body))
 
         # OpenAI-compatible family (openai-compatible, openrouter, groq, together,
@@ -521,10 +505,7 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
             }
         headers: dict[str, str] = {"Authorization": f"Bearer {api_key}"}
         headers.update(extra_headers)
-        req = urllib.request.Request(endpoint, headers=headers, method="GET")
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            status = resp.status
-            body = resp.read(4_000_000)
+        status, body = _get_capped(endpoint, 8.0, headers)
         return _result(status, _parse_models(kind, body))
 
     except Exception as exc:
@@ -538,12 +519,10 @@ def probe_provider(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _resolve_key(ps: ProviderSettings) -> str | None:
     """Resolve the API key for a ProviderSettings from vault or env, or None."""
-    import os
-
     # api_key_ref may point to the vault OR be an env-var name
     ref = ps.api_key_ref or ps.api_key_env or ""
     if ref:
-        val = os.environ.get(ref)
+        val = read_env(ref)
         if val:
             return val
         # Try vault
@@ -580,9 +559,7 @@ def _preset_base(kind: str) -> str:
 
 def _resolve_key_env(env_name: str) -> str | None:
     """Read an API key directly from the environment by var name."""
-    import os
-
-    return os.environ.get(env_name) or None
+    return read_env(env_name) or None
 
 
 def _resolve_saved_key(name: str) -> str | None:
@@ -597,6 +574,27 @@ def _resolve_saved_key(name: str) -> str | None:
     if ps is None:
         return None
     return _resolve_key(ps)
+
+
+def _get_capped(
+    url: str, timeout: float, headers: dict[str, str] | None = None, limit: int = 4_000_000
+) -> tuple[int, bytes]:
+    """GET *url* and return its status and at most *limit* bytes of its body.
+
+    The body is streamed, so a large response from a user-configured endpoint
+    stops at *limit* instead of filling memory. A limit of 0 reads only the status.
+    """
+    body = bytearray()
+    with (
+        httpx.Client(timeout=timeout, follow_redirects=False) as client,
+        client.stream("GET", url, headers=headers) as response,
+    ):
+        if limit:
+            for chunk in response.iter_bytes():
+                body += chunk
+                if len(body) >= limit:
+                    break
+        return response.status_code, bytes(body[:limit])
 
 
 def _parse_models(kind: str, body: bytes) -> list[str]:

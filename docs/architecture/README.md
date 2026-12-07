@@ -24,13 +24,13 @@ User input
                        │ run()
                        ▼
           ┌────────────────────────┐
-          │  ExecutionLoop (ReAct) │  src/hachi/core/loop.py
+          │  ExecutionLoop (ReAct) │  src/hachi/core/agent/_loop.py
           │  tool calls ↔ LLM     │
           └────────────┬───────────┘
               ┌────────┴────────┐
               ▼                 ▼
     ┌──────────────┐   ┌─────────────────┐
-    │ ToolRegistry │   │ BaseLLMClient   │  src/hachi/core/llm.py
+    │ ToolRegistry │   │ BaseLLMClient   │  src/hachi/core/llm/_client.py
     │ (tools./)    │   │ (Anthropic API) │
     └──────────────┘   └─────────────────┘
 ```
@@ -39,17 +39,21 @@ User input
 
 | Path | Role |
 |------|------|
-| `src/hachi/cli/main.py` | Typer CLI + in-process gateway runtime |
+| `src/hachi/cli/main.py` | Builds the Typer app and registers the command groups |
+| `src/hachi/cli/commands/` | One module per command group, each with a `register(app)` or a Typer sub-app |
+| `src/hachi/cli/launch.py` | Starts a session in the terminal: the Textual TUI, the Rich REPL, or one task |
+| `src/hachi/cli/gateway_server.py` | Runs the gateway HTTP server for `hachi gateway`, `hachi serve`, and the TUI |
+| `src/hachi/cli/gateway_runtime/` | In-process gateway runtime: one mixin per API area |
 | `src/hachi/gateway/orchestrator.py` | Session boot: wires workspace, tools, LLM, memory |
-| `src/hachi/core/loop.py` | ReAct execution loop; drives tool calling |
-| `src/hachi/core/turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |
+| `src/hachi/core/agent/_loop.py` | ReAct execution loop; drives tool calling |
+| `src/hachi/core/agent/_turn_context.py` | Frozen per-turn snapshot (no shared mutable state) |
 | `src/hachi/og_engine/` | ObjectGraph (`.og`) parser and skill indexer |
 | `src/hachi/tools/` | All LLM-callable tool implementations |
 | `src/hachi/tui/cockpit/app.py` | Textual UI ("Hachi Cockpit") |
 | `src/hachi/gateway/fastapi_app.py` | FastAPI control plane (REST + SSE) |
-| `src/hachi/core/runtime_events.py` | Typed event contract consumed by TUI and gateway |
+| `src/hachi/core/events/_taxonomy.py` | Typed event contract consumed by TUI and gateway |
 
-## Core loop (`src/hachi/core/loop.py`)
+## Core loop (`src/hachi/core/agent/_loop.py`)
 
 The loop implements the ReAct (reason + act) pattern:
 
@@ -97,7 +101,7 @@ Memory writes go through the jobs queue (`src/hachi/jobs/queue.py`), never inlin
 `MemoryGuard` quarantines writes from untrusted content.
 Failed writes surface in the `jobs/failed` read-model (visible in the TUI badge).
 
-## Permission gating (`src/hachi/core/permissions.py`)
+## Permission gating (`src/hachi/core/security/_permissions.py`)
 
 `device-permissions.og` (in the platformdirs config dir) declares:
 
@@ -109,7 +113,7 @@ Failed writes surface in the `jobs/failed` read-model (visible in the TUI badge)
 `PermissionGate` wraps every OS-touching tool call and checks the gate at call time, not as a prompt.
 Denials emit `tool.call.denied` runtime events.
 
-## Sub-agent delegation (`src/hachi/core/sub_agent.py`)
+## Sub-agent delegation (`src/hachi/core/agent/_sub_agent.py`)
 
 `delegate_task(role="...", task="...")` creates a scoped `ToolRegistry`, loads the matching `brain-<role>.og` via `RoleResolver`, and runs a child `ExecutionLoop` in isolation.
 Results return via `delegation_log` in `MemoryVault`.
@@ -120,12 +124,14 @@ Results return via `delegation_log` in `MemoryVault`.
 2. Legacy `~/.hachi/skills/roles/<role>.og` (read shim, for migration)
 3. `src/hachi/default_skills/roles/<role>.og` (built-in)
 
-## Runtime events (`src/hachi/core/runtime_events.py`)
+## Runtime events (`src/hachi/core/events/_taxonomy.py`)
 
 All significant lifecycle moments emit typed events following `<domain>.<noun>.<verb>` (for example `tool.call.started`, `session.chat.completed`, `jobs.write.failed`).
 The TUI and gateway consume these via `RuntimeReadModels`, so there is no direct coupling between the loop and the display layer.
 
 ## Gateway / REST API (`src/hachi/gateway/fastapi_app.py`)
+
+`create_gateway_app` builds the app and includes one router per API area from `src/hachi/gateway/routes/`, with their models in `src/hachi/gateway/schemas/`.
 
 FastAPI control plane exposing:
 
@@ -154,7 +160,7 @@ See BB-4 in `docs/bug-bank.md`.
 
 ## Platform paths
 
-All user data goes through `get_hachi_paths()` (`src/hachi/core/paths.py`), which returns platformdirs-based paths:
+All user data goes through `get_hachi_paths()` (`src/hachi/core/config/_paths.py`), which returns platformdirs-based paths:
 
 | Directory | Contents |
 |-----------|---------|
@@ -216,6 +222,6 @@ The red dashed arrows are what `import-linter` blocks: the engine reaching back 
 - `og_engine` is pure: it may depend on `core` and nothing else in the tree.
 - The engine must not import the UI edges (`cli`, `tui`) or the `gateway` service.
 
-A handful of pre-existing inversion seams (for example `core.runtime.resume → cli.main`, `core.onboarding → gateway.workspace`) are frozen as commented `ignore_imports` entries.
+A handful of pre-existing inversion seams (for example `core.runtime.resume → cli.main`, `core.config._onboarding → gateway.workspace`) are frozen as commented `ignore_imports` entries.
 They are visible debt to retire behind a `core`-owned control-plane protocol, not new couplings to copy.
 Removing a seam makes its frozen entry error (so the allowlist self-cleans).

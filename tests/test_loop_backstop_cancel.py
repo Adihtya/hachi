@@ -17,10 +17,9 @@ import time
 from typing import Any
 from unittest.mock import MagicMock
 
-from hachi.core.cost import CostSnapshot, CostTracker
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
+from hachi.core.llm._cost import CostSnapshot, CostTracker
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -546,7 +545,7 @@ def test_iteration_limit_status_is_incomplete() -> None:
     overloading the status string. The graceful iteration-limit contract pins that
     to 'incomplete'.
     """
-    from hachi.core.runtime_events import SESSION_ITERATION_LIMIT
+    from hachi.core.events import SESSION_ITERATION_LIMIT
 
     events: list[tuple[str, dict]] = []
     llm = _SlowToolLLM(chunk_delay=0.0, n_chunks=1)

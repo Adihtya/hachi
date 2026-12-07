@@ -7,10 +7,8 @@ cached prefix is reused (0.1x reads) instead of rewritten every turn.
 
 from __future__ import annotations
 
-from hachi.core.llm import LLMResponse, TokenUsage
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
-from hachi.core.turn_context import TurnContext
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry, TurnContext
+from hachi.core.llm._client import LLMResponse, TokenUsage
 
 _BASE = "STABLE_BRAIN_AND_OG_CONTENT"
 

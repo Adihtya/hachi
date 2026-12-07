@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from hachi.core.agent import ToolRegistry
 from hachi.core.llm import LLMResponse, ToolCall
-from hachi.core.loop import ToolRegistry
 from hachi.core.memory import FTS5MemoryProvider, MemoryIndex, MemoryRecords, MemoryWriter
 from hachi.tools.delegation_tools import register_delegation_tools
 

@@ -13,11 +13,11 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-import hachi.core.config_loader
+import hachi.core.config._loader
+import hachi.core.config._paths
 import hachi.core.memory._backends
-import hachi.core.paths
 from hachi.cli.commands.memory import memory_app
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 
 FACT = "Deploys go out on Thursdays."
 PREFERENCE = "The user prefers dark mode."
@@ -33,7 +33,8 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HachiPaths:
         cache_dir=tmp_path / "cache",
         state_dir=tmp_path / "state",
     )
-    for module in (hachi.core.paths, hachi.core.config_loader, hachi.core.memory._backends):
+    modules = (hachi.core.config._paths, hachi.core.config._loader, hachi.core.memory._backends)
+    for module in modules:
         monkeypatch.setattr(module, "get_hachi_paths", lambda: isolated)
     isolated.config_dir.mkdir(parents=True)
     isolated.global_config_toml.write_text('[memory]\nbackend = "fts5_only"\n', encoding="utf-8")

@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from hachi.core.paths import HachiPaths
+from hachi.core.config import HachiPaths
 from hachi.gateway.control_plane import GatewayControlPlane
 from hachi.gateway.fastapi_app import create_gateway_app
 
@@ -70,13 +70,13 @@ def test_probe_ready_when_all_checks_pass(monkeypatch: pytest.MonkeyPatch, tmp_p
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
     # Reset worker slot so the worker check is "not started" (not a blocker).
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -96,12 +96,12 @@ def test_probe_not_ready_when_config_missing(
     paths = _make_paths(tmp_path, with_config=False)  # no settings.toml
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -117,12 +117,12 @@ def test_probe_not_ready_when_permissions_missing(
     paths = _make_paths(tmp_path, with_perms=False)  # no device-permissions.og
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -138,17 +138,17 @@ def test_probe_not_ready_when_api_key_absent(
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config(kind="anthropic", api_key_env="ANTHROPIC_API_KEY")
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     # No env key
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     # Secret store also returns nothing
     fake_store = MagicMock()
     fake_store.get.return_value = None
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: fake_store)
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_server.create_default_secret_store", lambda: fake_store)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -162,12 +162,12 @@ def test_probe_ready_for_keyless_provider(monkeypatch: pytest.MonkeyPatch, tmp_p
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config(kind="ollama", api_key_env="")
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -182,17 +182,17 @@ def test_probe_not_ready_when_store_dir_unwritable(
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
     def _exploding_mkstemp(**kwargs: Any) -> None:  # type: ignore[return]
         raise OSError("disk full")
 
     monkeypatch.setattr(tempfile, "mkstemp", _exploding_mkstemp)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -206,15 +206,15 @@ def test_probe_not_ready_when_worker_dead(monkeypatch: pytest.MonkeyPatch, tmp_p
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
 
     dead_worker = MagicMock()
     dead_worker.is_running = False
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", dead_worker)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", dead_worker)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     ready, blockers, checks = _gateway_readiness_probe()
 
@@ -230,12 +230,12 @@ def test_probe_checks_key_present_in_result(
     paths = _make_paths(tmp_path)
     fake_cfg = _make_fake_config()
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_cfg)
+    monkeypatch.setattr("hachi.cli.gateway_server.get_hachi_paths", lambda: paths)
+    monkeypatch.setattr("hachi.cli.gateway_server.load_effective_config", lambda: fake_cfg)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-key-123")
-    monkeypatch.setattr("hachi.cli.main._GATEWAY_RESIDENT_WORKER", None)
+    monkeypatch.setattr("hachi.cli.gateway_runtime._base._GATEWAY_RESIDENT_WORKER", None)
 
-    from hachi.cli.main import _gateway_readiness_probe
+    from hachi.cli.gateway_server import _gateway_readiness_probe
 
     _ready, _blockers, checks = _gateway_readiness_probe()
 

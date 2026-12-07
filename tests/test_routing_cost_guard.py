@@ -6,9 +6,7 @@ an explicit choice is respected, just surfaced loudly instead of hiding in confi
 
 from __future__ import annotations
 
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.policy import RoutingPolicy
-from hachi.core.routing.registry import ModelRegistry
+from hachi.core.llm import Capability, ModelRegistry, RoutingPolicy
 
 
 def _registry() -> ModelRegistry:
@@ -44,7 +42,7 @@ def test_silent_when_override_is_only_modestly_pricier() -> None:
 
 def test_validate_routing_reports_the_cost_warning() -> None:
     """BB-133: validate_routing called the guard without a registry, so it never warned."""
-    from hachi.core.routing.validate import validate_routing
+    from hachi.core.llm import validate_routing
 
     policy = RoutingPolicy(
         default_model="gpt-4o-mini",

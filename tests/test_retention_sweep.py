@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.checkpoints import CheckpointManager
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
+from hachi.core.storage import CheckpointManager
 from hachi.jobs.queue import (
     InMemoryJobQueue,
     Job,

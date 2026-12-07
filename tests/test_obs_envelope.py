@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("opentelemetry")
 
+from hachi.core.events import RuntimeEvent, now_iso  # noqa: E402
 from hachi.core.obs.envelope import TelemetryEnvelope, from_runtime_event  # noqa: E402
 from hachi.core.obs.spans import (  # noqa: E402
     ALLOWED_SPAN_ATTRS,
@@ -19,7 +20,6 @@ from hachi.core.obs.spans import (  # noqa: E402
     SPAN_MEMORY_RECALL,
     SPAN_TOOL_CALL,
 )
-from hachi.core.runtime_events import RuntimeEvent, now_iso  # noqa: E402
 
 
 def _event(name: str, payload: dict | None = None) -> RuntimeEvent:

@@ -23,7 +23,7 @@ class TestSessionStoreGhostSessions:
     """Ghost session prevention and cleanup."""
 
     def _make_store(self) -> Any:
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
             path = f.name
@@ -59,7 +59,7 @@ class TestSessionStoreGhostSessions:
 
     def test_delete_empty_sessions_removes_ghosts(self) -> None:
         """delete_empty_sessions must delete DB rows that have no messages."""
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
             path = f.name
@@ -144,7 +144,7 @@ class TestTavilyAutoActivate:
 
     def _make_minimal_config(self) -> Any:
         """Return a minimal ResolvedConfig-like object."""
-        from hachi.core.settings import ResolvedConfig
+        from hachi.core.config import ResolvedConfig
 
         return ResolvedConfig()
 
@@ -176,8 +176,8 @@ class TestTavilyAutoActivate:
 
     def test_tavily_registered_via_config_provider_name(self) -> None:
         """config.search.provider == 'tavily' must still register Tavily."""
+        from hachi.core.config import ResolvedConfig, SearchSettings
         from hachi.core.providers.registry import ProviderRegistry
-        from hachi.core.settings import ResolvedConfig, SearchSettings
 
         config = ResolvedConfig(search=SearchSettings(provider="tavily"))
         # Ensure env key is absent so registration is purely config-driven.
@@ -190,7 +190,7 @@ class TestTavilyAutoActivate:
 
 
 # ---------------------------------------------------------------------------
-# mcp_client.py: per-server err field in get_inventory
+# mcp/_client.py: per-server err field in get_inventory
 # ---------------------------------------------------------------------------
 
 
@@ -199,7 +199,7 @@ class TestMCPInventoryErr:
 
     def test_err_populated_on_failed_server(self) -> None:
         """get_inventory must include a non-None err when server failed to start."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         mgr = MCPManager()
         cfg = MCPServerConfig(
@@ -219,7 +219,7 @@ class TestMCPInventoryErr:
 
     def test_err_none_for_successful_server(self) -> None:
         """get_inventory must have err=None for successfully started servers."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConnection
 
         mgr = MCPManager()
         # Fabricate a server connection that appears alive by monkey-patching start.
@@ -243,7 +243,7 @@ class TestMCPInventoryErr:
 
     def test_status_starting_while_loading(self) -> None:
         """get_inventory must return 'starting' status while _loading is True."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConnection
 
         mgr = MCPManager()
         server = MCPServerConnection(name="starting-server", command="echo")
@@ -258,7 +258,7 @@ class TestMCPInventoryErr:
 
 
 # ---------------------------------------------------------------------------
-# settings.py: VoiceSettings fields
+# config/_settings.py: VoiceSettings fields
 # ---------------------------------------------------------------------------
 
 
@@ -266,7 +266,7 @@ class TestVoiceSettingsFields:
     """VoiceSettings must expose all required fields with sensible defaults."""
 
     def test_default_fields_present(self) -> None:
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings()
         assert v.elevenlabs_model == "eleven_turbo_v2_5"
@@ -276,7 +276,7 @@ class TestVoiceSettingsFields:
         assert v.tts_base_url is None
 
     def test_fields_overridable(self) -> None:
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings(
             stt_model="whisper-large",
@@ -293,7 +293,7 @@ class TestVoiceSettingsFields:
 
     def test_existing_fields_unchanged(self) -> None:
         """Existing fields (stt_provider, tts_provider, tts_voice, etc.) must still work."""
-        from hachi.core.settings import VoiceSettings
+        from hachi.core.config import VoiceSettings
 
         v = VoiceSettings(tts_provider="elevenlabs", tts_voice="nova")
         assert v.tts_provider == "elevenlabs"
@@ -310,28 +310,28 @@ class TestVoicePricing:
 
     def test_stt_whisper_cost_per_minute(self) -> None:
         """whisper-1 STT: $0.006 per minute."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("stt", "whisper-1", 10.0)
         assert abs(cost - 0.06) < 1e-9, f"Expected 0.06, got {cost}"
 
     def test_tts_tts1_cost_per_1k_chars(self) -> None:
         """tts-1 TTS: $0.015 per 1k chars; 5000 chars → $0.075."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "tts-1", 5000.0)
         assert abs(cost - 0.075) < 1e-9, f"Expected 0.075, got {cost}"
 
     def test_tts_elevenlabs_cost(self) -> None:
         """eleven_turbo_v2_5: $0.30 per 1k chars; 1000 chars → $0.30."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "eleven_turbo_v2_5", 1000.0)
         assert abs(cost - 0.30) < 1e-9, f"Expected 0.30, got {cost}"
 
     def test_tts_elevenlabs_prefix_match(self) -> None:
         """eleven prefix must match eleven_multilingual_v2 etc."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "eleven_multilingual_v2", 2000.0)
         # $0.30 / 1k chars × 2 k = $0.60
@@ -339,7 +339,7 @@ class TestVoicePricing:
 
     def test_tts1_hd_higher_than_tts1(self) -> None:
         """tts-1-hd must cost more than tts-1 for same char count."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost_hd = _voice_cost("tts", "tts-1-hd", 1000.0)
         cost_std = _voice_cost("tts", "tts-1", 1000.0)
@@ -347,7 +347,7 @@ class TestVoicePricing:
 
     def test_unknown_model_returns_zero(self) -> None:
         """Unknown model must return 0.0 cost, not raise."""
-        from hachi.core.cost import _voice_cost
+        from hachi.core.llm._cost import _voice_cost
 
         cost = _voice_cost("tts", "totally-unknown-model-xyz", 1000.0)
         assert cost == 0.0
@@ -355,7 +355,7 @@ class TestVoicePricing:
     def test_record_voice_usage_returns_cost(self) -> None:
         """record_voice_usage must return the computed cost and not raise."""
         # Patch the session_store module that record_voice_usage imports lazily.
-        import hachi.core.session_store as _ss_module
+        import hachi.core.sessions._store as _ss_module
 
         calls: list[tuple[str, float]] = []
 
@@ -373,7 +373,7 @@ class TestVoicePricing:
             fake_orch = MagicMock()
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
-                from hachi.core.cost import record_voice_usage
+                from hachi.core.llm import record_voice_usage
 
                 result = record_voice_usage("stt", "whisper-1", 5.0)
 
@@ -383,14 +383,14 @@ class TestVoicePricing:
 
     def test_record_voice_usage_never_raises(self) -> None:
         """record_voice_usage must return 0.0 on any internal error, never raise."""
-        import hachi.core.session_store as _ss_module
+        import hachi.core.sessions._store as _ss_module
 
         # Force the store constructor to raise so we exercise the except path.
         with patch.object(_ss_module, "SessionStore", side_effect=RuntimeError("boom")):
             fake_orch = MagicMock()
             fake_orch._get_session_store = MagicMock(side_effect=Exception("no gateway"))
             with patch.dict("sys.modules", {"hachi.gateway.orchestrator": fake_orch}):
-                from hachi.core.cost import record_voice_usage
+                from hachi.core.llm import record_voice_usage
 
                 result = record_voice_usage("tts", "tts-1", 500.0)
         # Must not raise; result is 0.0 (inner exception swallowed).
@@ -398,7 +398,7 @@ class TestVoicePricing:
 
 
 # ---------------------------------------------------------------------------
-# session_titler.py: cost_tracker param
+# sessions/_titler.py: cost_tracker param
 # ---------------------------------------------------------------------------
 
 
@@ -407,9 +407,9 @@ class TestTitlerCostTracker:
 
     def test_cost_tracker_receives_usage(self) -> None:
         """When cost_tracker is supplied, its record() method must be called."""
-        from hachi.core.cost import CostTracker
-        from hachi.core.llm import TokenUsage
-        from hachi.core.session_titler import generate_title
+        from hachi.core.llm import CostTracker
+        from hachi.core.llm._client import TokenUsage
+        from hachi.core.sessions import generate_title
 
         # Build a mock LLM response with usage (keyword args required by Pydantic).
         mock_usage = TokenUsage(
@@ -446,15 +446,15 @@ class TestTitlerCostTracker:
 
     def test_cost_tracker_none_does_not_raise(self) -> None:
         """generate_title with cost_tracker=None must work exactly as before."""
-        from hachi.core.session_titler import generate_title
+        from hachi.core.sessions import generate_title
 
         title = generate_title("Hello world", llm_client=None, cost_tracker=None)
         assert title == "Hello world"
 
     def test_cost_tracker_skipped_on_missing_usage(self) -> None:
         """If the LLM response has no usage, tracker.record() must not be called."""
-        from hachi.core.cost import CostTracker
-        from hachi.core.session_titler import generate_title
+        from hachi.core.llm import CostTracker
+        from hachi.core.sessions import generate_title
 
         class _NoUsageResponse:
             content = "Some Title"
@@ -478,7 +478,7 @@ class TestTitlerCostTracker:
 
 
 # ---------------------------------------------------------------------------
-# runtime_events.py: model field on usage event
+# events/_taxonomy.py: model field on usage event
 # ---------------------------------------------------------------------------
 
 
@@ -487,7 +487,7 @@ class TestUsageEventModelField:
 
     def test_model_field_forwarded(self) -> None:
         """adapt_event('usage', ...) must include model in the USAGE_UPDATED payload."""
-        from hachi.core.runtime_events import USAGE_UPDATED, adapt_event
+        from hachi.core.events import USAGE_UPDATED, adapt_event
 
         envelopes = adapt_event(
             "usage",
@@ -507,7 +507,7 @@ class TestUsageEventModelField:
 
     def test_model_defaults_none_when_absent(self) -> None:
         """When model is not in the payload, it must default to None (backward compat)."""
-        from hachi.core.runtime_events import adapt_event
+        from hachi.core.events import adapt_event
 
         envelopes = adapt_event("usage", {"estimated_cost_usd": 0.002})
         evt = envelopes[0].primary
@@ -516,7 +516,7 @@ class TestUsageEventModelField:
 
     def test_cache_token_fields_present(self) -> None:
         """cache_read_tokens and cache_write_tokens must be in the payload."""
-        from hachi.core.runtime_events import adapt_event
+        from hachi.core.events import adapt_event
 
         envelopes = adapt_event(
             "usage",
@@ -528,7 +528,7 @@ class TestUsageEventModelField:
 
     def test_usage_updated_payload_to_dict(self) -> None:
         """UsageUpdatedPayload.to_payload() must produce a complete dict."""
-        from hachi.core.runtime_events import UsageUpdatedPayload
+        from hachi.core.events import UsageUpdatedPayload
 
         p = UsageUpdatedPayload(
             model="claude-opus-4-8",
@@ -548,7 +548,7 @@ class TestUsageEventModelField:
 
     def test_usage_updated_payload_defaults(self) -> None:
         """UsageUpdatedPayload must default all fields to None for backward compat."""
-        from hachi.core.runtime_events import UsageUpdatedPayload
+        from hachi.core.events import UsageUpdatedPayload
 
         p = UsageUpdatedPayload()
         d = p.to_payload()
@@ -582,7 +582,7 @@ class TestModelPricingCompleteness:
         ],
     )
     def test_model_has_pricing(self, model_id: str) -> None:
-        from hachi.core.cost import pricing_for
+        from hachi.core.llm._cost import pricing_for
 
         in_price, out_price = pricing_for(model_id)
         assert in_price > 0, f"Input price must be > 0 for {model_id}"
@@ -590,8 +590,8 @@ class TestModelPricingCompleteness:
 
     def test_per_model_snapshot_present(self) -> None:
         """CostTracker.per_model_snapshot must be callable and return a dict."""
-        from hachi.core.cost import CostTracker
-        from hachi.core.llm import TokenUsage
+        from hachi.core.llm import CostTracker
+        from hachi.core.llm._client import TokenUsage
 
         tracker = CostTracker()
         tracker.record(

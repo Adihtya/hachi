@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any  # noqa: UP035
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.calendar import CalendarService
 from hachi.integrations.google.planning import PlanningService
 from hachi.integrations.google.tasks import TasksService
@@ -394,7 +394,7 @@ def test_hub_includes_tasks_and_planning_tools() -> None:
     """Verify the hub wires TasksService and PlanningService without importing OAuth."""
     from unittest.mock import MagicMock, patch
 
-    from hachi.core.loop import ToolRegistry
+    from hachi.core.agent import ToolRegistry
 
     fake_client = MagicMock()
     fake_client.oauth = MagicMock()
@@ -402,7 +402,7 @@ def test_hub_includes_tasks_and_planning_tools() -> None:
 
     with (
         patch("hachi.integrations.google.client.GoogleHTTPClient", return_value=fake_client),
-        patch("hachi.core.oauth.OAuthManager"),
+        patch("hachi.integrations.oauth.OAuthManager"),
     ):
         from hachi.integrations.google import GoogleIntegrationHub
 

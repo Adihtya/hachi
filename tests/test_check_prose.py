@@ -323,7 +323,7 @@ def test_merge_commits_are_skipped() -> None:
 
 def test_scope_excludes_verbatim_and_generated_files() -> None:
     assert cp.in_scope("README.md", RULES)
-    assert cp.in_scope("src/hachi/core/loop.py", RULES)
+    assert cp.in_scope("src/hachi/core/agent/_loop.py", RULES)
     assert cp.in_scope("frontend/Dockerfile", RULES)
     assert not cp.in_scope("CODE_OF_CONDUCT.md", RULES)
     assert not cp.in_scope("frontend/src/routeTree.gen.ts", RULES)

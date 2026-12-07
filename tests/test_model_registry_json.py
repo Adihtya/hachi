@@ -18,9 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from hachi.core.routing.descriptor import ModelDescriptor
-from hachi.core.routing.registry import ModelRegistry
-from hachi.core.routing.registry_data import load_model_registry_json
+from hachi.core.llm import ModelDescriptor, ModelRegistry
+from hachi.core.llm._routing.registry_data import load_model_registry_json
 
 _BUNDLED_JSON = Path(__file__).parent.parent / "src" / "hachi" / "data" / "model-registry.json"
 
@@ -306,7 +305,7 @@ class TestPhase2NewProviders:
 
     def test_new_providers_in_model_pricing(self) -> None:
         """Gemini and Grok entries must appear in MODEL_PRICING shim."""
-        from hachi.core.cost import MODEL_PRICING
+        from hachi.core.llm._cost import MODEL_PRICING
 
         for mid in self.GEMINI_MODELS + self.GROK_MODELS:
             assert mid in MODEL_PRICING, (

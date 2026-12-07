@@ -117,7 +117,7 @@ def build_core_registry():  # noqa: ANN201 (avoids circular import in type hint)
     The schemas are identical to what the real boot sequence registers, so token
     counts are accurate.
     """
-    from hachi.core.loop import ToolRegistry
+    from hachi.core.agent import ToolRegistry
     from hachi.gateway.orchestrator import _CORE_TOOL_NAMES, _GROUP_BY_TOOL_NAME
     from hachi.tools.memory_tools import register_memory_tools, register_session_tools
     from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools, register_og_tools
@@ -177,7 +177,7 @@ def count_prompt_tokens(
         Dict with ``system_tokens``, ``tool_tokens``, ``user_tokens``, ``total_tokens``,
         ``core_tool_count``, and ``method`` (always ``"offline"``) fields.
     """
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     if brain_content is None:
         brain_file = get_hachi_paths().brain_file
@@ -212,7 +212,7 @@ def count_prompt_tokens(
 
 def _load_config_env() -> None:
     """Load creds from config_dir/.env at call time (BB-8)."""
-    from hachi.core.paths import get_hachi_paths
+    from hachi.core.config import get_hachi_paths
 
     env_path = get_hachi_paths().config_dir / ".env"
     if not env_path.exists():
@@ -235,12 +235,9 @@ def measure_live() -> dict[str, Any]:
     """
     _load_config_env()
 
-    from hachi.core.config_loader import load_effective_config
-    from hachi.core.cost import CostTracker
-    from hachi.core.llm import create_llm_client
-    from hachi.core.loop import ExecutionLoop
-    from hachi.core.paths import get_hachi_paths
-    from hachi.core.sub_agent import SubAgentMemory
+    from hachi.core.agent import ExecutionLoop, SubAgentMemory
+    from hachi.core.config import get_hachi_paths, load_effective_config
+    from hachi.core.llm import CostTracker, create_llm_client
 
     config = load_effective_config()
     raw = config.model_dump(mode="python")

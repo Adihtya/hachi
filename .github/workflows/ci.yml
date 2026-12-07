@@ -96,7 +96,7 @@ jobs:
     #
     # The posture checks read the process environment and the resolved config, and
     # never open a file, so on their own they can't catch a credential committed to
-    # the tree. `--scan-tree` covers that: it runs `hachi/core/secret_scanner.py` over
+    # the tree. `--scan-tree` covers that: it runs `hachi/core/security/_secret_scanner.py` over
     # every tracked file and fails on `tree.committed_secret`. Deliberate test
     # fixtures are allowlisted by fingerprint in `.secret-scan-allowlist`. This comment
     # names the fixture values instead of quoting them, because a credential-shaped

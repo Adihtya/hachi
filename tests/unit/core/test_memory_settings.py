@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-import hachi.core.config_loader
-from hachi.core.config_loader import load_effective_config
+import hachi.core.config._loader
+from hachi.core.config import HachiPaths, MemorySettings, load_effective_config
 from hachi.core.memory import (
     FTS5MemoryProvider,
     describe_backend,
@@ -15,8 +15,6 @@ from hachi.core.memory import (
     resolve_provider,
     vector_search_supported,
 )
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import MemorySettings
 
 
 def test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite(
@@ -29,7 +27,7 @@ def test_a_settings_file_naming_the_removed_chroma_backend_loads_as_sqlite(
         cache_dir=tmp_path / "cache",
         state_dir=tmp_path / "state",
     )
-    monkeypatch.setattr(hachi.core.config_loader, "get_hachi_paths", lambda: paths)
+    monkeypatch.setattr(hachi.core.config._loader, "get_hachi_paths", lambda: paths)
     paths.config_dir.mkdir(parents=True)
     paths.global_config_toml.write_text(
         '[memory]\nbackend = "chroma"\ngraph = false\ncore_memory_max_entries = 1000\n',

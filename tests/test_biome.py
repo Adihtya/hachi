@@ -33,7 +33,7 @@ def test_frontend_scope_covers_sources_tests_and_styles() -> None:
     assert not biome.is_frontend("frontend/src/routeTree.gen.ts")
     assert not biome.is_frontend("frontend/src/lib/data/schema.d.ts")
     assert not biome.is_frontend("frontend/vite.config.ts")
-    assert not biome.is_frontend("src/hachi/core/loop.py")
+    assert not biome.is_frontend("src/hachi/core/agent/_loop.py")
 
 
 @needs_biome

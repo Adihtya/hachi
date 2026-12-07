@@ -2,7 +2,7 @@
 
 Exposes three tools, ``browse_web`` (navigate + read), ``browser_act``
 (click/fill/press/select), and ``browser_screenshot``, backed by a persistent
-:class:`~hachi.core.browser.BrowserController`. Outbound URLs are validated through
+:class:`~hachi.core.devices.BrowserController`. Outbound URLs are validated through
 ``net_guard`` (SSRF mitigation) and the whole capability is gated by permission tier
 (disabled in ``sandbox``). Every failure is returned as a readable message rather than
 raised, so the agent can recover or report it.
@@ -10,14 +10,13 @@ raised, so the agent can recover or report it.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.browser import BrowserController, BrowserUnavailable
-from hachi.core.loop import ToolRegistry
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.agent import ToolRegistry
+from hachi.core.config import read_env
+from hachi.core.devices import BrowserController, BrowserUnavailable
+from hachi.core.security import guard_untrusted, validate_outbound_url
 
 # Browsing performs live web actions (form fills, clicks); keep it out of the
 # locked-down sandbox tier. Guided + unrestricted may use it.
@@ -33,7 +32,7 @@ def _tier_blocked(gate: Any | None) -> str | None:
 
 
 def _allow_private() -> bool:
-    return os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
+    return read_env("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
         "1",
         "true",
         "yes",

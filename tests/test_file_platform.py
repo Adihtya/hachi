@@ -20,8 +20,9 @@ from unittest.mock import patch
 
 import pytest
 
-from hachi.core.event_bus import EventBus
-from hachi.core.files.store import (
+from hachi.core.events import FILE_UPLOADED, EventBus, RuntimeEvent
+from hachi.core.storage import apply_migrations
+from hachi.core.storage._files import (
     FileMetaStore,
     FilePipeline,
     LocalStorageProvider,
@@ -31,8 +32,6 @@ from hachi.core.files.store import (
     _build_extractor_chain,
     find_extractor,
 )
-from hachi.core.migrations import apply_migrations
-from hachi.core.runtime_events import FILE_UPLOADED, RuntimeEvent
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -256,7 +255,7 @@ class TestExtractorDegradation:
         meta = pipeline.ingest("f.pdf", "application/pdf", io.BytesIO(b"%PDF-1.4 fake"))
 
         # get_hachi_paths is a local import inside handle_auto_extract; patch at source.
-        with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
+        with patch("hachi.core.config._paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
 
@@ -363,8 +362,8 @@ class TestSecurity:
         from hachi.core.runtime.job_handlers import handle_auto_extract
 
         with (
-            patch("hachi.core.paths.get_hachi_paths") as mock_paths,
-            patch("hachi.core.untrusted_content.guard_untrusted") as mock_guard,
+            patch("hachi.core.config._paths.get_hachi_paths") as mock_paths,
+            patch("hachi.core.security._untrusted_content.guard_untrusted") as mock_guard,
         ):
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
@@ -448,7 +447,7 @@ class TestReactive:
         # get_hachi_paths is a local import; patch at source module.
         pipeline = _make_pipeline(tmp_path, bus=bus)
 
-        with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
+        with patch("hachi.core.config._paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
 
@@ -463,7 +462,7 @@ class TestReactive:
         pipeline = _make_pipeline(tmp_path)
         meta = pipeline.ingest("txt.txt", "text/plain", _text_stream("extractable content"))
 
-        with patch("hachi.core.paths.get_hachi_paths") as mock_paths:
+        with patch("hachi.core.config._paths.get_hachi_paths") as mock_paths:
             mock_paths.return_value.files_db = tmp_path / "files.db"
             mock_paths.return_value.blobs_dir = tmp_path / "blobs"
 
@@ -496,7 +495,7 @@ class TestReactive:
         extracted_events: list[Any] = []
 
         with (
-            patch("hachi.core.paths.get_hachi_paths") as mock_paths,
+            patch("hachi.core.config._paths.get_hachi_paths") as mock_paths,
             patch("hachi.core.runtime.job_handlers._emit_file_extracted") as mock_emit,
         ):
             mock_paths.return_value.files_db = tmp_path / "files.db"
@@ -523,7 +522,7 @@ class TestReactive:
 
 class TestFileMetaStore:
     def test_save_and_get(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         meta = FileMeta(
@@ -545,7 +544,7 @@ class TestFileMetaStore:
         assert store.get("nonexistent") is None
 
     def test_list_all_returns_records(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         for i in range(3):
@@ -563,7 +562,7 @@ class TestFileMetaStore:
         assert len(all_metas) == 3
 
     def test_update_status(self, tmp_path: Path) -> None:
-        from hachi.core.files.store import FileMeta
+        from hachi.core.storage import FileMeta
 
         store = _make_store(tmp_path)
         meta = FileMeta(
@@ -614,7 +613,7 @@ class TestLocalStorageProvider:
 
 
 # ---------------------------------------------------------------------------
-# paths.py: blobs_dir and files_db
+# config/_paths.py: blobs_dir and files_db
 # ---------------------------------------------------------------------------
 
 
@@ -622,7 +621,7 @@ class TestPaths:
     def test_blobs_dir_is_under_data_dir(self) -> None:
         from pathlib import Path
 
-        from hachi.core.paths import HachiPaths
+        from hachi.core.config import HachiPaths
 
         paths = HachiPaths(
             config_dir=Path("/tmp/cfg"),
@@ -635,7 +634,7 @@ class TestPaths:
     def test_files_db_is_under_state_dir(self) -> None:
         from pathlib import Path
 
-        from hachi.core.paths import HachiPaths
+        from hachi.core.config import HachiPaths
 
         paths = HachiPaths(
             config_dir=Path("/tmp/cfg"),
@@ -647,13 +646,13 @@ class TestPaths:
 
 
 # ---------------------------------------------------------------------------
-# settings.py: FileSettings in ResolvedConfig
+# config/_settings.py: FileSettings in ResolvedConfig
 # ---------------------------------------------------------------------------
 
 
 class TestFileSettings:
     def test_default_file_settings_created(self) -> None:
-        from hachi.core.settings import ResolvedConfig
+        from hachi.core.config import ResolvedConfig
 
         cfg = ResolvedConfig()
         assert cfg.files.max_size_bytes == 50 * 1024 * 1024
@@ -662,7 +661,7 @@ class TestFileSettings:
         assert cfg.files.scan_hook == "noop"
 
     def test_file_settings_extra_ignore(self) -> None:
-        from hachi.core.settings import FileSettings
+        from hachi.core.config._settings import FileSettings
 
         fs = FileSettings(**{"unknown_key": "value", "max_size_bytes": 1024})  # type: ignore[arg-type]
         assert fs.max_size_bytes == 1024
@@ -677,7 +676,7 @@ class TestRegisteredFileToolsPermissionGate:
     """
 
     def _make_gate(self, tmp_path: Path) -> Any:
-        from hachi.core.permissions import PermissionGate, generate_permissions_og
+        from hachi.core.security import PermissionGate, generate_permissions_og
 
         allowed = tmp_path / "allowed"
         allowed.mkdir(parents=True, exist_ok=True)
@@ -687,7 +686,7 @@ class TestRegisteredFileToolsPermissionGate:
         return PermissionGate(pf), allowed
 
     def test_registered_tools_do_not_crash_on_call(self, tmp_path: Path) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.tools.file_tools import register_file_tools
 
         gate, allowed = self._make_gate(tmp_path)
@@ -700,7 +699,7 @@ class TestRegisteredFileToolsPermissionGate:
         assert isinstance(result, str)
 
     def test_registered_tools_honor_a_denied_permission(self, tmp_path: Path) -> None:
-        from hachi.core.loop import ToolRegistry
+        from hachi.core.agent import ToolRegistry
         from hachi.tools.file_tools import register_file_tools
 
         gate, _allowed = self._make_gate(tmp_path)

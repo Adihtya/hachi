@@ -16,8 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.notifier import DesktopNotifier, DigestBuffer, EmailNotifier
+from hachi.core.agent import ToolRegistry
+from hachi.core.devices import DesktopNotifier, DigestBuffer, EmailNotifier
 
 # Module-level shared digest buffer (one per process).
 _SHARED_DIGEST_BUFFER: DigestBuffer | None = None
@@ -233,7 +233,7 @@ def register_notification_tools(
     """Register desktop-notification, email-digest, and batched-digest tools.
 
     Args:
-        registry: The agent's :class:`~hachi.core.loop.ToolRegistry`.
+        registry: The agent's :class:`~hachi.core.agent.ToolRegistry`.
         notifier: Injectable :class:`DesktopNotifier`; defaults to live OS calls.
         email_notifier: Injectable :class:`EmailNotifier`; defaults to env-based config.
         digest_buffer: Injectable :class:`DigestBuffer`; defaults to the shared instance.

@@ -289,3 +289,35 @@ def test_adapter_without_registry_passes_through(tmp_path):
     assert len(messages) == 1
     # No annotation: no registry configured
     assert messages[0].text == "/check_mail"
+
+
+def test_tg_call_posts_json_via_httpx(tmp_path, monkeypatch) -> None:
+    captured: dict = {}
+
+    class _Resp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"ok": True}
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            captured["timeout"] = kwargs.get("timeout")
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def post(self, url: str, json: dict | None = None, headers: dict | None = None) -> _Resp:
+            captured["url"] = url
+            captured["json"] = json
+            return _Resp()
+
+    monkeypatch.setattr("hachi.channels.telegram_commands.httpx.Client", _Client)
+    reg = TelegramCommandRegistry("tok", skills_dir=tmp_path)
+    assert reg._tg_call("setMyCommands", {"commands": []}) == {"ok": True}
+    assert captured["json"] == {"commands": []}
+    assert captured["timeout"] == 15.0

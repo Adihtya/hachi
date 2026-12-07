@@ -17,8 +17,7 @@ from typing import Any
 
 import pytest
 
-from hachi.core.event_bus import EventBus
-from hachi.core.runtime_events import RuntimeEvent, adapt_event, now_iso
+from hachi.core.events import EventBus, RuntimeEvent, adapt_event, now_iso
 from hachi.jobs import Job, JobRegistry, JobStatus, JobWorker, SQLiteJobQueue
 from hachi.jobs.queue import InMemoryJobQueue
 
@@ -373,10 +372,10 @@ class TestHandlerCorrections:
     def test_generate_title_uses_fallback_title_not_llm(self) -> None:
         """handle_generate_title uses fallback_title (no LLM) in durable path."""
         from hachi.core.runtime.job_handlers import handle_generate_title
-        from hachi.core.session_titler import fallback_title
+        from hachi.core.sessions import fallback_title
 
         # Patch SessionStore at the source module level (it's imported lazily inside
-        # handle_generate_title, so we patch hachi.core.session_store.SessionStore).
+        # handle_generate_title, so we patch hachi.core.sessions._store.SessionStore).
         with pytest.MonkeyPatch().context() as mp:
             stored: list[tuple[str, str]] = []
 
@@ -384,7 +383,7 @@ class TestHandlerCorrections:
                 def set_session_title(self, sid: str, title: str) -> None:
                     stored.append((sid, title))
 
-            mp.setattr("hachi.core.session_store.SessionStore", _FakeStore, raising=True)
+            mp.setattr("hachi.core.sessions._store.SessionStore", _FakeStore, raising=True)
             result = handle_generate_title(
                 session_id="s1",
                 user_message="Fix the login bug",

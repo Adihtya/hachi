@@ -12,10 +12,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typer.testing import CliRunner
 
-from hachi.cli.main import (
-    KNOWN_CREDENTIAL_KEYS,
-    app,
-)
+from hachi.cli.commands.credentials import KNOWN_CREDENTIAL_KEYS
+from hachi.cli.main import app
 
 runner = CliRunner()
 
@@ -42,8 +40,8 @@ def _make_vault(
 
 
 def _patch_vault(vault: MagicMock):
-    """Patch _get_vault in hachi.cli.main to return the given mock vault."""
-    return patch("hachi.cli.main._get_vault", return_value=vault)
+    """Patch _get_vault in the credentials commands to return the given mock vault."""
+    return patch("hachi.cli.commands.credentials._get_vault", return_value=vault)
 
 
 # ---------------------------------------------------------------------------
@@ -292,7 +290,7 @@ class TestOgHistoryRollback:
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             result = runner.invoke(app, ["og", "history", "no-such-skill"])
 
@@ -301,7 +299,7 @@ class TestOgHistoryRollback:
 
     def test_og_history_shows_versions(self, tmp_path: Path) -> None:
         """After recording versions, history command lists them."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -321,7 +319,7 @@ class TestOgHistoryRollback:
             skills_dir=skills_dir,
         )
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             result = runner.invoke(app, ["og", "history", "my-skill"])
 
@@ -333,7 +331,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_restores_content(self, tmp_path: Path) -> None:
         """Rollback rewrites the skill file with the historical snapshot."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -348,7 +346,7 @@ class TestOgHistoryRollback:
         skill_file = skills_dir / "my-skill.og"
         skill_file.write_text(v2_content, encoding="utf-8")
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             result = runner.invoke(app, ["og", "rollback", "my-skill", "--version", "1"])
 
@@ -361,7 +359,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_records_new_version(self, tmp_path: Path) -> None:
         """After rollback, a new human-authored version is recorded in history."""
-        from hachi.core.og_history import list_versions, record_version
+        from hachi.core.skills import list_versions, record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -375,7 +373,7 @@ class TestOgHistoryRollback:
         skill_file = skills_dir / "skill-a.og"
         skill_file.write_text(v2_content, encoding="utf-8")
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             runner.invoke(app, ["og", "rollback", "skill-a", "--version", "1"])
 
@@ -387,14 +385,14 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_nonexistent_version_errors(self, tmp_path: Path) -> None:
         """Rollback to a version that doesn't exist must exit non-zero."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
 
         record_version("skill-b", "::name skill-b\n", "human", "v1", skills_dir=skills_dir)
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             result = runner.invoke(app, ["og", "rollback", "skill-b", "--version", "99"])
 
@@ -403,7 +401,7 @@ class TestOgHistoryRollback:
 
     def test_og_rollback_creates_learned_subdirectory_target(self, tmp_path: Path) -> None:
         """Rollback targets an existing learned/<name>.og file when it's the current location."""
-        from hachi.core.og_history import record_version
+        from hachi.core.skills import record_version
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -420,7 +418,7 @@ class TestOgHistoryRollback:
         skill_file = learned_dir / "skill-c.og"
         skill_file.write_text(v2_content, encoding="utf-8")
 
-        with patch("hachi.cli.main.get_hachi_paths") as mock_paths:
+        with patch("hachi.cli.commands.og.get_hachi_paths") as mock_paths:
             mock_paths.return_value.skills_dir = skills_dir
             result = runner.invoke(app, ["og", "rollback", "skill-c", "--version", "1"])
 

@@ -21,7 +21,7 @@ import pytest
 
 
 def test_memory_backend_literal_fts5_only() -> None:
-    from hachi.core.settings import MemorySettings
+    from hachi.core.config import MemorySettings
 
     s = MemorySettings(backend="fts5_only")
     assert s.backend == "fts5_only"
@@ -33,8 +33,8 @@ def test_memory_backend_literal_fts5_only() -> None:
 
 
 def test_resolve_provider_fts5_only() -> None:
+    from hachi.core.config import MemorySettings
     from hachi.core.memory import FTS5MemoryProvider, resolve_provider
-    from hachi.core.settings import MemorySettings
 
     settings = MemorySettings(backend="fts5_only")
     provider = resolve_provider(settings)

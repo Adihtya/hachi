@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.google.calendar import CalendarService
 from hachi.integrations.google.client import GoogleHTTPClient
 from hachi.integrations.google.contacts import ContactsService
@@ -25,7 +25,7 @@ from hachi.integrations.google.sheets import SheetsService
 from hachi.integrations.google.tasks import TasksService
 
 if TYPE_CHECKING:
-    from hachi.core.approvals import ActionApprover
+    from hachi.core.security import ActionApprover
 
 
 class GoogleIntegrationHub:

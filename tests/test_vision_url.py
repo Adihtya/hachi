@@ -7,7 +7,7 @@ import base64
 import httpx
 
 import hachi.tools.vision_tools as vt
-from hachi.core.tool_results import ToolResultBlocks
+from hachi.core.agent import ToolResultBlocks
 from hachi.tools.vision_tools import _make_view_image
 
 _PNG = base64.b64decode(

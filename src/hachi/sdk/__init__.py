@@ -46,33 +46,33 @@ __all__ = [
 # Runtime events: expose the module as ``sdk.events`` so callers can write
 # ``from hachi.sdk import events; events.SESSION_CHAT_COMPLETED``
 # ---------------------------------------------------------------------------
-from hachi.core import runtime_events as events
+from hachi.core import events as events
+from hachi.core.agent import ToolRegistry as ToolRegistry
 
 # ---------------------------------------------------------------------------
 # Provider seam
 # ---------------------------------------------------------------------------
 from hachi.core.llm import BaseLLMClient as BaseLLMClient
-from hachi.core.loop import ToolRegistry as ToolRegistry
 
 # ---------------------------------------------------------------------------
 # Pack authoring
 # ---------------------------------------------------------------------------
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     OgPackManifest as OgPackManifest,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     PackScope as PackScope,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     ScheduleBudget as ScheduleBudget,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     parse_pack_toml as parse_pack_toml,
 )
-from hachi.core.og_pack import (
+from hachi.core.skills import (
     render_consent_sheet as render_consent_sheet,
 )
-from hachi.gateway.tool_registration import ToolSpec as ToolSpec
+from hachi.tools.registration import ToolSpec as ToolSpec
 
 # ---------------------------------------------------------------------------
 # Semver introspection

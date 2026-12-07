@@ -7,9 +7,8 @@ uncallable.
 
 from __future__ import annotations
 
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
 from hachi.tools.og_tools import USE_TOOLS_SCHEMA, _make_use_tools
 
 _EMPTY_SCHEMA = {"type": "object", "properties": {}, "required": []}

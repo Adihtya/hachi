@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.core.oauth import OAuthCallbackHandler, OAuthManager
+from hachi.integrations.oauth import OAuthCallbackHandler, OAuthManager
 
 
 class _MemorySecretStore:
@@ -29,7 +29,7 @@ class _MemorySecretStore:
 
 
 def test_google_oauth_requires_client_id(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: None)
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: None)
 
     with pytest.raises(RuntimeError, match="Missing GOOGLE_CLIENT_ID"):
         OAuthManager._require_google_client_id()
@@ -52,11 +52,11 @@ def test_oauth_callback_rejects_state_mismatch() -> None:
 
 
 def test_google_browser_flow_fails_when_callback_port_8080_is_in_use(monkeypatch) -> None:
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
-    monkeypatch.setattr("hachi.core.oauth._google_client_secret", lambda: None)
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: "client-id")
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_secret", lambda: None)
     monkeypatch.delenv("HACHI_OAUTH_NONINTERACTIVE", raising=False)  # hermetic vs flag pollution
     monkeypatch.setattr(
-        "hachi.core.oauth.HTTPServer",
+        "hachi.integrations.oauth.HTTPServer",
         lambda *_a, **_k: (_ for _ in ()).throw(OSError("Address already in use")),
     )
 
@@ -77,11 +77,11 @@ def test_google_browser_flow_fails_closed_when_consent_is_cancelled(monkeypatch)
         def handle_request(self) -> None:
             self.auth_code = None
 
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
-    monkeypatch.setattr("hachi.core.oauth._google_client_secret", lambda: None)
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: "client-id")
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_secret", lambda: None)
     monkeypatch.delenv("HACHI_OAUTH_NONINTERACTIVE", raising=False)  # hermetic vs flag pollution
-    monkeypatch.setattr("hachi.core.oauth.HTTPServer", _FakeServer)
-    monkeypatch.setattr("hachi.core.oauth.webbrowser.open", lambda *_a, **_k: True)
+    monkeypatch.setattr("hachi.integrations.oauth.HTTPServer", _FakeServer)
+    monkeypatch.setattr("hachi.integrations.oauth.webbrowser.open", lambda *_a, **_k: True)
 
     manager = OAuthManager(secret_store=_MemorySecretStore())
 
@@ -98,9 +98,9 @@ def test_google_token_refresh_failure_propagates(monkeypatch) -> None:
         def json(self):
             return {"error": "invalid_grant", "error_description": "Token has been expired"}
 
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
-    monkeypatch.setattr("hachi.core.oauth._google_client_secret", lambda: None)
-    monkeypatch.setattr("hachi.core.oauth.httpx.post", lambda *_a, **_k: _FailingResponse())
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: "client-id")
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_secret", lambda: None)
+    monkeypatch.setattr("hachi.integrations.oauth.httpx.post", lambda *_a, **_k: _FailingResponse())
 
     manager = OAuthManager(secret_store=_MemorySecretStore())
 
@@ -119,7 +119,7 @@ def test_client_id_set_after_import_is_resolved(monkeypatch) -> None:
     # The original bug: GOOGLE_CLIENT_ID was captured once at import, so a value set
     # later (e.g. .env merged at CLI startup, or a different import order) was never seen
     # and every Google tool failed "Missing GOOGLE_CLIENT_ID". Resolution is now lazy.
-    from hachi.core import oauth
+    from hachi.integrations import oauth
 
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "configured-late-123")
     assert oauth._google_client_id() == "configured-late-123"
@@ -127,7 +127,7 @@ def test_client_id_set_after_import_is_resolved(monkeypatch) -> None:
 
 
 def test_env_var_takes_precedence_over_dotenv(monkeypatch, tmp_path) -> None:
-    from hachi.core import oauth
+    from hachi.integrations import oauth
 
     (tmp_path / ".env").write_text("GOOGLE_CLIENT_ID=from-dotenv\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
@@ -136,7 +136,7 @@ def test_env_var_takes_precedence_over_dotenv(monkeypatch, tmp_path) -> None:
 
 
 def test_resolve_falls_back_to_project_dotenv(monkeypatch, tmp_path) -> None:
-    from hachi.core import oauth
+    from hachi.integrations import oauth
 
     # Not in the process environment, but present in the project .env → still resolved.
     monkeypatch.delenv("HACHI_TEST_ONLY_KEY", raising=False)
@@ -148,7 +148,7 @@ def test_resolve_falls_back_to_project_dotenv(monkeypatch, tmp_path) -> None:
 
 
 def test_read_dotenv_value_ignores_comments_and_missing(tmp_path) -> None:
-    from hachi.core import oauth
+    from hachi.integrations import oauth
 
     p = tmp_path / ".env"
     p.write_text("# header\n\nFOO=bar\nBAZ = qux \n", encoding="utf-8")
@@ -162,14 +162,14 @@ def test_browser_flow_fails_fast_when_noninteractive(monkeypatch) -> None:
     # In a headless server (gateway/serve sets HACHI_OAUTH_NONINTERACTIVE), a first-time
     # Google auth must raise a clear "hachi google-auth" error immediately. It must never
     # open a browser or block on a local callback server.
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: "client-id")
     monkeypatch.setenv("HACHI_OAUTH_NONINTERACTIVE", "1")
     monkeypatch.setattr(
-        "hachi.core.oauth.HTTPServer",
+        "hachi.integrations.oauth.HTTPServer",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("server must not start")),
     )
     monkeypatch.setattr(
-        "hachi.core.oauth.webbrowser.open",
+        "hachi.integrations.oauth.webbrowser.open",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("browser must not open")),
     )
     manager = OAuthManager(secret_store=_MemorySecretStore())
@@ -213,14 +213,14 @@ def test_noninteractive_error_mentions_correct_cli_command(monkeypatch) -> None:
     message must direct the user to `hachi google-auth`, not `hachi auth google`
     (which does not exist as a CLI command).
     """
-    monkeypatch.setattr("hachi.core.oauth._google_client_id", lambda: "client-id")
+    monkeypatch.setattr("hachi.integrations.oauth._google_client_id", lambda: "client-id")
     monkeypatch.setenv("HACHI_OAUTH_NONINTERACTIVE", "1")
     monkeypatch.setattr(
-        "hachi.core.oauth.HTTPServer",
+        "hachi.integrations.oauth.HTTPServer",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("server must not start")),
     )
     monkeypatch.setattr(
-        "hachi.core.oauth.webbrowser.open",
+        "hachi.integrations.oauth.webbrowser.open",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("browser must not open")),
     )
     manager = OAuthManager(secret_store=_MemorySecretStore())
