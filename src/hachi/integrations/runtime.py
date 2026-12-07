@@ -1,5 +1,4 @@
-"""
-Integration Runtime
+"""Persistent service connections for Hachi.
 
 This module manages persistent service connections for Hachi.
 It bridges the gap between .og file definitions and live API connections,
@@ -18,20 +17,20 @@ Supported integration types:
 """
 
 import smtplib
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
+
+import httpx
 
 from hachi.core.agent import ToolRegistry
 from hachi.og_engine.parser import OGNode
 
 
 class IntegrationRuntime:
-    """
-    Manages the lifecycle of all active service integrations.
+    """Manages the lifecycle of all active service integrations.
+
     Loads credentials from env nodes, establishes persistent connections
     from integration nodes, and registers live tool handlers.
     """
@@ -47,8 +46,8 @@ class IntegrationRuntime:
     # ==========================================
 
     def load_env_node(self, node: OGNode):
-        """
-        Ingest credentials from a role=env node's ::dense block.
+        """Ingest credentials from a role=env node's ::dense block.
+
         Parses key=value pairs and merges them into the flat credential store.
 
         Args:
@@ -63,8 +62,7 @@ class IntegrationRuntime:
                 self._env[key.strip()] = value.strip()
 
     def get_credential(self, key: str) -> str | None:
-        """
-        Retrieve a credential by its key name.
+        """Retrieve a credential by its key name.
 
         Args:
             key: The credential key (e.g., 'GMAIL_APP_PASSWORD').
@@ -79,9 +77,7 @@ class IntegrationRuntime:
     # ==========================================
 
     def setup_integration(self, node: OGNode) -> bool:
-        """
-        Read an integration node's ::config, establish a persistent connection,
-        and create a callable handler function.
+        """Set up a persistent connection from an integration node's config.
 
         Args:
             node: An OGNode with role='integration'.
@@ -107,8 +103,7 @@ class IntegrationRuntime:
             return False
 
     def register_tools(self, registry: ToolRegistry):
-        """
-        Register all active integration handlers as real tools in the ToolRegistry.
+        """Register all active integration handlers as real tools in the ToolRegistry.
 
         Args:
             registry: The tool registry to mount tools onto.
@@ -140,8 +135,7 @@ class IntegrationRuntime:
     # ==========================================
 
     def _setup_smtp(self, node: OGNode) -> bool:
-        """
-        Establish a persistent SMTP connection using config from the .og file.
+        """Establish a persistent SMTP connection using config from the .og file.
 
         Expected ::config keys:
             type: smtp
@@ -213,8 +207,7 @@ class IntegrationRuntime:
     # ==========================================
 
     def _setup_http(self, node: OGNode) -> bool:
-        """
-        Create a persistent HTTP session handler for REST API calls.
+        """Create a persistent HTTP session handler for REST API calls.
 
         Expected ::config keys:
             type: http
@@ -257,15 +250,15 @@ class IntegrationRuntime:
                         raise ValueError(f"Invalid request path: {path!r}")
 
                 url = f"{base_url.rstrip('/')}/{path}"
-                data = body.encode("utf-8") if body else None
+                content = body.encode("utf-8") if body else None
 
-                req = urllib.request.Request(url, data=data, headers=headers, method=method)
-
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    response_body = resp.read().decode("utf-8")
-                    return f"Status: {resp.status}\n{response_body[:2000]}"
-            except urllib.error.HTTPError as e:
-                return f"HTTP Error {e.code}: {e.read().decode('utf-8')[:500]}"
+                with httpx.Client(timeout=30.0, follow_redirects=False) as client:
+                    resp = client.request(method, url, content=content, headers=headers)
+                    resp.raise_for_status()
+                    response_body = resp.text
+                    return f"Status: {resp.status_code}\n{response_body[:2000]}"
+            except httpx.HTTPStatusError as e:
+                return f"HTTP Error {e.response.status_code}: {e.response.text[:500]}"
             except Exception as e:
                 return f"Request failed: {str(e)}"
 
@@ -278,8 +271,7 @@ class IntegrationRuntime:
     # ==========================================
 
     def _build_tool_schema(self, node: OGNode) -> dict[str, Any] | None:
-        """
-        Build an Anthropic-compatible tool JSON schema from the node's ::tool block.
+        """Build an Anthropic-compatible tool JSON schema from the node's ::tool block.
 
         Expected ::tool keys:
             name: send_email

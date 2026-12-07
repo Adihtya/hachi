@@ -1,13 +1,14 @@
 """Tests for `hachi gateway-status`.
 
-Fully offline: urllib calls are mocked so no real HTTP connection is made.
+Fully offline: httpx calls are mocked so no real HTTP connection is made.
 """
 
 from __future__ import annotations
 
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
+import httpx
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
@@ -15,30 +16,53 @@ from hachi.cli.main import app
 runner = CliRunner()
 
 
-def _mock_urlopen(status: int = 200, body: bytes = b'{"status": "ok"}'):
-    """Return a context-manager mock that urllib.request.urlopen will return."""
-    resp = MagicMock()
-    resp.status = status
-    resp.read.return_value = body
-    resp.__enter__ = lambda self: self
-    resp.__exit__ = MagicMock(return_value=False)
-    return resp
+class _FakeResponse:
+    def __init__(self, status: int = 200, body: str = '{"status": "ok"}') -> None:
+        self.status_code = status
+        self.text = body
+
+
+class _FakeClient:
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        self._error = kwargs.pop("_error", None)
+        self._response = kwargs.pop("_response", _FakeResponse())
+
+    def __enter__(self) -> _FakeClient:
+        if self._error is not None:
+            raise self._error
+        return self
+
+    def __exit__(self, *args: object) -> bool:
+        return False
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> _FakeResponse:
+        return self._response
+
+
+def _patch_ok(status: int = 200):
+    resp = _FakeResponse(status=status)
+    return patch("httpx.Client", lambda *a, **k: _FakeClient(_response=resp))
+
+
+def _patch_connect_error():
+    err = httpx.ConnectError("Connection refused")
+    return patch("httpx.Client", lambda *a, **k: _FakeClient(_error=err))
 
 
 class TestGatewayStatusReachable:
     def test_reachable_exits_0(self) -> None:
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen()):
+        with _patch_ok():
             result = runner.invoke(app, ["gateway-status"])
         assert result.exit_code == 0
 
     def test_reachable_shows_host_port(self) -> None:
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen()):
+        with _patch_ok():
             result = runner.invoke(app, ["gateway-status"])
         assert "127.0.0.1" in result.output
         assert "8787" in result.output
 
     def test_json_output_reachable(self) -> None:
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen()):
+        with _patch_ok():
             result = runner.invoke(app, ["gateway-status", "--json"])
         assert result.exit_code == 0
         data = json.loads(result.output)
@@ -47,13 +71,13 @@ class TestGatewayStatusReachable:
         assert data["port"] == 8787
 
     def test_json_includes_http_status(self) -> None:
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen(status=200)):
+        with _patch_ok(status=200):
             result = runner.invoke(app, ["gateway-status", "--json"])
         data = json.loads(result.output)
         assert data["http_status"] == 200
 
     def test_custom_host_port(self) -> None:
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen()):
+        with _patch_ok():
             result = runner.invoke(
                 app, ["gateway-status", "--host", "0.0.0.0", "--port", "9999", "--json"]
             )
@@ -64,22 +88,12 @@ class TestGatewayStatusReachable:
 
 class TestGatewayStatusUnreachable:
     def test_unreachable_exits_1(self) -> None:
-        import urllib.error
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.URLError("Connection refused"),
-        ):
+        with _patch_connect_error():
             result = runner.invoke(app, ["gateway-status"])
         assert result.exit_code == 1
 
     def test_unreachable_json_has_status_unreachable(self) -> None:
-        import urllib.error
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.URLError("Connection refused"),
-        ):
+        with _patch_connect_error():
             result = runner.invoke(app, ["gateway-status", "--json"])
         assert result.exit_code == 1
         data = json.loads(result.output)
@@ -87,11 +101,6 @@ class TestGatewayStatusUnreachable:
         assert "error" in data
 
     def test_unreachable_human_output_shows_start_hint(self) -> None:
-        import urllib.error
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.URLError("Connection refused"),
-        ):
+        with _patch_connect_error():
             result = runner.invoke(app, ["gateway-status"])
         assert "hachi gateway" in result.output

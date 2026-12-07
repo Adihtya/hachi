@@ -496,3 +496,39 @@ class TestNetGuard:
 
         # The raw key must NOT appear in os.environ under the vault key name
         assert os.environ.get(vault_key) != raw_key, "API key was leaked into os.environ"
+
+
+def test_connection_uses_httpx() -> None:
+    from hachi.gateway.provider_admin import test_connection
+
+    cfg = _make_config()
+    cfg.provider = ProviderSettings(
+        kind="ollama", model="llama3", base_url="http://localhost:11434"
+    )
+    ctx_load, ctx_write, _ = _patch_config(cfg)
+
+    class _Resp:
+        status_code = 200
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def get(self, url: str, headers: dict[str, str] | None = None) -> _Resp:
+            return _Resp()
+
+    with (
+        ctx_load,
+        ctx_write,
+        patch("hachi.gateway._net_guard.is_safe_outbound_url", return_value=True),
+        patch("hachi.gateway.provider_admin.httpx.Client", _Client),
+    ):
+        result = test_connection("__primary__")
+    assert result["ok"] is True
+    assert "200" in result["detail"]

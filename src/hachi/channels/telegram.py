@@ -1,9 +1,9 @@
 """Telegram reference adapter.
 
 Implements the :class:`~hachi.channels.base.ChannelAdapter` contract over
-Telegram's Bot API using only the standard library (long-polling ``getUpdates``
-+ ``sendMessage``). Running it live needs a bot token from @BotFather, but the
-update-parsing logic is a pure function so it is unit-tested without a network.
+Telegram's Bot API (long-polling ``getUpdates`` + ``sendMessage``). Running it
+live needs a bot token from @BotFather, but the update-parsing logic is a pure
+function so it is unit-tested without a network.
 
 Optional command registry
 -------------------------
@@ -16,10 +16,10 @@ annotated for the agent.
 
 from __future__ import annotations
 
-import json
 import logging
-import urllib.request
 from typing import TYPE_CHECKING, Any
+
+import httpx
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
 
@@ -91,12 +91,10 @@ class TelegramAdapter(ChannelAdapter):
         # by proxies, log aggregators, and DEBUG-level log consumers.
         url = _API.format(token=self._token, method=method)
         logger.debug("Telegram API call: %s", _API_LOG.format(method=method))
-        data = json.dumps(params).encode("utf-8")
-        request = urllib.request.Request(
-            url, data=data, headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(request, timeout=self._timeout + 5) as response:  # noqa: S310
-            result = json.loads(response.read().decode("utf-8"))
+        with httpx.Client(timeout=self._timeout + 5, follow_redirects=False) as client:
+            response = client.post(url, json=params, headers={"Content-Type": "application/json"})
+            response.raise_for_status()
+            result = response.json()
         return result if isinstance(result, dict) else {}
 
     def poll_once(self) -> list[InboundMessage]:

@@ -505,18 +505,55 @@ def test_send_telegram_explicit_chat_id(monkeypatch) -> None:
 
 
 def test_send_telegram_http_error(monkeypatch) -> None:
-    import urllib.error
+    import httpx
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bad:token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "123")
 
     def _fail_sender(token: str, chat_id: str, text: str) -> dict:
-        raise urllib.error.HTTPError(None, 401, "Unauthorized", {}, None)  # type: ignore[arg-type]
+        req = httpx.Request("POST", "https://api.telegram.org/botx/sendMessage")
+        resp = httpx.Response(401, request=req)
+        raise httpx.HTTPStatusError("Unauthorized", request=req, response=resp)
 
     registry = ToolRegistry()
     register_messaging_tools(registry, telegram_sender=_fail_sender)
     out = registry._tools["send_telegram_message"]("test")
     assert "failed" in out.lower()
+    assert "401" in out
+
+
+def test_telegram_send_posts_via_httpx(monkeypatch) -> None:
+    from hachi.tools.messaging_tools import _telegram_send
+
+    captured: dict = {}
+
+    class _Resp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"ok": True}
+
+    class _Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            captured["timeout"] = kwargs.get("timeout")
+
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def post(self, url: str, json: dict | None = None, headers: dict | None = None) -> _Resp:
+            captured["url"] = url
+            captured["json"] = json
+            return _Resp()
+
+    monkeypatch.setattr("hachi.tools.messaging_tools.httpx.Client", _Client)
+    result = _telegram_send("tok", "99", "hi")
+    assert result == {"ok": True}
+    assert captured["json"] == {"chat_id": "99", "text": "hi"}
+    assert captured["timeout"] == 10.0
 
 
 def test_send_telegram_redacts_secrets(monkeypatch) -> None:

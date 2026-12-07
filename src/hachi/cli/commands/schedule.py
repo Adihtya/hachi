@@ -223,7 +223,7 @@ def schedule_run_now(
 def _deliver_schedule_result(schedule, reply: str) -> None:
     """Deliver a scheduled task's result to its configured destination."""
     if schedule.deliver_to == "webhook" and schedule.webhook_url:
-        import urllib.request
+        import httpx
 
         from hachi.core.security import validate_outbound_url
 
@@ -235,14 +235,14 @@ def _deliver_schedule_result(schedule, reply: str) -> None:
         from hachi.core.security import redact_outbound
 
         safe_reply, _redacted = redact_outbound(reply)
-        payload = json.dumps({"schedule": schedule.name, "result": safe_reply}).encode("utf-8")
-        request = urllib.request.Request(
-            schedule.webhook_url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
+        payload = {"schedule": schedule.name, "result": safe_reply}
         try:
-            urllib.request.urlopen(request, timeout=15)  # noqa: S310
+            with httpx.Client(timeout=15.0, follow_redirects=False) as client:
+                client.post(
+                    schedule.webhook_url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                )
         except Exception as e:
             console.print(f"[yellow]Webhook delivery failed:[/yellow] {e}")
     else:
