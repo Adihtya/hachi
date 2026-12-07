@@ -151,6 +151,73 @@ def test_gateway_command_passes_runtime_flag(monkeypatch) -> None:
     assert captured["attach_runtime"] is False
 
 
+class _ServeFakes:
+    """Patch the pieces of `hachi serve` that would open a socket, wait, or ask for setup."""
+
+    def __init__(self, monkeypatch, port: int) -> None:
+        self.order: list[str] = []
+        calls = self.order
+
+        class FakeServer:
+            def __init__(self, _control_plane: object, *_args: object, **_kwargs: object) -> None:
+                return None
+
+            def start(self) -> int:
+                calls.append("start")
+                return port
+
+            def stop(self) -> None:
+                calls.append("stop")
+
+        monkeypatch.setattr("hachi.cli.commands.gateway.GatewayHTTPServer", FakeServer)
+        monkeypatch.setattr("hachi.cli.commands.gateway.ensure_workspace", lambda: None)
+        monkeypatch.setattr("hachi.cli.commands.gateway._apply_quick_setup_if_needed", lambda: None)
+        monkeypatch.setattr("hachi.cli.commands.gateway._pre_flight_check", lambda: True)
+        monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
+
+
+def test_serve_waits_for_readiness_before_it_prints_the_url(monkeypatch) -> None:
+    port = 9123
+    fakes = _ServeFakes(monkeypatch, port)
+    order = fakes.order
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        order.append(f"readiness {base_url} {timeout_seconds:g}")
+
+    def _interrupt() -> None:
+        order.append("wait")
+        raise KeyboardInterrupt()
+
+    monkeypatch.setenv("HACHI_GATEWAY_STARTUP_TIMEOUT", "30")
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_until_interrupted", _interrupt)
+
+    result = runner.invoke(app, ["serve", "--no-frontend", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert order == ["start", f"readiness http://127.0.0.1:{port} 30", "wait", "stop"]
+    assert f"API:        http://127.0.0.1:{port}/docs" in result.stdout
+    assert "Hachi is running." in result.stdout
+
+
+def test_serve_prints_no_url_when_the_readiness_check_fails(monkeypatch) -> None:
+    port = 9124
+    fakes = _ServeFakes(monkeypatch, port)
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        raise OSError(f"The gateway did not answer {base_url}/readiness within 30 seconds.")
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+
+    result = runner.invoke(app, ["serve", "--no-frontend", "--port", str(port)])
+
+    assert result.exit_code == 1
+    assert "Hachi is running" not in result.stdout
+    assert "Failed to start gateway" in result.stdout
+    assert "/readiness within 30 seconds" in result.stdout
+    assert fakes.order == ["start", "stop"]
+
+
 def test_run_command_launches_tui_in_local_mode(monkeypatch) -> None:
     state: dict[str, object] = {
         "cockpit_launched": False,

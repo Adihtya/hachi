@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from pathlib import Path
 
+import httpx
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -23,6 +25,12 @@ from hachi.gateway.control_plane import GatewayControlPlane, GatewayHTTPServer
 from hachi.gateway.workspace import ensure_workspace
 
 console = Console()
+
+#: How long one readiness request may take before the probe retries, in seconds.
+_READINESS_REQUEST_TIMEOUT_SECONDS = 2.0
+
+#: How long to wait between readiness requests, in seconds.
+_READINESS_POLL_INTERVAL_SECONDS = 0.05
 
 
 def _gateway_readiness_probe() -> tuple[bool, list[str], dict[str, str]]:
@@ -224,6 +232,35 @@ def _resolve_gateway_auth_token(host: str) -> str:
             f"Re-run to reuse the same token, or delete the file to rotate.[/dim]\n"
         )
     return token
+
+
+def _wait_for_gateway_readiness(base_url: str, timeout_seconds: float) -> None:
+    """Block until the running gateway answers its readiness route.
+
+    The answer can be a 503 that lists blockers. It still proves the app is serving,
+    which is all the URL Hachi prints needs, and it keeps the command working on a
+    machine that has not been set up for a provider yet.
+
+    Args:
+        base_url: The URL the server reported, such as ``http://127.0.0.1:8787``.
+        timeout_seconds: The most time to wait for the first answer.
+
+    Raises:
+        OSError: If the server does not answer within the budget.
+    """
+    url = f"{base_url}/readiness"
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            httpx.get(url, timeout=_READINESS_REQUEST_TIMEOUT_SECONDS)
+        except httpx.HTTPError as exc:
+            if time.monotonic() >= deadline:
+                raise OSError(
+                    f"The gateway did not answer {url} within {timeout_seconds:g} seconds."
+                ) from exc
+        else:
+            return
+        time.sleep(_READINESS_POLL_INTERVAL_SECONDS)
 
 
 def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None:
