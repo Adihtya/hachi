@@ -9,10 +9,11 @@ from typing import Any
 
 from rich.console import Console
 from rich.panel import Panel
-from rich.prompt import Confirm, Prompt
-from rich.rule import Rule
+from rich.prompt import Prompt
 from rich.table import Table
 
+from hachi.cli.wizard._connect import _connect, _Connection
+from hachi.cli.wizard._context import TOTAL_STEPS, _ProviderChoice, _SetupInputs, _step_header
 from hachi.cli.wizard._menu import SelectOption, _supports_arrow_nav, select_option
 from hachi.cli.wizard._providers import (
     CUSTOM_ENDPOINT_KIND,
@@ -24,15 +25,11 @@ from hachi.cli.wizard._providers import (
     _prompt_custom_endpoint,
 )
 from hachi.core.config import (
-    PROVIDER_KEY_URLS,
     HachiPaths,
     OnboardingService,
     ProviderProbeResult,
     default_api_key_env_for,
-    default_model_for,
-    forget_provider_api_key,
     get_hachi_paths,
-    persist_provider_api_key_with_fallback,
     probe_provider_connection,
 )
 
@@ -69,15 +66,6 @@ class WizardResult:
     base_url: str | None = None
 
 
-def _step_header(console: Console, step: int, total: int, title: str, subtitle: str = "") -> None:
-    console.print()
-    console.print(
-        Rule(f"[bold cyan]Step {step}/{total}[/bold cyan] · [bold]{title}[/bold]", style="dim")
-    )
-    if subtitle:
-        console.print(f"[dim]{subtitle}[/dim]")
-
-
 def _parse_cost_cap(raw: str) -> float | None:
     cleaned = raw.strip().lstrip("$").strip().lower()
     if not cleaned or cleaned in {"none", "off", "0", "unlimited", "skip"}:
@@ -86,6 +74,14 @@ def _parse_cost_cap(raw: str) -> float | None:
     if val <= 0:
         return None
     return val
+
+
+@dataclass(frozen=True, slots=True)
+class _SafetyChoice:
+    """Step 3's answer: the safety tier, and the folders a guided tier may use."""
+
+    tier: str
+    allowed_paths: list[str] | None
 
 
 def run_guided_setup(
@@ -127,18 +123,50 @@ def run_guided_setup(
         )
     )
 
-    total_steps = 4
-    valid_kinds = {spec.kind for spec in PROVIDER_CATALOG}
+    inputs = _SetupInputs(
+        console=out,
+        service=svc,
+        paths=resolved_paths,
+        detected=detected,
+        model=model,
+        yes=yes,
+        skip_verify=skip_verify,
+        interactive_arrows=interactive_arrows,
+        probe_fn=probe_fn,
+    )
+    choice = _choose_provider(inputs, provider, base_url)
+    connection = _connect(inputs, choice)
+    safety = _choose_safety(inputs, tier)
+    session_cap = _ask_budget(inputs, connection.kind)
+    _save_setup(inputs, choice, connection, safety, session_cap)
+    _print_summary(inputs, connection, safety.tier, session_cap)
+    next_action = _ask_next_action(inputs)
 
-    # ── Step 1: Choose AI Provider ──────────────────────────────────────────
+    return WizardResult(
+        provider_kind=connection.kind,
+        model=connection.model,
+        permission_tier=safety.tier,
+        verified=connection.verified,
+        key_storage=connection.key_storage,
+        next_action=next_action,
+        base_url=connection.base_url,
+    )
+
+
+def _choose_provider(
+    inputs: _SetupInputs, provider: str | None, base_url: str | None
+) -> _ProviderChoice:
+    """Run step 1: take the provider from the flags, the environment, or a menu."""
+    console = inputs.console
     _step_header(
-        out,
+        console,
         1,
-        total_steps,
+        TOTAL_STEPS,
         "Choose your AI provider",
         "Tip: No API key yet? Pick Google Gemini (free tier) or Ollama (local, free).",
     )
 
+    valid_kinds = {spec.kind for spec in PROVIDER_CATALOG}
     chosen_kind = (provider or "").strip().lower()
     if chosen_kind and chosen_kind not in valid_kinds:
         raise ValueError(
@@ -148,32 +176,33 @@ def run_guided_setup(
     # Only offer "keep current" for the plain interactive flow. An explicit
     # --provider/--model/--base-url means the caller wants to change those.
     current_provider = (
-        _configured_provider_for_quickstart(svc, resolved_paths)
-        if not chosen_kind and not model and not base_url and not yes
+        _configured_provider_for_quickstart(inputs.service, inputs.paths)
+        if not chosen_kind and not inputs.model and not base_url and not inputs.yes
         else None
     )
 
     if not chosen_kind:
-        if yes:
-            best = svc.best_provider_from_env()
+        if inputs.yes:
+            best = inputs.service.best_provider_from_env()
             chosen_kind = str(best["kind"]) if best else "anthropic"
-            out.print(f"  [green]✓[/green] Auto-selected [bold]{chosen_kind}[/bold]")
+            console.print(f"  [green]✓[/green] Auto-selected [bold]{chosen_kind}[/bold]")
         else:
-            provider_options, default_idx = _build_provider_options(detected, current_provider)
+            provider_options, default_idx = _build_provider_options(
+                inputs.detected, current_provider
+            )
             chosen_kind = select_option(
-                out,
+                console,
                 "Select provider",
                 provider_options,
                 default_index=default_idx,
-                interactive_arrows=interactive_arrows,
+                interactive_arrows=inputs.interactive_arrows,
             )
 
     kept_provider: Any = None
-    keep_current = chosen_kind == KEEP_CURRENT_PROVIDER and current_provider is not None
-    if keep_current:
+    if chosen_kind == KEEP_CURRENT_PROVIDER and current_provider is not None:
         kept_provider = current_provider
         chosen_kind = str(kept_provider.kind)
-        out.print(
+        console.print(
             f"  [green]✓[/green] Keeping [bold]{chosen_kind}[/bold] "
             f"([cyan]{kept_provider.model}[/cyan])"
         )
@@ -183,278 +212,36 @@ def run_guided_setup(
     custom_base_url: str | None = None
     custom_model: str | None = None
     if chosen_kind == CUSTOM_ENDPOINT_KIND:
-        if base_url:
-            custom_base_url = _normalize_base_url(base_url)
-            custom_model = (model or "").strip() or None
-        elif yes:
-            raise ValueError(
-                "The custom provider needs an endpoint. Pass --base-url, e.g. "
-                "--provider custom --base-url http://127.0.0.1:1234/v1 --model <model-id>."
-            )
-        else:
-            custom_base_url, custom_model = _prompt_custom_endpoint(out)
+        custom_base_url, custom_model = _resolve_custom_endpoint(inputs, base_url)
         chosen_kind = "openai-compatible"
 
-    # ── Step 2: Credentials & Live Connectivity Verification ────────────────
-    _step_header(
-        out,
-        2,
-        total_steps,
-        "Connect & verify credentials",
-        "We verify your key/connection now so your very first message works.",
+    return _ProviderChoice(
+        kind=chosen_kind,
+        kept=kept_provider,
+        custom_base_url=custom_base_url,
+        custom_model=custom_model,
     )
 
-    chosen_base_url: str | None = custom_base_url
-    is_custom_endpoint = custom_base_url is not None
-    if keep_current:
-        chosen_base_url = getattr(kept_provider, "base_url", None)
-        chosen_model = str(kept_provider.model)
-    elif is_custom_endpoint:
-        # Deliberately no provider default here: "gpt-4o-mini" is api.openai.com's
-        # model, not whatever a local server serves. Leaving it blank lets the probe
-        # fill it in from /v1/models.
-        chosen_model = (model or "").strip() or custom_model or ""
-    else:
-        chosen_model = (model or "").strip() or default_model_for(chosen_kind)
-    key_storage = "none"
-    verified = False
-    raw_key: str | None = None
-    # BB-121: set when the user chose "Retry connection / re-enter key", so the next
-    # iteration always prompts for a key instead of trusting a saved one.
-    force_key_prompt = False
 
-    while True:
-        env_name = default_api_key_env_for(chosen_kind)
-        raw_key = None
-
-        if keep_current:
-            key_storage = "existing"
-            verified = True
-            out.print("  [green]✓[/green] Using the saved provider credentials.")
-            break
-        if chosen_kind == "ollama":
-            chosen_base_url = chosen_base_url or "http://127.0.0.1:11434/v1"
-            if not yes:
-                out.print(f"  Ollama endpoint: [cyan]{chosen_base_url}[/cyan]")
-        elif is_custom_endpoint:
-            # A self-hosted endpoint normally has no auth at all, so the key is
-            # optional here. Never fall through to validate_provider(): it would
-            # pick up OPENAI_API_KEY, which belongs to api.openai.com and must not
-            # be sent to somebody's local server.
-            out.print(f"  Endpoint: [cyan]{chosen_base_url}[/cyan]")
-            if not yes:
-                entered = Prompt.ask(
-                    "  API key [dim](optional; press Enter for a local server with no auth)[/dim]",
-                    password=True,
-                    default="",
-                    console=out,
-                ).strip()
-                if entered:
-                    raw_key = entered
-                    persist_res = persist_provider_api_key_with_fallback(
-                        chosen_kind,
-                        raw_key,
-                        api_key_env=env_name,
-                        paths=resolved_paths,
-                    )
-                    key_storage = persist_res.storage
-                    out.print(
-                        f"  [green]✓[/green] Saved [bold]{env_name}[/bold] to "
-                        f"[cyan]{persist_res.location}[/cyan]"
-                    )
-        else:
-            key_ok, key_msg = svc.validate_provider(kind=chosen_kind, api_key_env=env_name)
-            # BB-121: after a failed probe the user asked to re-enter the key, so the
-            # saved one must not short-circuit the prompt even if a store could not be
-            # cleared (a locked keyring, or a key held by another process).
-            if key_ok and not force_key_prompt:
-                out.print(f"  [green]✓[/green] {key_msg}")
-                key_storage = "existing"
-            elif yes:
-                out.print(f"  [yellow]⚠[/yellow] {key_msg}")
-            else:
-                portal = PROVIDER_KEY_URLS.get(chosen_kind, "")
-                if portal:
-                    out.print(f"  Get a key here: [link={portal}][cyan]{portal}[/cyan][/link]")
-                # BB-121: a retry is about the key, not the endpoint, so do not make the
-                # user re-answer the base URL they just supplied.
-                if chosen_kind == "openai-compatible" and not force_key_prompt:
-                    custom_url = Prompt.ask(
-                        "  Custom base URL [dim](Enter for OpenAI default)[/dim]",
-                        default="",
-                        console=out,
-                    ).strip()
-                    if custom_url:
-                        chosen_base_url = custom_url
-
-                entered = Prompt.ask(
-                    f"  Paste [bold]{env_name}[/bold] [dim](hidden; Enter to skip)[/dim]",
-                    password=True,
-                    default="",
-                    console=out,
-                ).strip()
-                if entered:
-                    raw_key = entered
-                    persist_res = persist_provider_api_key_with_fallback(
-                        chosen_kind,
-                        raw_key,
-                        api_key_env=env_name,
-                        paths=resolved_paths,
-                    )
-                    key_storage = persist_res.storage
-                    out.print(
-                        f"  [green]✓[/green] Saved [bold]{env_name}[/bold] to "
-                        f"[cyan]{persist_res.location}[/cyan]"
-                    )
-                else:
-                    out.print(
-                        f"  [yellow]⚠[/yellow] Skipped key entry. You can set it later with "
-                        f"[bold]hachi secrets --set {env_name}=<key>[/bold]"
-                    )
-
-        # BB-121: the forced prompt has now been shown (or skipped), so a later
-        # iteration goes back to trusting a saved key.
-        force_key_prompt = False
-
-        # Live verification (unless --yes / --skip-verify or user skipped entering a key).
-        # A custom endpoint is probed even without a key: "no auth" is the normal
-        # case for a local server, and verifying reachability is the whole point.
-        has_cred = (
-            is_custom_endpoint
-            or chosen_kind == "ollama"
-            or bool(raw_key)
-            or key_storage == "existing"
+def _resolve_custom_endpoint(inputs: _SetupInputs, base_url: str | None) -> tuple[str, str | None]:
+    """Take the custom endpoint from --base-url, or ask for it."""
+    if base_url:
+        return _normalize_base_url(base_url), (inputs.model or "").strip() or None
+    if inputs.yes:
+        raise ValueError(
+            "The custom provider needs an endpoint. Pass --base-url, e.g. "
+            "--provider custom --base-url http://127.0.0.1:1234/v1 --model <model-id>."
         )
-        if skip_verify or yes or not has_cred:
-            if not has_cred and not yes:
-                if not Confirm.ask(
-                    "  Continue setup without an API key?", default=True, console=out
-                ):
-                    continue
-            break
+    return _prompt_custom_endpoint(inputs.console)
 
-        with out.status(f"[cyan]Testing connection to {chosen_kind}...[/cyan]"):
-            probe = probe_fn(
-                kind=chosen_kind,
-                api_key=raw_key,
-                api_key_env=env_name or None,
-                base_url=chosen_base_url,
-            )
 
-        if probe.ok:
-            verified = True
-            out.print(f"  [green]✓[/green] {probe.message}")
-            # A custom endpoint can advertise its models; use them when the user
-            # did not name one.
-            if is_custom_endpoint and not chosen_model and probe.models:
-                if len(probe.models) == 1:
-                    chosen_model = probe.models[0]
-                    out.print(f"  [green]✓[/green] Using model [bold]{chosen_model}[/bold]")
-                else:
-                    model_opts = [
-                        SelectOption(value=m, label=m, description="offered by the server")
-                        for m in probe.models[:10]
-                    ]
-                    chosen_model = select_option(
-                        out,
-                        "Select a model",
-                        model_opts,
-                        default_index=0,
-                        interactive_arrows=interactive_arrows,
-                    )
-            # For Ollama, let the user pick from models actually pulled on their machine.
-            if chosen_kind == "ollama" and probe.models:
-                if chosen_model not in probe.models:
-                    if len(probe.models) == 1:
-                        chosen_model = probe.models[0]
-                        out.print(
-                            f"  [green]✓[/green] Using local model [bold]{chosen_model}[/bold]"
-                        )
-                    else:
-                        model_opts = [
-                            SelectOption(value=m, label=m, description="installed locally")
-                            for m in probe.models[:10]
-                        ]
-                        chosen_model = select_option(
-                            out,
-                            "Select an installed Ollama model",
-                            model_opts,
-                            default_index=0,
-                            interactive_arrows=interactive_arrows,
-                        )
-            break
-
-        out.print(f"  [red]✗[/red] {probe.message}")
-        recovery = select_option(
-            out,
-            "Connection check failed. What next?",
-            [
-                SelectOption("retry", "Retry connection / re-enter key"),
-                SelectOption("switch", "Switch to a different provider"),
-                SelectOption("skip", "Continue anyway (verify later with `hachi doctor`)"),
-            ],
-            default_index=0,
-            interactive_arrows=interactive_arrows,
-        )
-        if recovery == "retry":
-            # BB-121: clear every store, including os.environ. validate_provider()
-            # also reads the OS keyring, so a rejected key left there makes the
-            # next iteration report "API key found (keyring)" and skip the prompt,
-            # and the user can't recover inside quickstart (issue #196).
-            if env_name:
-                cleared = forget_provider_api_key(
-                    chosen_kind, api_key_env=env_name, paths=resolved_paths
-                )
-                if cleared:
-                    out.print(
-                        f"  [dim]Cleared the rejected [bold]{env_name}[/bold] from "
-                        f"{', '.join(cleared)}.[/dim]"
-                    )
-            key_storage = "none"
-            force_key_prompt = True
-            continue
-        if recovery == "switch":
-            provider_options, default_idx = _build_provider_options(detected)
-            chosen_kind = select_option(
-                out,
-                "Select provider",
-                provider_options,
-                default_index=default_idx,
-                interactive_arrows=interactive_arrows,
-            )
-            if chosen_kind == CUSTOM_ENDPOINT_KIND:
-                chosen_base_url, custom_model = _prompt_custom_endpoint(out)
-                chosen_kind = "openai-compatible"
-                is_custom_endpoint = True
-                chosen_model = (model or "").strip() or custom_model
-            else:
-                chosen_model = default_model_for(chosen_kind)
-                chosen_base_url = None
-                is_custom_endpoint = False
-            key_storage = "none"
-            continue
-        break
-
-    # A custom endpoint whose server advertised no models still needs a model id.
-    if is_custom_endpoint and not chosen_model:
-        if yes:
-            raise ValueError("The custom provider needs a model id. Pass --model <model-id>.")
-        chosen_model = Prompt.ask(
-            "  Model id [dim](the server did not advertise one)[/dim]",
-            default="",
-            console=out,
-        ).strip()
-        if not chosen_model:
-            raise ValueError(
-                "A model id is required for a custom endpoint. Run `hachi quickstart` "
-                "again once you know the model name your server serves."
-            )
-
-    # ── Step 3: Safety Tier & Device Permissions ────────────────────────────
+def _choose_safety(inputs: _SetupInputs, tier: str | None) -> _SafetyChoice:
+    """Run step 3: pick the safety tier, and the allowed folders for the guided tier."""
+    console = inputs.console
     _step_header(
-        out,
+        console,
         3,
-        total_steps,
+        TOTAL_STEPS,
         "Safety & device permissions",
         "Enforced in code via device-permissions.og (not a system prompt).",
     )
@@ -464,122 +251,137 @@ def run_guided_setup(
         raise ValueError(f"Invalid safety tier '{tier}'. Must be sandbox, guided, or unrestricted.")
 
     if not chosen_tier:
-        if yes:
+        if inputs.yes:
             chosen_tier = "guided"
-            out.print("  [green]✓[/green] Safety tier: [bold]guided[/bold]")
+            console.print("  [green]✓[/green] Safety tier: [bold]guided[/bold]")
         else:
             chosen_tier = select_option(
-                out,
+                console,
                 "How much access should Hachi have?",
                 list(SAFETY_OPTIONS),
                 default_index=1,
-                interactive_arrows=interactive_arrows,
+                interactive_arrows=inputs.interactive_arrows,
             )
 
     allowed_paths: list[str] | None = None
-    if chosen_tier == "guided" and not yes:
+    if chosen_tier == "guided" and not inputs.yes:
         home = Path.home()
         defaults_display = f"{home / 'Desktop'}, {home / 'Downloads'}, {home / 'Documents'}"
-        out.print(f"  Default folders: [cyan]{defaults_display}[/cyan]")
+        console.print(f"  Default folders: [cyan]{defaults_display}[/cyan]")
         folder_input = Prompt.ask(
             "  Allowed folders [dim](comma-separated, or Enter for defaults)[/dim]",
             default="",
-            console=out,
+            console=console,
         ).strip()
         if folder_input:
             allowed_paths = [p.strip() for p in folder_input.split(",") if p.strip()]
+    return _SafetyChoice(tier=chosen_tier, allowed_paths=allowed_paths)
 
-    # ── Step 4: Optional Cost Guardrail & Save ──────────────────────────────
+
+def _ask_budget(inputs: _SetupInputs, kind: str) -> float | None:
+    """Start step 4: ask for a per-session spend cap, except with --yes or local Ollama."""
     _step_header(
-        out,
+        inputs.console,
         4,
-        total_steps,
+        TOTAL_STEPS,
         "Budget guardrail & save",
         "Caps API spend. Hachi checks it before every LLM call.",
     )
+    if inputs.yes or kind == "ollama":
+        return None
+    while True:
+        cap_raw = Prompt.ask(
+            "  Per-session spend cap in USD [dim](e.g. 2.00, or Enter for unlimited)[/dim]",
+            default="",
+            console=inputs.console,
+        ).strip()
+        if not cap_raw:
+            return None
+        try:
+            return _parse_cost_cap(cap_raw)
+        except ValueError:
+            inputs.console.print(
+                "  [yellow]Please enter a positive number (e.g. 1.50) or press Enter.[/yellow]"
+            )
 
-    session_cap: float | None = None
-    if not yes and chosen_kind != "ollama":
-        while True:
-            cap_raw = Prompt.ask(
-                "  Per-session spend cap in USD [dim](e.g. 2.00, or Enter for unlimited)[/dim]",
-                default="",
-                console=out,
-            ).strip()
-            if not cap_raw:
-                session_cap = None
-                break
-            try:
-                session_cap = _parse_cost_cap(cap_raw)
-                break
-            except ValueError:
-                out.print(
-                    "  [yellow]Please enter a positive number (e.g. 1.50) or press Enter.[/yellow]"
-                )
 
-    if keep_current:
-        # Preserve the exact credential wiring (custom env var + secret-store ref)
-        # instead of replacing it with the kind's conventional OPENAI_API_KEY.
-        provider_payload = {
-            "kind": chosen_kind,
-            "model": chosen_model,
-            "api_key_env": getattr(kept_provider, "api_key_env", None),
-            "api_key_ref": getattr(kept_provider, "api_key_ref", None),
-        }
-        if chosen_base_url:
-            provider_payload["base_url"] = chosen_base_url
-    else:
-        conventional_env = default_api_key_env_for(chosen_kind) or None
-        if is_custom_endpoint:
-            # Only claim the conventional OPENAI_API_KEY when the user actually gave a
-            # key. Otherwise a keyless local server would inherit a real OpenAI key that
-            # happens to be exported in their environment.
-            conventional_env = conventional_env if raw_key else None
-
-        provider_payload = {
-            "kind": chosen_kind,
-            "model": chosen_model,
-            "api_key_env": conventional_env,
-        }
-        if chosen_base_url:
-            provider_payload["base_url"] = chosen_base_url
-
+def _save_setup(
+    inputs: _SetupInputs,
+    choice: _ProviderChoice,
+    connection: _Connection,
+    safety: _SafetyChoice,
+    session_cap: float | None,
+) -> None:
+    """Finish step 4: write the provider, safety tier, folders, and cap in one plan."""
     answers: dict[str, Any] = {
-        "provider": provider_payload,
-        "permission_tier": chosen_tier,
+        "provider": _build_provider_payload(choice, connection),
+        "permission_tier": safety.tier,
     }
-    if allowed_paths is not None:
-        answers["allowed_paths"] = allowed_paths
+    if safety.allowed_paths is not None:
+        answers["allowed_paths"] = safety.allowed_paths
     if session_cap is not None:
         answers["limits"] = {"max_session_cost_usd": session_cap}
 
-    plan_payload = svc.build_tier_plan("recommended", answers)
-    svc.apply_setup(plan_payload)
+    plan_payload = inputs.service.build_tier_plan("recommended", answers)
+    inputs.service.apply_setup(plan_payload)
 
-    # ── Readiness Summary ───────────────────────────────────────────────────
+
+def _build_provider_payload(choice: _ProviderChoice, connection: _Connection) -> dict[str, Any]:
+    """Build the provider section that the setup plan writes to settings.toml."""
+    if choice.kept is not None:
+        # Preserve the exact credential wiring (custom env var + secret-store ref)
+        # instead of replacing it with the kind's conventional OPENAI_API_KEY.
+        provider_payload = {
+            "kind": connection.kind,
+            "model": connection.model,
+            "api_key_env": getattr(choice.kept, "api_key_env", None),
+            "api_key_ref": getattr(choice.kept, "api_key_ref", None),
+        }
+    else:
+        conventional_env = default_api_key_env_for(connection.kind) or None
+        if connection.is_custom:
+            # Only claim the conventional OPENAI_API_KEY when the user actually gave a
+            # key. Otherwise a keyless local server would inherit a real OpenAI key that
+            # happens to be exported in their environment.
+            conventional_env = conventional_env if connection.entered_key else None
+
+        provider_payload = {
+            "kind": connection.kind,
+            "model": connection.model,
+            "api_key_env": conventional_env,
+        }
+    if connection.base_url:
+        provider_payload["base_url"] = connection.base_url
+    return provider_payload
+
+
+def _print_summary(
+    inputs: _SetupInputs, connection: _Connection, tier: str, session_cap: float | None
+) -> None:
+    """Show what was configured and the commands to try next."""
     summary = Table(show_header=False, box=None, padding=(0, 2))
     summary.add_column("Check", style="bold")
     summary.add_column("Value")
     summary.add_row(
         "[green]✓[/green] Provider",
-        f"[cyan]{chosen_kind}[/cyan] ({chosen_model})"
-        + (" [green]verified[/green]" if verified else " [dim](unverified)[/dim]"),
+        f"[cyan]{connection.kind}[/cyan] ({connection.model})"
+        + (" [green]verified[/green]" if connection.verified else " [dim](unverified)[/dim]"),
     )
-    if chosen_base_url:
-        summary.add_row("[green]✓[/green] Endpoint", f"[dim]{chosen_base_url}[/dim]")
+    if connection.base_url:
+        summary.add_row("[green]✓[/green] Endpoint", f"[dim]{connection.base_url}[/dim]")
     summary.add_row(
         "[green]✓[/green] Safety tier",
-        f"[cyan]{chosen_tier}[/cyan] → [dim]{resolved_paths.permissions_file}[/dim]",
+        f"[cyan]{tier}[/cyan] → [dim]{inputs.paths.permissions_file}[/dim]",
     )
     summary.add_row(
         "[green]✓[/green] Config",
-        f"[dim]{resolved_paths.global_config_toml}[/dim]",
+        f"[dim]{inputs.paths.global_config_toml}[/dim]",
     )
     if session_cap is not None:
         summary.add_row("[green]✓[/green] Session cap", f"[cyan]${session_cap:.2f}[/cyan]")
 
-    out.print()
-    out.print(
+    inputs.console.print()
+    inputs.console.print(
         Panel(
             summary,
             title="[bold green]Hachi is ready![/bold green]",
@@ -588,7 +390,7 @@ def run_guided_setup(
         )
     )
 
-    out.print(
+    inputs.console.print(
         "  [bold]Next commands:[/bold]\n"
         "    [cyan]hachi[/cyan]                 Start the terminal chat TUI\n"
         "    [cyan]hachi serve[/cyan]           Launch gateway + web UI (http://127.0.0.1:8787)\n"
@@ -596,26 +398,19 @@ def run_guided_setup(
         "    [cyan]hachi doctor[/cyan]          Inspect health & diagnostics anytime\n"
     )
 
-    next_action = "exit"
-    if not yes and _supports_arrow_nav():
-        next_action = select_option(
-            out,
-            "What would you like to do now?",
-            [
-                SelectOption("exit", "Exit to terminal", "Run `hachi` whenever you're ready"),
-                SelectOption("run", "Start Hachi TUI now", "Open interactive chat right away"),
-                SelectOption("serve", "Start Web UI server", "http://127.0.0.1:8787"),
-            ],
-            default_index=0,
-            interactive_arrows=interactive_arrows,
-        )
 
-    return WizardResult(
-        provider_kind=chosen_kind,
-        model=chosen_model,
-        permission_tier=chosen_tier,
-        verified=verified,
-        key_storage=key_storage,
-        next_action=next_action,
-        base_url=chosen_base_url,
+def _ask_next_action(inputs: _SetupInputs) -> str:
+    """Offer to exit, open the TUI, or start the web UI, on an interactive terminal."""
+    if inputs.yes or not _supports_arrow_nav():
+        return "exit"
+    return select_option(
+        inputs.console,
+        "What would you like to do now?",
+        [
+            SelectOption("exit", "Exit to terminal", "Run `hachi` whenever you're ready"),
+            SelectOption("run", "Start Hachi TUI now", "Open interactive chat right away"),
+            SelectOption("serve", "Start Web UI server", "http://127.0.0.1:8787"),
+        ],
+        default_index=0,
+        interactive_arrows=inputs.interactive_arrows,
     )
