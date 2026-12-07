@@ -40,6 +40,7 @@ Until 1.0, a minor version can include breaking changes.
 
 ### Fixed
 
+- The TUI opens on the chat with a focused composer and starter prompts at 80x24, instead of a dashboard with no text box and a demo transcript.
 - Without the `memory` extra, `/remember` and `POST /memory/facts` save to the memory files, `/remember` says so when a save fails, and the recall endpoint searches the memory files.
 - `hachi backup` and `hachi restore` cover the memory files and the memory records; before, a backup held no long-term memory on the default backend.
 - Without the `memory` extra, Hachi saves facts from conversations to the `.og` memory files and recalls them in later turns; before, it did neither.

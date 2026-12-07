@@ -2062,6 +2062,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't report success for work that didn't run, and don't hide an `ImportError` or `AttributeError` behind a bare `except`; a handler that returns `installed: true` needs a test that checks the files exist.
 - Locked by: `tests/test_skill_kennel.py`.
 
+### BB-172: A fresh cockpit launch opened on a dashboard with no way to type
+
+- Symptom: launching `hachi` landed on the cockpit dashboard with no text box anywhere on screen, so a new user concluded the TUI could not take a message.
+  The chat view also opened with two hardcoded demo messages and a five-step demo plan, so reaching it showed a conversation the user never had.
+- Root cause: `CockpitScreen` started on `dashboard` instead of the design spec's chat-first Focus altitude, passed that bare id to `ContentSwitcher(initial=...)` although the panes are keyed `view-<view_id>` (so no pane was active at all), and disabled auto-focus without focusing the composer itself.
+  `ChatView` seeded its transcript and the rail plan from module-level literals.
+- Avoid: take the default view from the design spec, give `ContentSwitcher` the `view-` prefixed child id it matches, and open a text surface with the composer focused and visibly cued.
+  A first run shows an empty state with starter prompts, never a fabricated transcript.
+- Locked by: `tests/unit/tui/cockpit/test_chat_default_view.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

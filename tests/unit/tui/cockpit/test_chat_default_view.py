@@ -1,6 +1,6 @@
 """Regression tests for the chat-first launch of the Hachi cockpit.
 
-BB-170: a fresh cockpit launch opened on the dashboard with no focusable
+BB-172: a fresh cockpit launch opened on the dashboard with no focusable
 composer on screen, so a new user saw no place to type, and the chat view
 seeded a hardcoded demo transcript plus a demo plan. The design spec
 (``docs/design/hachi-tui-spec.md``, "Focus altitude") makes chat the default.
@@ -64,7 +64,7 @@ class TestChatFirstLaunch:
     """A fresh launch opens on the chat workspace with a usable composer."""
 
     def test_app_opens_on_chat(self) -> None:
-        """BB-170: the cockpit opens on the chat view, not the dashboard."""
+        """BB-172: the cockpit opens on the chat view, not the dashboard."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -81,7 +81,7 @@ class TestChatFirstLaunch:
         _run(_body())
 
     def test_composer_is_focused_at_80x24(self) -> None:
-        """BB-170: at 80x24 the composer is on screen and holds focus."""
+        """BB-172: at 80x24 the composer is on screen and holds focus."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -93,7 +93,7 @@ class TestChatFirstLaunch:
         _run(_body())
 
     def test_composer_stays_visible_after_resize_to_80x24(self) -> None:
-        """BB-170: shrinking the terminal to 80x24 keeps the composer on screen."""
+        """BB-172: shrinking the terminal to 80x24 keeps the composer on screen."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -106,7 +106,7 @@ class TestChatFirstLaunch:
         _run(_body())
 
     def test_composer_stays_visible_with_a_full_transcript(self) -> None:
-        """BB-170: transcript lines scroll instead of pushing the composer away."""
+        """BB-172: transcript lines scroll instead of pushing the composer away."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -128,7 +128,7 @@ class TestChatEmptyState:
     """A fresh chat shows an empty state with starter prompts, not demo history."""
 
     def test_no_demo_transcript_on_first_launch(self) -> None:
-        """BB-170: the hardcoded demo conversation is gone."""
+        """BB-172: the hardcoded demo conversation is gone."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -143,7 +143,7 @@ class TestChatEmptyState:
         _run(_body())
 
     def test_empty_state_offers_starter_prompts(self) -> None:
-        """BB-170: the empty state teaches what Hachi can do."""
+        """BB-172: the empty state teaches what Hachi can do."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
@@ -174,7 +174,7 @@ class TestChatEmptyState:
         _run(_body())
 
     def test_rail_has_no_demo_plan(self) -> None:
-        """BB-170: the right rail no longer fabricates a per-turn plan."""
+        """BB-172: the right rail no longer fabricates a per-turn plan."""
 
         async def _body() -> None:
             from hachi.tui.cockpit.app import CockpitApp
