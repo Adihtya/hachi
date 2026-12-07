@@ -2071,9 +2071,10 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   `scripts/verify_dist.py` checked Python files and skills, so the missing UI passed every guard.
 - Fix: `hatch_build.py` maps `frontend/dist` into the wheel as `hachi/webui/dist` and keeps it in the sdist, because `uv build` builds the wheel from the sdist.
   `hachi.webui` `resolve_frontend_dist` reads the packaged copy through `importlib.resources` and falls back to a checkout, the release workflow runs `npm ci` and `npm run build --prefix frontend` before `uv build`, and `scripts/verify_dist.py` fails an artifact without `index.html` or a content-hashed asset.
+  The Docker image copies `hatch_build.py` beside `pyproject.toml`, because hatchling stops with "Build script does not exist" when a configured build hook is missing from the context.
 - Avoid: an installed package has to find its data through package data, not through a path relative to the source tree.
   When generated assets ship in a wheel, have the build step produce them and assert that the artifact contains them, because "Successfully built" says nothing about the contents (BB-94).
-- Locked by: `tests/unit/webui/test_webui_assets.py` (a wheel-like package layout with no `frontend/` anywhere resolves, and `GET /` serves the SPA from it) and `tests/test_verify_dist.py` (a wheel or sdist without the UI, or without a hashed asset, fails verification).
+- Locked by: `tests/unit/webui/test_webui_assets.py` (a wheel-like package layout with no `frontend/` anywhere resolves, and `GET /` serves the SPA from it), `tests/test_verify_dist.py` (a wheel or sdist without the UI, or without a hashed asset, fails verification), and `tests/test_docker_assets.py` (the image copies the build hook that `pyproject.toml` names).
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
