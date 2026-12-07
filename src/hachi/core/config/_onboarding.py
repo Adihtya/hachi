@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
-import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from hachi.core import security
 from hachi.core.config._loader import load_effective_config, read_env, write_global_config
 from hachi.core.config._paths import (
     HachiPaths,
@@ -23,6 +24,8 @@ from hachi.core.config._settings import PermissionTier, ProviderKind
 from hachi.core.security import generate_permissions_og
 from hachi.core.storage import atomic_write_json, quarantine_corrupt_file
 from hachi.gateway.workspace import install_optional_skill_pack
+
+logger = logging.getLogger(__name__)
 
 SetupTier = Literal["lightning", "recommended", "enhanced", "power"]
 SetupStep = Literal["welcome", "provider", "safety", "memory", "integrations", "advanced", "finish"]
@@ -174,18 +177,18 @@ _PROVIDER_PROBE_BASE_URLS: dict[str, str] = {
 }
 
 
-def _write_dotenv_key(env_file: Path, env_name: str, key_value: str) -> None:
-    """Upsert ``env_name=key_value`` in *env_file* with restrictive POSIX perms (0600)."""
-    env_file.parent.mkdir(parents=True, exist_ok=True)
-    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-    filtered = [ln for ln in lines if not ln.startswith(f"{env_name}=")]
-    filtered.append(f"{env_name}={key_value}")
-    env_file.write_text("\n".join(filtered) + "\n", encoding="utf-8")
-    if sys.platform != "win32":
-        try:
-            os.chmod(env_file, 0o600)
-        except OSError:
-            pass
+def _persist_to_dotenv(paths: HachiPaths, env_name: str, key: str) -> KeyPersistResult:
+    """Write the key to the ``0600`` ``config_dir/.env`` file, or keep it in this session."""
+    env_file = paths.config_dir / ".env"
+    try:
+        security.write_dotenv_value(env_file, env_name, key)
+    except OSError:
+        return KeyPersistResult(
+            env_name=env_name,
+            storage="env_only",
+            location="current session only",
+        )
+    return KeyPersistResult(env_name=env_name, storage="dotenv", location=str(env_file))
 
 
 def persist_provider_api_key_with_fallback(
@@ -198,10 +201,12 @@ def persist_provider_api_key_with_fallback(
 ) -> KeyPersistResult:
     """Persist a provider API key to the OS keyring, falling back to ``config_dir/.env``.
 
-    Always exports the key into ``os.environ`` for the running process. Writes to
-    the secret store and verifies read-back so silent keyring failures (common on
-    headless Linux / WSL / containers) transparently fall back to a ``0600``
-    ``.env`` file under ``paths.config_dir`` rather than losing the key on exit.
+    Always exports the key into ``os.environ`` for the running process. The store
+    write runs in a bounded worker and is verified by read-back, so a locked
+    keychain cannot hold the terminal open and a silent keyring failure (common on
+    headless Linux, WSL, and containers) falls back to a ``0600`` ``.env`` file
+    under ``paths.config_dir`` rather than losing the key on exit.
+    ``HACHI_SECRET_STORE=dotenv`` keeps every write on that file.
     """
     key = (raw_key or "").strip()
     if not key:
@@ -210,57 +215,34 @@ def persist_provider_api_key_with_fallback(
     if not env_name:
         return KeyPersistResult(env_name=None, storage="none")
 
-    os.environ[env_name] = key
-
     resolved_paths = paths if paths is not None else get_hachi_paths()
+    backend = security.read_secret_store_backend()
+    os.environ[env_name] = key
+    if backend == "dotenv":
+        return _persist_to_dotenv(resolved_paths, env_name, key)
+
     try:
         store = secret_store
         if store is None:
-            from hachi.core.security import create_default_secret_store
-
-            store = create_default_secret_store(paths=resolved_paths)
-        store.set(env_name, key)
-        if store.get(env_name) == key:
+            store = security.create_default_secret_store(paths=resolved_paths)
+        if security.set_secret_with_timeout(
+            store, env_name, key, timeout_s=security.SECRET_STORE_TIMEOUT_S
+        ):
             return KeyPersistResult(
                 env_name=env_name,
                 storage="keyring",
                 location="OS secret store (keyring)",
             )
-    except Exception:
-        pass
-
-    env_file = resolved_paths.config_dir / ".env"
-    try:
-        _write_dotenv_key(env_file, env_name, key)
-        return KeyPersistResult(
-            env_name=env_name,
-            storage="dotenv",
-            location=str(env_file),
+    except security.SecretStoreTimeoutError:
+        logger.warning(
+            "secret_store: %s did not answer in time; using %s",
+            env_name,
+            resolved_paths.config_dir / ".env",
         )
-    except OSError:
-        return KeyPersistResult(
-            env_name=env_name,
-            storage="env_only",
-            location="current session only",
-        )
+    except Exception as exc:
+        logger.debug("secret_store: %s was not stored (%s)", env_name, type(exc).__name__)
 
-
-def _remove_dotenv_key(env_file: Path, env_name: str) -> bool:
-    """Delete the ``env_name=...`` line from *env_file*. Returns True if one was removed."""
-    if not env_file.exists():
-        return False
-    try:
-        lines = env_file.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return False
-    kept = [ln for ln in lines if not ln.startswith(f"{env_name}=")]
-    if len(kept) == len(lines):
-        return False
-    try:
-        env_file.write_text("\n".join(kept) + "\n", encoding="utf-8")
-    except OSError:
-        return False
-    return True
+    return _persist_to_dotenv(resolved_paths, env_name, key)
 
 
 def forget_provider_api_key(
@@ -315,8 +297,13 @@ def forget_provider_api_key(
         # still forces the prompt, so a new key overwrites it either way.
         pass
 
-    if _remove_dotenv_key(resolved_paths.config_dir / ".env", env_name):
-        cleared.append(str(resolved_paths.config_dir / ".env"))
+    env_file = resolved_paths.config_dir / ".env"
+    try:
+        removed = security.remove_dotenv_value(env_file, env_name)
+    except OSError:
+        removed = False
+    if removed:
+        cleared.append(str(env_file))
 
     return cleared
 

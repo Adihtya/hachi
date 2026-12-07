@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from hachi.cli.gateway_server import (
 )
 from hachi.gateway.control_plane import GatewayHTTPServer
 from hachi.gateway.workspace import ensure_workspace
+from hachi.webui import resolve_frontend_dist
 
 console = Console()
 
@@ -60,14 +62,16 @@ def serve(
     no_frontend: bool = typer.Option(
         _SERVE_DEFAULT_NO_FRONTEND,
         "--no-frontend",
-        help="Skip mounting the pre-built frontend (frontend/dist).",
+        help="Serve the API only, without mounting the web UI.",
     ),
 ) -> None:
     """Start the Hachi gateway AND serve the pre-built web frontend in one command.
 
     Binds the gateway HTTP server on *host:port*, auto-generates a bearer token
-    (or reuses the persisted one at ~/.hachi/gateway-token), mounts the pre-built
-    frontend at ``frontend/dist`` on the root path, and prints the URL.
+    (or reuses the persisted one at ~/.hachi/gateway-token), mounts the web UI on
+    the root path, and prints the URL. The UI comes from the built assets that the
+    wheel ships as package data, so an installed Hachi needs neither Node nor a
+    source checkout. A checkout serves ``frontend/dist`` instead.
 
     This is the recommended single-terminal way to run Hachi:
 
@@ -79,22 +83,20 @@ def serve(
     # instead of opening a browser and blocking ~120s on a display-less server.
     os.environ.setdefault("HACHI_OAUTH_NONINTERACTIVE", "1")
 
-    # Locate the pre-built frontend distribution directory.
+    # Locate the built web UI: the copy in the installed package, then a checkout.
     _frontend_dist: Path | None = None
     if not no_frontend:
-        candidates = [
-            Path(__file__).resolve().parents[4] / "frontend" / "dist",
-            Path.cwd() / "frontend" / "dist",
-        ]
-        for candidate in candidates:
-            if candidate.is_dir():
-                _frontend_dist = candidate
-                break
+        _frontend_dist = resolve_frontend_dist(
+            resources.files("hachi.webui"),
+            checkout_root=Path(__file__).resolve().parents[4],
+            working_directory=Path.cwd(),
+        )
         if _frontend_dist is None:
             console.print(
-                "[yellow]Warning: frontend/dist not found. "
-                "Run [bold]npm run build --prefix frontend[/bold] first "
-                "to serve the web UI. Starting gateway-only.[/yellow]"
+                "[yellow]Warning: no web UI found. This install bundles none and "
+                "there is no frontend/dist build. Run "
+                "[bold]npm run build --prefix frontend[/bold] in a source checkout, "
+                "or install the published wheel. Starting gateway-only.[/yellow]"
             )
 
     ensure_workspace()
