@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import os
 import secrets
 import uuid
 from collections.abc import AsyncIterator
@@ -28,6 +27,7 @@ from starlette.staticfiles import StaticFiles
 
 # UC-PERM-006: approvals inbox REST surface. core/security/_approvals.py is a foundation
 # module that is always present, so these imports are direct.
+from hachi.core.config import read_env
 from hachi.core.security import (
     RateLimiter,
 )
@@ -70,7 +70,7 @@ def _is_loopback_host(host: str) -> bool:
 
 def _int_env(name: str, default: int) -> int:
     try:
-        return int(os.environ.get(name, "") or default)
+        return int(read_env(name) or default)
     except ValueError:
         return default
 
@@ -116,7 +116,8 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # in-flight per-turn send_message threads without queuing. Configurable via
     # HACHI_GATEWAY_THREAD_LIMITER; intentionally separate from the session-object
     # cap (HACHI_GATEWAY_MAX_SESSIONS) which governs agent lifetime, not I/O threads.
-    _thread_cap = int(os.environ.get(_GATEWAY_THREAD_LIMITER_ENV, str(_DEFAULT_THREAD_LIMITER)))
+    _raw_cap = read_env(_GATEWAY_THREAD_LIMITER_ENV)
+    _thread_cap = int(_raw_cap if _raw_cap is not None else str(_DEFAULT_THREAD_LIMITER))
     anyio.to_thread.current_default_thread_limiter().total_tokens = _thread_cap
     yield
 
@@ -187,7 +188,7 @@ def create_gateway_app(
         credentials / auth headers, because that combination is a security anti-pattern.
     """
     # Determine effective auth posture.
-    _no_auth_override = os.environ.get("HACHI_GATEWAY_NO_AUTH", "").strip() == "1"
+    _no_auth_override = (read_env("HACHI_GATEWAY_NO_AUTH") or "").strip() == "1"
 
     # Guard 1: NO_AUTH is only allowed on loopback.
     if _no_auth_override and bind_host is not None and not _is_loopback_host(bind_host):
@@ -229,7 +230,7 @@ def create_gateway_app(
 
     app = FastAPI(title="Hachi Gateway", version="1.0.0", lifespan=_lifespan)
 
-    _raw_origins = os.environ.get("HACHI_CORS_ORIGINS", "")
+    _raw_origins = read_env("HACHI_CORS_ORIGINS") or ""
     _cors_origins: list[str] = (
         [o.strip() for o in _raw_origins.split(",") if o.strip()]
         if _raw_origins.strip()
@@ -470,7 +471,7 @@ def create_gateway_app(
 
     # Per-sender abuse protection for the externally-reachable webhook.
     channel_limiter = RateLimiter(_int_env("HACHI_CHANNEL_RATE_LIMIT", 30), 60.0)
-    channel_allowlist = _parse_allowlist(os.environ.get("HACHI_CHANNEL_ALLOWLIST"))
+    channel_allowlist = _parse_allowlist(read_env("HACHI_CHANNEL_ALLOWLIST"))
     channels_router = build_channels_router(
         control_plane, _require_auth, protected_dependencies, channel_limiter, channel_allowlist
     )
