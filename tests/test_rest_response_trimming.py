@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import json
 
-from hachi.core.loop import ToolRegistry
-from hachi.core.rest_adapter import (
+from hachi.core.agent import ToolRegistry
+from hachi.integrations.rest_adapter import (
     _MAX_REST_RESPONSE_CHARS,
     UniversalRestAdapter,
     _truncate_rest_response,
@@ -57,7 +57,7 @@ def _register(monkeypatch, payload: dict, api_def: dict) -> ToolRegistry:
             return _FakeResponse()
 
     monkeypatch.setenv("HACHI_REST_ALLOW_PRIVATE", "true")
-    monkeypatch.setattr("hachi.core.rest_adapter.httpx.Client", _FakeClient)
+    monkeypatch.setattr("hachi.integrations.rest_adapter.httpx.Client", _FakeClient)
     # BB-53: an empty allowlist fails closed. This test is about response
     # trimming/projection, not the allowlist, so allowlist the host under test explicitly.
     adapter = UniversalRestAdapter(registry, allowed_hosts=["127.0.0.1"])

@@ -9,7 +9,7 @@ Covers:
 
 from __future__ import annotations
 
-from hachi.core.session_titler import (
+from hachi.core.sessions._titler import (
     MAX_TITLE_CHARS,
     UNTITLED,
     _clean_title,

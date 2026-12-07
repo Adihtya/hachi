@@ -396,7 +396,7 @@ class _LiveGatewayFixture:
         self.token = ""
 
     def __enter__(self) -> _LiveGatewayFixture:
-        from hachi.cli.main import (  # type: ignore[attr-defined]
+        from hachi.cli.gateway_server import (  # type: ignore[attr-defined]
             _resolve_gateway_auth_token,
             _start_gateway_server,
         )

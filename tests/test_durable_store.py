@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from hachi.core.events import now_iso
 from hachi.core.runtime.state import (
     RunState,
     RunStatus,
@@ -13,7 +14,6 @@ from hachi.core.runtime.state import (
     WaitKind,
 )
 from hachi.core.runtime.store import RunStateStore
-from hachi.core.runtime_events import now_iso
 
 # ---------------------------------------------------------------------------
 # Fixtures

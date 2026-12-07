@@ -29,7 +29,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from hachi.core.runtime_events import JOB_RETRY
+from hachi.core.events import JOB_RETRY
 
 logger = logging.getLogger(__name__)
 

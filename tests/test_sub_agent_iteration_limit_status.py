@@ -12,9 +12,8 @@ forcibly cut off) looks the same as one that completed normally.
 
 from __future__ import annotations
 
+from hachi.core.agent import SubAgentRuntime, SubAgentStatus, ToolRegistry
 from hachi.core.llm import LLMResponse, ToolCall
-from hachi.core.loop import ToolRegistry
-from hachi.core.sub_agent import SubAgentRuntime, SubAgentStatus
 
 _EMPTY_SCHEMA = {"type": "object", "properties": {}}
 

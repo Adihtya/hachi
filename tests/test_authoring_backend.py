@@ -39,7 +39,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
     We do this by importing the class directly and monkey-patching the path
     resolution helpers so they point at ``tmp_path``.
     """
-    from hachi.cli.main import _InProcessGatewayRuntime
+    from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
     rt = _InProcessGatewayRuntime.__new__(_InProcessGatewayRuntime)
     # Manually initialize the instance state we depend on.
@@ -54,7 +54,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
     skill_file.write_text(content, encoding="utf-8")
 
     # Patch get_hachi_paths so _resolve_authoring_target_path sees our temp dir.
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     fake_paths = MagicMock(spec=HachiPaths)
     fake_paths.skills_dir = tmp_path
@@ -69,7 +69,7 @@ def _make_runtime_with_temp_skill(tmp_path: Path, content: str = "node hello\n  
 def _patch_runtime_paths(rt: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Redirect get_hachi_paths inside cli.main to the runtime's fake paths."""
     monkeypatch.setattr(
-        "hachi.cli.main.get_hachi_paths",
+        "hachi.cli.gateway_runtime._authoring.get_hachi_paths",
         lambda: rt._fake_paths,
     )
 
@@ -88,13 +88,14 @@ class TestAuthoringGenerate:
         rt, skill_file = _make_runtime_with_temp_skill(tmp_path, original)
         _patch_runtime_paths(rt, monkeypatch)
 
-        # Mock the LLM client. authoring_generate uses a local `from hachi.core.llm import ...`
+        # Mock the LLM client. authoring_generate imports it inside the function,
         # so we patch at the source module.
         fake_client = MagicMock()
         fake_client.generate.return_value = MagicMock(content=proposed)
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **kw: fake_client)
+        target = "hachi.core.llm._client.create_llm_client"
+        monkeypatch.setattr(target, lambda *a, **kw: fake_client)
         monkeypatch.setattr(
-            "hachi.cli.main.load_effective_config",
+            "hachi.cli.gateway_runtime._authoring.load_effective_config",
             lambda: MagicMock(
                 provider=MagicMock(
                     kind="anthropic",
@@ -105,7 +106,8 @@ class TestAuthoringGenerate:
                 )
             ),
         )
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: MagicMock())
+        secret_store = "hachi.cli.gateway_runtime._authoring.create_default_secret_store"
+        monkeypatch.setattr(secret_store, lambda: MagicMock())
 
         result = rt.authoring_generate("test-skill.og", "change greeting")
         diff = result["diff"]
@@ -132,11 +134,11 @@ class TestAuthoringGenerate:
         def _bad_client(*a: Any, **kw: Any) -> None:
             raise ValueError("ANTHROPIC_API_KEY must be provided")
 
-        # authoring_generate does `from hachi.core.llm import create_llm_client`
-        # patch the function at its definition site.
-        monkeypatch.setattr("hachi.core.llm.create_llm_client", _bad_client)
+        # authoring_generate does `from hachi.core.llm import create_llm_client` inside
+        # the function, so patching the private module reaches it.
+        monkeypatch.setattr("hachi.core.llm._client.create_llm_client", _bad_client)
         monkeypatch.setattr(
-            "hachi.cli.main.load_effective_config",
+            "hachi.cli.gateway_runtime._authoring.load_effective_config",
             lambda: MagicMock(
                 provider=MagicMock(
                     kind="anthropic",
@@ -147,7 +149,8 @@ class TestAuthoringGenerate:
                 )
             ),
         )
-        monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: MagicMock())
+        secret_store = "hachi.cli.gateway_runtime._authoring.create_default_secret_store"
+        monkeypatch.setattr(secret_store, lambda: MagicMock())
 
         with pytest.raises(GatewayUnavailableError, match="LLM client unavailable"):
             rt.authoring_generate("test-skill.og", "change something")

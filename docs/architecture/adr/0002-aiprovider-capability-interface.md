@@ -7,7 +7,7 @@
 
 ## Context
 
-The `anthropic` SDK is cleanly confined to `core/llm.py`, and `BaseLLMClient` (in `llm.py`) is a sound text/stream contract.
+The `anthropic` SDK is cleanly confined to `core/llm/_client.py`, and `BaseLLMClient` (in `llm/_client.py`) is a sound text/stream contract.
 But `create_llm_client()` is a hardcoded `kind` if-ladder, `ResolvedConfig.providers` (in `settings.py`) is inert, and non-LLM modalities (speech, search, embeddings, storage) have no provider contract at all.
 Multi-provider support requires vendors to advertise capabilities and Hachi to route by capability across modalities, while keeping the clean vendor-SDK boundary.
 
@@ -16,7 +16,7 @@ Multi-provider support requires vendors to advertise capabilities and Hachi to r
 Layer a thin `AIProvider` capability interface above the retained `BaseLLMClient`: a provider declares `capabilities()`, advertises `models()` as `ModelDescriptor`s, and `build_llm_client()`.
 Define sibling provider contracts (`SpeechProvider`, `SearchProvider`, `StorageProvider`, `Embedder`) for modalities whose method shape differs.
 Register all in one `ProviderRegistry`, capability-indexed.
-Widen the vendor-SDK boundary explicitly: any vendor SDK may be imported only inside `core/providers/*` (with `core/llm.py` grandfathered), enforced by an import-linter contract test.
+Widen the vendor-SDK boundary explicitly: any vendor SDK may be imported only inside `core/providers/*` (with `core/llm/_client.py` grandfathered), enforced by an import-linter contract test.
 
 Existing clients (`AnthropicClient`, `OpenAICompatibleClient`) become adapters with no rewrite; `create_llm_client()` is retained and called by them.
 

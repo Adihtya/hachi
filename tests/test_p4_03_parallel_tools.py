@@ -22,7 +22,7 @@ from unittest.mock import MagicMock
 
 def _make_loop():
     """Build a minimal ExecutionLoop without wiring up real LLM/memory."""
-    from hachi.core.loop import ExecutionLoop
+    from hachi.core.agent import ExecutionLoop
 
     loop = ExecutionLoop.__new__(ExecutionLoop)
     # Minimal wiring so the methods under test work without a full bootstrap.
@@ -83,7 +83,7 @@ def test_execute_single_tool_success() -> None:
 
 
 def test_execute_single_tool_suspend() -> None:
-    from hachi.core.loop import SuspendWorkflow
+    from hachi.core.agent import SuspendWorkflow
 
     loop = _make_loop()
     loop.registry.execute.side_effect = SuspendWorkflow("pause requested")
@@ -125,7 +125,7 @@ def test_execute_single_tool_error_preserves_traceback_in_log(caplog) -> None:
     loop.registry.execute.side_effect = RuntimeError("network timeout")
 
     tc = _make_tool_call("browse_web")
-    with caplog.at_level(logging.ERROR, logger="hachi.core.loop"):
+    with caplog.at_level(logging.ERROR, logger="hachi.core.agent._loop"):
         loop._execute_single_tool(tc)
 
     assert len(caplog.records) >= 1
@@ -212,7 +212,7 @@ def test_shutdown_does_not_raise() -> None:
 
 
 def test_generate_with_retry_removed_as_dead_code() -> None:
-    from hachi.core.loop import ExecutionLoop
+    from hachi.core.agent import ExecutionLoop
 
     assert not hasattr(ExecutionLoop, "_generate_with_retry"), (
         "_generate_with_retry is dead code (superseded by _stream_generate) "

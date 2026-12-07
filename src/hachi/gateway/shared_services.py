@@ -38,8 +38,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from hachi.core.config import MemorySettings
     from hachi.core.memory import MemoryIndex, MemoryProvider, MemoryWriter
-    from hachi.core.settings import MemorySettings
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def _config_fingerprint(config: dict[str, Any], brain_dir: str) -> str:
     ``memory.backend`` and ``brain_dir``.  All other
     per-session config keys are irrelevant to the singleton.
     """
-    from hachi.core.settings import MemorySettings
+    from hachi.core.config import MemorySettings
 
     memory = config.get("memory", {}) if isinstance(config.get("memory"), dict) else {}
     # The backend a config gets, so a config that names the default matches one that
@@ -94,7 +94,7 @@ class ProcessSharedServices:
     handed the wrong backend.
 
     Optional process-level services:
-        event_bus:     Optional :class:`~hachi.core.event_bus.EventBus`.  Set by
+        event_bus:     Optional :class:`~hachi.core.events.EventBus`.  Set by
                        ``boot_agent`` when ``[events] bus_funnel=true``; used by
                        ``resume.py._get_process_bus()`` and the observability sink.
         wait_registry: Optional :class:`~hachi.core.runtime.waits.WaitConditionRegistry`.
@@ -263,10 +263,9 @@ class ProcessSharedServices:
         cls, config: dict[str, Any], brain_dir: str, *, fingerprint: str = ""
     ) -> ProcessSharedServices:
         """One-time creation of all shared services."""
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.config import MemorySettings, get_hachi_paths
+        from hachi.core.mcp import MCPManager
         from hachi.core.memory import resolve_provider
-        from hachi.core.paths import get_hachi_paths
-        from hachi.core.settings import MemorySettings
         from hachi.og_engine.engine import SkillEngine
 
         paths = get_hachi_paths()
@@ -355,3 +354,22 @@ class ProcessSharedServices:
         provider = resolve_provider(memory_settings)
         provider.initialize(brain_dir=self.brain_dir)
         return provider
+
+
+def resolve_session_store() -> Any:
+    """Return the process-wide ``SessionStore`` (preferred) or a fresh fallback, else None.
+
+    Durable ingress idempotency and the interactions routes read and write through it,
+    so they use the same database as the rest of the gateway. Tests patch it to point
+    at an isolated database.
+    """
+    try:
+        shared = ProcessSharedServices.instance()
+        store = getattr(shared, "session_store", None) if shared is not None else None
+        if store is not None:
+            return store
+        from hachi.core.sessions import SessionStore
+
+        return SessionStore()
+    except Exception:  # pragma: no cover - store is best-effort; never break the turn
+        return None

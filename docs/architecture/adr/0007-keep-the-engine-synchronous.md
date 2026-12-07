@@ -11,7 +11,7 @@ The engine (`core`, `og_engine`, `tools`, `jobs`, `integrations`) is synchronous
 The execution loop, tool calls, model calls, memory, and the SQLite stores all block.
 Threads handle work that runs alongside a turn, in 39 modules, and the job queue in `src/hachi/jobs/queue.py` runs durable background work.
 
-asyncio appears in three modules: the FastAPI app, its trace middleware, and the approval waits in `src/hachi/core/approvals.py`.
+asyncio appears in three modules: the FastAPI app, its trace middleware, and the approval waits in `src/hachi/core/security/_approvals.py`.
 The gateway calls the engine through `anyio.to_thread.run_sync` in 41 places.
 
 A codebase that is half sync and half async is the costly case.
@@ -24,7 +24,7 @@ We will keep the engine synchronous.
 Only the gateway and channels may use asyncio, because they are I/O edges that serve many connections.
 
 - Engine code doesn't define `async def` functions and doesn't call `asyncio.run`.
-  The two async wrappers in `src/hachi/core/approvals.py` (`wait_async` and `require_async`) exist for the gateway, and they move there in the security cleanup.
+  The two async wrappers in `src/hachi/core/security/_approvals.py` (`wait_async` and `require_async`) exist for the gateway, and they move there in the security cleanup.
 - Async code calls the engine through `anyio.to_thread.run_sync`.
 - Work that must outlive the call that started it, or survive a restart, goes on the job queue.
 - A thread belongs to the object that starts it, and that object stops and joins it on shutdown.

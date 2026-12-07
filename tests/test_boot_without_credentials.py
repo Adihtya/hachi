@@ -48,7 +48,7 @@ def test_boot_client_is_unconfigured_without_credentials(
     no_provider_credentials: None,
 ) -> None:
     """No credential ⇒ boot still yields a client; only generation fails."""
-    from hachi.core.llm import LLMNotConfiguredError, UnconfiguredLLMClient
+    from hachi.core.llm._client import LLMNotConfiguredError, UnconfiguredLLMClient
     from hachi.gateway.orchestrator import _make_boot_client
 
     client = _make_boot_client({"kind": "anthropic", "model": "claude-haiku-4-5"}, None, 4096)
@@ -87,7 +87,7 @@ def test_gateway_create_session_without_credentials(
     no_provider_credentials: None,
 ) -> None:
     """The reported bug: POST /sessions must not 500 on a keyless machine."""
-    from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
+    from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
     from hachi.client.gateway import GatewayClient
 
     token = _resolve_gateway_auth_token("127.0.0.1")

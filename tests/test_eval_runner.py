@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.eval.runner import (
     EvalCase,
     MaxCostAssertion,
@@ -38,8 +39,6 @@ from hachi.core.eval.runner import (
     tool_called,
 )
 from hachi.core.llm import LLMResponse, ToolCall
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 # ---------------------------------------------------------------------------
 # Scripted LLM harness (copied from test_e2e_loop.py; there is no shared import,

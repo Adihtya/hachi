@@ -50,7 +50,7 @@ def _rules(findings: list[object]) -> list[str]:
 
 
 def test_size_limit_covers_package_python_and_frontend_source() -> None:
-    assert is_sized("src/hachi/core/loop.py")
+    assert is_sized("src/hachi/core/agent/_loop.py")
     assert is_sized("frontend/src/routes/work.tsx")
     assert is_sized("frontend/src/lib/data/client.ts")
     assert not is_sized("frontend/src/lib/data/schema.d.ts")
@@ -115,6 +115,38 @@ def test_function_moved_to_a_new_file_keeps_its_finding() -> None:
     assert complexity_findings(versions) == []
 
 
+def _in_class(name: str, source: str) -> str:
+    return f"class {name}:\n" + "".join(f"    {line}\n" for line in source.splitlines())
+
+
+WIDE_METHOD = "def wide(self, a, b, c, d, e, f):\n    return a\n"
+
+
+def test_method_moved_to_another_class_in_a_new_file_keeps_its_finding() -> None:
+    # BB-167: splitting a class into mixins changes each method's qualified name
+    # (Runtime.wide becomes Mixin.wide), so the ratchet read the move as a new finding.
+    versions = [
+        _modified("src/hachi/a.py", _in_class("Runtime", WIDE_METHOD), "X = 1\n"),
+        _added("src/hachi/b.py", _in_class("Mixin", WIDE_METHOD)),
+    ]
+
+    assert complexity_findings(versions) == []
+
+
+def test_a_method_name_that_left_twice_does_not_hide_a_new_finding() -> None:
+    plain = "def wide(self, a):\n    return a\n"
+    before = _in_class("One", WIDE_METHOD) + "\n\n" + _in_class("Two", plain)
+    versions = [
+        _modified("src/hachi/a.py", before, "X = 1\n"),
+        _added("src/hachi/b.py", _in_class("Three", WIDE_METHOD)),
+    ]
+
+    findings = complexity_findings(versions)
+
+    assert len(findings) == 1
+    assert "Three.wide" in str(findings[0])
+
+
 def test_over_limit_function_may_gain_statements_within_the_allowance() -> None:
     within = "def long() -> None:\n" + "".join(f"    v{i} = {i}\n" for i in range(65))
     assert complexity_findings([_modified("src/hachi/a.py", LONG, within)]) == []
@@ -145,6 +177,53 @@ def test_findings_that_move_with_code_still_count_as_existing() -> None:
     code = "def f() -> None:\n    print('hi')\n"
     versions = [_deleted("src/hachi/core/a.py", code), _added("src/hachi/core/b.py", code)]
     assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
+
+
+def test_a_moved_module_does_not_turn_an_import_used_for_typing_into_a_new_finding() -> None:
+    # BB-164: ruff calls a typing-only import TC002 (third-party) when its module
+    # doesn't resolve, as the old path of a moved module doesn't, and TC001 when it does.
+    body = "\n\ndef f(e: HachiError) -> None:\n    return None\n"
+    before = "from __future__ import annotations\n\nfrom hachi.core.moved_away import HachiError\n"
+    after = "from __future__ import annotations\n\nfrom hachi.core.errors import HachiError\n"
+    versions = [_modified("src/hachi/core/a.py", before + body, after + body)]
+
+    assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
+
+
+def test_a_new_import_used_only_for_typing_is_still_a_new_finding() -> None:
+    body = "\n\ndef f(e: HachiError) -> None:\n    return None\n"
+    before = "from __future__ import annotations\n" + body.replace("HachiError", "object")
+    after = (
+        "from __future__ import annotations\n\nfrom hachi.core.errors import HachiError\n" + body
+    )
+    versions = [_modified("src/hachi/core/a.py", before, after)]
+
+    findings = counted_findings(versions, "ruff", rule_counts, describe_rule)
+
+    assert len(findings) == 1
+    assert "TC001" in str(findings[0])
+
+
+def test_moving_a_module_to_a_private_name_does_not_make_its_findings_new() -> None:
+    # BB-166: ruff calls a missing return annotation ANN201 in a public module and
+    # ANN202 in a private one (`_loop.py`), so a move flipped the code of a finding.
+    code = "class Registry:\n    def register(self, name: str):\n        return name\n"
+    versions = [
+        Version(Change("R", "src/hachi/core/agent/_loop.py", "src/hachi/core/loop.py"), code, code)
+    ]
+
+    assert counted_findings(versions, "ruff", rule_counts, describe_rule) == []
+
+
+def test_a_new_function_without_a_return_annotation_is_still_a_new_finding() -> None:
+    before = "def f(x: int) -> int:\n    return x\n"
+    after = before + "\n\ndef g(x: int):\n    return x\n"
+    versions = [_modified("src/hachi/core/agent/_loop.py", before, after)]
+
+    findings = counted_findings(versions, "ruff", rule_counts, describe_rule)
+
+    assert len(findings) == 1
+    assert "ANN20" in str(findings[0])
 
 
 def test_pragma_comments_are_not_commented_out_code() -> None:
@@ -181,7 +260,7 @@ def test_new_env_read_outside_the_settings_layer_fails() -> None:
         [_modified("src/hachi/core/a.py", before, after)], "env", env_counts, describe_env
     )
     assert _rules(findings) == ["env"]
-    allowed = _modified("src/hachi/core/config_loader.py", before, after)
+    allowed = _modified("src/hachi/core/config/_loader.py", before, after)
     assert counted_findings([allowed], "env", env_counts, describe_env) == []
 
 

@@ -6,7 +6,7 @@ import logging
 from collections.abc import Iterable
 
 from hachi.channels.base import InboundMessage, OutboundMessage, SessionRunner
-from hachi.core.untrusted_content import guard_untrusted
+from hachi.core.security import guard_untrusted
 
 logger = logging.getLogger(__name__)
 

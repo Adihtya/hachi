@@ -16,10 +16,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 if TYPE_CHECKING:
-    from hachi.core.approvals import ActionApprover
+    from hachi.core.security import ActionApprover
 
 # The full set of tool names the hub registers, used to populate
 # _GROUP_BY_TOOL_NAME in the orchestrator without hard-coding them twice.
@@ -93,8 +93,8 @@ def register_google_tools(registry: ToolRegistry, approver: ActionApprover | Non
     only activates them for turns that need Google access.
 
     Args:
-        registry: The agent's :class:`~hachi.core.loop.ToolRegistry`.
-        approver: Optional :class:`~hachi.core.approvals.ActionApprover` to wire
+        registry: The agent's :class:`~hachi.core.agent.ToolRegistry`.
+        approver: Optional :class:`~hachi.core.security.ActionApprover` to wire
                   into the hub so leaf tools can gate destructive actions.  With
                   ``None``, the client fails safe (denies) when a destructive action
                   is requested without an approver.
@@ -102,7 +102,7 @@ def register_google_tools(registry: ToolRegistry, approver: ActionApprover | Non
     # Resolve GOOGLE_CLIENT_ID the same lazy way the OAuth flow does (from the process
     # environment OR a project / config-dir .env), so a value configured anywhere (incl. via
     # `hachi setup`, which writes config_dir/.env) mounts the real hub, not the stub.
-    from hachi.core.oauth import _google_client_id
+    from hachi.integrations.oauth import _google_client_id
 
     if not _google_client_id():
         registry.register(

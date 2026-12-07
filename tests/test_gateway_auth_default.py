@@ -175,12 +175,14 @@ class TestTokenGeneration:
     def test_token_generated_and_persisted_when_none_configured(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import (
+        from hachi.cli.gateway_server import (
             _resolve_gateway_auth_token,
         )
 
         token_path = tmp_path / "gateway-token"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
 
@@ -192,12 +194,14 @@ class TestTokenGeneration:
     def test_generated_token_is_reused_on_second_call(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import (
+        from hachi.cli.gateway_server import (
             _resolve_gateway_auth_token,
         )
 
         token_path = tmp_path / "gateway-token"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
 
@@ -208,11 +212,13 @@ class TestTokenGeneration:
     def test_explicit_env_token_takes_precedence_over_persisted(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         token_path = tmp_path / "gateway-token"
         token_path.write_text("old-persisted-token\n", encoding="utf-8")
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
         monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "env-explicit-token")
 
         token = _resolve_gateway_auth_token("127.0.0.1")
@@ -221,7 +227,7 @@ class TestTokenGeneration:
     def test_non_loopback_host_requires_explicit_token(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import _resolve_gateway_auth_token
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token
 
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN", raising=False)
         monkeypatch.delenv("HACHI_GATEWAY_API_TOKEN_FILE", raising=False)
@@ -232,10 +238,12 @@ class TestTokenGeneration:
     def test_load_or_generate_returns_generated_flag(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import _load_or_generate_gateway_token
+        from hachi.cli.gateway_server import _load_or_generate_gateway_token
 
         token_path = tmp_path / "new-token"
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
 
         token, generated = _load_or_generate_gateway_token()
         assert generated is True
@@ -244,12 +252,14 @@ class TestTokenGeneration:
     def test_load_or_generate_returns_not_generated_when_already_exists(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hachi.cli.main import _load_or_generate_gateway_token
+        from hachi.cli.gateway_server import _load_or_generate_gateway_token
 
         token_path = tmp_path / "existing-token"
         existing = "already-here-abc"
         token_path.write_text(existing + "\n", encoding="utf-8")
-        monkeypatch.setattr("hachi.cli.main._default_gateway_token_path", lambda: token_path)
+        monkeypatch.setattr(
+            "hachi.cli.gateway_server._default_gateway_token_path", lambda: token_path
+        )
 
         token, generated = _load_or_generate_gateway_token()
         assert generated is False
@@ -346,18 +356,18 @@ class TestApprovalsEndpoints:
         fake_registry.resolve.return_value = resolve_returns
 
         cp = GatewayControlPlane()
-        # Patch get_approval_registry and _APPROVALS_AVAILABLE inside fastapi_app.
+        # Patch get_approval_registry and _APPROVALS_AVAILABLE in the approvals routes module.
         with (
             patch(
-                "hachi.gateway.fastapi_app._APPROVALS_AVAILABLE",
+                "hachi.gateway.routes.approvals._APPROVALS_AVAILABLE",
                 True,
             ),
             patch(
-                "hachi.gateway.fastapi_app.get_approval_registry",
+                "hachi.gateway.routes.approvals.get_approval_registry",
                 return_value=fake_registry,
             ),
             patch(
-                "hachi.gateway.fastapi_app.PermissionDecision",
+                "hachi.gateway.routes.approvals.PermissionDecision",
                 side_effect=lambda action, rationale="": SimpleNamespace(
                     action=action, rationale=rationale
                 ),
@@ -389,9 +399,9 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.list_pending.return_value = pending
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
 
@@ -411,14 +421,14 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         # PermissionDecision is a frozen dataclass; patch with a simple stub.
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -442,13 +452,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -468,13 +478,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = True
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -495,13 +505,13 @@ class TestApprovalsEndpoints:
         fake_registry = MagicMock()
         fake_registry.resolve.return_value = False  # unknown id
 
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: fake_registry,
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -519,13 +529,13 @@ class TestApprovalsEndpoints:
     def test_post_approval_invalid_action_returns_422(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", True)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", True)
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.get_approval_registry",
+            "hachi.gateway.routes.approvals.get_approval_registry",
             lambda: MagicMock(),
         )
         monkeypatch.setattr(
-            "hachi.gateway.fastapi_app.PermissionDecision",
+            "hachi.gateway.routes.approvals.PermissionDecision",
             lambda action, rationale="": SimpleNamespace(action=action, rationale=rationale),
         )
 
@@ -545,7 +555,7 @@ class TestApprovalsEndpoints:
         # The patch must be active when the request is processed, not only when
         # create_gateway_app is called, because the route handler reads the global
         # _APPROVALS_AVAILABLE at handler-call time.
-        monkeypatch.setattr("hachi.gateway.fastapi_app._APPROVALS_AVAILABLE", False)
+        monkeypatch.setattr("hachi.gateway.routes.approvals._APPROVALS_AVAILABLE", False)
 
         cp = GatewayControlPlane()
         app = create_gateway_app(cp, auth_token=_TOKEN)

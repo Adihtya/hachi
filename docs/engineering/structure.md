@@ -64,15 +64,16 @@ The target layout splits it into these subpackages, and each cleanup issue under
 
 | Subpackage | Holds | Modules that move there |
 |:--|:--|:--|
-| `core.agent` | The execution loop and what one turn needs. | `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `lease_manager.py`, `workflow_composer.py`, `idempotency.py` |
-| `core.llm` | Model clients, providers, routing, and cost. | `llm.py`, `unofficial_providers.py`, `cost.py`, `cache_observability.py`, and the `providers` and `routing` subpackages |
+| `core.agent` | The execution loop and what one turn needs. | Done in #253: `loop.py`, `turn_context.py`, `prompt_composer.py`, `tool_results.py`, `sub_agent.py`, `workflow_composer.py`, and `idempotency.py` (now each with a `_` prefix), and `lease_manager.py` (now `_leases.py`) |
+| `core.llm` | Model clients, model routing, and cost. | Done in #254: `llm.py` (now `_client.py`), `unofficial_providers.py`, `cost.py`, and `cache_observability.py` (now each with a `_` prefix), and the `routing` subpackage (now `_routing`) |
+| `core.providers` | The provider adapters for every modality (models, speech, search, storage, embeddings) and their registry. | Stays its own subpackage: it serves more than models, so it doesn't belong in `core.llm` |
 | `core.memory` | Storing, indexing, and recalling memory. | Done in #255: the former `memory.py` (now `_session.py`), the `memory_*.py` modules except `memory_guard.py`, `conversation_memory.py`, `graph_recall.py`, and `user_profile.py` |
-| `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, `rate_limit.py` |
-| `core.sessions` | Session persistence and titles. | `session_store.py`, `session_titler.py` |
-| `core.config` | Settings, paths, and first-run setup. | `settings.py`, `config_loader.py`, `config_validate.py`, `paths.py`, `timezones.py`, `onboarding.py`, `suggestion_chips.py` |
-| `core.skills` | `.og` packs, their index, and their history. | `og_pack.py`, `pack_index.py`, `bundled_packs.py`, `community_packs.py`, `skill_packs.py`, `og_history.py`, `assertion_eval.py`, `models.py`, `constants.py` |
-| `core.events` | The event taxonomy, the event bus, and the read models built from events. | `event_bus.py`, `runtime_events.py`, `runtime_read_models.py` |
-| `core.storage` | Atomic writes, file locks, undo checkpoints, migrations, and file storage. | `atomic_io.py`, `file_lock.py`, `checkpoints.py`, `migrations.py`, and the `files` subpackage |
+| `core.security` | Permissions, approvals, secrets, sandboxing, rate limits, and untrusted input. | Done in #256: `permissions.py`, `approvals.py`, `sandbox.py`, `net_guard.py`, `secret_scanner.py`, `secret_store.py`, `credential_vault.py`, `untrusted_content.py`, `memory_guard.py`, `archive_safety.py`, and `rate_limit.py`, now each with a `_` prefix |
+| `core.sessions` | Session persistence and titles. | Done in #257: `session_store.py` (now `_store.py`) and `session_titler.py` (now `_titler.py`) |
+| `core.config` | Settings, paths, and first-run setup. | Done in #258: `settings.py`, `paths.py`, `timezones.py`, `onboarding.py`, and `suggestion_chips.py` (now each with a `_` prefix), `config_loader.py` (now `_loader.py`), and `config_validate.py` (now `_validate.py`) |
+| `core.skills` | `.og` packs, their index, and their history. | Done in #259: `og_pack.py`, `pack_index.py`, `bundled_packs.py`, `community_packs.py`, `skill_packs.py`, `og_history.py`, `assertion_eval.py`, `models.py`, and `constants.py`, now each with a `_` prefix |
+| `core.events` | The event taxonomy, the event bus, and the read models built from events. | Done in #260: `event_bus.py` (now `_bus.py`), `runtime_events.py` (now `_taxonomy.py`), and `runtime_read_models.py` (now `_read_models.py`) |
+| `core.storage` | Atomic writes, file locks, undo checkpoints, migrations, and file storage. | Done in #261: `atomic_io.py`, `file_lock.py`, `checkpoints.py`, and `migrations.py` (now each with a `_` prefix), and `files/store.py` (now `_files.py`) |
 
 These modules stay at the top of `hachi.core`:
 
@@ -80,8 +81,18 @@ These modules stay at the top of `hachi.core`:
 - `resilience.py`, the one retry and circuit-breaker helper for every domain (ADR-0006).
 - `display.py`, the display constants that the CLI, the TUI, and the client share.
 - `testing.py`, the shared fakes for core protocols.
+- `_lazy_exports.py`, which loads each subpackage's public names when they're first used.
 
-The cleanup issues place the remaining modules (`mcp_client.py`, `oauth.py`, `rest_adapter.py`, `integrations.py`, `validators.py`, `browser.py`, `voice.py`, `notifier.py`, `search_cache.py`, `tracing.py`).
+#262 places the remaining modules:
+
+| Module | Home |
+|:--|:--|
+| `oauth.py`, `validators.py`, `rest_adapter.py` | `hachi.integrations`, under the same names (done) |
+| `integrations.py` | `hachi.integrations.runtime` (done) |
+| `mcp_client.py` | a new `core.mcp` subpackage, as `_client.py` (done) |
+| `tracing.py` | `core.obs.tracing` (done) |
+| `search_cache.py` | `core.providers.search_cache` (done) |
+| `browser.py`, `voice.py`, `notifier.py` | a new `core.devices` subpackage, each with a `_` prefix (done) |
 The existing `eval`, `obs`, and `runtime` subpackages keep their names.
 
 A move:
@@ -101,25 +112,50 @@ The same rule applies elsewhere:
 ## Public APIs
 
 A subpackage declares its public API in its `__init__.py` with `__all__`.
-Code outside the subpackage imports only names in that list.
-Modules that only the subpackage uses start with an underscore, such as `_index.py`, and nothing outside the subpackage imports them.
+Code outside the subpackage imports only names in that list, and an `import-linter` contract in `pyproject.toml` enforces it.
+Modules that only the subpackage uses start with an underscore, such as `_bus.py`, and nothing outside the subpackage imports them.
+A test may import a private module to test or patch what's in it.
+
+A `hachi.core` subpackage loads its public names lazily, through `lazy_exports` in `src/hachi/core/_lazy_exports.py`.
+Its `__init__.py` imports none of the subpackage's modules when it runs:
 
 ```python
-# hachi/core/memory/__init__.py
-from hachi.core.memory._vault import MemoryVault
-from hachi.core.memory._writer import MemoryWriter
+# hachi/core/events/__init__.py
+from typing import TYPE_CHECKING
 
-__all__ = ["MemoryVault", "MemoryWriter"]
+from hachi.core._lazy_exports import lazy_exports
+
+if TYPE_CHECKING:
+    from hachi.core.events._bus import EventBus
+    from hachi.core.events._taxonomy import RuntimeEvent
+
+_EXPORTS = {
+    "EventBus": "_bus",
+    "RuntimeEvent": "_taxonomy",
+}
+
+__all__ = ["EventBus", "RuntimeEvent"]
+
+if not TYPE_CHECKING:
+    __getattr__, __dir__ = lazy_exports(__name__, globals(), _EXPORTS)
 ```
 
 ```python
 # Elsewhere
-from hachi.core.memory import MemoryVault              # yes
-from hachi.core.memory._vault import MemoryVault       # no: private module
+from hachi.core.events import EventBus          # yes
+from hachi.core.events._bus import EventBus     # no: private module
 ```
 
+Reading a name imports the module that defines it and returns its current value.
+So importing a subpackage loads only the modules whose names you use, subpackages that import each other can't fail on import order, and a patch on a name in its private module also applies to code that imports the name from the subpackage.
+Patch the private module, such as `hachi.core.events._bus.EventBus`, not the subpackage: undoing a patch on the subpackage writes the saved value into it, where it hides later patches on the module.
+An error inside a module that loads this way is raised as an `ImportError` with the original error as its cause, because Python would otherwise report only that the name can't be imported.
+Type checkers read the names from the `TYPE_CHECKING` block and never see the `__getattr__`, which would make them accept any name imported from the subpackage.
+`tests/unit/core/test_package_exports.py` checks these rules, and that the `TYPE_CHECKING` block, `_EXPORTS`, and `__all__` list the same names.
+`hachi.core.memory` predates this and still imports its modules when it loads.
+
 This applies to each subpackage once its `__init__.py` declares `__all__`, which its cleanup adds.
-Until then, import from the module that defines the name, such as `from hachi.core.paths import get_hachi_paths`.
+Until then, import from the module that defines the name, such as `from hachi.core.resilience import RetryPolicy`.
 
 Use absolute imports everywhere.
 Relative imports (`from . import x`) are not allowed.
@@ -149,7 +185,7 @@ A change inside an over-limit function, such as a bug fix, may add up to 10 stat
 - Don't abbreviate, except for standard terms such as `id`, `url`, `http`, `llm`, `db`, and `og`.
 - Don't name a module `utils`, `helpers`, `misc`, `common`, `shared`, or `manager`, or end its name with one of those words.
   A helper lives in the domain that uses it, and a helper used by several domains gets a module named for what it does, such as `atomic_io`.
-  Existing names such as `lease_manager.py` change when their area is cleaned up.
+  No module in `src` uses these names; the last one, `lease_manager.py`, became `agent/_leases.py`.
 - Test files are named after the behavior or module they test, never after a ticket, phase, or audit (see [the tests page](testing.md)).
 
 ## Extension points
@@ -162,7 +198,7 @@ Registry tables are tuples or frozen mappings, not lists that code appends to at
 |:--|:--|:--|:--|
 | Model provider | `AIProvider` in `src/hachi/core/providers/base.py` | `ProviderRegistry` in `src/hachi/core/providers/registry.py` | one module in `providers` |
 | Integration | none yet; `ConnectorDef` in `src/hachi/integrations/connector_registry.py` describes the connection | the `CONNECTORS` list in the same module | one folder, such as `src/hachi/integrations/notion` |
-| Tool | the schema and function pair that `ToolRegistry` in `src/hachi/core/loop.py` registers | the `TOOL_SPECS` table inside `boot_agent` in `src/hachi/gateway/orchestrator.py` | one module in `src/hachi/tools` |
+| Tool | the schema and function pair that `ToolRegistry` in `src/hachi/core/agent/_loop.py` registers | the `TOOL_SPECS` table in `src/hachi/tools/catalog.py` | one module in `src/hachi/tools` |
 | Channel | `ChannelAdapter` in `src/hachi/channels/base.py`, an abstract base class | none yet; `src/hachi/cli/commands/channel.py` builds the Telegram and WhatsApp adapters | one module in `src/hachi/channels` |
 
 Adding one means adding its module or folder, with its own tests, and one registration line.

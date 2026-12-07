@@ -6,7 +6,7 @@ import ipaddress
 
 import pytest
 
-from hachi.core.net_guard import ValidationResult, validate_outbound_url
+from hachi.core.security import ValidationResult, validate_outbound_url
 
 
 @pytest.mark.parametrize(

@@ -35,7 +35,7 @@ import pytest
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core.community_packs import (
+from hachi.core.skills._community_packs import (
     _derive_pack_name,
     _parse_shorthand,
     install_pack,

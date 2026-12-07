@@ -1,4 +1,4 @@
-"""Tests for the action approval gate (core/approvals.py) and related hooks.
+"""Tests for the action approval gate (core/security/_approvals.py) and related hooks.
 
 Covers:
   - PolicyApprover tier-gated behavior.
@@ -21,18 +21,18 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from hachi.core.approvals import (
+from hachi.core.security import (
+    InteractivePermissionGate,
+    PermissionDecision,
+    PermissionGate,
+    generate_permissions_og,
+)
+from hachi.core.security._approvals import (
     HandlerApprover,
     PendingApprovalRegistry,
     PolicyApprover,
     RegistryApprover,
     get_approval_registry,
-)
-from hachi.core.permissions import (
-    InteractivePermissionGate,
-    PermissionDecision,
-    PermissionGate,
-    generate_permissions_og,
 )
 
 # ==========================================

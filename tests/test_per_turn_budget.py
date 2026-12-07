@@ -17,8 +17,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from hachi.core.cost import CostSnapshot, CostTracker
-from hachi.core.loop import ExecutionLoop
+from hachi.core.agent import ExecutionLoop
+from hachi.core.llm._cost import CostSnapshot, CostTracker
 
 # ---------------------------------------------------------------------------
 # Helpers

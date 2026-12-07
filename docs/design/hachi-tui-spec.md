@@ -8,7 +8,7 @@ It does not specify color, typography, or brand.
 Where a visual encoding is required (for example, "running" vs "blocked"), it is specified as a semantic glyph plus optional color, with a no-color fallback, because that is information design, not styling.
 
 Every screen lists its data source (the real read model, event, or gateway route it binds to) so engineers can wire it without guessing.
-These names were taken from the current codebase (`runtime_events.py`, `runtime_read_models.py`, `fastapi_app.py`, `memory/_vault.py`, `sub_agent.py`, `permissions.py`, `jobs/queue.py`, `jobs/scheduler.py`).
+These names were taken from the current codebase (`events/_taxonomy.py`, `events/_read_models.py`, `fastapi_app.py`, `memory/_vault.py`, `agent/_sub_agent.py`, `security/_permissions.py`, `jobs/queue.py`, `jobs/scheduler.py`).
 
 ## The one-sentence design thesis
 
@@ -476,7 +476,7 @@ For a usable "tighten the leash now" experience, add a guarded `rebuild_gate(new
 Until then, the screen says "applies next launch" and offers a restart.
 Tightening (emergency revoke) should be prioritized over loosening.
 
-Data source: `GET /config`; writes `PUT /config/permissions`, `PUT /config/memory`, and `device-permissions.og` via the workspace writer; budgets map to `ExecutionLoop` caps; safety status from `net_guard` / `secret_scanner` / `permissions.py` constants.
+Data source: `GET /config`; writes `PUT /config/permissions`, `PUT /config/memory`, and `device-permissions.og` via the workspace writer; budgets map to `ExecutionLoop` caps; safety status from `hachi.core.security` constants.
 
 ### Memory (`gm`): 3-layer explorer
 
@@ -945,7 +945,7 @@ They align with the project's "make the claims true" phase.
 5. Live AgentRegistry read model.
    A small in-flight registry keyed by run-id (role, task, status, iter, parent_turn, model, leased_targets, tokens) so Agents shows live delegations as their own rows, then flushes to `delegation_log` on completion.
 6. Per-sub-agent model selection, surfaced in Settings ▸ Sub-agents.
-   The design slot exists; honor `model` per role even when a client is injected (the known `sub_agent.py` gap).
+   The design slot exists; honor `model` per role even when a client is injected (the known `agent/_sub_agent.py` gap).
 
 None of these block the TUI build; without them the views degrade gracefully and say what is missing, which fits a trust-first product.
 

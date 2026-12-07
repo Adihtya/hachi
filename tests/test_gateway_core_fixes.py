@@ -3,7 +3,7 @@
 - session_state falls back to SQLite for expired sessions; send_message raises
   SessionExpiredError (not bare "Unknown session_id") for known sessions.
 - _configure_mcp_servers loads [mcp_servers] TOML entries at boot.
-- _register_search_if_available logs a fallback warning when no provider.
+- register_search_if_available logs a fallback warning when no provider.
 - POST /sessions/cleanup-empty route exists and calls delete_empty_sessions().
 """
 
@@ -241,12 +241,12 @@ class TestConfigureMcpServersToml:
 
 
 # ---------------------------------------------------------------------------
-# _register_search_if_available logs a warning when no provider.
+# register_search_if_available logs a warning when no provider.
 # ---------------------------------------------------------------------------
 
 
 class TestRegisterSearchFallbackWarning:
-    """_register_search_if_available logs a fallback warning when no provider is registered."""
+    """register_search_if_available logs a fallback warning when no provider is registered."""
 
     def _make_deps(self, *, registry_none: bool = False, provider_none: bool = False) -> Any:
         deps = MagicMock()
@@ -262,22 +262,22 @@ class TestRegisterSearchFallbackWarning:
 
     def test_logs_warning_when_registry_is_none(self, caplog: pytest.LogCaptureFixture) -> None:
         """When provider_registry is None, a warning mentioning 'browse_web' is logged."""
-        from hachi.gateway.orchestrator import _register_search_if_available
+        from hachi.tools.search_tools import register_search_if_available
 
         deps = self._make_deps(registry_none=True)
-        with caplog.at_level(logging.WARNING, logger="hachi.gateway.orchestrator"):
-            _register_search_if_available(deps)
+        with caplog.at_level(logging.WARNING, logger="hachi.tools.search_tools"):
+            register_search_if_available(deps)
 
         warning_text = " ".join(caplog.messages)
         assert "browse_web" in warning_text or "UNAVAILABLE" in warning_text.upper()
 
     def test_logs_warning_when_no_search_provider(self, caplog: pytest.LogCaptureFixture) -> None:
         """When registry.get_search() returns None, a warning mentioning 'browse_web' is logged."""
-        from hachi.gateway.orchestrator import _register_search_if_available
+        from hachi.tools.search_tools import register_search_if_available
 
         deps = self._make_deps(registry_none=False, provider_none=True)
-        with caplog.at_level(logging.WARNING, logger="hachi.gateway.orchestrator"):
-            _register_search_if_available(deps)
+        with caplog.at_level(logging.WARNING, logger="hachi.tools.search_tools"):
+            register_search_if_available(deps)
 
         warning_text = " ".join(caplog.messages)
         assert "browse_web" in warning_text or "UNAVAILABLE" in warning_text.upper()
@@ -285,15 +285,15 @@ class TestRegisterSearchFallbackWarning:
     def test_no_warning_when_provider_registered(self, caplog: pytest.LogCaptureFixture) -> None:
         """When a SearchProvider IS registered, no 'UNAVAILABLE' warning is emitted before
         the cache/limiter setup phase begins."""
-        from hachi.gateway.orchestrator import _register_search_if_available
+        from hachi.tools.search_tools import register_search_if_available
 
         # Use deps with a real provider. The function will attempt to import SearchCache /
         # OutboundRateLimiter lazily; we allow it to fail on that import. What we care about
         # is that the early-exit UNAVAILABLE warning is NOT emitted.
         deps = self._make_deps(registry_none=False, provider_none=False)
-        with caplog.at_level(logging.WARNING, logger="hachi.gateway.orchestrator"):
+        with caplog.at_level(logging.WARNING, logger="hachi.tools.search_tools"):
             try:
-                _register_search_if_available(deps)
+                register_search_if_available(deps)
             except Exception:
                 pass  # acceptable: we only assert on what was logged before any error
 

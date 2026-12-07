@@ -65,7 +65,7 @@ def test_gate_resolves_hachi_imports(tmp_path: Path) -> None:
     """BB-135: the gate read every hachi import as Any, so it missed errors across modules."""
     probe = tmp_path / "probe.py"
     probe.write_text(
-        "from hachi.core.net_guard import validate_outbound_url\n\n"
+        "from hachi.core.security._net_guard import validate_outbound_url\n\n"
         "count: int = validate_outbound_url('https://example.com').reason\n",
         encoding="utf-8",
     )

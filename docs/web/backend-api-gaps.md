@@ -7,7 +7,7 @@ Until they exist, the listed screens stay on seeded fixtures behind a visible "p
 
 ## Conventions (match the existing gateway)
 
-- Where to add: a route in `src/hachi/gateway/fastapi_app.py` → a method on `GatewayControlPlane` (`src/hachi/gateway/control_plane.py`) → a handler on `_InProcessGatewayRuntime` (`src/hachi/cli/main.py`), wired in `_build_gateway_control_plane`.
+- Where to add: a route in `src/hachi/gateway/fastapi_app.py` → a method on `GatewayControlPlane` (`src/hachi/gateway/control_plane.py`) → a handler on the mixin for that area in `src/hachi/cli/gateway_runtime/`, wired in `_build_gateway_control_plane` in `src/hachi/cli/gateway_server.py`.
 - JSON style: `snake_case` keys.
   Lists are either returned bare (`[...]`) or under a single key envelope (`{"schedules": [...]}`); both patterns already exist.
 - Auth: all routes carry `protected_dependencies` (Bearer).
@@ -26,7 +26,7 @@ Gap 1 is nearly free: the data already exists.
 Priority: high value, low effort.
 
 The Skills screen (`routes/skills.tsx`) uses fixtures and a "preview" badge because `/capabilities` returns native integrations, not `.og` skills.
-The data already exists: `OrchestrationContext.snapshot_skills()` returns `SkillSnapshot(name, role, keyword_count, use_count, last_used)` (`src/hachi/gateway/orchestrator.py`, `src/hachi/core/runtime_read_models.py`).
+The data already exists: `OrchestrationContext.snapshot_skills()` returns `SkillSnapshot(name, role, keyword_count, use_count, last_used)` (`src/hachi/gateway/orchestrator.py`, `src/hachi/core/events/_read_models.py`).
 Only a route is missing.
 
 Proposed:
@@ -215,7 +215,7 @@ The following are already wired but adapted against assumed shapes.
 Confirm them so the adapters can drop their defensive fallbacks:
 
 - `permission.requested` SSE payload: see Gap 7.
-- `GET /sessions` item shape: `domains/chat.ts` assumes `{ id, started_at, ended_at, model, total_turns, title, total_tokens, total_cost_usd }` from `SessionStore.get_recent_sessions` (`src/hachi/core/session_store.py`).
+- `GET /sessions` item shape: `domains/chat.ts` assumes `{ id, started_at, ended_at, model, total_turns, title, total_tokens, total_cost_usd }` from `SessionStore.get_recent_sessions` (`src/hachi/core/sessions/_store.py`).
   Confirm the exact keys.
 - `GET /config` permissions sub-shape: the Settings screen wires `safety` from `permissions.tier` only.
   If `permissions` also exposes filesystem roots and an allowed-command list, document those keys so `allowedFolders` / `allowedCommands` can be wired (they are fixtures for now).

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core.llm import LLMResponse, TokenUsage
-from hachi.core.loop import ExecutionLoop, ToolRegistry
+from hachi.core.agent import ExecutionLoop, ToolRegistry
+from hachi.core.llm._client import LLMResponse, TokenUsage
 from hachi.core.memory import ConversationMemory, IterationState, MemoryManager
 from hachi.core.testing import InMemoryConversationMemory
 
@@ -124,7 +124,7 @@ def test_loop_uses_in_memory_adaptor() -> None:
 
 def test_loop_uses_in_memory_adaptor_with_turn_context() -> None:
     """When a TurnContext is supplied, user_input comes from it, not from memory."""
-    from hachi.core.turn_context import TurnContext
+    from hachi.core.agent import TurnContext
 
     mem = InMemoryConversationMemory()
     loop = ExecutionLoop(

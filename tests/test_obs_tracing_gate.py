@@ -4,7 +4,7 @@ The OTel context is captured on the turn thread before tasks go to the
 ThreadPoolExecutor, so tool.call spans produced inside the pool carry the
 agent.turn span as their parent.
 
-Uses the OTel in-memory exporter and hachi.core.tracing._reset_for_tests().
+Uses the OTel in-memory exporter and hachi.core.obs.tracing._reset_for_tests().
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,  # noqa: E402
 )
 
-import hachi.core.tracing as _tracing  # noqa: E402
+import hachi.core.obs.tracing as _tracing  # noqa: E402
 from hachi.core.obs.trace import (  # noqa: E402
     TraceContext,
     attach_otel_context,
@@ -133,7 +133,7 @@ def test_llm_generate_span_is_child_of_agent_turn():
 
 def test_span_attributes_on_llm_generate():
     """add_span_attributes injects cost/token attributes onto the current span."""
-    from hachi.core.tracing import add_span_attributes
+    from hachi.core.obs.tracing import add_span_attributes
 
     exporter = _configure_in_memory()
     with _tracing.span("llm.generate", model="claude-haiku-4-5"):
@@ -168,7 +168,7 @@ def test_spans_are_noop_when_tracing_not_configured():
 
 
 def test_add_span_attributes_noop_when_tracing_off():
-    from hachi.core.tracing import add_span_attributes
+    from hachi.core.obs.tracing import add_span_attributes
 
     # Must not raise.
     add_span_attributes(some_attr="value")

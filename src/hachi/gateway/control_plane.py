@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import uvicorn
+from hachi.gateway._startup import GatewayStartup, startup_timeout_seconds
 
 PROTOCOL_VERSION = "1.0"
 
@@ -746,7 +745,7 @@ class GatewayControlPlane:
         # Load enabled-state map from settings.toml.
         enabled_map: dict[str, bool] = {}
         try:
-            from hachi.core.paths import get_hachi_paths as _get_paths
+            from hachi.core.config import get_hachi_paths as _get_paths
 
             config_toml = _get_paths().global_config_toml
             if config_toml.exists():
@@ -772,7 +771,7 @@ class GatewayControlPlane:
         # "pending_restart" means "not yet attempted in the current session";
         # a prior session's failure reason is not persisted, so it cannot be shown.
         try:
-            from hachi.core.paths import get_hachi_paths as _get_paths
+            from hachi.core.config import get_hachi_paths as _get_paths
 
             config_toml = _get_paths().global_config_toml
             if config_toml.exists():
@@ -1092,7 +1091,7 @@ class GatewayControlPlane:
         import tomlkit as _tomlkit
         from fastapi import HTTPException as _HTTPException
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         paths = _get_paths()
         config_toml = paths.global_config_toml
@@ -1136,7 +1135,7 @@ class GatewayControlPlane:
         import tomlkit as _tomlkit
         from fastapi import HTTPException as _HTTPException
 
-        from hachi.core.paths import get_hachi_paths as _get_paths
+        from hachi.core.config import get_hachi_paths as _get_paths
 
         paths = _get_paths()
         config_toml = paths.global_config_toml
@@ -1165,7 +1164,7 @@ class GatewayControlPlane:
 
         Fetches directly from the SQLite ``messages`` table via the
         ``_get_session_messages`` callback (wired from
-        :meth:`~hachi.cli.main._InProcessGatewayRuntime.session_messages`).
+        :meth:`~hachi.cli.gateway_runtime._InProcessGatewayRuntime.session_messages`).
 
         The caller (HTTP layer) converts ``None`` to HTTP 404.
 
@@ -1250,9 +1249,8 @@ class GatewayControlPlane:
         if self._validate_routing_handler is not None:
             return self._validate_routing_handler(default_model, capabilities)
         try:
-            from hachi.core.routing.policy import RoutingPolicy
-            from hachi.core.routing.registry import ModelRegistry
-            from hachi.core.routing.validate import validate_routing as _validate
+            from hachi.core.llm import ModelRegistry, RoutingPolicy
+            from hachi.core.llm import validate_routing as _validate
 
             policy = RoutingPolicy(
                 default_model=default_model,
@@ -1456,29 +1454,14 @@ class GatewayHTTPServer:
         self._auth_token = auth_token
         self._frontend_dist = frontend_dist
         self._bound_port: int = 0
-        self._server: uvicorn.Server | None = None
         self._thread: threading.Thread | None = None
-        self._startup_error: Exception | None = None
+        self._startup: GatewayStartup | None = None
 
     @property
     def bound_port(self) -> int:
         return self._bound_port
 
-    def _detect_bound_port(self) -> int:
-        server = self._server
-        if server is None:
-            return 0
-
-        uvicorn_servers = getattr(server, "servers", []) or []
-        for uvicorn_server in uvicorn_servers:
-            sockets = getattr(uvicorn_server, "sockets", []) or []
-            for socket in sockets:
-                sockname = socket.getsockname()
-                if isinstance(sockname, tuple) and len(sockname) >= 2:
-                    return int(sockname[1])
-        return 0
-
-    def _serve(self) -> None:
+    def _serve(self, startup: GatewayStartup) -> None:
         from hachi.gateway.fastapi_app import create_gateway_app
 
         try:
@@ -1488,63 +1471,38 @@ class GatewayHTTPServer:
                 bind_host=self._host,
                 frontend_dist=self._frontend_dist,
             )
-            config = uvicorn.Config(
-                app,
-                host=self._host,
-                port=self._port,
-                log_level="warning",
-                lifespan="on",
-            )
-            server = uvicorn.Server(config)
-            self._server = server
-            server.run()
-        except Exception as exc:  # pragma: no cover
-            self._startup_error = exc
+            startup.serve(app)
+        except Exception as exc:  # the run loop of a thread Hachi owns
+            startup.report_failed(exc)
+        finally:
+            startup.report_stopped()
+            startup.close()
 
     def start(self) -> int:
         if self._thread and self._thread.is_alive():
             return self.bound_port
 
-        self._startup_error = None
         self._bound_port = 0
+        startup = GatewayStartup(self._host, self._port, startup_timeout_seconds())
+        self._startup = startup
         self._thread = threading.Thread(
             target=self._serve,
+            args=(startup,),
             name="gateway-http",
             daemon=True,
         )
         self._thread.start()
-
-        deadline = time.time() + 5.0
-        while time.time() < deadline:
-            if self._startup_error is not None:
-                raise OSError(
-                    f"Gateway server failed to start: {self._startup_error}"
-                ) from self._startup_error
-            if self._server is not None and self._server.started:
-                self._bound_port = self._detect_bound_port() or self._port
-                if self._bound_port:
-                    return self._bound_port
-            if self._thread and not self._thread.is_alive():
-                break
-            time.sleep(0.01)
-
-        if self._startup_error is not None:
-            raise OSError(
-                f"Gateway server failed to start: {self._startup_error}"
-            ) from self._startup_error
-        raise OSError("Gateway server failed to start within timeout")
+        self._bound_port = startup.wait()
+        return self._bound_port
 
     def stop(self) -> None:
-        server = self._server
-        if server is None:
-            return
-
-        server.should_exit = True
-        server.force_exit = True
+        startup = self._startup
+        if startup is not None:
+            startup.stop()
 
         if self._thread:
             self._thread.join(timeout=2.0)
             self._thread = None
 
-        self._server = None
+        self._startup = None
         self._bound_port = 0

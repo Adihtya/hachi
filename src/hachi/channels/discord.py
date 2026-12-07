@@ -16,7 +16,7 @@ from collections.abc import Callable
 from typing import Any
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
-from hachi.core.net_guard import validate_outbound_url
+from hachi.core.security import validate_outbound_url
 
 # (url, json_payload, headers) -> (status_code, response_text)
 Poster = Callable[[str, dict[str, Any], dict[str, str]], tuple[int, str]]

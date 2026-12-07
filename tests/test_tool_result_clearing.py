@@ -9,8 +9,8 @@ small results, or non-tool_result content.
 from __future__ import annotations
 
 import hachi.core.memory._session as memory_mod
+from hachi.core.agent import ExecutionLoop, ToolRegistry
 from hachi.core.llm import LLMResponse, Message
-from hachi.core.loop import ExecutionLoop, ToolRegistry
 from hachi.core.memory._session import _CLEARED_TOOL_RESULT, MemoryManager
 
 

@@ -26,7 +26,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from hachi.core.voice import (
+from hachi.core.devices import (
     AudioPlayer,
     SpeechToText,
     TextToSpeech,
@@ -362,7 +362,7 @@ def _resolve_stt_from_registry(provider_registry: Any | None) -> SpeechToText | 
     if provider_registry is None:
         return None
     try:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         speech = provider_registry.get_speech(Capability.SPEECH_TO_TEXT)
         if speech is None:
@@ -381,7 +381,7 @@ def _resolve_tts_from_registry(provider_registry: Any | None) -> TextToSpeech | 
     if provider_registry is None:
         return None
     try:
-        from hachi.core.routing.capability import Capability
+        from hachi.core.llm import Capability
 
         speech = provider_registry.get_speech(Capability.TEXT_TO_SPEECH)
         if speech is None:
@@ -410,7 +410,7 @@ def register_voice_tools(
     resilience and capability-routing for free.  Explicit *stt* / *tts* arguments
     take precedence (back-compat: existing callers that pre-build the backends are
     unchanged).  When neither is provided, the tools fall back to
-    :meth:`~hachi.core.voice.SpeechToText.from_env` / ``TextToSpeech.from_env``
+    :meth:`~hachi.core.devices.SpeechToText.from_env` / ``TextToSpeech.from_env``
     at call time.
 
     Registers:

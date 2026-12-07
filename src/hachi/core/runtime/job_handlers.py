@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hachi.core.event_bus import EventBus
+    from hachi.core.events import EventBus
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +90,8 @@ def build_job_context(
             logger.debug("build_job_context: injected MemoryWriter factory failed")
     else:
         try:
+            from hachi.core.config import get_hachi_paths
             from hachi.core.memory import MemoryIndex, MemoryRecords, MemoryWriter
-            from hachi.core.paths import get_hachi_paths
 
             paths = get_hachi_paths()
             # Refresh the keyword index that sessions search, so recall sees the
@@ -207,7 +207,7 @@ def handle_generate_title(
     Replaces the former ``func=`` closure in orchestrator.py so title jobs survive restart.
 
     The durable path does NOT have an LLM client in the serializable payload, so
-    it uses :func:`~hachi.core.session_titler.fallback_title` (deterministic
+    it uses :func:`~hachi.core.sessions.fallback_title` (deterministic
     truncation of the first user message line) rather than an LLM call.  This is
     an acceptable degradation: the goal is a non-empty title on restart, not a
     perfect one.  If an LLM-generated title was produced and stored *before* the
@@ -222,8 +222,7 @@ def handle_generate_title(
         logger.debug("handle_generate_title: missing session_id or user_message; skipping")
         return "skipped"
     try:
-        from hachi.core.session_store import SessionStore
-        from hachi.core.session_titler import fallback_title
+        from hachi.core.sessions import SessionStore, fallback_title
 
         # Durable context: no LLM client available; use deterministic fallback.
         title = fallback_title(user_message)
@@ -282,14 +281,14 @@ def handle_auto_extract(
     )
 
     try:
-        from hachi.core.files.store import (
+        from hachi.core.config import get_hachi_paths
+        from hachi.core.security import guard_untrusted
+        from hachi.core.storage import (
             FileMetaStore,
             LocalStorageProvider,
             _build_extractor_chain,
             find_extractor,
         )
-        from hachi.core.paths import get_hachi_paths
-        from hachi.core.untrusted_content import guard_untrusted
 
         paths = get_hachi_paths()
         meta_store = FileMetaStore(paths.files_db)
@@ -341,8 +340,8 @@ def handle_auto_extract(
         logger.error("handle_auto_extract: failed for file_id=%r: %s", file_id, exc, exc_info=True)
         # Mark as failed in the meta store (best-effort).
         try:
-            from hachi.core.files.store import FileMetaStore
-            from hachi.core.paths import get_hachi_paths
+            from hachi.core.config import get_hachi_paths
+            from hachi.core.storage import FileMetaStore
 
             FileMetaStore(get_hachi_paths().files_db).update_status(file_id, "failed")
         except Exception:
@@ -356,7 +355,7 @@ def _emit_file_extracted(
     """Publish ``file.extracted`` on *bus*; without one, nobody is listening."""
     if bus is None:
         return
-    from hachi.core.runtime_events import FILE_EXTRACTED, RuntimeEvent, now_iso
+    from hachi.core.events import FILE_EXTRACTED, RuntimeEvent, now_iso
 
     event = RuntimeEvent(
         name=FILE_EXTRACTED,

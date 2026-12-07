@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hachi.core.browser import BrowserController, BrowserUnavailable
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
+from hachi.core.devices import BrowserController, BrowserUnavailable
 from hachi.tools.browser_tools import (
     _make_browse_web,
     _make_browser_act,

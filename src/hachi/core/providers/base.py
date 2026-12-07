@@ -12,9 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from hachi.core.llm import BaseLLMClient
-from hachi.core.routing.capability import Capability
-from hachi.core.routing.descriptor import ModelDescriptor
+from hachi.core.llm import BaseLLMClient, Capability, ModelDescriptor
 
 
 @dataclass
@@ -22,7 +20,7 @@ class ProviderHealth:
     """Health snapshot for one provider.
 
     Produced by :class:`~hachi.core.resilience.HealthRecorder` and consumed by
-    :class:`~hachi.core.routing.router.ModelRouter` to skip open-breaker providers.
+    :class:`~hachi.core.llm.ModelRouter` to skip open-breaker providers.
     """
 
     provider: str
@@ -63,7 +61,7 @@ class AIProvider(Protocol):
     """Vendor adapter for LLM providers.
 
     The ONLY place a vendor LLM SDK may be imported is in a concrete class that
-    implements this protocol (or the grandfathered ``core/llm.py``).
+    implements this protocol (or the grandfathered ``core/llm/_client.py``).
 
     One class may implement ``AIProvider`` *and* other provider protocols
     simultaneously (amendment A6).
@@ -158,5 +156,5 @@ class Embedder(Protocol):
         ...
 
     def capabilities(self) -> set[Capability]:
-        """Must include :attr:`~hachi.core.routing.capability.Capability.EMBEDDINGS`."""
+        """Must include :attr:`~hachi.core.llm.Capability.EMBEDDINGS`."""
         ...

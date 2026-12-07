@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hachi.core.events import now_iso
 from hachi.core.runtime.state import (
     RunState,
     RunStateView,
@@ -10,7 +11,6 @@ from hachi.core.runtime.state import (
     WaitKind,
     WakeRequest,
 )
-from hachi.core.runtime_events import now_iso
 
 # ---------------------------------------------------------------------------
 # Helpers

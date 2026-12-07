@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from hachi.core.mcp_client import MCPServerConnection
+from hachi.core.mcp._client import MCPServerConnection
 
 
 class _FakeStdin:

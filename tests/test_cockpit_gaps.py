@@ -32,7 +32,7 @@ import pytest
 
 def _start_server() -> tuple[Any, str, Any]:
     """Start the gateway with runtime attached. Returns (server, base_url, runtime)."""
-    from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
+    from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
 
     _resolve_gateway_auth_token("127.0.0.1")  # ensure token exists
     server, base_url, runtime = _start_gateway_server(host="127.0.0.1", port=0, attach_runtime=True)

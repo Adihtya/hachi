@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from hachi.core.loop import (
+from hachi.core.agent._loop import (
     _PRE_GEN_TRIM_THRESHOLD,
     _TOOL_OUTPUT_MAX_CHARS,
     _compress_tool_output,

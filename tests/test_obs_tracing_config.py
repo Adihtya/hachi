@@ -1,4 +1,4 @@
-"""Tests for exporter selection in core/tracing.py: console / otlp / langfuse."""
+"""Tests for exporter selection in core/obs/tracing.py: console / otlp / langfuse."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("opentelemetry")
 
-import hachi.core.tracing as _tracing  # noqa: E402
+import hachi.core.obs.tracing as _tracing  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +46,7 @@ def test_setup_from_config_otlp_without_sdk_logs_warning(caplog):
 
     import logging
 
-    with caplog.at_level(logging.WARNING, logger="hachi.core.tracing"):
+    with caplog.at_level(logging.WARNING, logger="hachi.core.obs.tracing"):
         ok = _tracing.setup_from_config("otlp", endpoint="http://localhost:4318/v1/traces")
     assert ok is False
     assert "opentelemetry-exporter-otlp" in caplog.text
@@ -73,7 +73,7 @@ def test_setup_from_config_otlp_with_sdk(monkeypatch):
 def test_setup_from_config_unknown_kind_returns_false(caplog):
     import logging
 
-    with caplog.at_level(logging.WARNING, logger="hachi.core.tracing"):
+    with caplog.at_level(logging.WARNING, logger="hachi.core.obs.tracing"):
         ok = _tracing.setup_from_config("prometheus")
     assert ok is False
     assert "prometheus" in caplog.text

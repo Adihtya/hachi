@@ -1,18 +1,29 @@
-"""
-Workspace Manager
+"""Workspace manager.
 
 Manages the ~/.hachi/ directory structure, the local home of every Hachi installation.
 Handles first-run setup, configuration loading, brain loading, and the device permissions wizard.
 """
 
+from __future__ import annotations
+
 import logging
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-from hachi.core.config_loader import load_effective_config, write_global_config
-from hachi.core.paths import ensure_directories, get_hachi_paths
-from hachi.core.permissions import generate_permissions_og, permissions_hint
-from hachi.core.skill_packs import install_core_skill_packs, install_skill_pack
+from hachi.core.config import (
+    ensure_directories,
+    get_hachi_paths,
+    load_effective_config,
+    write_global_config,
+)
+from hachi.core.security import generate_permissions_og, permissions_hint
+from hachi.core.skills import install_core_skill_packs, install_skill_pack
+
+if TYPE_CHECKING:
+    from rich.console import Console
+
+    from hachi.og_engine.parser import OGFile
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +101,9 @@ def _heal_legacy_brand(brain_file: Path, bundled_default: Path) -> bool:
     return True
 
 
-def ensure_workspace():
-    """
-    Creates the default workspace structure if it doesn't exist.
+def ensure_workspace() -> None:
+    """Create the default workspace structure if it doesn't exist.
+
     Does NOT trigger the permissions wizard; that is handled separately
     by ensure_device_permissions() during the boot sequence.
     """
@@ -142,9 +153,9 @@ def ensure_workspace():
 # ==========================================
 
 
-def load_config() -> dict:
-    """
-    Loads the effective Hachi configuration.
+def load_config() -> dict[str, Any]:
+    """Load the effective Hachi configuration.
+
     Falls back to defaults if not found.
     """
     ensure_workspace()
@@ -189,7 +200,7 @@ def load_brain() -> str:
     return _render_brain_prompt(og_file)
 
 
-def _render_brain_prompt(og_file) -> str:
+def _render_brain_prompt(og_file: OGFile) -> str:
     """Render an OGFile into a structured system prompt for the orchestrator.
 
     Separates content by node role and assembles them in optimal order
@@ -262,9 +273,8 @@ TIER_INFO = {
 }
 
 
-def run_permissions_wizard(console) -> str:
-    """
-    Interactive first-run wizard that generates device-permissions.og.
+def run_permissions_wizard(console: Console) -> str:
+    """Interactive first-run wizard that generates device-permissions.og.
 
     Presents the user with 3 tier choices, optionally asks for custom paths
     in Guided mode, then writes the file.
@@ -374,9 +384,8 @@ def run_permissions_wizard(console) -> str:
     return tier
 
 
-def ensure_device_permissions(console) -> Path:
-    """
-    Checks for device-permissions.og. If missing, runs the interactive wizard.
+def ensure_device_permissions(console: Console) -> Path:
+    """Check for device-permissions.og and run the interactive wizard if it's missing.
 
     Args:
         console: A rich.console.Console instance for rendering.
@@ -390,9 +399,8 @@ def ensure_device_permissions(console) -> Path:
     return permissions_file
 
 
-def show_current_permissions(console):
-    """
-    Display the current permission configuration in a clean, readable format.
+def show_current_permissions(console: Console) -> None:
+    """Display the current permission configuration in a clean, readable format.
 
     Args:
         console: A rich.console.Console instance for rendering.
@@ -400,7 +408,7 @@ def show_current_permissions(console):
     from rich.panel import Panel
     from rich.table import Table
 
-    from hachi.core.permissions import PermissionGate
+    from hachi.core.security import PermissionGate
 
     permissions_file = get_permissions_file()
 

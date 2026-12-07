@@ -42,9 +42,9 @@ def _patches(*, oauth=None, hub=None):
     if hub is None:
         hub = _fake_hub()
     return (
-        patch("hachi.core.oauth.OAuthManager", return_value=oauth),
+        patch("hachi.integrations.oauth.OAuthManager", return_value=oauth),
         patch("hachi.integrations.google.GoogleIntegrationHub", return_value=hub),
-        patch("hachi.cli.main.create_default_secret_store", return_value=MagicMock()),
+        patch("hachi.cli.commands.providers.create_default_secret_store", return_value=MagicMock()),
     )
 
 

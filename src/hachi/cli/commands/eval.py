@@ -35,7 +35,7 @@ from rich.table import Table
 from hachi.core.display import EMPTY_VALUE
 
 if TYPE_CHECKING:
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
 eval_app = typer.Typer(help="Eval tooling: failure-mining reports and regression runner.")
 
@@ -44,7 +44,7 @@ console = Console()
 
 def _open_store() -> SessionStore:
     """Open the default SessionStore using the standard Hachi paths."""
-    from hachi.core.session_store import SessionStore
+    from hachi.core.sessions import SessionStore
 
     # SessionStore defaults to get_hachi_paths().sessions_db when db_path is None.
     return SessionStore()
@@ -235,11 +235,11 @@ def eval_snapshot(
     """
     from pathlib import Path as _Path
 
+    from hachi.core.config import get_hachi_paths
     from hachi.core.eval.scheduled_report import (
         generate_failure_report_artifact,
         write_last_report_at,
     )
-    from hachi.core.paths import get_hachi_paths
 
     paths = get_hachi_paths()
     out_dir = _Path(out) if out is not None else paths.state_dir / "eval-reports"

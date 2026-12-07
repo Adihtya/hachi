@@ -41,10 +41,12 @@ def _cfg(*, model: str = "claude-haiku-4-5", allowed: list[str] | None = None) -
 
 def _patch(monkeypatch, cfg: SimpleNamespace, discovered: list[str]) -> _FakeClient:
     client = _FakeClient(discovered)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: cfg)
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+    monkeypatch.setattr("hachi.cli.commands.providers.load_effective_config", lambda: cfg)
+    monkeypatch.setattr(
+        "hachi.cli.commands.providers.create_default_secret_store", lambda: object()
+    )
     # create_llm_client is imported inside the command → patch it at its source.
-    monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: client)
+    monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: client)
     return client
 
 
@@ -103,14 +105,16 @@ def _patch_client_build_failure(
     message: str = "ANTHROPIC_API_KEY must be provided or set in the environment.",
 ) -> None:
     """Make client construction fail the way it does with no credential present."""
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: _cfg())
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
+    monkeypatch.setattr("hachi.cli.commands.providers.load_effective_config", lambda: _cfg())
+    monkeypatch.setattr(
+        "hachi.cli.commands.providers.create_default_secret_store", lambda: object()
+    )
 
     def _raise(*_args, **_kwargs):
         raise ValueError(message)
 
     # create_llm_client is imported inside the command, so patch it at its source.
-    monkeypatch.setattr("hachi.core.llm.create_llm_client", _raise)
+    monkeypatch.setattr("hachi.core.llm._client.create_llm_client", _raise)
 
 
 def test_models_without_api_key_exits_zero(monkeypatch) -> None:
@@ -169,9 +173,11 @@ def test_models_closes_the_client_when_discovery_fails(monkeypatch) -> None:
     client = _FakeClient([])
     client.list_models = lambda: (_ for _ in ()).throw(RuntimeError("network down"))
 
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: _cfg())
-    monkeypatch.setattr("hachi.cli.main.create_default_secret_store", lambda: object())
-    monkeypatch.setattr("hachi.core.llm.create_llm_client", lambda *a, **k: client)
+    monkeypatch.setattr("hachi.cli.commands.providers.load_effective_config", lambda: _cfg())
+    monkeypatch.setattr(
+        "hachi.cli.commands.providers.create_default_secret_store", lambda: object()
+    )
+    monkeypatch.setattr("hachi.core.llm._client.create_llm_client", lambda *a, **k: client)
 
     result = runner.invoke(app, ["models", "--json"])
 

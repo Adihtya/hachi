@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from hachi.core.agent import ExecutionLoop, SubAgentMemory, ToolRegistry
 from hachi.core.llm import BaseLLMClient, LLMResponse, Message
-from hachi.core.loop import ExecutionLoop, ToolRegistry
-from hachi.core.sub_agent import SubAgentMemory
 
 PARTIAL = "Here are the 5 steps: 1) back up 2) stop the serv"
 

@@ -26,7 +26,7 @@ from hachi.core.eval.scheduled_report import (
     render_report_markdown,
     write_last_report_at,
 )
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 
 # ---------------------------------------------------------------------------
 # Helpers

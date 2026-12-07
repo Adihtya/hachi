@@ -21,7 +21,7 @@ import pytest
 
 def _make_conn(transport: str = "stdio", **kwargs: Any):
     """Build an MCPServerConnection without actually starting anything."""
-    from hachi.core.mcp_client import MCPServerConnection
+    from hachi.core.mcp._client import MCPServerConnection
 
     return MCPServerConnection(
         name="test-server",
@@ -41,7 +41,7 @@ class TestTransportInterface:
     """MCPTransport subclasses must satisfy the abstract interface."""
 
     def test_stdio_transport_implements_interface(self) -> None:
-        from hachi.core.mcp_client import MCPTransport, StdioTransport
+        from hachi.core.mcp._client import MCPTransport, StdioTransport
 
         t = StdioTransport(name="s", command="echo")
         assert isinstance(t, MCPTransport)
@@ -52,25 +52,25 @@ class TestTransportInterface:
         assert hasattr(t, "is_alive")
 
     def test_sse_transport_implements_interface(self) -> None:
-        from hachi.core.mcp_client import MCPTransport, SseTransport
+        from hachi.core.mcp._client import MCPTransport, SseTransport
 
         t = SseTransport(name="s", url="http://localhost:9000")
         assert isinstance(t, MCPTransport)
 
     def test_http_transport_implements_interface(self) -> None:
-        from hachi.core.mcp_client import HttpTransport, MCPTransport
+        from hachi.core.mcp._client import HttpTransport, MCPTransport
 
         t = HttpTransport(name="s", url="http://localhost:9000")
         assert isinstance(t, MCPTransport)
 
     def test_mcp_server_connection_uses_stdio_transport_by_default(self) -> None:
-        from hachi.core.mcp_client import MCPServerConnection, StdioTransport
+        from hachi.core.mcp._client import MCPServerConnection, StdioTransport
 
         conn = MCPServerConnection(name="s", command="python")
         assert isinstance(conn._transport, StdioTransport)
 
     def test_mcp_server_connection_uses_sse_transport(self) -> None:
-        from hachi.core.mcp_client import MCPServerConnection, SseTransport
+        from hachi.core.mcp._client import MCPServerConnection, SseTransport
 
         conn = MCPServerConnection(
             name="s", command="", transport="sse", url="http://localhost:9000"
@@ -78,7 +78,7 @@ class TestTransportInterface:
         assert isinstance(conn._transport, SseTransport)
 
     def test_mcp_server_connection_uses_http_transport(self) -> None:
-        from hachi.core.mcp_client import HttpTransport, MCPServerConnection
+        from hachi.core.mcp._client import HttpTransport, MCPServerConnection
 
         conn = MCPServerConnection(
             name="s", command="", transport="http", url="http://localhost:9000"
@@ -86,7 +86,7 @@ class TestTransportInterface:
         assert isinstance(conn._transport, HttpTransport)
 
     def test_transport_kind_stored_on_connection(self) -> None:
-        from hachi.core.mcp_client import MCPServerConnection
+        from hachi.core.mcp._client import MCPServerConnection
 
         conn = MCPServerConnection(
             name="s", command="", transport="http", url="http://localhost:9000"
@@ -94,26 +94,26 @@ class TestTransportInterface:
         assert conn.transport_kind == "http"
 
     def test_stdio_is_alive_false_before_start(self) -> None:
-        from hachi.core.mcp_client import StdioTransport
+        from hachi.core.mcp._client import StdioTransport
 
         t = StdioTransport(name="s", command="python")
         assert t.is_alive is False
 
     def test_http_is_alive_false_before_start(self) -> None:
-        from hachi.core.mcp_client import HttpTransport
+        from hachi.core.mcp._client import HttpTransport
 
         t = HttpTransport(name="s", url="http://localhost:9000")
         assert t.is_alive is False
 
     def test_sse_is_alive_false_before_start(self) -> None:
-        from hachi.core.mcp_client import SseTransport
+        from hachi.core.mcp._client import SseTransport
 
         t = SseTransport(name="s", url="http://localhost:9000")
         assert t.is_alive is False
 
     def test_http_transport_send_and_receive_parses_json(self) -> None:
         """HttpTransport.send_and_receive must parse the response body."""
-        from hachi.core.mcp_client import HttpTransport
+        from hachi.core.mcp._client import HttpTransport
 
         t = HttpTransport(name="s", url="http://localhost:9000")
         # Inject a mock httpx client
@@ -133,7 +133,7 @@ class TestTransportInterface:
 
     def test_http_transport_send_and_receive_handles_ndjson(self) -> None:
         """HttpTransport.send_and_receive must handle NDJSON (streaming) responses."""
-        from hachi.core.mcp_client import HttpTransport
+        from hachi.core.mcp._client import HttpTransport
 
         t = HttpTransport(name="s", url="http://localhost:9000")
         mock_resp = MagicMock()
@@ -157,7 +157,7 @@ class TestTransportInterface:
 
     def test_stdio_reader_dead_causes_receive_to_return_error(self) -> None:
         """If the reader dies, receive() must return an error dict immediately."""
-        from hachi.core.mcp_client import StdioTransport
+        from hachi.core.mcp._client import StdioTransport
 
         t = StdioTransport(name="s", command="python", request_timeout_seconds=5.0)
         t._reader_dead = True
@@ -168,7 +168,7 @@ class TestTransportInterface:
 
     def test_send_request_routes_http_transport_to_send_and_receive(self) -> None:
         """MCPServerConnection._send_request must use send_and_receive for http transport."""
-        from hachi.core.mcp_client import HttpTransport, MCPServerConnection
+        from hachi.core.mcp._client import HttpTransport, MCPServerConnection
 
         conn = MCPServerConnection(
             name="s", command="", transport="http", url="http://localhost:9000"
@@ -192,7 +192,7 @@ class TestMCPServerConfig:
     """MCPServerConfig must parse legacy and new TOML formats correctly."""
 
     def test_from_toml_entry_defaults_to_stdio(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "gmail", {"command": "npx", "args": "-y @anthropic/mcp-gmail"}
@@ -202,7 +202,7 @@ class TestMCPServerConfig:
         assert cfg.args == ["-y", "@anthropic/mcp-gmail"]
 
     def test_from_toml_entry_sse_transport(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "remote",
@@ -213,7 +213,7 @@ class TestMCPServerConfig:
         assert cfg.command == ""
 
     def test_from_toml_entry_http_transport(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "remote",
@@ -228,7 +228,7 @@ class TestMCPServerConfig:
         assert cfg.headers == {"Authorization": "Bearer tok"}
 
     def test_from_toml_entry_env_dict(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "server",
@@ -237,7 +237,7 @@ class TestMCPServerConfig:
         assert cfg.env == {"FOO": "bar"}
 
     def test_from_toml_entry_timeouts(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "server",
@@ -251,7 +251,7 @@ class TestMCPServerConfig:
         assert cfg.request_timeout_seconds == pytest.approx(10.5)
 
     def test_from_toml_entry_unknown_transport_defaults_stdio(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry(
             "server",
@@ -260,7 +260,7 @@ class TestMCPServerConfig:
         assert cfg.transport == "stdio"
 
     def test_to_toml_entry_stdio_roundtrip(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         original = {
             "command": "npx",
@@ -275,7 +275,7 @@ class TestMCPServerConfig:
         assert entry["env"]["KEY"] == "value"
 
     def test_to_toml_entry_http(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig(
             name="remote",
@@ -290,7 +290,7 @@ class TestMCPServerConfig:
         assert "command" not in entry
 
     def test_to_toml_entry_omits_empty_env(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig(name="s", transport="stdio", command="python")
         entry = cfg.to_toml_entry()
@@ -298,7 +298,7 @@ class TestMCPServerConfig:
 
     def test_args_list_preserved(self) -> None:
         """A list args value in TOML must be accepted directly."""
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         cfg = MCPServerConfig.from_toml_entry("s", {"command": "npx", "args": ["-y", "@scope/pkg"]})
         assert cfg.args == ["-y", "@scope/pkg"]
@@ -457,20 +457,20 @@ class TestMcpRegisterRequestValidation:
 
 class TestMcpRegisterRequestModel:
     def test_default_transport_is_stdio(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(name="s", command="npx", args="-y pkg")
         assert req.transport == "stdio"
 
     def test_sse_transport_accepted(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(name="s", transport="sse", url="http://x.com")
         assert req.transport == "sse"
         assert req.url == "http://x.com"
 
     def test_headers_field_available(self) -> None:
-        from hachi.gateway.fastapi_app import McpRegisterRequest
+        from hachi.gateway.schemas.runtime import McpRegisterRequest
 
         req = McpRegisterRequest(
             name="s", transport="http", url="http://x.com", headers={"X-Key": "v"}
@@ -488,7 +488,7 @@ class TestHotReload:
 
     def _make_agent_session(self, *, start_ok: bool = True, tool_count: int = 2):
         """Return a minimal AgentSession stub with a patched MCPManager."""
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig, MCPServerConnection
+        from hachi.core.mcp._client import MCPManager, MCPServerConfig, MCPServerConnection
 
         registry = MagicMock()
 
@@ -523,7 +523,7 @@ class TestHotReload:
         return session, manager, registry
 
     def test_successful_hot_reload_returns_ok(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         session, manager, registry = self._make_agent_session(start_ok=True, tool_count=2)
         cfg = MCPServerConfig(name="new-server", transport="stdio", command="npx")
@@ -536,7 +536,7 @@ class TestHotReload:
         manager._register_server_tools.assert_called_once()
 
     def test_failed_start_returns_not_ok(self) -> None:
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         session, manager, registry = self._make_agent_session(start_ok=False)
         cfg = MCPServerConfig(name="bad-server", transport="stdio", command="npx")
@@ -548,7 +548,7 @@ class TestHotReload:
 
     def test_hot_reload_updates_inventory(self) -> None:
         """After add_mcp_server_live, snapshot_mcp_inventory must include the new server."""
-        from hachi.core.mcp_client import MCPServerConfig
+        from hachi.core.mcp import MCPServerConfig
 
         session, manager, registry = self._make_agent_session(start_ok=True, tool_count=1)
 
@@ -572,7 +572,7 @@ class TestHotReload:
         assert "new-server" in names
 
     def test_hot_reload_includes_transport_in_inventory(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         manager = MCPManager()
         # Inject a stub server with transport_kind
@@ -587,7 +587,7 @@ class TestHotReload:
 
     def test_register_mcp_server_in_process_no_agent(self, tmp_path, monkeypatch) -> None:
         """register_mcp_server falls back gracefully when no agent session is running."""
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
 
@@ -595,12 +595,12 @@ class TestHotReload:
         mock_paths = MagicMock()
         mock_paths.global_config_toml = tmp_path / "settings.toml"
         monkeypatch.setattr(
-            "hachi.cli.main._InProcessGatewayRuntime.register_mcp_server.__func__",
+            "hachi.cli.gateway_runtime._InProcessGatewayRuntime.register_mcp_server.__func__",
             None,
             raising=False,
         )
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=mock_paths):
             result = runtime.register_mcp_server(
                 name="myserver",
                 transport="stdio",
@@ -618,8 +618,8 @@ class TestHotReload:
         """register_mcp_server must write the new server to settings.toml."""
         import tomlkit
 
-        from hachi.cli.main import _InProcessGatewayRuntime
-        from hachi.core.paths import HachiPaths
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
+        from hachi.core.config import HachiPaths
 
         runtime = _InProcessGatewayRuntime()
 
@@ -627,7 +627,7 @@ class TestHotReload:
         mock_paths = MagicMock(spec=HachiPaths)
         mock_paths.global_config_toml = settings_path
 
-        with patch("hachi.core.paths.get_hachi_paths", return_value=mock_paths):
+        with patch("hachi.core.config._paths.get_hachi_paths", return_value=mock_paths):
             runtime.register_mcp_server(
                 name="slack",
                 transport="sse",
@@ -649,7 +649,7 @@ class TestHotReload:
 
 class TestMCPManagerInventory:
     def test_get_inventory_includes_transport(self) -> None:
-        from hachi.core.mcp_client import MCPManager
+        from hachi.core.mcp import MCPManager
 
         manager = MCPManager()
         srv = MagicMock()
@@ -665,24 +665,24 @@ class TestMCPManagerInventory:
         assert rows[0]["tool_count"] == 1
 
     def test_setup_from_config_stdio(self) -> None:
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         manager = MCPManager()
         cfg = MCPServerConfig(name="s", transport="stdio", command="python")
 
         # Patch start so we don't actually spawn a process
-        with patch("hachi.core.mcp_client.MCPServerConnection.start", return_value=False):
+        with patch("hachi.core.mcp._client.MCPServerConnection.start", return_value=False):
             result = manager.setup_from_config(cfg)
 
         assert result is False  # start returned False
 
     def test_setup_from_config_http_success(self) -> None:
-        from hachi.core.mcp_client import MCPManager, MCPServerConfig
+        from hachi.core.mcp import MCPManager, MCPServerConfig
 
         manager = MCPManager()
         cfg = MCPServerConfig(name="s", transport="http", url="http://localhost:8000")
 
-        with patch("hachi.core.mcp_client.MCPServerConnection.start", return_value=True):
+        with patch("hachi.core.mcp._client.MCPServerConnection.start", return_value=True):
             result = manager.setup_from_config(cfg)
 
         assert result is True

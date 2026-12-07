@@ -20,7 +20,7 @@ from pathlib import Path
 
 
 def _make_paths(tmp_path: Path):
-    from hachi.core.paths import HachiPaths
+    from hachi.core.config import HachiPaths
 
     paths = HachiPaths(
         config_dir=tmp_path / "config",
@@ -37,18 +37,18 @@ class TestRecentSessionsNoAgent:
     def test_returns_persisted_sessions_when_no_agent_booted(
         self, tmp_path: Path, monkeypatch
     ) -> None:
-        from hachi.core.session_store import SessionStore
+        from hachi.core.sessions import SessionStore
 
         paths = _make_paths(tmp_path)
         # Point the runtime at our temp sessions.db and seed one real session.
-        monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.get_hachi_paths", lambda: paths)
 
         store = SessionStore(db_path=str(paths.sessions_db))
         session_id = store.start_session(model="test-model")
         store.log_message(session_id, "user", "hello there")
         store.shutdown()
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()  # no agents booted
         assert runtime._agents == {}
@@ -59,9 +59,9 @@ class TestRecentSessionsNoAgent:
 
     def test_empty_store_returns_empty_list(self, tmp_path: Path, monkeypatch) -> None:
         paths = _make_paths(tmp_path)
-        monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: paths)
+        monkeypatch.setattr("hachi.cli.gateway_runtime._base.get_hachi_paths", lambda: paths)
 
-        from hachi.cli.main import _InProcessGatewayRuntime
+        from hachi.cli.gateway_runtime import _InProcessGatewayRuntime
 
         runtime = _InProcessGatewayRuntime()
         assert runtime.recent_sessions(10) == []
@@ -133,7 +133,7 @@ class TestTavilyTestConnectionEndpoint:
         )
         # _resolve_secret imports CredentialVault lazily from its source module.
         monkeypatch.setattr(
-            "hachi.core.credential_vault.CredentialVault",
+            "hachi.core.security._credential_vault.CredentialVault",
             lambda *a, **k: vault,
             raising=False,
         )

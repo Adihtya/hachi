@@ -67,6 +67,14 @@ def test_dockerfile_precreates_xdg_dirs_for_non_root_user() -> None:
     assert "chown -R hachi:hachi /home/hachi" in dockerfile
 
 
+def test_backend_image_copies_the_hatch_build_hook() -> None:
+    # pyproject.toml names hatch_build.py as the Hatch build hook, so hatchling stops
+    # with "Build script does not exist" when the image context leaves the file out.
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    copies = [line for line in dockerfile.splitlines() if line.startswith("COPY ")]
+    assert any("pyproject.toml" in line and "hatch_build.py" in line for line in copies)
+
+
 def test_frontend_dockerfile_exists_and_builds_then_serves() -> None:
     fe = ROOT / "frontend" / "Dockerfile"
     assert fe.exists(), "frontend/Dockerfile is required by docker-compose's frontend service"

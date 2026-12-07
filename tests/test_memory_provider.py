@@ -8,13 +8,13 @@ Covers:
 
 from __future__ import annotations
 
+from hachi.core.config import MemorySettings
 from hachi.core.memory import (
     FTS5MemoryProvider,
     InMemoryProvider,
     MemoryProvider,
     resolve_provider,
 )
-from hachi.core.settings import MemorySettings
 
 # ---------------------------------------------------------------------------
 # InMemoryProvider: upsert / search / delete / shutdown

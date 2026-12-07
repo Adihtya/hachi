@@ -18,7 +18,7 @@ from numbers import Real
 from pathlib import Path
 from typing import Any
 
-from hachi.core.migrations import apply_migrations
+from hachi.core.storage import apply_migrations
 
 _STATUS_ALIASES = {
     "success": "passed",

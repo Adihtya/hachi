@@ -17,8 +17,8 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from hachi.cli.main import app
-from hachi.core.paths import HachiPaths
-from hachi.core.settings import ResolvedConfig, default_config
+from hachi.core.config import HachiPaths
+from hachi.core.config._settings import ResolvedConfig, default_config
 
 runner = CliRunner()
 
@@ -45,15 +45,16 @@ def _real_cfg() -> ResolvedConfig:
 
 
 def _patch_cfg(cfg: ResolvedConfig | None = None):
-    return patch("hachi.cli.main.load_effective_config", return_value=cfg or _real_cfg())
+    return patch("hachi.cli.commands.config.load_effective_config", return_value=cfg or _real_cfg())
 
 
 def _patch_write():
-    return patch("hachi.cli.main.write_global_config")
+    return patch("hachi.cli.commands.config.write_global_config")
 
 
 def _patch_workspace():
-    return patch("hachi.cli.main.get_workspace_dir", return_value=Path("/home/user/.hachi"))
+    workspace = Path("/home/user/.hachi")
+    return patch("hachi.cli.commands.config.get_workspace_dir", return_value=workspace)
 
 
 def _tmp_paths(tmp: Path) -> HachiPaths:
@@ -215,9 +216,9 @@ class TestConfigRoundTrip:
             monkeypatch.delenv(var, raising=False)
         paths = _tmp_paths(tmp_path)
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
-            patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
+            patch("hachi.cli.commands.config.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.config.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "session_cost_cap_usd", "2.5"])
             assert set_res.exit_code == 0, set_res.output
@@ -235,9 +236,9 @@ class TestConfigRoundTrip:
             monkeypatch.delenv(var, raising=False)
         paths = _tmp_paths(tmp_path)
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
-            patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
+            patch("hachi.cli.commands.config.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.config.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "safety_tier", "sandbox"])
             assert set_res.exit_code == 0, set_res.output
@@ -256,9 +257,9 @@ class TestConfigRoundTrip:
             monkeypatch.delenv(var, raising=False)
         paths = _tmp_paths(tmp_path)
         with (
-            patch("hachi.cli.main.get_hachi_paths", return_value=paths),
-            patch("hachi.core.config_loader.get_hachi_paths", return_value=paths),
-            patch("hachi.cli.main.get_workspace_dir", return_value=tmp_path),
+            patch("hachi.cli.commands.config.get_hachi_paths", return_value=paths),
+            patch("hachi.core.config._loader.get_hachi_paths", return_value=paths),
+            patch("hachi.cli.commands.config.get_workspace_dir", return_value=tmp_path),
         ):
             set_res = runner.invoke(app, ["config-set", "provider.model", "claude-opus-4-8"])
             assert set_res.exit_code == 0, set_res.output

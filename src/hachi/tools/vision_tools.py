@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import base64
 import io
-import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -32,8 +31,9 @@ from urllib.parse import urlparse
 
 import httpx
 
-from hachi.core.net_guard import validate_outbound_url
-from hachi.core.tool_results import ToolResultBlocks
+from hachi.core.agent import ToolResultBlocks
+from hachi.core.config import read_env
+from hachi.core.security import validate_outbound_url
 from hachi.tools.os_tools import _normalize_user_path
 
 # Anthropic-decodable image media types, keyed by lowercased file extension.
@@ -136,7 +136,7 @@ def _tier_blocked(gate: Any | None) -> str | None:
 
 
 def _allow_private() -> bool:
-    return os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
+    return read_env("HACHI_REST_ALLOW_PRIVATE", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -174,7 +174,7 @@ def _is_managed_blob(target: Path) -> bool:
     so it would otherwise be denied by the gate.
     """
     try:
-        from hachi.core.paths import get_hachi_paths
+        from hachi.core.config import get_hachi_paths
 
         blobs = get_hachi_paths().blobs_dir.resolve()
         resolved = target.resolve()
@@ -257,8 +257,7 @@ def _model_has_vision(model_id: str) -> bool:
     if not model_id:
         return False
     try:
-        from hachi.core.routing.capability import Capability
-        from hachi.core.routing.descriptor import BUNDLED_MODEL_DEFAULTS
+        from hachi.core.llm import BUNDLED_MODEL_DEFAULTS, Capability
 
         for desc in BUNDLED_MODEL_DEFAULTS:
             if desc.id == model_id and Capability.VISION in desc.capabilities:
@@ -386,9 +385,7 @@ def _make_view_image(
         # Step 2: try to route to a vision-capable model.
         if router is not None:
             try:
-                from hachi.core.llm import Message
-                from hachi.core.routing.capability import Capability
-                from hachi.core.routing.router import NoRouteError, RouteConstraints
+                from hachi.core.llm import Capability, Message, NoRouteError, RouteConstraints
 
                 resolved = router.select(Capability.VISION, RouteConstraints(needs_vision=True))
                 vision_client = resolved.client

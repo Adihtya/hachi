@@ -17,10 +17,9 @@ when a shared CostTracker crosses the cap, instead of only recording it silently
 
 from __future__ import annotations
 
-from hachi.core.cost import CostTracker
-from hachi.core.llm import LLMResponse, TokenUsage, ToolCall
-from hachi.core.loop import ToolRegistry
-from hachi.core.sub_agent import SubAgentRuntime, SubAgentStatus
+from hachi.core.agent import SubAgentRuntime, SubAgentStatus, ToolRegistry
+from hachi.core.llm import CostTracker
+from hachi.core.llm._client import LLMResponse, TokenUsage, ToolCall
 
 _EMPTY_SCHEMA = {"type": "object", "properties": {}}
 

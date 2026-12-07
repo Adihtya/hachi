@@ -12,7 +12,7 @@ TUI boot; each call site calls the appropriate ``_ensure_*`` helper before makin
 
 import httpx
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 
 
 class SlackService:
@@ -32,7 +32,7 @@ class SlackService:
     BASE_URL = "https://slack.com/api"
 
     def __init__(self):
-        from hachi.core.credential_vault import CredentialVault
+        from hachi.core.security import CredentialVault
 
         self._vault = CredentialVault()
         # Avoid interactive stdin prompts during TUI boot. We resolve lazily per call.

@@ -144,7 +144,7 @@ def from_runtime_event(
     ctx: Any = None,
     current_span: Any = None,
 ) -> TelemetryEnvelope:
-    """Build a :class:`TelemetryEnvelope` from a :class:`~hachi.core.runtime_events.RuntimeEvent`.
+    """Build a :class:`TelemetryEnvelope` from a :class:`~hachi.core.events.RuntimeEvent`.
 
     PII enforcement: keys in
     :data:`~hachi.core.obs.spans.DENY_METADATA_KEYS` or matching

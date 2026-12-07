@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from hachi.core import onboarding
+from hachi.core.config import _onboarding as onboarding
 from hachi.core.llm import OpenAICompatibleClient, create_llm_client
 
 

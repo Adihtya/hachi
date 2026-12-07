@@ -15,7 +15,7 @@ from hachi.core.errors import HachiError
 from hachi.core.memory import LIMIT_REACHED, PROFILE_CATEGORIES, PROFILE_LIMIT, Profile
 
 if TYPE_CHECKING:
-    from hachi.core.loop import ToolRegistry
+    from hachi.core.agent import ToolRegistry
     from hachi.core.memory import MemoryProvider
 
 

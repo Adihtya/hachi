@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Literal
 
+from hachi.core.config import read_env
 from hachi.core.providers.speech import build_stt_provider, build_tts_provider
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ class VoiceConfigError(RuntimeError):
 def _load_voice_cfg() -> Any | None:
     """Return the ``VoiceSettings`` from the effective config, or ``None``."""
     try:
-        from hachi.core.config_loader import load_effective_config
+        from hachi.core.config import load_effective_config
 
         cfg = load_effective_config()
         return cfg.voice  # VoiceSettings | None
@@ -68,25 +69,23 @@ def _load_voice_cfg() -> Any | None:
 
 def _is_voice_configured(voice_cfg: Any | None) -> bool:
     """Return True when at least one of STT or TTS has a resolvable API key."""
-    import os
-
     if voice_cfg is None:
         # Fall back: any OPENAI_API_KEY / HACHI_STT_API_KEY / HACHI_TTS_API_KEY is enough.
         return bool(
-            os.environ.get("OPENAI_API_KEY")
-            or os.environ.get("HACHI_STT_API_KEY")
-            or os.environ.get("HACHI_TTS_API_KEY")
+            read_env("OPENAI_API_KEY")
+            or read_env("HACHI_STT_API_KEY")
+            or read_env("HACHI_TTS_API_KEY")
         )
     # Check env var indirection fields.
     for attr in ("stt_api_key_env", "tts_api_key_env", "elevenlabs_api_key_env"):
         env_name = getattr(voice_cfg, attr, None)
-        if env_name and os.environ.get(env_name):
+        if env_name and read_env(env_name):
             return True
     return bool(
-        os.environ.get("OPENAI_API_KEY")
-        or os.environ.get("HACHI_STT_API_KEY")
-        or os.environ.get("HACHI_TTS_API_KEY")
-        or os.environ.get("ELEVENLABS_API_KEY")
+        read_env("OPENAI_API_KEY")
+        or read_env("HACHI_STT_API_KEY")
+        or read_env("HACHI_TTS_API_KEY")
+        or read_env("ELEVENLABS_API_KEY")
     )
 
 
@@ -95,10 +94,10 @@ def _is_voice_configured(voice_cfg: Any | None) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _record_voice_cost(modality: str, model: str, units: float) -> None:
+def _record_voice_cost(modality: Literal["stt", "tts"], model: str, units: float) -> None:
     """Record voice cost without blocking; never propagates exceptions."""
     try:
-        from hachi.core.cost import record_voice_usage
+        from hachi.core.llm import record_voice_usage
 
         record_voice_usage(modality, model, units)
     except Exception:  # noqa: BLE001
@@ -378,7 +377,7 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
     """Persist voice config fields and return the updated config summary.
 
     Writes changes to ``~/.hachi/settings.toml`` via
-    :func:`~hachi.core.config_loader.write_global_config`.
+    :func:`~hachi.core.config.write_global_config`.
 
     Accepted *patch* keys (all optional):
         - ``stt_provider``: ``"openai"``
@@ -399,8 +398,7 @@ def set_voice_config(patch: dict[str, Any]) -> dict[str, Any]:
     Returns:
         The updated voice config summary from :func:`voice_config`.
     """
-    from hachi.core.config_loader import load_effective_config, write_global_config
-    from hachi.core.settings import VoiceSettings
+    from hachi.core.config import VoiceSettings, load_effective_config, write_global_config
     from hachi.gateway._net_guard import is_safe_outbound_url
 
     # Validate base URLs if provided.

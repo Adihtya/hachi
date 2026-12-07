@@ -2,8 +2,8 @@
 
 ``SpeechProvider`` is the protocol for speech-to-text and
 text-to-speech providers.  ``OpenAICompatibleSpeechProvider`` **wraps** the
-existing :class:`~hachi.core.voice.SpeechToText` /
-:class:`~hachi.core.voice.TextToSpeech` implementations without rewriting them, so
+existing :class:`~hachi.core.devices.SpeechToText` /
+:class:`~hachi.core.devices.TextToSpeech` implementations without rewriting them, so
 Deepgram, Groq, and any other OpenAI-compatible Whisper/TTS endpoint continues
 to work via env config.
 
@@ -12,40 +12,41 @@ to work via env config.
 pattern as :class:`OpenAICompatibleSpeechProvider`.
 
 Use :func:`build_stt_provider` / :func:`build_tts_provider` to get the right
-provider from a :class:`~hachi.core.settings.VoiceSettings` object without
+provider from a :class:`~hachi.core.config.VoiceSettings` object without
 knowing which backend is configured.
 
 Calls are wrapped by :func:`~hachi.core.resilience.resilient_call` so
 transcription and synthesis both gain timeout + bounded retry + circuit-breaker
-for free without touching :mod:`~hachi.core.voice`.
+for free without touching :mod:`~hachi.core.devices`.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from hachi.core.config import read_env
+from hachi.core.llm import Capability
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
-from hachi.core.routing.capability import Capability
 
 logger = logging.getLogger(__name__)
 
 
 class OpenAICompatibleSpeechProvider:
-    """Adapter that wraps :class:`~hachi.core.voice.SpeechToText` /
-    :class:`~hachi.core.voice.TextToSpeech` under the :class:`SpeechProvider`
-    protocol.
+    """Expose the voice backends through the :class:`SpeechProvider` protocol.
 
-    This is the *only* class that may import from :mod:`hachi.core.voice` for
+    Wraps :class:`~hachi.core.devices.SpeechToText` and
+    :class:`~hachi.core.devices.TextToSpeech`.
+
+    This is the *only* class that may import from :mod:`hachi.core.devices` for
     the purpose of speech provider registration.  Keyless playback
-    (:class:`~hachi.core.voice.AudioPlayer`) is not part of this adapter; it
+    (:class:`~hachi.core.devices.AudioPlayer`) is not part of this adapter; it
     stays directly in the tool layer.
 
     Args:
-        stt: Optional :class:`~hachi.core.voice.SpeechToText` instance.
+        stt: Optional :class:`~hachi.core.devices.SpeechToText` instance.
             When ``None`` the provider advertises no STT capability.
-        tts: Optional :class:`~hachi.core.voice.TextToSpeech` instance.
+        tts: Optional :class:`~hachi.core.devices.TextToSpeech` instance.
             When ``None`` the provider advertises no TTS capability.
         retry_policy: Retry/circuit-breaker policy for all calls.
             Defaults to the global :class:`~hachi.core.resilience.RetryPolicy`.
@@ -82,7 +83,7 @@ class OpenAICompatibleSpeechProvider:
     def transcribe(self, audio: bytes, **opts: Any) -> str:
         """Transcribe raw audio bytes to text via the STT backend.
 
-        Wraps :meth:`~hachi.core.voice.SpeechToText.transcribe` with
+        Wraps :meth:`~hachi.core.devices.SpeechToText.transcribe` with
         :func:`~hachi.core.resilience.resilient_call`.
 
         Args:
@@ -94,7 +95,7 @@ class OpenAICompatibleSpeechProvider:
 
         Raises:
             RuntimeError: When no STT backend is configured.
-            :class:`~hachi.core.voice.VoiceError`: On transcription failure.
+            :class:`~hachi.core.devices.VoiceError`: On transcription failure.
         """
         if self._stt is None:
             raise RuntimeError("No STT backend configured on this SpeechProvider")
@@ -126,7 +127,7 @@ class OpenAICompatibleSpeechProvider:
     def synthesize(self, text: str, **opts: Any) -> bytes:
         """Synthesize *text* to audio bytes via the TTS backend.
 
-        Wraps :meth:`~hachi.core.voice.TextToSpeech.synthesize` with
+        Wraps :meth:`~hachi.core.devices.TextToSpeech.synthesize` with
         :func:`~hachi.core.resilience.resilient_call`.
 
         Args:
@@ -138,7 +139,7 @@ class OpenAICompatibleSpeechProvider:
 
         Raises:
             RuntimeError: When no TTS backend is configured.
-            :class:`~hachi.core.voice.VoiceError`: On synthesis failure.
+            :class:`~hachi.core.devices.VoiceError`: On synthesis failure.
         """
         if self._tts is None:
             raise RuntimeError("No TTS backend configured on this SpeechProvider")
@@ -150,7 +151,7 @@ class OpenAICompatibleSpeechProvider:
         fmt: str = opts.get("fmt", "mp3")
         _tts = self._tts  # narrowed local for closure
 
-        # NOTE: TextToSpeech.synthesize (core/voice.py) infers the output format
+        # NOTE: TextToSpeech.synthesize (core/devices/_voice.py) infers the output format
         # from the file extension of ``out_path`` via ``path.suffix.lstrip(".")``,
         # and passes it as ``response_format`` in the OpenAI API payload.
         # Using ``suffix=f".{fmt}"`` here therefore propagates the requested format
@@ -198,12 +199,12 @@ class OpenAICompatibleSpeechProvider:
           3. ``OPENAI_API_KEY`` / ``OPENAI_BASE_URL`` fallback
 
         This matches exactly the logic inside
-        :meth:`~hachi.core.voice.SpeechToText.from_env` and
-        :meth:`~hachi.core.voice.TextToSpeech.from_env`, so the fallback is
+        :meth:`~hachi.core.devices.SpeechToText.from_env` and
+        :meth:`~hachi.core.devices.TextToSpeech.from_env`, so the fallback is
         identical regardless of code path.
 
         Args:
-            voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` (or dict)
+            voice_cfg: A :class:`~hachi.core.config.VoiceSettings` (or dict)
                 from the ``[voice]`` config section, or ``None`` to fall back
                 fully to env vars.
             retry_policy: Optional retry/circuit-breaker policy.
@@ -211,7 +212,7 @@ class OpenAICompatibleSpeechProvider:
         Returns:
             A configured :class:`OpenAICompatibleSpeechProvider`.
         """
-        from hachi.core.voice import SpeechToText, TextToSpeech
+        from hachi.core.devices import SpeechToText, TextToSpeech
 
         cfg: dict[str, Any] = {}
         if voice_cfg is not None:
@@ -243,32 +244,28 @@ class OpenAICompatibleSpeechProvider:
             key_env_field = cfg_key.replace("_api_key", "_api_key_env")
             key_env_name = cfg.get(key_env_field)
             if key_env_name:
-                val = os.environ.get(key_env_name)
+                val = read_env(key_env_name)
                 if val:
                     return val
             if cfg.get(cfg_key):
                 return str(cfg[cfg_key])
-            env_val = os.environ.get(env_key)
+            env_val = read_env(env_key)
             if env_val:
                 return env_val
-            return os.environ.get(fallback_env)
+            return read_env(fallback_env)
 
         stt_api_key = _resolve_key("stt_api_key", "HACHI_STT_API_KEY", "OPENAI_API_KEY")
         stt_base_url = (
-            cfg.get("stt_base_url")
-            or os.environ.get("HACHI_STT_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
+            cfg.get("stt_base_url") or read_env("HACHI_STT_BASE_URL") or read_env("OPENAI_BASE_URL")
         )
-        stt_model = cfg.get("stt_model") or os.environ.get("HACHI_STT_MODEL")
+        stt_model = cfg.get("stt_model") or read_env("HACHI_STT_MODEL")
 
         tts_api_key = _resolve_key("tts_api_key", "HACHI_TTS_API_KEY", "OPENAI_API_KEY")
         tts_base_url = (
-            cfg.get("tts_base_url")
-            or os.environ.get("HACHI_TTS_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
+            cfg.get("tts_base_url") or read_env("HACHI_TTS_BASE_URL") or read_env("OPENAI_BASE_URL")
         )
-        tts_model = cfg.get("tts_model") or os.environ.get("HACHI_TTS_MODEL")
-        tts_voice = cfg.get("tts_voice") or os.environ.get("HACHI_TTS_VOICE")
+        tts_model = cfg.get("tts_model") or read_env("HACHI_TTS_MODEL")
+        tts_voice = cfg.get("tts_voice") or read_env("HACHI_TTS_VOICE")
 
         stt = SpeechToText(
             api_key=stt_api_key,
@@ -436,7 +433,7 @@ class ElevenLabsSpeechProvider:
         *,
         retry_policy: RetryPolicy | None = None,
     ) -> ElevenLabsSpeechProvider:
-        """Build from a :class:`~hachi.core.settings.VoiceSettings` object.
+        """Build from a :class:`~hachi.core.config.VoiceSettings` object.
 
         Precedence for the API key:
           1. ``voice_cfg.elevenlabs_api_key_env`` → read that env var
@@ -447,7 +444,7 @@ class ElevenLabsSpeechProvider:
         ``HACHI_ELEVENLABS_VOICE_ID``.
 
         Args:
-            voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` (or dict),
+            voice_cfg: A :class:`~hachi.core.config.VoiceSettings` (or dict),
                 or ``None`` to fall back fully to env vars.
             retry_policy: Optional retry/circuit-breaker policy.
 
@@ -475,18 +472,18 @@ class ElevenLabsSpeechProvider:
         key_env_name: str | None = cfg.get("elevenlabs_api_key_env")
         api_key: str | None = None
         if key_env_name:
-            api_key = os.environ.get(key_env_name)
+            api_key = read_env(key_env_name)
         if not api_key:
-            api_key = os.environ.get("HACHI_TTS_API_KEY") or os.environ.get("ELEVENLABS_API_KEY")
+            api_key = read_env("HACHI_TTS_API_KEY") or read_env("ELEVENLABS_API_KEY")
 
-        voice_id: str | None = cfg.get("elevenlabs_voice_id") or os.environ.get(
+        voice_id: str | None = cfg.get("elevenlabs_voice_id") or read_env(
             "HACHI_ELEVENLABS_VOICE_ID"
         )
         # Model: read from config field (contract C-VOICECFG), fallback to default.
         model_id: str | None = (
             cfg.get("elevenlabs_model")
             or getattr(voice_cfg, "elevenlabs_model", None)
-            or os.environ.get("HACHI_ELEVENLABS_MODEL")
+            or read_env("HACHI_ELEVENLABS_MODEL")
         )
 
         return cls(api_key=api_key, voice_id=voice_id, model_id=model_id, retry_policy=retry_policy)
@@ -505,7 +502,7 @@ def build_stt_provider(
     """Return the configured STT provider (currently always OpenAI-compatible).
 
     Args:
-        voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` or ``None``.
+        voice_cfg: A :class:`~hachi.core.config.VoiceSettings` or ``None``.
         retry_policy: Optional retry/circuit-breaker policy.
 
     Returns:
@@ -513,7 +510,7 @@ def build_stt_provider(
     """
     # STT is always OpenAI-compatible (Whisper).  Build STT side only; TTS=None
     # keeps capabilities() from advertising TTS on this instance.
-    from hachi.core.voice import SpeechToText
+    from hachi.core.devices import SpeechToText
 
     cfg: dict[str, Any] = {}
     if voice_cfg is not None:
@@ -532,23 +529,21 @@ def build_stt_provider(
         key_env_field = cfg_key.replace("_api_key", "_api_key_env")
         key_env_name = cfg.get(key_env_field)
         if key_env_name:
-            val = os.environ.get(key_env_name)
+            val = read_env(key_env_name)
             if val:
                 return val
         if cfg.get(cfg_key):
             return str(cfg[cfg_key])
-        env_val = os.environ.get(env_key)
+        env_val = read_env(env_key)
         if env_val:
             return env_val
-        return os.environ.get(fallback_env)
+        return read_env(fallback_env)
 
     stt_api_key = _resolve_key("stt_api_key", "HACHI_STT_API_KEY", "OPENAI_API_KEY")
     stt_base_url = (
-        cfg.get("stt_base_url")
-        or os.environ.get("HACHI_STT_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
+        cfg.get("stt_base_url") or read_env("HACHI_STT_BASE_URL") or read_env("OPENAI_BASE_URL")
     )
-    stt_model = cfg.get("stt_model") or os.environ.get("HACHI_STT_MODEL")
+    stt_model = cfg.get("stt_model") or read_env("HACHI_STT_MODEL")
     stt = SpeechToText(api_key=stt_api_key, base_url=stt_base_url, model=stt_model)
     return OpenAICompatibleSpeechProvider(stt=stt, tts=None, retry_policy=retry_policy)
 
@@ -564,7 +559,7 @@ def build_tts_provider(
     ``"openai"`` when absent).
 
     Args:
-        voice_cfg: A :class:`~hachi.core.settings.VoiceSettings` or ``None``.
+        voice_cfg: A :class:`~hachi.core.config.VoiceSettings` or ``None``.
         retry_policy: Optional retry/circuit-breaker policy.
 
     Returns:
@@ -584,7 +579,7 @@ def build_tts_provider(
 
     # Default: OpenAI-compatible TTS.  Build TTS side only; STT=None so
     # capabilities() does not advertise STT on this TTS-only instance.
-    from hachi.core.voice import TextToSpeech
+    from hachi.core.devices import TextToSpeech
 
     cfg: dict[str, Any] = {}
     if voice_cfg is not None:
@@ -609,24 +604,22 @@ def build_tts_provider(
         key_env_field = cfg_key.replace("_api_key", "_api_key_env")
         key_env_name = cfg.get(key_env_field)
         if key_env_name:
-            val = os.environ.get(key_env_name)
+            val = read_env(key_env_name)
             if val:
                 return val
         if cfg.get(cfg_key):
             return str(cfg[cfg_key])
-        env_val = os.environ.get(env_key)
+        env_val = read_env(env_key)
         if env_val:
             return env_val
-        return os.environ.get(fallback_env)
+        return read_env(fallback_env)
 
     tts_api_key = _resolve_key("tts_api_key", "HACHI_TTS_API_KEY", "OPENAI_API_KEY")
     tts_base_url = (
-        cfg.get("tts_base_url")
-        or os.environ.get("HACHI_TTS_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
+        cfg.get("tts_base_url") or read_env("HACHI_TTS_BASE_URL") or read_env("OPENAI_BASE_URL")
     )
-    tts_model = cfg.get("tts_model") or os.environ.get("HACHI_TTS_MODEL")
-    tts_voice = cfg.get("tts_voice") or os.environ.get("HACHI_TTS_VOICE")
+    tts_model = cfg.get("tts_model") or read_env("HACHI_TTS_MODEL")
+    tts_voice = cfg.get("tts_voice") or read_env("HACHI_TTS_VOICE")
     tts = TextToSpeech(api_key=tts_api_key, base_url=tts_base_url, model=tts_model, voice=tts_voice)
     return OpenAICompatibleSpeechProvider(stt=None, tts=tts, retry_policy=retry_policy)
 

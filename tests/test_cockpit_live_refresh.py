@@ -38,7 +38,7 @@ def _can_start_live_gateway() -> bool:
     try/except; returns False if anything is missing or misconfigured.
     """
     try:
-        from hachi.cli.main import (  # noqa: F401
+        from hachi.cli.gateway_server import (  # noqa: F401
             _resolve_gateway_auth_token,
             _start_gateway_server,
         )
@@ -78,6 +78,7 @@ class TestAutoRefreshOffline:
 
             async with CockpitApp().run_test(headless=True) as pilot:
                 # Navigate to connections so the active view is a data view.
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("n")
                 await pilot.pause()
@@ -97,6 +98,7 @@ class TestAutoRefreshOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("n")
                 await pilot.pause()
@@ -143,6 +145,7 @@ class TestAutoRefreshOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("c")
                 await pilot.pause()
@@ -175,6 +178,7 @@ class TestDecideTopOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("p")
                 await pilot.pause()
@@ -204,6 +208,7 @@ class TestDecideTopOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("p")
                 await pilot.pause()
@@ -237,6 +242,7 @@ class TestToggleCapabilityOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("n")
                 await pilot.pause()
@@ -271,6 +277,7 @@ class TestAuthoringActionsOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("g")
                 await pilot.pause()
@@ -299,6 +306,7 @@ class TestAuthoringActionsOffline:
             from hachi.tui.cockpit.app import CockpitApp
 
             async with CockpitApp().run_test(headless=True) as pilot:
+                await pilot.press("escape")
                 await pilot.press("g")
                 await pilot.press("g")
                 await pilot.pause()
@@ -335,7 +343,7 @@ class TestCapabilityToggleLive:
 
     def test_capability_toggle_round_trip(self) -> None:
         """Enable a capability via toggle_capability; re-fetch confirms the flip."""
-        from hachi.cli.main import _resolve_gateway_auth_token, _start_gateway_server
+        from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
         from hachi.client.gateway import GatewayClient
         from hachi.tui.cockpit.data import CockpitData
 

@@ -3,7 +3,7 @@ Notion Databases Service
 Handles querying and searching across Notion databases.
 """
 
-from hachi.core.loop import ToolRegistry
+from hachi.core.agent import ToolRegistry
 from hachi.integrations.notion.service import NotionService
 
 

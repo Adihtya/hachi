@@ -18,7 +18,7 @@ from pathlib import Path
 
 from hachi.core.llm import Message
 from hachi.core.memory import MemoryManager
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.gateway.orchestrator import AgentSession
 
 # ---------------------------------------------------------------------------

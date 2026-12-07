@@ -15,7 +15,7 @@ from hachi.core.memory import (
     save_session_episode,
     vector_search_supported,
 )
-from hachi.core.session_store import SessionStore
+from hachi.core.sessions import SessionStore
 from hachi.core.testing import FixedEmbedder
 
 FACT = "Deploys go out on Thursdays."

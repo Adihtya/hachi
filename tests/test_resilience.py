@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 import hachi.core.resilience as resilience
-from hachi.core.llm import BaseLLMClient, LLMResponse, Message, TokenUsage
+from hachi.core.llm._client import BaseLLMClient, LLMResponse, Message, TokenUsage
 from hachi.core.resilience import (
     HealthRecorder,
     ResilientClient,

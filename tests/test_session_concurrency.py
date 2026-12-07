@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from unittest.mock import MagicMock
 
-from hachi.core.loop import ExecutionLoop
+from hachi.core.agent import ExecutionLoop
 from hachi.core.memory import MemoryManager
 from hachi.gateway.orchestrator import AgentSession
 
@@ -111,7 +111,7 @@ def test_concurrent_chat_serializes_turns() -> None:
 
 def test_session_busy_event_emitted_on_contention() -> None:
     """session.busy event is emitted when a second caller has to queue."""
-    from hachi.core.runtime_events import SESSION_BUSY
+    from hachi.core.events import SESSION_BUSY
 
     session = _make_session()
     events: list[tuple[str, dict]] = []

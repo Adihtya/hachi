@@ -169,7 +169,7 @@ def generate_failure_report_artifact(
 
     Args:
         store:   Object with a ``get_interactions(limit: int) -> list[dict]``
-                 method (typically a :class:`~hachi.core.session_store.SessionStore`).
+                 method (typically a :class:`~hachi.core.sessions.SessionStore`).
         out_dir: Directory to write ``eval-report-<YYYYMMDD-HHMMSS>.md`` and
                  ``eval-report-<YYYYMMDD-HHMMSS>.json`` into.
         since:   Optional ISO-8601 filter forwarded to :func:`build_failure_report`.
