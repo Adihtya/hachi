@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from hachi.core.agent import ToolRegistry
+from hachi.core.config import read_env
 from hachi.core.errors import MCPError
 from hachi.core.resilience import HealthRecorder, RetryPolicy, resilient_call
 from hachi.core.security import guard_untrusted
@@ -416,7 +417,7 @@ class StdioTransport(MCPTransport):
         ]
         env: dict[str, str] = {}
         for key in base_keys:
-            value = os.environ.get(key)
+            value = read_env(key)
             if value:
                 env[key] = value
         env.update(self._env)
@@ -498,7 +499,7 @@ class StdioTransport(MCPTransport):
 
             merged_env = self._build_subprocess_env()
 
-            resolved_command = shutil.which(self._command, path=os.environ.get("PATH", ""))
+            resolved_command = shutil.which(self._command, path=read_env("PATH", ""))
             if not resolved_command:
                 resolved_command = self._command
 

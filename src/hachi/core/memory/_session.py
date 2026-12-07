@@ -32,6 +32,7 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any
 
+from hachi.core.config import read_env
 from hachi.core.llm import Message
 
 if TYPE_CHECKING:
@@ -204,11 +205,9 @@ def extract_facts(
         A short status string suitable for use as a job output, e.g.
         ``"extracted_typed:2"`` or ``"skipped:no_writer"``.
     """
-    import os
-
     from hachi.core.llm import Message as _LLMMessage
 
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    if not read_env("ANTHROPIC_API_KEY"):
         logger.debug("extract_facts: ANTHROPIC_API_KEY not set; skipping")
         return "skipped:no_api_key"
 
@@ -443,8 +442,6 @@ class MemoryManager:
                            via the job queue failure pipeline instead of being swallowed.
                            Set to False only in tests or debugging scenarios.
         """
-        import os
-
         self._history: list[Message] = []
         self._task_ledger: list[TaskRecord] = []
         self._active_skill: str | None = None
@@ -457,7 +454,7 @@ class MemoryManager:
         if max_active_tokens is not None:
             self._max_active_tokens: int = max_active_tokens
         else:
-            env_val = os.environ.get("HACHI_MAX_ACTIVE_TOKENS")
+            env_val = read_env("HACHI_MAX_ACTIVE_TOKENS")
             self._max_active_tokens = int(env_val) if env_val else _MAX_ACTIVE_TOKENS
         self._last_user_query: str = ""
         self.job_queue = job_queue
