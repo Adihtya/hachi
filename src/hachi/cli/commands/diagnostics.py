@@ -1,4 +1,4 @@
-"""Commands that audit the installation for security problems."""
+"""Commands that check the installation's health and audit it for security problems."""
 
 from __future__ import annotations
 
@@ -10,11 +10,172 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 
-from hachi.core.config import load_effective_config
-from hachi.core.security import PermissionGate
+from hachi.cli.commands.onboarding import _run_quickstart_wizard
+from hachi.core.config import OnboardingService, get_hachi_paths, load_effective_config
+from hachi.core.memory import describe_backend
+from hachi.core.security import PermissionGate, create_default_secret_store
 from hachi.gateway.workspace import get_permissions_file
 
 console = Console()
+
+
+def doctor(
+    json_output: bool = typer.Option(
+        False, "--json", help="Output machine-readable JSON (for CI/automation)."
+    ),
+    fix: bool = typer.Option(
+        False, "--fix", help="Launch guided setup automatically if configuration issues are found."
+    ),
+    live: bool = typer.Option(
+        False, "--live", help="Also run a live network probe against the configured provider."
+    ),
+) -> None:
+    """Run environment diagnostics for onboarding and runtime health."""
+    import sys
+
+    paths = get_hachi_paths()
+    cfg = load_effective_config()
+    service = OnboardingService(paths=paths)
+    store = create_default_secret_store(paths=paths)
+
+    # The most common "why isn't it working" cause: the configured provider's API
+    # key isn't actually resolvable. Surface it explicitly.
+    provider_ok, provider_msg = service.validate_provider(
+        kind=cfg.provider.kind,
+        api_key_env=getattr(cfg.provider, "api_key_env", None),
+    )
+
+    skill_count = 0
+    skills_health = "unknown"
+    mcp_servers_declared = 0
+    engine = None
+    try:
+        from hachi.og_engine.engine import SkillEngine, lint_og_file
+
+        engine = SkillEngine()
+        engine.load_directory(paths.skills_dir)
+        skill_count = engine.node_count
+        mcp_servers_declared = len(engine.get_nodes_by_role("mcp"))
+
+        if paths.skills_dir.exists():
+            og_files = sorted(paths.skills_dir.glob("**/*.og"))
+            reports = [lint_og_file(f) for f in og_files]
+            errors = sum(r["summary"]["errors"] for r in reports)
+            warnings = sum(r["summary"]["warnings"] for r in reports)
+            skipped = len(engine._skipped_files)
+            skipped_note = f", {skipped} unparseable" if skipped else ""
+            skills_health = (
+                f"{len(og_files)} file(s){skipped_note}, {errors} error(s), {warnings} warning(s) "
+                "(run `hachi skill lint` for detail)"
+            )
+        else:
+            skills_health = "no skills directory yet"
+    except Exception:
+        skill_count = -1  # could not load skills directory
+        skills_health = "error scanning skills"
+        mcp_servers_declared = -1
+
+    # Runtime safety + limits posture: the levers that silently stop or constrain
+    # an autonomous run. Surfaced so "why did it halt / get rate-limited / refuse
+    # to send" is diagnosable at a glance.
+    safety_and_limits = {
+        "session_cost_cap_usd": os.environ.get("HACHI_MAX_SESSION_COST_USD", "unset"),
+        "session_token_cap": os.environ.get("HACHI_MAX_SESSION_TOKENS", "unset"),
+        "channel_rate_limit": os.environ.get("HACHI_CHANNEL_RATE_LIMIT", "default"),
+        "openai_rate_limit": os.environ.get("HACHI_OPENAI_RATE_LIMIT", "default"),
+        "channel_allowlist": os.environ.get("HACHI_CHANNEL_ALLOWLIST", "unset"),
+        "outbound_secret_guard": (
+            "disabled"
+            if os.environ.get("HACHI_ALLOW_OUTBOUND_SECRETS", "").strip().lower()
+            in {"1", "true", "yes"}
+            else "enabled"
+        ),
+        "rest_allow_private": os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false"),
+        "tracing": os.environ.get("HACHI_TRACING", "off"),
+    }
+
+    checks = {
+        "python_version": sys.version.split()[0],
+        "config_dir_exists": paths.config_dir.exists(),
+        "data_dir_exists": paths.data_dir.exists(),
+        "state_dir_exists": paths.state_dir.exists(),
+        "settings_toml_exists": paths.global_config_toml.exists(),
+        "provider_kind": cfg.provider.kind,
+        "provider_model": cfg.provider.model,
+        "provider_api_key": "ok" if provider_ok else provider_msg,
+        "permissions_tier": cfg.permissions.tier,
+        "skills_loaded": skill_count,
+        "skills_health": skills_health,
+        "skills_parse_failures": (
+            [s["file"] for s in engine._skipped_files] if engine is not None else []
+        ),
+        "mcp_servers_declared": mcp_servers_declared,
+        "session_cost_cap_usd": safety_and_limits["session_cost_cap_usd"],
+        "safety_and_limits": safety_and_limits,
+        "onboarding_needs_setup": service.needs_setup(),
+        "secret_backend": store.healthcheck(),
+        "memory_backend": describe_backend(cfg.memory),
+        "environment_detection": service.detect_environment(),
+    }
+    live_probe_msg: str | None = None
+    live_probe_ok: bool | None = None
+    if live:
+        from hachi.core.config import probe_provider_connection
+
+        probe = probe_provider_connection(
+            kind=cfg.provider.kind,
+            api_key_env=getattr(cfg.provider, "api_key_env", None),
+            base_url=getattr(cfg.provider, "base_url", None),
+        )
+        live_probe_ok = probe.ok
+        live_probe_msg = probe.message
+        checks["provider_live_probe"] = {
+            "ok": probe.ok,
+            "message": probe.message,
+            "status_code": probe.status_code,
+            "latency_ms": probe.latency_ms,
+        }
+
+    if json_output:
+        # Plain print: Rich's console soft-wraps long JSON to terminal width.
+        print(json.dumps(checks, indent=2))
+        return
+
+    # Concise status checklist above the structured detail so humans spot failures
+    # immediately while existing diagnostic keys remain visible.
+    needs_attention = (
+        (not provider_ok) or bool(checks["onboarding_needs_setup"]) or (live_probe_ok is False)
+    )
+    summary_lines = [
+        f"{'[green]✓[/green]' if provider_ok else '[red]✗[/red]'} Provider: "
+        f"[bold]{cfg.provider.kind}[/bold] ({cfg.provider.model}): "
+        f"{'key ready' if provider_ok else provider_msg}",
+        f"{'[green]✓[/green]' if paths.global_config_toml.exists() else '[yellow]![/yellow]'} "
+        f"Config: {paths.global_config_toml}",
+        f"{'[green]✓[/green]' if not checks['onboarding_needs_setup'] else '[yellow]![/yellow]'} "
+        f"Permissions tier: [bold]{cfg.permissions.tier}[/bold]",
+        f"[cyan]•[/cyan] Skills: {skills_health}",
+    ]
+    if live_probe_msg is not None:
+        mark = "[green]✓[/green]" if live_probe_ok else "[red]✗[/red]"
+        summary_lines.append(f"{mark} Live probe: {live_probe_msg}")
+    if needs_attention:
+        summary_lines.append(
+            "\n[yellow]Action needed:[/yellow] run [bold]hachi quickstart[/bold] "
+            "(or [bold]hachi doctor --fix[/bold]) to fix setup."
+        )
+
+    console.print(
+        Panel(
+            "\n".join(summary_lines),
+            title="Hachi doctor summary",
+            border_style="yellow" if needs_attention else "green",
+        )
+    )
+    console.print(Panel(json.dumps(checks, indent=2), title="Hachi Doctor", border_style="green"))
+
+    if fix and needs_attention:
+        _run_quickstart_wizard()
 
 
 def security_audit(
@@ -339,4 +500,5 @@ def security_audit(
 
 def register(app: typer.Typer) -> None:
     """Add the diagnostics commands to the CLI app."""
+    app.command()(doctor)
     app.command("security-audit")(security_audit)

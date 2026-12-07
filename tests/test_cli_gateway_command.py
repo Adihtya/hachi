@@ -326,11 +326,11 @@ def test_doctor_command_reports_environment(monkeypatch, tmp_path: Path) -> None
         def healthcheck(self) -> dict[str, str]:
             return {"backend": "memory", "status": "ok"}
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeOnboardingService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store",
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
         lambda paths=None: FakeSecretStore(),
     )
     # Exercise the safety/limits surfacing deterministically.
@@ -395,11 +395,12 @@ def test_doctor_json_is_parseable(monkeypatch, tmp_path: Path) -> None:
         def healthcheck(self) -> dict[str, str]:
             return {"backend": "memory", "status": "ok"}
 
-    monkeypatch.setattr("hachi.cli.main.get_hachi_paths", lambda: fake_paths)
-    monkeypatch.setattr("hachi.cli.main.load_effective_config", lambda: fake_config)
-    monkeypatch.setattr("hachi.cli.main.OnboardingService", FakeOnboardingService)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.get_hachi_paths", lambda: fake_paths)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.load_effective_config", lambda: fake_config)
+    monkeypatch.setattr("hachi.cli.commands.diagnostics.OnboardingService", FakeOnboardingService)
     monkeypatch.setattr(
-        "hachi.cli.main.create_default_secret_store", lambda paths=None: FakeSecretStore()
+        "hachi.cli.commands.diagnostics.create_default_secret_store",
+        lambda paths=None: FakeSecretStore(),
     )
 
     # Narrow console: --json must emit via plain print() so the payload is NOT
