@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import typer
@@ -11,7 +10,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from hachi.cli.commands.onboarding import _run_quickstart_wizard
-from hachi.core.config import OnboardingService, get_hachi_paths, load_effective_config
+from hachi.core.config import OnboardingService, get_hachi_paths, load_effective_config, read_env
 from hachi.core.memory import describe_backend
 from hachi.core.security import PermissionGate, create_default_secret_store
 from hachi.gateway.workspace import get_permissions_file
@@ -79,19 +78,18 @@ def doctor(
     # an autonomous run. Surfaced so "why did it halt / get rate-limited / refuse
     # to send" is diagnosable at a glance.
     safety_and_limits = {
-        "session_cost_cap_usd": os.environ.get("HACHI_MAX_SESSION_COST_USD", "unset"),
-        "session_token_cap": os.environ.get("HACHI_MAX_SESSION_TOKENS", "unset"),
-        "channel_rate_limit": os.environ.get("HACHI_CHANNEL_RATE_LIMIT", "default"),
-        "openai_rate_limit": os.environ.get("HACHI_OPENAI_RATE_LIMIT", "default"),
-        "channel_allowlist": os.environ.get("HACHI_CHANNEL_ALLOWLIST", "unset"),
+        "session_cost_cap_usd": read_env("HACHI_MAX_SESSION_COST_USD", "unset"),
+        "session_token_cap": read_env("HACHI_MAX_SESSION_TOKENS", "unset"),
+        "channel_rate_limit": read_env("HACHI_CHANNEL_RATE_LIMIT", "default"),
+        "openai_rate_limit": read_env("HACHI_OPENAI_RATE_LIMIT", "default"),
+        "channel_allowlist": read_env("HACHI_CHANNEL_ALLOWLIST", "unset"),
         "outbound_secret_guard": (
             "disabled"
-            if os.environ.get("HACHI_ALLOW_OUTBOUND_SECRETS", "").strip().lower()
-            in {"1", "true", "yes"}
+            if read_env("HACHI_ALLOW_OUTBOUND_SECRETS", "").strip().lower() in {"1", "true", "yes"}
             else "enabled"
         ),
-        "rest_allow_private": os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false"),
-        "tracing": os.environ.get("HACHI_TRACING", "off"),
+        "rest_allow_private": read_env("HACHI_REST_ALLOW_PRIVATE", "false"),
+        "tracing": read_env("HACHI_TRACING", "off"),
     }
 
     checks = {
@@ -247,7 +245,7 @@ def security_audit(
             }
         )
 
-    if not os.environ.get("GOOGLE_CLIENT_ID"):
+    if not read_env("GOOGLE_CLIENT_ID"):
         add_finding(
             "high",
             "oauth.google_client_id_missing",
@@ -255,7 +253,7 @@ def security_audit(
             "Set GOOGLE_CLIENT_ID explicitly in your runtime environment.",
         )
 
-    secret = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    secret = read_env("GOOGLE_CLIENT_SECRET", "")
     if secret.startswith("GOCSPX-"):
         add_finding(
             "high",
@@ -282,7 +280,7 @@ def security_audit(
             "Constrain terminal allowed_commands to a minimal allowlist.",
         )
 
-    rest_allowlist = os.environ.get("HACHI_REST_ALLOWLIST", "").strip()
+    rest_allowlist = read_env("HACHI_REST_ALLOWLIST", "").strip()
     if not rest_allowlist:
         add_finding(
             "high",
@@ -293,7 +291,7 @@ def security_audit(
             "HACHI_REST_ALLOWLIST=api.example.com,*.example.org",
         )
 
-    if os.environ.get("HACHI_REST_ALLOW_PRIVATE", "false").lower() == "true":
+    if read_env("HACHI_REST_ALLOW_PRIVATE", "false").lower() == "true":
         add_finding(
             "high",
             "rest.private_egress_enabled",
@@ -303,7 +301,7 @@ def security_audit(
 
     from hachi.core.security import container_backend_available, sandbox_audit_finding
 
-    _sb_backend = os.environ.get("HACHI_SANDBOX_BACKEND", "process")
+    _sb_backend = read_env("HACHI_SANDBOX_BACKEND", "process")
     _sb_finding = sandbox_audit_finding(_sb_backend, container_backend_available())
     if _sb_finding is not None:
         add_finding(*_sb_finding)

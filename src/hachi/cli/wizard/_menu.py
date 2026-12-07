@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from rich.console import Console
 from rich.prompt import Prompt
 
+from hachi.core.config import read_env
+
 
 @dataclass(frozen=True)
 class SelectOption:
@@ -26,9 +28,9 @@ class SelectOption:
 
 def _supports_arrow_nav() -> bool:
     """Return True when stdin/stdout look like an interactive terminal supporting raw keys."""
-    if os.environ.get("TERM", "").lower() == "dumb":
+    if read_env("TERM", "").lower() == "dumb":
         return False
-    if os.environ.get("HACHI_SIMPLE_PROMPTS", "").strip().lower() in {"1", "true", "yes"}:
+    if read_env("HACHI_SIMPLE_PROMPTS", "").strip().lower() in {"1", "true", "yes"}:
         return False
     try:
         return bool(sys.stdin.isatty() and sys.stdout.isatty())
