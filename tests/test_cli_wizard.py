@@ -44,6 +44,18 @@ def _console() -> tuple[Console, StringIO]:
     return Console(file=buf, force_terminal=False, width=100), buf
 
 
+def _memory_secret_store(monkeypatch: pytest.MonkeyPatch, stored: dict[str, str]) -> None:
+    """Point Hachi's secret store at *stored*, so no test touches the OS keyring."""
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(
+            set=stored.__setitem__,
+            get=stored.get,
+            delete=lambda name: stored.pop(name, None),
+        ),
+    )
+
+
 # ── keystroke handling in the arrow menu ────────────────────────────────────
 #
 # These lock two defects that unit tests could not see because they monkeypatch
@@ -816,3 +828,133 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
     assert "Cleared the rejected" in out.getvalue()
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+# ── BB-170 / issue #494: a key is stored only after the provider accepts it ──
+
+
+def test_a_rejected_key_is_never_written_to_a_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-170: the wizard must verify a key before it persists it anywhere.
+
+    Writing to the OS keyring on paste is what froze the wizard on macOS: a locked
+    Keychain opens a prompt inside a blocking OS call, and the masked prompt gives
+    no sign that anything happened.
+    """
+    paths = _paths(tmp_path)
+    console, _out = _console()
+    attempted: list[str] = []
+
+    def _refuse(name: str, _value: str) -> None:
+        attempted.append(name)
+        raise RuntimeError("No keyring backend available")
+
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_kw: SimpleNamespace(
+            set=_refuse,
+            get=lambda _name: None,
+            delete=lambda _name: None,
+        ),
+    )
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    # 1 paste the rejected key, 2 recovery menu -> "3" continue anyway,
+    # 3 allowed folders -> Enter, 4 per-session cap -> Enter
+    answers = iter(["sk-ant-rejected", "3", "", ""])
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=False, status_code=401, message="API key rejected by anthropic (HTTP 401)."
+        ),
+        interactive_arrows=False,
+    )
+
+    assert attempted == [], "a key the provider rejected must not be sent to a store"
+    env_file = paths.config_dir / ".env"
+    written = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
+    assert "ANTHROPIC_API_KEY" not in written, f"the rejected key reached {env_file}: {written!r}"
+    assert "ANTHROPIC_API_KEY" not in os.environ
+    assert result.verified is False
+    assert "sk-ant-rejected" not in _out.getvalue()
+
+
+def test_an_empty_hidden_paste_offers_a_visible_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-170: a paste the terminal drops must not look like an empty Enter.
+
+    The paste prompt is masked, so nothing on screen tells the user whether the
+    key arrived. An empty read now offers one retry where the key is visible.
+    """
+    paths = _paths(tmp_path)
+    console, out = _console()
+    stored: dict[str, str] = {}
+    _memory_secret_store(monkeypatch, stored)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    # 1 hidden paste reads nothing, 2 visible retry, 3 allowed folders, 4 cap
+    answers = iter(["", "sk-ant-retried", "", ""])
+    asked: list[tuple[str, bool]] = []
+
+    def _ask(prompt: str = "", *_a: object, **kwargs: object) -> str:
+        asked.append((str(prompt), bool(kwargs.get("password"))))
+        return next(answers)
+
+    monkeypatch.setattr("rich.prompt.Prompt.ask", _ask)
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=True, status_code=200, latency_ms=120, message="Connected to anthropic (120ms)."
+        ),
+        interactive_arrows=False,
+    )
+
+    paste_prompts = [(prompt, hidden) for prompt, hidden in asked if "Paste" in prompt]
+    assert len(paste_prompts) == 2, f"an empty hidden read must offer a retry: {asked!r}"
+    assert paste_prompts[0][1] is True, "the first paste prompt stays hidden"
+    assert paste_prompts[1][1] is False, "the retry must show what is typed"
+    assert stored.get("ANTHROPIC_API_KEY") == "sk-ant-retried"
+    assert result.verified is True
+    assert "sk-ant-retried" not in out.getvalue(), "the raw key must never be echoed"
+
+
+def test_the_wizard_confirms_a_received_key_and_where_it_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BB-170: the user sees that the paste arrived, and where the key was stored."""
+    paths = _paths(tmp_path)
+    console, out = _console()
+    stored: dict[str, str] = {}
+    _memory_secret_store(monkeypatch, stored)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    answers = iter(["sk-ant-live-key", "", ""])
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *_a, **_kw: next(answers))
+
+    result = run_guided_setup(
+        console=console,
+        paths=paths,
+        provider="anthropic",
+        tier="guided",
+        probe_fn=lambda **_kw: ProviderProbeResult(
+            ok=True, status_code=200, latency_ms=120, message="Connected to anthropic (120ms)."
+        ),
+        interactive_arrows=False,
+    )
+
+    output = out.getvalue()
+    assert "Received" in output, "the masked prompt must confirm that the key arrived"
+    assert "Saved ANTHROPIC_API_KEY" in output
+    assert "sk-ant-live-key" not in output, "the raw key must never be echoed"
+    assert result.key_storage == "keyring"
