@@ -87,6 +87,8 @@ def _start_serve_gateway(
         _wait_for_gateway_readiness(base_url, startup_timeout_seconds())
     except OSError:
         server.stop()
+        runtime.shutdown()
+        set_active_runtime(None)
         raise
     return server, base_url, runtime
 

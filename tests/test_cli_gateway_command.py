@@ -218,6 +218,53 @@ def test_serve_prints_no_url_when_the_readiness_check_fails(monkeypatch) -> None
     assert fakes.order == ["start", "stop"]
 
 
+def test_serve_shuts_the_runtime_down_when_readiness_fails(monkeypatch) -> None:
+    """A start that never reaches readiness releases the runtime it published."""
+    from hachi.cli.gateway_runtime import (
+        _InProcessGatewayRuntime,
+        active_runtime,
+        set_active_runtime,
+    )
+
+    shuts: list[str] = []
+
+    class RecordingRuntime(_InProcessGatewayRuntime):
+        def shutdown(self) -> None:
+            shuts.append("runtime.shutdown")
+            super().shutdown()
+
+    class FakeServer:
+        def __init__(self, _control_plane: object, *_args: object, **_kwargs: object) -> None:
+            return None
+
+        def start(self) -> int:
+            return 9125
+
+        def stop(self) -> None:
+            return None
+
+    def _readiness(base_url: str, timeout_seconds: float) -> None:
+        raise OSError(f"The gateway did not answer {base_url}/readiness within 30 seconds.")
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._InProcessGatewayRuntime", RecordingRuntime)
+    monkeypatch.setattr("hachi.cli.commands.gateway.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", _readiness)
+    monkeypatch.setattr("hachi.cli.commands.gateway.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._pre_flight_check", lambda: True)
+    monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
+
+    previous = active_runtime()
+    try:
+        result = runner.invoke(app, ["serve", "--no-frontend", "--port", "9125"])
+        assert active_runtime() is None
+    finally:
+        set_active_runtime(previous)
+
+    assert result.exit_code == 1
+    assert shuts == ["runtime.shutdown"]
+
+
 def test_run_command_launches_tui_in_local_mode(monkeypatch) -> None:
     state: dict[str, object] = {
         "cockpit_launched": False,
