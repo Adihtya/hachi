@@ -190,7 +190,7 @@ class TestIsApikeyConnectorConfigured:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
         ):
             result = is_apikey_connector_configured("telegram")
         assert result is False
@@ -201,7 +201,7 @@ class TestIsApikeyConnectorConfigured:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {"TELEGRAM_BOT_TOKEN": "tok"}),
+            patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "tok"}, clear=True),
         ):
             result = is_apikey_connector_configured("telegram")
         assert result is True
@@ -239,7 +239,7 @@ class TestConnectorStatusApikey:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
         ):
             status = connector_status("telegram")
 
@@ -307,7 +307,7 @@ class TestGetIntegrationsEndpoint:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
             _make_client() as client,
         ):
             resp = client.get("/integrations")
@@ -324,7 +324,7 @@ class TestGetIntegrationsEndpoint:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
             _make_client() as client,
         ):
             resp = client.get("/integrations")
@@ -344,7 +344,7 @@ class TestGetIntegrationsEndpoint:
         vault.get_token.return_value = None
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
             _make_client() as client,
         ):
             resp = client.get("/integrations")
@@ -464,7 +464,7 @@ class TestDeleteCredentials:
 
         with (
             patch("hachi.integrations.oauth_flow.CredentialVault", return_value=vault),
-            patch("hachi.integrations.oauth_flow.os.environ", {}),
+            patch.dict("os.environ", {}, clear=True),
             _make_client() as client,
         ):
             resp = client.delete("/integrations/telegram/credentials")
