@@ -19,6 +19,8 @@ from hachi.cli.main import app
 from hachi.cli.wizard import PROVIDER_CATALOG, SelectOption, run_guided_setup, select_option
 from hachi.cli.wizard import _menu as wizard_menu
 from hachi.cli.wizard import _providers as wizard_providers
+from hachi.cli.wizard._context import _SetupInputs
+from hachi.cli.wizard._guided import _ask_next_action
 from hachi.core.config import (
     HachiPaths,
     MemorySettings,
@@ -638,7 +640,7 @@ def test_cli_quickstart_rejects_unsafe_endpoint_scheme(tmp_path: Path, monkeypat
 def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Choosing "Start Web UI server" must hand ``serve()`` concrete values (#184).
+    """Choosing "Open web UI" must hand ``serve()`` concrete values (#184).
 
     ``serve`` is a Typer command, so its declared defaults are ``OptionInfo``
     sentinels rather than real values. The quickstart hand-off called it bare,
@@ -676,9 +678,15 @@ def test_quickstart_serve_action_passes_real_values_not_typer_sentinels(
     monkeypatch.setattr(onboarding, "serve", spy)
     onboarding._run_quickstart_wizard()
 
-    assert captured == {"host": "127.0.0.1", "port": 8787, "no_frontend": False}, (
+    assert captured == {
+        "host": "127.0.0.1",
+        "port": 8787,
+        "no_frontend": False,
+        "open_browser": True,
+    }, (
         f"quickstart handed serve() {captured!r}; the gateway host then reached "
-        "host.strip() as a Typer OptionInfo sentinel"
+        "host.strip() as a Typer OptionInfo sentinel, and the web UI must open "
+        "in the browser"
     )
 
 
@@ -828,6 +836,93 @@ def test_retry_after_auth_failure_clears_the_key_and_prompts_again(
     assert "Cleared the rejected" in out.getvalue()
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+# ── the next-action menu after setup (#492) ────────────────────────────────
+
+
+def _next_action_inputs(tmp_path: Path, console: Console, *, yes: bool = False) -> _SetupInputs:
+    paths = _paths(tmp_path)
+    return _SetupInputs(
+        console=console,
+        service=OnboardingService(paths=paths),
+        paths=paths,
+        detected={},
+        model=None,
+        yes=yes,
+        skip_verify=False,
+        interactive_arrows=False,
+        probe_fn=lambda **_kwargs: ProviderProbeResult(ok=True, message="ok"),
+    )
+
+
+def _record_next_action_menu(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """Patch the wizard menu so it records the offer and picks the default row."""
+    seen: dict[str, object] = {}
+
+    def _select(
+        _console: Console,
+        _title: str,
+        options: list[SelectOption],
+        *,
+        default_index: int = 0,
+        interactive_arrows: bool | None = None,
+    ) -> str:
+        seen["values"] = [option.value for option in options]
+        seen["labels"] = [option.label for option in options]
+        seen["default_index"] = default_index
+        return options[default_index].value
+
+    monkeypatch.setattr("hachi.cli.wizard._guided.select_option", _select)
+    monkeypatch.setattr("hachi.cli.wizard._guided._supports_arrow_nav", lambda: True)
+    return seen
+
+
+def test_the_next_action_menu_opens_the_web_ui_first_when_a_build_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The web UI is the surface a new user should land on after setup."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+    monkeypatch.setattr(
+        "hachi.cli.wizard._guided.find_frontend_dist", lambda: Path("/checkout/frontend/dist")
+    )
+
+    action = _ask_next_action(_next_action_inputs(tmp_path, console))
+
+    assert action == "serve"
+    assert seen["values"] == ["serve", "run", "exit"]
+    assert seen["default_index"] == 0, "the web UI must be the default choice"
+    assert seen["labels"][0] == "Open web UI"
+
+
+def test_the_next_action_menu_falls_back_to_the_tui_without_a_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no build, `hachi serve` would answer with nothing, so the TUI is the default."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+    monkeypatch.setattr("hachi.cli.wizard._guided.find_frontend_dist", lambda: None)
+
+    action = _ask_next_action(_next_action_inputs(tmp_path, console))
+
+    assert action == "run"
+    assert seen["values"] == ["run", "exit"]
+    assert seen["labels"][0] == "Start Hachi TUI now"
+    assert seen["default_index"] == 0
+
+
+def test_the_next_action_menu_is_skipped_in_a_non_interactive_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--yes` and a redirected terminal must not prompt, block, or open a browser."""
+    console, _buf = _console()
+    seen = _record_next_action_menu(monkeypatch)
+
+    assert _ask_next_action(_next_action_inputs(tmp_path, console, yes=True)) == "exit"
+    monkeypatch.setattr("hachi.cli.wizard._guided._supports_arrow_nav", lambda: False)
+    assert _ask_next_action(_next_action_inputs(tmp_path, console)) == "exit"
+    assert seen == {}, "a non-interactive setup must not offer a next action"
 
 
 # ── BB-171 / issue #494: a key is stored only after the provider accepts it ──
