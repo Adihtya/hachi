@@ -2084,6 +2084,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A store write goes through `set_secret_with_timeout`, and a timeout or backend error falls back to the `.env` file and logs the failure without the key.
 - Locked by: `tests/test_cli_wizard.py::test_a_rejected_key_is_never_written_to_a_store`, `tests/test_cli_wizard.py::test_an_empty_hidden_paste_offers_a_visible_retry`, `tests/test_cli_wizard.py::test_the_wizard_confirms_a_received_key_and_where_it_went`, `tests/test_setup_engine.py::test_persist_key_falls_back_to_dotenv_when_the_secret_store_hangs`, `tests/test_setup_engine.py::test_a_dotenv_override_never_touches_the_os_keyring`, `tests/test_setup_engine.py::test_the_dotenv_backend_is_a_store_that_never_asks_the_keyring`, `tests/test_setup_engine.py::test_an_unknown_secret_store_override_names_the_variable`, `tests/test_setup_engine.py::test_a_secret_store_write_times_out_instead_of_hanging`.
 
+### BB-172: A fresh cockpit launch opened on a dashboard with no way to type
+
+- Symptom: launching `hachi` landed on the cockpit dashboard with no text box anywhere on screen, so a new user concluded the TUI could not take a message.
+  The chat view also opened with two hardcoded demo messages and a five-step demo plan, so reaching it showed a conversation the user never had.
+- Root cause: `CockpitScreen` started on `dashboard` instead of the design spec's chat-first Focus altitude, passed that bare id to `ContentSwitcher(initial=...)` although the panes are keyed `view-<view_id>` (so no pane was active at all), and disabled auto-focus without focusing the composer itself.
+  `ChatView` seeded its transcript and the rail plan from module-level literals.
+- Avoid: take the default view from the design spec, give `ContentSwitcher` the `view-` prefixed child id it matches, and open a text surface with the composer focused and visibly cued.
+  A first run shows an empty state with starter prompts, never a fabricated transcript.
+- Locked by: `tests/unit/tui/cockpit/test_chat_default_view.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
