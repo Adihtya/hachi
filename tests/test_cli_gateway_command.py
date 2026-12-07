@@ -273,14 +273,56 @@ def test_serve_opens_the_browser_once_the_gateway_is_ready(monkeypatch) -> None:
     result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
 
     assert result.exit_code == 0
-    assert opened == [f"http://127.0.0.1:{port}"]
+    assert opened == [f"http://127.0.0.1:{port}/#token=test-token"]
     assert fakes.order == [
         "start",
         f"readiness http://127.0.0.1:{port}",
-        f"open http://127.0.0.1:{port}",
+        f"open http://127.0.0.1:{port}/#token=test-token",
         "wait",
         "stop",
     ], "the browser must open after the readiness wait, not before it"
+
+
+def test_the_browser_url_hands_the_token_over_in_the_fragment(monkeypatch) -> None:
+    """A fragment never reaches the server or the Referer header, a query string would."""
+    port = 9131
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert len(opened) == 1
+    assert opened[0].endswith("/#token=test-token")
+    assert "?token=" not in opened[0]
+
+
+def test_the_printed_output_never_carries_the_token(monkeypatch) -> None:
+    """The panel and the logs keep the base URL; only the browser gets the token."""
+    port = 9132
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert "#token=" in opened[0]
+    assert "test-token" not in result.stdout
+    assert f"http://127.0.0.1:{port}/docs" in result.stdout
+
+
+def test_a_token_with_reserved_characters_is_encoded_in_the_fragment(monkeypatch) -> None:
+    """An explicit token may hold characters that would otherwise end the fragment."""
+    port = 9133
+    fakes = _serve_with_web_ui(monkeypatch, port)
+    monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "a b/c?d")
+    opened = _record_browser_calls(monkeypatch, fakes)
+
+    result = runner.invoke(app, ["serve", "--open", "--port", str(port)])
+
+    assert result.exit_code == 0
+    assert opened == [f"http://127.0.0.1:{port}/#token=a%20b%2Fc%3Fd"]
+    assert "a b/c?d" not in result.stdout
 
 
 def test_serve_opens_no_browser_without_the_open_flag(monkeypatch) -> None:
@@ -331,6 +373,7 @@ def test_serve_opens_no_browser_when_the_opt_out_is_set(monkeypatch) -> None:
     assert opened == []
     assert f"http://127.0.0.1:{port}" in result.stdout
     assert "HACHI_NO_BROWSER" in result.stdout
+    assert "test-token" not in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -353,6 +396,7 @@ def test_serve_prints_the_url_when_the_browser_does_not_open(
     assert result.exit_code == 0
     assert message in result.stdout
     assert f"http://127.0.0.1:{port}" in result.stdout
+    assert "test-token" not in result.stdout
     assert fakes.order[-1] == "stop", "the server must still run and shut down cleanly"
 
 

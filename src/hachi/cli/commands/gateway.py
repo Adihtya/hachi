@@ -7,6 +7,7 @@ import os
 import webbrowser
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import typer
 from rich.console import Console
@@ -64,7 +65,7 @@ _BROWSER_OPT_OUT_VALUES = frozenset({"1", "true", "yes"})
 
 def _start_serve_gateway(
     host: str, port: int, frontend_dist: Path | None
-) -> tuple[GatewayHTTPServer, str, _InProcessGatewayRuntime]:
+) -> tuple[GatewayHTTPServer, str, _InProcessGatewayRuntime, str]:
     """Start the server `hachi serve` prints the URL for, and wait until it answers.
 
     Args:
@@ -73,7 +74,8 @@ def _start_serve_gateway(
         frontend_dist: The built web UI to mount, or None to serve the API only.
 
     Returns:
-        The running server, its base URL, and the in-process runtime it serves.
+        The running server, its base URL, the in-process runtime it serves, and the
+        bearer token the server requires.
 
     Raises:
         OSError: If the server cannot start or does not answer the readiness route.
@@ -98,10 +100,26 @@ def _start_serve_gateway(
         runtime.shutdown()
         set_active_runtime(None)
         raise
-    return server, base_url, runtime
+    return server, base_url, runtime, auth_token
 
 
-def _open_web_ui(base_url: str) -> None:
+def _web_ui_url(base_url: str, auth_token: str) -> str:
+    """Return the web UI URL that hands the gateway bearer token to the page.
+
+    The token travels in the fragment, which the browser keeps out of the request and the
+    ``Referer`` header, and the app removes it from the address bar once it has read it.
+
+    Args:
+        base_url: The URL that serves the web UI.
+        auth_token: The bearer token the gateway requires.
+
+    Returns:
+        The URL to open in the browser, with a ``token`` fragment.
+    """
+    return f"{base_url}/#token={quote(auth_token, safe='')}"
+
+
+def _open_web_ui(base_url: str, auth_token: str) -> None:
     """Open the mounted web UI in the default browser, or say how to reach it.
 
     The browser is a convenience, so a machine with no display keeps serving instead of
@@ -109,6 +127,7 @@ def _open_web_ui(base_url: str) -> None:
 
     Args:
         base_url: The URL that serves the web UI.
+        auth_token: The bearer token the page needs. It goes in the fragment only.
     """
     if read_env(_BROWSER_OPT_OUT, "").strip().lower() in _BROWSER_OPT_OUT_VALUES:
         console.print(
@@ -117,7 +136,7 @@ def _open_web_ui(base_url: str) -> None:
         )
         return
     try:
-        opened = webbrowser.open(base_url)
+        opened = webbrowser.open(_web_ui_url(base_url, auth_token))
     except Exception as exc:  # noqa: BLE001 - a browser that fails must not stop the server
         opened = False
         console.print(f"[yellow]The browser did not open:[/] {exc}")
@@ -179,15 +198,16 @@ def serve(
 
     runtime: _InProcessGatewayRuntime | None = None
     server: GatewayHTTPServer | None = None
+    auth_token = ""
     try:
-        server, base_url, runtime = _start_serve_gateway(host, port, _frontend_dist)
+        server, base_url, runtime, auth_token = _start_serve_gateway(host, port, _frontend_dist)
     except OSError as exc:
         console.print(f"[bold red]Failed to start gateway:[/] {exc}")
         raise typer.Exit(1) from exc
 
     # The gateway answers readiness by now, so the browser lands on a working page.
     if open_browser and _frontend_dist is not None:
-        _open_web_ui(base_url)
+        _open_web_ui(base_url, auth_token)
 
     frontend_line = f"Web UI:     [cyan]{base_url}[/cyan]\n" if _frontend_dist else ""
     console.print(
