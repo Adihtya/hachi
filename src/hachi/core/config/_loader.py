@@ -47,6 +47,45 @@ def read_env(name: str, default: str | None = None) -> str | None:
     return os.environ.get(name, default)
 
 
+def set_env(name: str, value: str) -> None:
+    """Set an environment variable for this process and the processes it starts.
+
+    Use it to make a value the user just gave, such as an API key, visible to code
+    that resolves it later with :func:`read_env`. The settings layer owns every
+    environment change, as it owns every read.
+
+    Args:
+        name: The variable name, such as ``ANTHROPIC_API_KEY``.
+        value: The value to set.
+    """
+    os.environ[name] = value
+
+
+def unset_env(name: str) -> bool:
+    """Remove an environment variable from this process.
+
+    Args:
+        name: The variable name.
+
+    Returns:
+        True if the variable was set and is now removed, False if it wasn't set.
+    """
+    return os.environ.pop(name, None) is not None
+
+
+def set_env_default(name: str, value: str) -> str:
+    """Set an environment variable unless it is already set, even to an empty string.
+
+    Args:
+        name: The variable name.
+        value: The value to set when the variable isn't set.
+
+    Returns:
+        The value the variable has afterward.
+    """
+    return os.environ.setdefault(name, value)
+
+
 # ---------------------------------------------------------------------------
 # Known top-level keys in ResolvedConfig (read from model fields, not hard-coded)
 # ---------------------------------------------------------------------------

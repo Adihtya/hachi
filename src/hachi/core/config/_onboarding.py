@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 import shutil
 import time
@@ -14,7 +13,13 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from hachi.core import security
-from hachi.core.config._loader import load_effective_config, read_env, write_global_config
+from hachi.core.config._loader import (
+    load_effective_config,
+    read_env,
+    set_env,
+    unset_env,
+    write_global_config,
+)
 from hachi.core.config._paths import (
     HachiPaths,
     ensure_directories,
@@ -217,7 +222,7 @@ def persist_provider_api_key_with_fallback(
 
     resolved_paths = paths if paths is not None else get_hachi_paths()
     backend = security.read_secret_store_backend()
-    os.environ[env_name] = key
+    set_env(env_name, key)
     if backend == "dotenv":
         return _persist_to_dotenv(resolved_paths, env_name, key)
 
@@ -277,7 +282,7 @@ def forget_provider_api_key(
     resolved_paths = paths if paths is not None else get_hachi_paths()
     cleared: list[str] = []
 
-    if os.environ.pop(env_name, None) is not None:
+    if unset_env(env_name):
         cleared.append("this session's environment")
 
     try:

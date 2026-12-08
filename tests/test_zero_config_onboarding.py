@@ -341,6 +341,87 @@ def test_interactive_setup_returns_false_on_eof() -> None:
     assert result is False
 
 
+class _RecordingStore:
+    """An in-memory secret store, standing in for the OS keyring."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def get(self, name: str) -> str | None:
+        return self.values.get(name)
+
+    def set(self, name: str, value: str, metadata: object = None) -> None:
+        self.values[name] = value
+
+    def delete(self, name: str) -> None:
+        self.values.pop(name, None)
+
+
+def test_a_typed_key_goes_to_the_secret_store_not_a_plaintext_file(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """BB-177: the first-run key used to land in .env as plain text, skipping the keyring."""
+    import os
+    from unittest.mock import MagicMock, patch
+
+    from hachi.cli.first_run import _interactive_first_run_setup
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    store = _RecordingStore()
+    monkeypatch.setattr(
+        "hachi.core.security._secret_store.create_default_secret_store",
+        lambda *_a, **_k: store,
+    )
+    mock_svc = MagicMock(detect_environment=MagicMock(return_value={"ollama_cli": False}))
+    paths = MagicMock(config_dir=tmp_path)
+
+    with patch("hachi.cli.first_run.OnboardingService", return_value=mock_svc):
+        with patch("hachi.cli.first_run.get_hachi_paths", return_value=paths):
+            with patch("hachi.cli.first_run.Prompt.ask", side_effect=["1", "sk-ant-first-run"]):
+                result = _interactive_first_run_setup("ANTHROPIC_API_KEY", "anthropic")
+
+    assert result is True
+    assert os.environ.get("ANTHROPIC_API_KEY") == "sk-ant-first-run"
+    assert store.values == {"ANTHROPIC_API_KEY": "sk-ant-first-run"}
+    env_file = tmp_path / ".env"
+    assert not env_file.exists() or "sk-ant-first-run" not in env_file.read_text()
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+def test_a_gemini_key_is_saved_with_owner_only_access(tmp_path: Path, monkeypatch) -> None:
+    """The Gemini switch saves its key the same way, here to the 0600 .env fallback."""
+    import os
+    import stat
+    import sys
+    from unittest.mock import MagicMock, patch
+
+    from hachi.cli.first_run import _interactive_first_run_setup
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("HACHI_SECRET_STORE", "dotenv")
+    mock_svc = MagicMock(
+        detect_environment=MagicMock(return_value={"ollama_cli": False}),
+        best_provider_from_env=MagicMock(return_value=None),
+        build_tier_plan=MagicMock(return_value=MagicMock(answers={})),
+        apply_setup=MagicMock(),
+    )
+    paths = MagicMock(config_dir=tmp_path)
+
+    with patch("hachi.cli.first_run.OnboardingService", return_value=mock_svc):
+        with patch("hachi.cli.first_run.get_hachi_paths", return_value=paths):
+            with patch("hachi.cli.first_run.Prompt.ask", side_effect=["2", "gem-first-run"]):
+                result = _interactive_first_run_setup("ANTHROPIC_API_KEY", "anthropic")
+
+    assert result is True
+    assert os.environ.get("GEMINI_API_KEY") == "gem-first-run"
+    env_file = tmp_path / ".env"
+    assert "GEMINI_API_KEY=gem-first-run" in env_file.read_text()
+    if sys.platform != "win32":
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    mock_svc.apply_setup.assert_called_once()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+
 # ---------------------------------------------------------------------------
 # _pre_flight_check: TTY / non-TTY behavior
 # ---------------------------------------------------------------------------

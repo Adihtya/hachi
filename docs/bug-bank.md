@@ -2132,6 +2132,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: register one app-level handler on `StarletteHTTPException` so every HTTP error uses `ErrorResponse`, and read `message` with a fallback to `detail` in clients.
 - Locked by: `tests/unit/gateway/test_error_response.py::test_gateway_http_exception_returns_error_response_shape` and `tests/unit/client/test_gateway_error_parsing.py::test_gateway_client_surfaces_error_response_message`.
 
+### BB-177: A key typed at first run was saved in plain text
+
+- Symptom: when `hachi`, `hachi gateway`, or `hachi serve` found no provider key and asked for one in the terminal, the key went to `config_dir/.env` as plain text with the default file mode, so on Linux and macOS other users could usually read it, and it never reached the OS keyring.
+- Root cause: `_interactive_first_run_setup` in `src/hachi/cli/first_run.py` exported the key and wrote `.env` itself, twice (once for the typed key and once for the Gemini switch), instead of calling `persist_provider_api_key_with_fallback`, which the setup wizard and the gateway use.
+- Fix: both branches call `_save_key`, which goes through `persist_provider_api_key_with_fallback`: the OS keyring, verified by read-back, with the `0600` `.env` file as the fallback, and the key exported for this process either way.
+- Avoid: save a provider key only through `persist_provider_api_key_with_fallback`; don't write `.env` or `os.environ` by hand, and change the process environment only through `set_env` and its siblings in `hachi.core.config`.
+- Locked by: `tests/test_zero_config_onboarding.py::test_a_typed_key_goes_to_the_secret_store_not_a_plaintext_file` and `tests/test_zero_config_onboarding.py::test_a_gemini_key_is_saved_with_owner_only_access`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

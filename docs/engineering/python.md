@@ -128,16 +128,16 @@ logger = logging.getLogger(__name__)
 
 ## Configuration
 
-Only the settings layer reads environment variables.
+Only the settings layer reads or changes environment variables.
 Today that is `src/hachi/core/config/_loader.py`, which maps variables onto the settings models in `src/hachi/core/config/_settings.py`.
 Everything else receives typed settings as arguments.
 
 For a value that isn't a settings field yet, such as a provider credential resolved when it is used, call `read_env` from `hachi.core.config`.
 `read_env(name, default)` returns what `os.environ.get(name, default)` would.
+To change the environment of the running process, such as to make a key the user just entered visible to the next client build, call `set_env`, `unset_env`, or `set_env_default` from `hachi.core.config`.
 
-The code reads the environment in 194 other places today, many of them credential lookups.
-`scripts/check_standard.py` fails when a change adds a read of `os.environ` or `os.getenv` outside `config/_loader.py`.
-Two kinds of new reads are allowed, with `# standard: ignore[env]` and a reason on the line:
+`scripts/check_standard.py` fails when a change adds a use of `os.environ` or `os.getenv` outside `config/_loader.py`.
+Two kinds of use are allowed, with `# standard: ignore[env]` and a reason on the line:
 
 - the CLI entry point, which loads `.env` and checks `HACHI_DISABLE_DOTENV_AUTOLOAD` (BB-2)
 - code that builds the environment for a child process, such as the sandbox or an MCP server

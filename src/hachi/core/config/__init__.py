@@ -13,7 +13,14 @@ from typing import TYPE_CHECKING
 from hachi.core._lazy_exports import lazy_exports
 
 if TYPE_CHECKING:
-    from hachi.core.config._loader import load_effective_config, read_env, write_global_config
+    from hachi.core.config._loader import (
+        load_effective_config,
+        read_env,
+        set_env,
+        set_env_default,
+        unset_env,
+        write_global_config,
+    )
     from hachi.core.config._onboarding import (
         PROVIDER_KEY_URLS,
         OnboardingService,
@@ -51,6 +58,9 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "load_effective_config": "_loader",
     "read_env": "_loader",
+    "set_env": "_loader",
+    "set_env_default": "_loader",
+    "unset_env": "_loader",
     "write_global_config": "_loader",
     "OnboardingService": "_onboarding",
     "PROVIDER_KEY_URLS": "_onboarding",
@@ -124,6 +134,9 @@ __all__ = [
     "resolve_provider_model",
     "resolve_timezone_name",
     "resolve_tzinfo",
+    "set_env",
+    "set_env_default",
+    "unset_env",
     "validate_config",
     "write_global_config",
 ]

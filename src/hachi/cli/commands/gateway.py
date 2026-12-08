@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import webbrowser
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,7 @@ from hachi.cli.gateway_runtime import _InProcessGatewayRuntime, set_active_runti
 from hachi.cli.gateway_server import (
     _build_gateway_control_plane,
     _default_gateway_token_path,
+    _mark_oauth_non_interactive,
     _resolve_gateway_auth_token,
     _run_gateway_http_server,
     _wait_for_gateway_readiness,
@@ -175,9 +175,7 @@ def serve(
 
     Use ``hachi gateway`` if you want the backend API without the frontend.
     """
-    # Headless server → fail fast on a first-time Google OAuth call (run `hachi auth google`)
-    # instead of opening a browser and blocking ~120s on a display-less server.
-    os.environ.setdefault("HACHI_OAUTH_NONINTERACTIVE", "1")
+    _mark_oauth_non_interactive()
 
     # Locate the built web UI: the copy in the installed package, then a checkout.
     _frontend_dist: Path | None = None
