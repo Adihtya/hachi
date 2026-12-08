@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -87,6 +89,33 @@ def test_garbled_encoding_is_flagged_everywhere(tmp_path: Path) -> None:
     assert _rules(_check(tmp_path, "a.md", garbled + newline)) == ["mojibake"]
     assert _rules(_check(tmp_path, "a.tsx", "label = '" + garbled + "'" + newline)) == ["mojibake"]
     assert _check(tmp_path, "b.md", "Saving" + chr(0x2026) + newline) == []
+
+
+def _garble(text: str) -> str:
+    """Return the text as it reads after UTF-8 bytes are decoded as Windows-1252."""
+    return "".join(bytes([b]).decode("cp1252", errors="ignore") or chr(b) for b in text.encode())
+
+
+@pytest.mark.parametrize(
+    "char",
+    [chr(0x2192), chr(0x2500), chr(0x2713), chr(0x2026), chr(0xC9)],
+    ids=["arrow", "box-line", "check-mark", "ellipsis", "e-acute-capital"],
+)
+def test_garbled_character_from_any_unicode_block_is_flagged(tmp_path: Path, char: str) -> None:
+    newline = chr(10)
+    assert _rules(_check(tmp_path, "a.py", "LABEL = 'a " + _garble(char) + " b'" + newline)) == [
+        "mojibake"
+    ]
+    assert _check(tmp_path, "b.py", "LABEL = 'a " + char + " b'" + newline) == []
+
+
+def test_stdin_is_read_as_utf8_whatever_the_console_encoding(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = "An " + chr(0xC9) + "clair from the caf" + chr(0xE9) + ", then " + chr(0x2192) + ".\n"
+    console = io.TextIOWrapper(io.BytesIO(text.encode()), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdin", console)
+    assert cp.main(["--stdin"]) == 0, capsys.readouterr().out
 
 
 def test_line_reference(tmp_path: Path) -> None:

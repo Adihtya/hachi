@@ -42,8 +42,26 @@ EM_DASH = "\u2014"  # prose: ignore[em-dash]
 # The same character written as an escape in Python or TypeScript source.
 EM_DASH_ESCAPE = "\\u2014"  # prose: ignore[em-dash]
 SPACED_EN_DASH = re.compile(" \u2013 ")
-# UTF-8 text decoded as Windows-1252, such as an em dash that turned into three characters.
-MOJIBAKE = re.compile("\u00e2\u20ac|\u00c3[\u0080-\u00bf]|\u00c2[\u00a0-\u00bf]")
+
+
+def _cp1252_char(byte: int) -> str:
+    """Return the character Windows-1252 shows for a byte, keeping the bytes it leaves undefined."""
+    try:
+        return bytes([byte]).decode("cp1252")
+    except UnicodeDecodeError:
+        return chr(byte)
+
+
+# UTF-8 text decoded as Windows-1252, such as an em dash that turned into three characters:
+# a lead byte followed by its continuation bytes (0x80 to 0xBF), each shown as a Windows-1252
+# character. The last branch catches a garbled punctuation mark whose third byte was lost.
+_CONTINUATION = re.escape("".join(_cp1252_char(byte) for byte in range(0x80, 0xC0)))
+MOJIBAKE = re.compile(
+    f"[\u00c2-\u00df][{_CONTINUATION}]"
+    f"|[\u00e0-\u00ef][{_CONTINUATION}]{{2}}"
+    f"|[\u00f0-\u00f4][{_CONTINUATION}]{{3}}"
+    "|\u00e2\u20ac"
+)
 EMOJI = re.compile("[\u2600-\u27bf\U0001f000-\U0001faff\ufe0f]")
 URL = re.compile(r"(?:https?|mailto):[^\s)>\]\"']+")
 INLINE_CODE = re.compile(r"`[^`]*`")
@@ -666,7 +684,8 @@ def main(argv: list[str] | None = None) -> int:
         text = Path(args.commit_msg).read_text(encoding="utf-8", errors="replace")
         findings = check_message(text, rules, label="commit message", commit=True)
     elif args.stdin:
-        findings = check_message(sys.stdin.read(), rules, label="stdin", commit=False)
+        text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+        findings = check_message(text, rules, label="stdin", commit=False)
     else:
         try:
             ctx = make_context(rules, git_tracked())

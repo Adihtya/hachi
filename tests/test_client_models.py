@@ -144,6 +144,7 @@ class TestApprovalFromApi:
         assert a.risk == "high"
         assert a.touches == ("~/doc.md",)
         assert a.icon == "file"
+        assert a.action == "write_file → ~/doc.md"
 
     def test_high_risk(self) -> None:
         raw = {"request_id": "r", "operation": "exec", "tool": "shell"}

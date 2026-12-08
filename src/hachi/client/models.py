@@ -1,5 +1,4 @@
-"""
-Hachi Cockpit display models.
+"""Hachi Cockpit display models.
 
 Frozen dataclasses mirroring ``frontend/src/lib/data/types.ts``.
 Every class exposes a ``from_api(d: dict[str, Any]) -> Self`` classmethod that
@@ -182,7 +181,7 @@ class Approval:
             icon=_derive_icon_approval(operation, tool),
             request=tool or operation,
             why=d.get("reason") or "Hachi needs this to continue",
-            action=f"{tool or operation} â†’ {target}",
+            action=f"{tool or operation} → {target}",
             op=operation,
             policy=d.get("policy_summary") or "asks first",
             touches=(target,) if target else (),
@@ -232,7 +231,7 @@ class AuditEntry:
 
 @dataclass(frozen=True, slots=True)
 class TaskRow:
-    """Active or finished job (GET /jobs/active â†’ Run, GET /jobs/failed â†’ FailedTask)."""
+    """Active or finished job (GET /jobs/active → Run, GET /jobs/failed → FailedTask)."""
 
     id: str  # gateway job_id
     title: str
@@ -336,7 +335,7 @@ class Fact:
 
 @dataclass(frozen=True, slots=True)
 class MemGroup:
-    """Named group of memory facts (GET /memory â†’ groups)."""
+    """Named group of memory facts (GET /memory → groups)."""
 
     id: str
     title: str
@@ -675,7 +674,7 @@ class Capability:
 
 @dataclass(frozen=True, slots=True)
 class McpServer:
-    """MCP server entry (GET /runtime/mcp/inventory â†’ servers)."""
+    """MCP server entry (GET /runtime/mcp/inventory → servers)."""
 
     name: str
     status: Literal["connected", "starting", "blocked"]
