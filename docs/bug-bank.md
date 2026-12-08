@@ -2146,9 +2146,11 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: BB-124 restored the garbled dashes in `src/hachi/client/models.py` but left the garbled arrows, in `Approval.from_api` and three docstrings.
   The `mojibake` rule in `scripts/check_prose.py` matched only the garbled form of characters whose second UTF-8 byte is 0x80, such as dashes, quotes, and the ellipsis.
   An arrow, a box-drawing line, a check mark, or a capital `É` garbles into other characters, so the check passed.
+  Separately, `check_prose.py --stdin` read its input in the console encoding, so on Windows it garbled UTF-8 text itself and flagged a correct accented letter.
 - Fix: the rule now matches any UTF-8 lead byte followed by its continuation bytes, each read as Windows-1252, and the arrows are restored.
-- Avoid: a check for an encoding error should model the encoding, not list the examples seen so far.
-- Locked by: `tests/test_check_prose.py::test_garbled_character_from_any_unicode_block_is_flagged` and `tests/test_client_models.py::TestApprovalFromApi::test_full`.
+  `--stdin` reads its input as UTF-8, as `--commit-msg` reads its file.
+- Avoid: a check for an encoding error should model the encoding, not list the examples seen so far, and a script that reads text should name its encoding instead of using the platform default.
+- Locked by: `tests/test_check_prose.py::test_garbled_character_from_any_unicode_block_is_flagged`, `tests/test_check_prose.py::test_stdin_is_read_as_utf8_whatever_the_console_encoding`, and `tests/test_client_models.py::TestApprovalFromApi::test_full`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.

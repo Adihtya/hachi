@@ -684,7 +684,8 @@ def main(argv: list[str] | None = None) -> int:
         text = Path(args.commit_msg).read_text(encoding="utf-8", errors="replace")
         findings = check_message(text, rules, label="commit message", commit=True)
     elif args.stdin:
-        findings = check_message(sys.stdin.read(), rules, label="stdin", commit=False)
+        text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+        findings = check_message(text, rules, label="stdin", commit=False)
     else:
         try:
             ctx = make_context(rules, git_tracked())
