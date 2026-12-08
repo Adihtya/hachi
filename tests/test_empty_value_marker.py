@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from hachi.client.models import _humanize_next_run
+from hachi.client.models._time_labels import _humanize_next_run
 
 # prose: off
 # The marker itself is the one sanctioned em dash; see hachi.client.display.

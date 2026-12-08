@@ -1711,7 +1711,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
   Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
-- Root cause: `src/hachi/client/models.py` and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
+- Root cause: the cockpit models, now in `src/hachi/client/models/`, and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
   Every surface also wrote its empty marker as its own literal.
 - Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
   `scripts/check_prose.py` flags garbled text with the `mojibake` rule.
@@ -2143,7 +2143,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-178: Approval cards showed a garbled arrow, and the prose check missed it
 
 - Symptom: the TUI showed approval actions such as `write_file` followed by three garbled characters instead of an arrow before the target, in the approval card, the approvals table, the dashboard, and the chat notice.
-- Root cause: BB-124 restored the garbled dashes in `src/hachi/client/models.py` but left the garbled arrows, in `Approval.from_api` and three docstrings.
+- Root cause: BB-124 restored the garbled dashes in the cockpit models (`src/hachi/client/models/`) but left the garbled arrows, in `Approval.from_api` and three docstrings.
   The `mojibake` rule in `scripts/check_prose.py` matched only the garbled form of characters whose second UTF-8 byte is 0x80, such as dashes, quotes, and the ellipsis.
   An arrow, a box-drawing line, a check mark, or a capital `É` garbles into other characters, so the check passed.
   Separately, `check_prose.py --stdin` read its input in the console encoding, so on Windows it garbled UTF-8 text itself and flagged a correct accented letter.
