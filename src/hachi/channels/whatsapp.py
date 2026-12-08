@@ -23,12 +23,12 @@ from __future__ import annotations
 import base64
 import http.server
 import json
-import os
 import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from hachi.core.config import read_env
 from hachi.core.security import validate_outbound_url
 
 # (url, json_payload, headers) -> (status_code, response_text)
@@ -171,13 +171,13 @@ class WhatsAppSender:
     def from_env(cls, poster: Poster | None = None) -> WhatsAppSender:
         """Build from environment variables (Meta first, Twilio fallback)."""
         return cls(
-            meta_token=os.environ.get("META_WHATSAPP_TOKEN"),
-            meta_phone_number_id=os.environ.get("META_WHATSAPP_PHONE_ID"),
-            twilio_account_sid=os.environ.get("TWILIO_ACCOUNT_SID"),
-            twilio_auth_token=os.environ.get("TWILIO_AUTH_TOKEN"),
-            twilio_from=os.environ.get("TWILIO_WHATSAPP_FROM"),
+            meta_token=read_env("META_WHATSAPP_TOKEN"),
+            meta_phone_number_id=read_env("META_WHATSAPP_PHONE_ID"),
+            twilio_account_sid=read_env("TWILIO_ACCOUNT_SID"),
+            twilio_auth_token=read_env("TWILIO_AUTH_TOKEN"),
+            twilio_from=read_env("TWILIO_WHATSAPP_FROM"),
             poster=poster,
-            allow_private=os.environ.get("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
+            allow_private=read_env("HACHI_REST_ALLOW_PRIVATE", "").strip().lower()
             in {"1", "true", "yes"},
         )
 

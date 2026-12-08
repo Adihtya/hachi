@@ -13,10 +13,9 @@ tested without a network or a TTY; the interactive prompt lives in the CLI.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 
-from hachi.core.config import HachiPaths, load_effective_config, write_global_config
+from hachi.core.config import HachiPaths, load_effective_config, read_env, write_global_config
 from hachi.core.security import CredentialVault
 
 #: Logical key the bot token is stored under in the credential vault. Matches the
@@ -65,8 +64,7 @@ def resolve_token(
     if explicit and explicit.strip():
         return explicit.strip()
 
-    environ = env if env is not None else os.environ
-    from_env = environ.get(TELEGRAM_TOKEN_ENV)
+    from_env = env.get(TELEGRAM_TOKEN_ENV) if env is not None else read_env(TELEGRAM_TOKEN_ENV)
     if from_env and from_env.strip():
         return from_env.strip()
 
