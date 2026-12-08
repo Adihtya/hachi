@@ -2125,6 +2125,13 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: socket options mean different things on Windows; check what an error looks like there before matching on its `errno`, and run a socket test on Windows as well as on Linux.
 - Locked by: `tests/test_gateway_startup.py::test_start_reports_an_occupied_port_with_an_actionable_error` and `tests/test_gateway_startup.py::test_start_reports_a_port_held_by_an_ordinary_listener_as_in_use`.
 
+### BB-176: Gateway HTTPException responses returned FastAPI's detail shape
+
+- Symptom: routes raising `HTTPException` returned `{"detail": "..."}` instead of the shared `ErrorResponse` (`{"code", "message", "details"}`), so `parseError` in the web UI showed a generic status fallback instead of the error reason.
+- Root cause: `create_gateway_app` registered handlers for domain exceptions and `RequestValidationError` but not for `StarletteHTTPException`, leaving FastAPI's default `detail` handler active, while `GatewayClient` ignored JSON error messages when raising `GatewayError`.
+- Avoid: register one app-level handler on `StarletteHTTPException` so every HTTP error uses `ErrorResponse`, and read `message` with a fallback to `detail` in clients.
+- Locked by: `tests/unit/gateway/test_error_response.py::test_gateway_http_exception_returns_error_response_shape` and `tests/unit/client/test_gateway_error_parsing.py::test_gateway_client_surfaces_error_response_message`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
