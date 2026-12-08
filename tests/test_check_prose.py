@@ -89,6 +89,24 @@ def test_garbled_encoding_is_flagged_everywhere(tmp_path: Path) -> None:
     assert _check(tmp_path, "b.md", "Saving" + chr(0x2026) + newline) == []
 
 
+def _garble(text: str) -> str:
+    """Return the text as it reads after UTF-8 bytes are decoded as Windows-1252."""
+    return "".join(bytes([b]).decode("cp1252", errors="ignore") or chr(b) for b in text.encode())
+
+
+@pytest.mark.parametrize(
+    "char",
+    [chr(0x2192), chr(0x2500), chr(0x2713), chr(0x2026), chr(0xC9)],
+    ids=["arrow", "box-line", "check-mark", "ellipsis", "e-acute-capital"],
+)
+def test_garbled_character_from_any_unicode_block_is_flagged(tmp_path: Path, char: str) -> None:
+    newline = chr(10)
+    assert _rules(_check(tmp_path, "a.py", "LABEL = 'a " + _garble(char) + " b'" + newline)) == [
+        "mojibake"
+    ]
+    assert _check(tmp_path, "b.py", "LABEL = 'a " + char + " b'" + newline) == []
+
+
 def test_line_reference(tmp_path: Path) -> None:
     assert _rules(_check(tmp_path, "a.md", "Look at `llm.py:50` first.\n")) == ["line-ref"]
 

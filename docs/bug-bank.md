@@ -2140,6 +2140,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: save a provider key only through `persist_provider_api_key_with_fallback`; don't write `.env` or `os.environ` by hand, and change the process environment only through `set_env` and its siblings in `hachi.core.config`.
 - Locked by: `tests/test_zero_config_onboarding.py::test_a_typed_key_goes_to_the_secret_store_not_a_plaintext_file` and `tests/test_zero_config_onboarding.py::test_a_gemini_key_is_saved_with_owner_only_access`.
 
+### BB-178: Approval cards showed a garbled arrow, and the prose check missed it
+
+- Symptom: the TUI showed approval actions such as `write_file` followed by three garbled characters instead of an arrow before the target, in the approval card, the approvals table, the dashboard, and the chat notice.
+- Root cause: BB-124 restored the garbled dashes in `src/hachi/client/models.py` but left the garbled arrows, in `Approval.from_api` and three docstrings.
+  The `mojibake` rule in `scripts/check_prose.py` matched only the garbled form of characters whose second UTF-8 byte is 0x80, such as dashes, quotes, and the ellipsis.
+  An arrow, a box-drawing line, a check mark, or a capital `É` garbles into other characters, so the check passed.
+- Fix: the rule now matches any UTF-8 lead byte followed by its continuation bytes, each read as Windows-1252, and the arrows are restored.
+- Avoid: a check for an encoding error should model the encoding, not list the examples seen so far.
+- Locked by: `tests/test_check_prose.py::test_garbled_character_from_any_unicode_block_is_flagged` and `tests/test_client_models.py::TestApprovalFromApi::test_full`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
