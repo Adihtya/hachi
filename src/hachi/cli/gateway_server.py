@@ -19,6 +19,7 @@ from hachi.core.config import (
     get_hachi_paths,
     load_effective_config,
     read_env,
+    set_env_default,
 )
 from hachi.core.security import create_default_secret_store
 from hachi.gateway.control_plane import GatewayControlPlane, GatewayHTTPServer
@@ -263,17 +264,22 @@ def _wait_for_gateway_readiness(base_url: str, timeout_seconds: float) -> None:
         time.sleep(_READINESS_POLL_INTERVAL_SECONDS)
 
 
+def _mark_oauth_non_interactive() -> None:
+    """Mark this headless server process so a first-time Google OAuth call fails fast.
+
+    The call then tells the user to run `hachi auth google` instead of opening a
+    browser and blocking about two minutes on a server with no display. `hachi auth
+    google` runs in its own interactive process and is unaffected, and a value the
+    user already set is kept.
+    """
+    set_env_default("HACHI_OAUTH_NONINTERACTIVE", "1")
+
+
 def _run_gateway_http_server(host: str, port: int, attach_runtime: bool) -> None:
     """Run typed gateway endpoints for web and TUI consumers."""
+    _mark_oauth_non_interactive()
+
     # Enable the rotating log when running as a daemon (log path from env or default).
-    import os as _os
-
-    # Mark this (headless server) process non-interactive so a first-time Google OAuth call
-    # fails fast with a "run `hachi auth google`" message instead of opening a browser and
-    # blocking ~120s on a server with no display. `hachi auth google` runs in its own
-    # interactive process and is unaffected.
-    _os.environ.setdefault("HACHI_OAUTH_NONINTERACTIVE", "1")
-
     from hachi.daemon import _default_log_path, setup_rotating_log
 
     _daemon_log = read_env("HACHI_DAEMON_LOG")

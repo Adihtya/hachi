@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import sys
 
 from rich.console import Console
@@ -14,6 +13,7 @@ from hachi.core.config import (
     default_api_key_env_for,
     get_hachi_paths,
     load_effective_config,
+    persist_provider_api_key_with_fallback,
 )
 
 console = Console()
@@ -46,14 +46,30 @@ def _apply_quick_setup_if_needed() -> None:
     service.apply_setup(plan)
 
 
+def _save_key(kind: str, env_name: str, key: str) -> None:
+    """Save a key the user typed the way the setup wizard does, and report where.
+
+    The key goes to the OS secret store when it can, otherwise to the ``0600``
+    ``config_dir/.env`` file, and is set for this process either way.
+    """
+    saved = persist_provider_api_key_with_fallback(
+        kind, key, api_key_env=env_name, paths=get_hachi_paths()
+    )
+    console.print(
+        f"[green]✓[/green] Saved [bold]{env_name}[/bold] to [cyan]{saved.location}[/cyan] "
+        "and active for this session."
+    )
+
+
 def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
     """Interactively collect an API key when running in a terminal.
 
     Called by ``_pre_flight_check`` when a key is missing and stdin is a TTY.
     Offers three paths in priority order:
 
-    1. Type the key now. It is written to ``os.environ`` for this session and
-       appended to ``~/.config/hachi/.env`` for future sessions.
+    1. Type the key now. It is saved to the OS secret store, or to the ``0600``
+       ``config_dir/.env`` file when the store is unavailable, and set for this
+       session (BB-177).
     2. Switch to a free alternative (Gemini free tier or local Ollama).
     3. Skip: return *False* and let ``_pre_flight_check`` abort the boot.
 
@@ -93,17 +109,7 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
         if not key_value:
             console.print("[red]No key entered. Setup stopped.[/red]")
             return False
-        # Inject into this process immediately.
-        os.environ[env_name] = key_value
-        # Persist to .env so future runs pick it up without a shell export.
-        paths = get_hachi_paths()
-        env_file = paths.config_dir / ".env"
-        env_file.parent.mkdir(parents=True, exist_ok=True)
-        lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-        lines = [ln for ln in lines if not ln.startswith(f"{env_name}=")]
-        lines.append(f"{env_name}={key_value}")
-        env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        console.print(f"[green]✓[/green] Key saved to {env_file} and active for this session.")
+        _save_key(provider_kind, env_name, key_value)
         return True
 
     # Switch to a free alternative.
@@ -119,14 +125,7 @@ def _interactive_first_run_setup(env_name: str, provider_kind: str) -> bool:
             if not key_value:
                 console.print("[red]No key entered. Setup stopped.[/red]")
                 return False
-            os.environ["GEMINI_API_KEY"] = key_value
-            paths = get_hachi_paths()
-            env_file = paths.config_dir / ".env"
-            env_file.parent.mkdir(parents=True, exist_ok=True)
-            lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-            lines = [ln for ln in lines if not ln.startswith("GEMINI_API_KEY=")]
-            lines.append(f"GEMINI_API_KEY={key_value}")
-            env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            _save_key("gemini", "GEMINI_API_KEY", key_value)
         # Re-configure the provider to use the chosen alternative.
         provider_cfg = service.best_provider_from_env() or {
             "kind": alt_kind,

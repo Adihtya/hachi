@@ -2,7 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hachi.core.config import HachiPaths, load_effective_config, read_env
+from hachi.core.config import (
+    HachiPaths,
+    load_effective_config,
+    read_env,
+    set_env,
+    set_env_default,
+    unset_env,
+)
 
 
 def _paths(tmp_path: Path) -> HachiPaths:
@@ -175,3 +182,32 @@ def test_read_env_returns_the_default_only_when_the_variable_is_unset(monkeypatc
 
     assert read_env("HACHI_TEST_READ_ENV_MISSING", "fallback") == "fallback"
     assert read_env("HACHI_TEST_READ_ENV_EMPTY", "fallback") == ""
+
+
+def test_set_env_makes_a_value_visible_to_read_env(monkeypatch) -> None:
+    monkeypatch.delenv("HACHI_TEST_SET_ENV", raising=False)
+
+    set_env("HACHI_TEST_SET_ENV", "first")
+    set_env("HACHI_TEST_SET_ENV", "second")
+
+    assert read_env("HACHI_TEST_SET_ENV") == "second"
+    monkeypatch.delenv("HACHI_TEST_SET_ENV")
+
+
+def test_unset_env_reports_whether_a_value_was_removed(monkeypatch) -> None:
+    monkeypatch.setenv("HACHI_TEST_UNSET_ENV", "value")
+
+    assert unset_env("HACHI_TEST_UNSET_ENV") is True
+    assert read_env("HACHI_TEST_UNSET_ENV") is None
+    assert unset_env("HACHI_TEST_UNSET_ENV") is False
+
+
+def test_set_env_default_keeps_a_value_that_is_already_set(monkeypatch) -> None:
+    monkeypatch.delenv("HACHI_TEST_ENV_DEFAULT", raising=False)
+    monkeypatch.setenv("HACHI_TEST_ENV_DEFAULT_EMPTY", "")
+
+    assert set_env_default("HACHI_TEST_ENV_DEFAULT", "1") == "1"
+    assert set_env_default("HACHI_TEST_ENV_DEFAULT", "2") == "1"
+    assert set_env_default("HACHI_TEST_ENV_DEFAULT_EMPTY", "1") == ""
+    assert read_env("HACHI_TEST_ENV_DEFAULT") == "1"
+    monkeypatch.delenv("HACHI_TEST_ENV_DEFAULT")

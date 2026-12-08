@@ -30,8 +30,8 @@ They cover the code in `src/hachi/core`, the foundation of the engine.
   A thread belongs to the object that starts it, which joins it on shutdown.
 - Per-turn state goes in `TurnContext` in `agent/_turn_context.py`, a frozen dataclass.
   Don't change shared loop state during a turn.
-- Only the settings layer reads environment variables (`docs/engineering/python.md` lists the exceptions).
-  Elsewhere, call `read_env` from `hachi.core.config` inside the function that needs the value, never at import (BB-8).
+- Only the settings layer reads or changes environment variables (`docs/engineering/python.md` lists the exceptions).
+  Elsewhere, call `read_env` from `hachi.core.config` inside the function that needs the value, never at import (BB-8), and `set_env`, `unset_env`, or `set_env_default` to change one.
   Never load `.env` here (BB-2).
 - Don't print or use Rich here.
   Log through `logging.getLogger(__name__)`, and let the CLI or TUI format output.

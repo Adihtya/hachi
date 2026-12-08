@@ -60,6 +60,61 @@ def test_gateway_command_starts_and_stops_server(monkeypatch) -> None:
     assert server_state["auth_token"] == "test-token"
 
 
+_OAUTH_FLAG = "HACHI_OAUTH_NONINTERACTIVE"
+
+
+def _clear_oauth_flag(monkeypatch) -> None:
+    """Start without the flag, and restore whatever was there when the test ends."""
+    monkeypatch.setenv(_OAUTH_FLAG, "placeholder")
+    monkeypatch.delenv(_OAUTH_FLAG)
+
+
+def _gateway_fakes(monkeypatch) -> None:
+    class FakeServer:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def start(self) -> int:
+            return 9001
+
+        def stop(self) -> None:
+            pass
+
+    def _raise_interrupt() -> None:
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr("hachi.cli.gateway_server.ensure_workspace", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._apply_quick_setup_if_needed", lambda: None)
+    monkeypatch.setattr("hachi.cli.gateway_server._pre_flight_check", lambda: True)
+    monkeypatch.setattr("hachi.cli.gateway_server.GatewayHTTPServer", FakeServer)
+    monkeypatch.setattr("hachi.cli.gateway_server._wait_until_interrupted", _raise_interrupt)
+    monkeypatch.setenv("HACHI_GATEWAY_API_TOKEN", "test-token")
+
+
+def test_gateway_command_marks_the_process_headless_for_oauth(monkeypatch) -> None:
+    import os
+
+    _clear_oauth_flag(monkeypatch)
+    _gateway_fakes(monkeypatch)
+
+    result = runner.invoke(app, ["gateway", "--port", "9000"])
+
+    assert result.exit_code == 0
+    assert os.environ.get(_OAUTH_FLAG) == "1"
+
+
+def test_gateway_command_keeps_an_oauth_flag_the_user_set(monkeypatch) -> None:
+    import os
+
+    monkeypatch.setenv(_OAUTH_FLAG, "0")
+    _gateway_fakes(monkeypatch)
+
+    result = runner.invoke(app, ["gateway", "--port", "9000"])
+
+    assert result.exit_code == 0
+    assert os.environ.get(_OAUTH_FLAG) == "0"
+
+
 def test_gateway_command_returns_error_when_server_fails(monkeypatch) -> None:
     class FailingServer:
         def __init__(
@@ -201,6 +256,24 @@ def test_serve_waits_for_readiness_before_it_prints_the_url(monkeypatch) -> None
     assert order == ["start", f"readiness http://127.0.0.1:{port} 30", "wait", "stop"]
     assert f"API:        http://127.0.0.1:{port}/docs" in result.stdout
     assert "Hachi is running." in result.stdout
+
+
+def test_serve_marks_the_process_headless_for_oauth(monkeypatch) -> None:
+    import os
+
+    _clear_oauth_flag(monkeypatch)
+    _ServeFakes(monkeypatch, 9124)
+
+    def _interrupt() -> None:
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_for_gateway_readiness", lambda *_a: None)
+    monkeypatch.setattr("hachi.cli.commands.gateway._wait_until_interrupted", _interrupt)
+
+    result = runner.invoke(app, ["serve", "--no-frontend", "--port", "9124"])
+
+    assert result.exit_code == 0
+    assert os.environ.get(_OAUTH_FLAG) == "1"
 
 
 def test_serve_prints_no_url_when_the_readiness_check_fails(monkeypatch) -> None:
