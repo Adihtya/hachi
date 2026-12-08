@@ -18,13 +18,13 @@ Context-manager support::
 
 from __future__ import annotations
 
-import os
 import threading
 from types import TracebackType
 from typing import Any
 
 import httpx
 
+from hachi.core.config import read_env
 from hachi.core.display import EMPTY_VALUE
 
 from .models import (
@@ -100,7 +100,7 @@ class GatewayClient:
         # cold Windows process or under full-suite load) without changing the
         # production default. See tests/conftest.py.
         if timeout is None:
-            _env_timeout = os.environ.get("HACHI_GATEWAY_CLIENT_TIMEOUT", "").strip()
+            _env_timeout = read_env("HACHI_GATEWAY_CLIENT_TIMEOUT", "").strip()
             if _env_timeout:
                 try:
                     timeout = float(_env_timeout)
